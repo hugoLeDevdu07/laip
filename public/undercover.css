@@ -1,5 +1,5 @@
 /* Undercover. Préfixe « uc- » : rien ici ne touche aux autres jeux. */
-.r-invite { --r: #7fd8b4; } .r-doublure { --r: #ffc94a; } .r-bete { --r: #ff6a4d; }
+.r-civil { --r: #7fd8b4; } .r-imposteur { --r: #ff8f78; } .r-white { --r: #e9e2f5; }
 .uc-titre b, .uc-titre small { display: block; line-height: 1.2; }
 .uc-tel { padding-bottom: 0; } .uc-tel .corps { justify-content: flex-start; } .uc-tel .corps > h1 { margin-top: 6px; }
 .uc-secret { position: sticky; bottom: 0; display: block; width: 100%; } .uc-tel > div:last-child { position: sticky; bottom: 0; margin: 0 -18px; padding: 10px 18px calc(16px + env(safe-area-inset-bottom)); background: linear-gradient(transparent, var(--nuit) 18px); } .uc-tel > div:last-child:empty { display: none; }
@@ -16,6 +16,7 @@
 .uc-votes { margin: 16px 0; } .uc-votes li { display: flex; align-items: center; gap: 10px; margin: 0 0 8px; } .uc-votes li > span:last-child { display: flex; flex-wrap: wrap; gap: 4px; margin-left: auto; } .uc-petit { width: 30px; height: 30px; font-size: 17px; }
 .uc-mots { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 14px 0; } .uc-mots > div { background: var(--r); color: var(--nuit); border-radius: 18px; padding: 12px 10px; text-align: center; min-width: 0; } .uc-mots small { display: block; color: inherit; line-height: 1.2; } .uc-mots b { font-size: 23px; line-height: 1.1; font-stretch: 85%; overflow-wrap: anywhere; }
 .uc-remarque { text-align: center; color: #d9a6ff; font-weight: 700; } .uc-prix { margin: 14px 0; } .uc-prix li { display: flex; gap: 10px; align-items: center; text-align: left; margin: 0 0 8px; background: none !important; padding: 0 !important; line-height: 1.25; } .uc-prix li > span:first-child { font-size: 1.5em; } .uc-themes button { padding: 9px 13px; font-size: 15px; }
+.uc-refus { margin: 8px 0; text-align: center; color: #ffb3a3; font-weight: 700; line-height: 1.3; } .uc-refus:empty { display: none; }
 
 .uc-tv { position: relative; background: radial-gradient(ellipse at 50% 52%, #4a2436 0, #24121f 48%, var(--nuit) 82%); } .uc-tv header { position: relative; z-index: 3; height: 7vh; display: grid; grid-template-columns: auto 1fr 18vw; gap: 2vw; align-items: center; padding: 0 2vw; } .uc-tv .logo { font-size: 2.4vw; } .uc-tv header .dit { margin: 0; font-size: 1.7vw; font-weight: 700; text-align: left; color: var(--os); }
 .uc-table { position: absolute; left: 24vw; right: 24vw; top: 29vh; bottom: 20vh; border-radius: 50%; background: radial-gradient(ellipse at 50% 40%, #fff6e2, #d9b48f 70%, #a8785a); box-shadow: 0 0 0 1.1vw #6b3324, 0 2vh 7vh rgba(0, 0, 0, .55); }

@@ -6,3 +6,4 @@
 *.ico binary
 *.sh text eol=lf
 AppRun text eol=lf
+*.gz binary
