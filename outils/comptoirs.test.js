@@ -5,7 +5,7 @@ import { spawn } from 'node:child_process';
 import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { EPOQUES, MAX_FILE, Monde, Patron, simuler } from '../lib/comptoirs-monde.js';
+import { EPOQUES, LONGUEUR, MAX_FILE, Monde, Patron, simuler, TERRASSE } from '../lib/comptoirs-monde.js';
 import { chance, cote, POINTS } from '../lib/comptoirs.js';
 
 const dors = (ms) => new Promise((o) => setTimeout(o, ms));
@@ -16,6 +16,19 @@ test('moteur : on paie ce qu’on commande, on récupère ce qu’on annule, et 
   c.or = 49; m.former(0, 'fetarde'); assert.equal(c.file.length, 0, 'pas de crédit'); c.or = 1e4; for (let i = 0; i < 20; i++) m.former(0, 'videur'); assert.equal(c.file.length, MAX_FILE);
   c.renom = EPOQUES[0].suivante - 1; m.evoluer(0); assert.equal(c.epoque, 0); c.renom += 1; m.evoluer(0); assert.equal(c.epoque, 1); assert.equal(Math.floor(c.renom), 0, 'l’époque se paie en renommée');
   for (let i = 0; i < 4200 && !m.fini; i++) m.pas(0.05); assert.ok(m.fini); assert.equal(m.vainqueur, 0, 'un bar que personne ne défend ferme'); assert.ok(m.camps[1].vie >= 0);
+});
+
+test('zone neutre : au milieu de la rue personne ne perd rien, et entrer chez l’autre fait fuir ses clients de plus en plus vite', () => {
+  const perte = (p, t = 0, camp = 0) => { const m = new Monde({ duree: 210, hasard: () => 0.5 }); m.t = t; m.prochainVote = 1e9; m.camps[camp].troupes.push({ n: 1, role: 'fetarde', epoque: 0, p, pv: 50, max: 50, force: 0, attend: 9, coups: 0, touche: -9 }); m.pas(0.05); assert.equal(m.camps[camp].vie, 1, 'celui qui avance ne perd rien'); return 1 - m.camps[1 - camp].vie; };
+  for (const p of [0, LONGUEUR * 0.3, LONGUEUR * 0.5, LONGUEUR * (0.5 + TERRASSE.neutre / 2) - 1]) assert.equal(perte(p), 0, 'place ' + p);
+  const pres = perte(LONGUEUR * 0.7), porte = perte(LONGUEUR - 2); assert.ok(pres > 0 && porte > pres * 2); assert.ok(porte < 0.0021); assert.equal(perte(LONGUEUR * 0.7, 0, 1), pres, 'pareil des deux côtés');
+  assert.ok(perte(LONGUEUR * 0.55, 200) > 0, 'à la dernière commande, la zone neutre disparaît');
+});
+
+test('durée : un duel se conclut, sans nul à répétition, et la position ne décide pas de tout avant la fin', () => {
+  let nuls = 0, fermes = 0, avant = 0; const N = 80;
+  for (let i = 0; i < N; i++) { const m = new Monde({ duree: 210 }), P = [new Patron(m, 0, { niveau: 0.6 }), new Patron(m, 1, { niveau: 0.6 })]; let v = 0; while (!m.fini) { P.reverse(); for (const p of P) p.pas(0.1); m.pas(0.1); m.ev = []; if (!m.tardif) v = m.camps[0].bilan.fuite + m.camps[1].bilan.fuite; } nuls += m.vainqueur === null; fermes += m.fini === 'bar'; avant += v / N; }
+  console.log('nuls', nuls, ' bars fermés', fermes, '/', N, ' clients perdus par la position avant la dernière commande', avant.toFixed(2)); assert.ok(nuls <= 6); assert.ok(fermes / N > 0.28); assert.ok(avant > 0.15 && avant < 0.75);
 });
 
 test('moteur : des ordres au hasard ne cassent jamais rien', () => {
