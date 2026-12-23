@@ -82,7 +82,7 @@ Tout est dans `public/effets.js` (téléphone et télé) et `lib/salon.js` (PC).
 
 **Vibrations.** `Effets.vibrer(nom)` avec `touche`, `bien`, `rate`, `choc`, `alerte`, `peine`, `coeur`, `peur`, `fin`, ou une durée, ou un motif `[200, 80, 200]`. Le joueur peut les couper. Sur iPhone, `navigator.vibrate` n'existe pas : l'écran tremble et le haut-parleur bourdonne, sans rien faire de plus. D'iOS 17.4 à 26.4, un interrupteur caché ajoute une vraie petite secousse ; Apple l'a fermé en 26.5. Les résultats (`resultat.lignes`), la fin de partie et le tour d'un défi vibrent déjà pour tous les jeux (`Effets.ressentir`).
 
-**Cris** (ni musique, ni parole). `Effets.cri(nom, force)` avec `cri`, `rugissement`, `grognement`, `strident`, `impact`, `explosion`, `sursaut`, `rire`, `ricanement`, `hurlement` (loup), `rale` (mort-vivant), `murmure`, `sifflement`, `craquement`, `coeur`, `porte`. Chacun varie à chaque appel. Aucun ne doit dépasser 1 en crête : `tordre` et le limiteur ne servent qu'à arrondir. Les étapes communes (annonce, résultat, pénalité, fin) ont déjà les leurs, dans `Effets.ressentir`. Le son s'endort après 6 secondes de silence : appeler `Son.reveiller()` avant de jouer soi-même sur `Son.ctx`. L'option commune `cris` (0 coupés, 1 normaux, 2 à fond) est déjà appliquée. À jouer sur chaque téléphone et sur la télé sonore : `if (Son.actif || !tele) Effets.cri(…)`, donc hors du code réservé à `Son.actif`. Chacun peut les couper sur son téléphone (« Cris sur ce téléphone »). Le son d'un téléphone s'ouvre à son premier toucher.
+**Cris** (ni musique, ni parole). `Effets.cri(nom, force)` avec `cri`, `rugissement`, `grognement`, `strident`, `impact`, `explosion`, `sursaut`, `rire`, `ricanement`, `hurlement` (loup), `rale` (mort-vivant), `murmure`, `sifflement`, `craquement`, `coeur`, `porte`. Chacun varie à chaque appel. Aucun ne doit dépasser 1 en crête : `tordre` et le limiteur ne servent qu'à arrondir. Les étapes communes (annonce, résultat, pénalité, fin) ont déjà les leurs, dans `Effets.ressentir`. Le son s'endort après 6 secondes de silence : appeler `Son.reveiller()` avant de jouer soi-même sur `Son.ctx`. L'option commune `cris` (0 coupés, 1 normaux, 2 à fond) est déjà appliquée. À jouer sur chaque téléphone et sur la télé sonore : `if (Son.actif || !tele) Effets.cri(…)`, donc hors du code réservé à `Son.actif`. Chacun peut les couper sur son téléphone (« Cris sur ce téléphone »). Le haut-parleur à côté de l'icône de pause (`Son.bouton()`, déjà posé par `Pause.bouton()`) coupe tout le son d'un téléphone et rend la main à la musique d'une autre application : ne jamais créer un autre `AudioContext`, il lui échapperait. Le son d'un téléphone s'ouvre à son premier toucher.
 
 **Apparition plein écran.** `Effets.surgir({ visage: 'bete' | 'zombie' | 'spectre', svg, cri, texte, muet })`. Une seconde, au plus une toutes les 2,5 s, jamais de clignotement ; chacun peut la refuser. À garder pour les moments rares, sinon elle ne surprend plus.
 
@@ -95,6 +95,8 @@ Tout est dans `public/effets.js` (téléphone et télé) et `lib/salon.js` (PC).
 - PC : le jeu définit `basculerPause()`, qui fige son moteur (pose `this.pause = { … }`) puis le relance (`this.pause = null`). `salon.pause` ne se lit que par sa valeur vraie ou fausse. `demanderPause`, `etatPause` et le décompte ne se redéfinissent pas. Si la phase se joue avec les mains et ne s'appelle pas `defi`, `jeu` ou `cree`, redéfinir `vif()`.
 - PC : pour un délai pendant le jeu, `this.plusTard(ms, f)` au lieu de `setTimeout`. Refuser les actions quand `this.pause` est posé.
 - Téléphone : `Pause.performance.now()`, `Pause.setTimeout`, `Pause.setInterval`, `Pause.requestAnimationFrame` s'arrêtent avec la pause. Dans `defis.js`, les noms habituels y sont déjà reliés. `Date.now()` ne s'arrête pas.
+
+**Versions d'un jeu.** Modifier un jeu, le sien, celui d'un autre ou un jeu livré, le fait évoluer lui-même : même nom, numéro de version interne (`version` : la plus récente, essayée par son créateur et par le `pilote`, le dernier à l'avoir modifiée ; `versionPublique` : celle de tous). Chaque entrée de `versions` garde règles, équilibre et nombre de joueurs, et se reprend depuis la fiche du jeu. Un jeu de `offerts/` porte `livree`, la version de LAIP reçue : pour livrer une évolution, augmente `version` dans son `jeu.json`. Elle prend la place si personne n'a modifié le jeu, sinon elle est proposée (`proposee`) sans rien écraser. Les copies d'avant la 0.7 (`inspire`) rejoignent leur jeu d'origine au démarrage quand elles sont parties de la version jouée.
 
 **Jeux de l'atelier.** `kit.vibrer(ms, cle)` et `kit.cri(nom, cle)`. La pause y est automatique. En temps réel : `cadence: 20`, `kit.manche(cle, rappel, { flottant: true })`, et un canevas d'au moins 500 unités de large. `offerts/sumo-neon/ecran.js` montre comment glisser d'une vue à l'autre sans à-coups.
 
@@ -115,6 +117,21 @@ Un grand jeu (Labyrinthe, Évasion, L'ascenseur) se joue en une manche, dans un 
 
 Mesures : `node outils/marathon-mesures.js [parties] [joueurs] [longueur]`, par exemple `400 4 e20`. Essais : `node --test outils/marathon.test.js`.
 
+## Social et immersif (depuis la 0.6.9)
+
+L'hôte choisit pour tous les jeux, avant ou pendant la partie : `options.ecran` vaut `social` (d'office) ou `immersif`, et le PC retient le choix.
+
+- **Social** : on regarde la télé, le téléphone est une manette. Il ne montre que ce qu'on touche, ce qui est secret (mot, proie, carte, consigne) et ce qui ne regarde que son joueur.
+- **Immersif** : tout est aussi sur le téléphone, la télé est facultative.
+- **Sans télé**, le social se comporte comme l'immersif. `pf.teles(salon)` compte les télés qui montrent la partie, l'état les donne dans `ici`. Si la télé s'éteint, chaque téléphone redevient complet après 3,5 s, sans rien recommencer (`public/social.js`).
+- **Toujours immersif** : L'ascenseur (chacun sa cabine) et les jeux de l'atelier, sauf si leur fiche porte `social: true`. Ils reçoivent alors `social` (vrai ou faux) dans chaque `vue`, sur les téléphones et sur la télé.
+
+Côté téléphone, `body.mode-social` est posé tant que le mode est actif, et `public/social.css` cache ce que la télé montre. Un nouveau jeu commence par là. `Social.pave(moi, geste)` donne une manette de déplacement toute faite, `Social.actif(s)` sert quand le CSS ne suffit pas.
+
+**Mini-jeux.** `defi.social` est fixé au départ (`creerDefi`) et ne change plus, car le barème et les moyennes en dépendent (`cleDe` range les records à part). `consigneTele` remplace la consigne, `Social.vivants[famille]` dessine la scène de la télé, `.commande` cache ce qui est en double sur la manette. Funambule, la chasse à la couleur, les dessins et les compteurs d'objectif restent sur le téléphone : on ne peut pas les jouer sans le regarder.
+
+**Équité.** La télé a du retard (0,1 à 0,2 s) et le pouce cherche sa touche sans regarder. Zone rouge, Crève les yeux et La Bête attaque passent donc à six grandes zones fixes, avec une tolérance plus longue. Le retard est le même pour tous, donc le classement reste juste. Moyennes sur 3000 parties simulées (`node outils/attention-mesures.js`), dans l'ordre attentif, moyen, pressé, au hasard : Zone rouge 121, 92, 98, 0 ; Crève les yeux 42, 37, 26, 7 ; Pas de loup 93, 99, 72, 47 ; La Bête a dit 64, 51, 37, 0. Les gains suivent le classement, comme en immersif : leur espérance ne change pas.
+
 ## Les mini-jeux d'attention, le temps et les capteurs
 
 - `chrono: true` : le mini-jeu dure `d.public.secondes`, et la barre de temps montre exactement ce temps. Le PC attend 1,5 seconde de plus (`MARGE`, `lib/salon.js`) pour recevoir les réponses. Sur le téléphone, `d.deja` dit combien de secondes sont passées si la page a été rechargée. `arrive(rep)` donne le moment où un joueur IA finit en avance.
@@ -129,3 +146,18 @@ Mesures : `node outils/marathon-mesures.js [parties] [joueurs] [longueur]`, par 
 `perf` donne une note à la réponse, et cette note seule fait la place. Elle suit ce que le joueur voit : millisecondes, pourcentage, nombre de clics, écart à la cible, bonne réponse puis temps. Le passé du joueur n'y entre pas : la difficulté se règle sur le niveau moyen de la table (`niveau` dans `lib/defis.js`), et tout le monde joue la même épreuve. À plusieurs manches, on additionne les places, puis la performance départage. Les ex æquo se partagent les gains de leurs places.
 
 Le résultat montre toujours la valeur : `texte` sur chaque ligne (« 7,21 s, à 0,21 s près »), `bref` dès qu'il y a plusieurs manches (« 7,21 s (écart 0,21 s) »), et `rappel: { q, r }` pour la question ou la cible et sa réponse, affiché manche par manche. Un nouveau mini-jeu classé doit avoir son échelle dans `ECHELLES` (`outils/marathon.test.js`), sinon l'essai échoue.
+
+## L'atelier : comment un jeu est bon du premier coup
+
+Quatre étages, du moins cher au plus cher :
+
+1. **Le savoir-faire** (`lib/atelier/savoir/*.md`) : le contrat technique, et une fiche par sujet (leçons des vraies soirées, équilibre, télé et téléphone, dessin, temps réel, tours, textes, secrets). `STYLES` dans `agents.js` dit quelles fiches vont à quel style. Changer ce que l'atelier sait faire, c'est changer une fiche.
+2. **Les modèles** (`lib/atelier/exemples/`) : le développeur les imite, donc leur soin fixe le niveau.
+3. **Les contrôles** (`controles.js`, `bac.js`, `public/essai.js`), sans appel à Claude : bilan de chaque manche (vraie valeur, gains dans l'ordre du classement, le dernier à zéro, somme juste), temps affiché égal au temps réel, 3, 2, 1 avant la vitesse, un robot habile bat des maladroits, un joueur inactif perd, télé, téléphone, petit téléphone et mode social examinés.
+4. **Le relecteur** voit le code, les mesures et quatre images de la partie (`photos.js`), puis le correcteur applique ses remarques par remplacements ciblés.
+
+Un jeu créé porte `contrat: 2` ; ceux d'avant gardent leurs anciens contrôles. `social: true` dit que ses écrans connaissent le mode social (`kit.social`).
+
+- `node outils/atelier-controle.js [dossier] [style] [images]` : les contrôles et les images, sans Claude.
+- `node outils/atelier-creer.js <style> <ambiance> "<demande>" <dossier>` : une vraie création de bout en bout, 4 à 8 appels à Claude.
+- Nouveau défaut vu en soirée : une ligne dans la fiche, et un contrôle si une machine peut le voir, avec son essai.

@@ -112,7 +112,7 @@ var Effets = (function () {
     dernierCri = Date.now(); CRIS[nom](c, s, c.currentTime + 0.01); setTimeout(function () { s.disconnect(); }, 4500); return true;
   }
 
-  function essayer(nom) { if (Son.debloquer()) Son.ctx.resume().then(function () { cri(nom); }); } // depuis un bouton, même si le son n'est pas encore ouvert
+  function essayer(nom) { if (!Son.refuse() && Son.debloquer()) Son.ctx.resume().then(function () { cri(nom); }); } // depuis un bouton, même si le son n'est pas encore ouvert
 
   // ---------- une apparition plein écran, une seconde ----------
   var VISAGES = {
@@ -178,7 +178,8 @@ var Pause = (function () {
   function degeler() { if (!actif) return; actif = false; perdu += window.performance.now() - depuis; for (var k in horloges) armer(horloges[k]); var l = images; images = []; l.forEach(image); document.body.classList.remove('en-pause'); }
   function demander(v) { agir({ type: 'pause', v: v }); }
   var ICONE = '<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><rect x="5" y="4" width="5" height="16" rx="1.6" fill="currentColor"/><rect x="14" y="4" width="5" height="16" rx="1.6" fill="currentColor"/></svg>';
-  function creer() { return h('button.croix.bouton-pause', { type: 'button', 'aria-label': 'Mettre en pause', svg: ICONE, onclick: function () { demander(true); } }); }
+  // Le son de ce téléphone et la pause vont ensemble : tous les jeux ont donc les deux.
+  function creer() { return h('span.commandes', {}, Son.bouton(), h('button.croix.bouton-pause', { type: 'button', 'aria-label': 'Mettre en pause', svg: ICONE, onclick: function () { demander(true); } })); }
   // Appelée à chaque état reçu. s : le salon ; moi : l'identifiant du joueur, ou null sur la télé.
   function suivre(s, moi) {
     var p = !!(s && s.pause), jeu = s && ['attente', 'fin'].indexOf(s.phase) < 0; if (p) geler(); else degeler();

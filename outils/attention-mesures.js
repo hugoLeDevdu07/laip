@@ -36,14 +36,14 @@ function yeux(m, T = 13) {
   }
   return r;
 }
-function sommeil(m, T = 26) {
+function sommeil(m, T = 26, retard = 0, grace = A.GRACE) {
   const P = A.sommeil(hasard() * 1e9, T); let d = 0, f = 0, tenu = 0, court = false, puni = null, stop = 0, part = 0.3, vu = null; const dt = 1 / 60;
   for (let s = 0; s < T; s += dt) {
     const p = A.etatA(P, s);
-    if (p !== vu) { vu = p; if (p.etat === 'fremit') stop = p.de + m.patience + Math.abs(bruit(0.12)); if (p.etat === 'ouvre') stop = Math.min(stop, p.de + 0.32); if (p.etat === 'dort') { stop = 1e9; if (!court) part = p.de + 0.3 + Math.abs(bruit(0.15)); } }
+    if (p !== vu) { vu = p; if (p.etat === 'fremit') stop = p.de + retard + m.patience + Math.abs(bruit(0.12)); if (p.etat === 'ouvre') stop = Math.min(stop, p.de + retard + 0.32); if (p.etat === 'dort') { stop = 1e9; if (!court) part = p.de + retard + 0.3 + Math.abs(bruit(0.15)); } }
     if (court && s >= stop) { court = false; tenu = 0; }
     if (!court && p.etat === 'dort' && s >= part) { court = true; tenu = 0; }
-    if (p.etat === 'ouvre' && court && puni !== p && s - p.de > A.GRACE) { puni = p; f++; d = Math.max(0, d - A.FAUTE); court = false; tenu = 0; }
+    if (p.etat === 'ouvre' && court && puni !== p && s - p.de > grace) { puni = p; f++; d = Math.max(0, d - A.FAUTE); court = false; tenu = 0; }
     if (court) { tenu += dt; d += A.vitesse(tenu) * dt; if (d >= A.METRES) return { m: 100, ms: s * 1000, f }; }
   }
   return { m: d, ms: T * 1000, f };
@@ -57,6 +57,33 @@ function ordres(m) {
   }
   return { n, f, ms: n ? ms / n : 0 };
 }
+// Les mêmes mains en mode social : 0,15 s de retard de la télé, et le temps que le pouce trouve sa touche sans regarder.
+const RETARD = 0.15, TROUVE = 0.18;
+function cibleTele(m, T = 12) {
+  const Z = A.allumages(hasard() * 1e9, T); let n = 0, f = 0, ms = 0, doigt = -1, arrive = 0, k = 0, vu = true;
+  for (let s = 0.3; s < T; s += 1 / m.rythme) {
+    while (k < Z.length && s >= Z[k].t) { arrive = Z[k].t + RETARD + m.reaction * (1.7 - 0.7 * m.vigilance) + TROUVE + Math.abs(bruit(0.15)); vu = hasard() < m.vigilance; k++; }
+    if (k && Z[k - 1].piege && vu && s >= arrive - TROUVE && !m.aveugle) { doigt = -1; continue; }
+    if (k && s >= arrive) doigt = hasard() < 0.03 ? Math.floor(hasard() * A.ZONES) : Z[k - 1].z;
+    if (m.aveugle) doigt = Math.floor(hasard() * A.ZONES);
+    const v = doigt < 0 ? null : A.toucheZone(Z, doigt, s); if (v === 'bon') { n++; ms = s * 1000; } else if (v) f += v === 'crane' ? 2 : 1;
+  }
+  return { n, f, ms };
+}
+function yeuxTele(m, T = 13) {
+  const r = { n: 0, c: 0, mort: false, ms: 0 }, G = A.guet(hasard() * 1e9, T), pris = {}; let libre = 0;
+  if (m.aveugle) { for (let s = 0; s < T && !r.mort; s += 1 / m.rythme) { const i = A.ouvertDans(G, Math.floor(hasard() * A.ZONES), s); if (i < 0 || pris[i]) continue; pris[i] = 1; if (G[i].quoi === 'oeil') r.n++; else if (G[i].quoi === 'coeur') r.c++; else r.mort = true; } return r; }
+  for (const x of G) {
+    const t = Math.max(x.t + RETARD, libre) + m.reaction + TROUVE + Math.abs(bruit(0.3)); if (t > x.t + x.vie + 0.2) continue;
+    if (x.quoi !== 'oeil' && hasard() < m.vigilance) { libre = Math.max(libre, x.t + 0.2); continue; }
+    libre = t - 0.1; if (hasard() < 0.08) continue; // la touche d'à côté
+    if (x.quoi === 'oeil') { r.n++; r.ms += ((t - x.t) * 1000 - r.ms) / r.n; } else if (x.quoi === 'coeur') r.c++; else { r.mort = true; break; }
+  }
+  return r;
+}
+const decaler = (m) => ({ ...m, reaction: m.reaction + RETARD, patience: m.patience });
+const sommeilTele = (m) => sommeil(m, 26, RETARD, A.GRACE_SOMMEIL_TELE), ordresTele = (m) => ordres(decaler(m));
+export const JOUER_TELE = { cible: cibleTele, yeux: yeuxTele, sommeil: sommeilTele, ordres: ordresTele };
 export const JOUER = { cible, yeux, sommeil, ordres };
 export { sommeil, A };
 if (process.argv[1] && process.argv[1].endsWith('attention-mesures.js')) {
@@ -67,6 +94,8 @@ if (process.argv[1] && process.argv[1].endsWith('attention-mesures.js')) {
     for (const q of noms) L[q] = `${moy(points[q]).toFixed(0)} (1er ${Math.round(prem[q] / K * 100)} %)`; L['égalité à 4 moyens'] = Math.round(egal / K * 100) + ' %';
   }
   console.table(T);
+  const S = {}; for (const fam in JOUER_TELE) { const D = DEFIS[fam], L = (S[D.nom + ', social'] = {}); for (const q in MAINS) { const l = Array.from({ length: K }, () => JOUER_TELE[fam](MAINS[q])); L[q] = `${moy(l.map((x) => D.perf(D.lire(x)))).toFixed(0)}` + (fam === 'yeux' ? ` (coups ${moy(l.map((x) => Math.max(0, x.n - 2 * x.c))).toFixed(1)}, morts ${(moy(l.map((x) => +x.mort)) * 100).toFixed(0)} %)` : ''); } }
+  console.table(S);
   // La Bête attaque : la même table revient, donc la vie de la Bête suit ce que chacun fait d'habitude.
   const B = {}; for (const N of [2, 4, 8]) for (const q of ['attentif', 'moyen', 'pressé']) {
     const s = { joueurs: Array.from({ length: N }, (_, i) => ({ id: i, profil: { records: {}, traits: {} } })) }; let ok = 0, gain = 0, morts = 0;

@@ -38,7 +38,7 @@ Modules.spiritueux = (function () {
     var titre = h('b.sp-titre'), aide = h('p.sp-aide'), souffle = h('i'), cire = h('div.sp-cire', { 'aria-hidden': 'true' }, h('i')), temps = sablier(), voile = h('div.sp-voile'), lueur = h('div.sp-lueur');
     var gros = h('div.sp-compte');
     var pencher = h('button.secondaire', { type: 'button', onclick: basculer }), secouer = h('button.principal.sp-secouer', { type: 'button' }, '📳 Tapote ou secoue');
-    var zone = h('div.sp-zone', {}, scene.el, lueur, gros), bas = h('div.sp-bas', {}, h('div.sp-souffle', { role: 'img', 'aria-label': 'Ton souffle' }, h('span', {}, 'Souffle'), h('div', {}, souffle)), aide, secouer, pencher);
+    var zone = h('div.sp-zone', {}, scene.el, Social.pave(moi, 'Glisse pour pousser le verre').el, lueur, gros), bas = h('div.sp-bas', {}, h('div.sp-souffle', { role: 'img', 'aria-label': 'Ton souffle' }, h('span', {}, 'Souffle'), h('div', {}, souffle)), aide, secouer, pencher);
     var el = h('main.sp-tel', {}, h('header.barre', {}, titre, Pause.bouton(), h('button.croix', { type: 'button', 'aria-label': 'Menu de la partie', onclick: menu }, '≡')), temps, cire, zone, bas, voile);
 
     // Une poussée part au plus toutes les 80 ms, et la dernière part toujours : relâcher ne se perd jamais.
@@ -98,7 +98,7 @@ Modules.spiritueux = (function () {
     }
     function menu() {
       var hote = S.hote === moi.id;
-      outils.feuille('La partie', h('div', {}, h('button.secondaire', { type: 'button', onclick: function () { outils.fermer(); if (Son.actif) { Son.actif = false; Chant.taire(); dire('Son coupé sur ce téléphone.'); } else Son.ouvrir(); } }, Son.actif ? '🔇 Couper le son ici' : '🔊 Mettre le son sur ce téléphone'), h('b', {}, 'Les règles'), regles(S), hote ? outils.ambiance(S.options, function (k) { return function (v) { var a = { type: 'regler' }; a[k] = v; agir(a); }; }) : null,
+      outils.feuille('La partie', h('div', {}, h('button.secondaire', { type: 'button', onclick: function () { outils.fermer(); if (Son.actif) { Son.couper(true); Chant.taire(); dire('Son coupé sur ce téléphone.'); } else { Son.couper(false); Son.ouvrir(); } } }, Son.actif ? '🔇 Couper le son ici' : '🔊 Mettre le son sur ce téléphone'), h('b', {}, 'Les règles'), regles(S), hote ? outils.ambiance(S.options, function (k) { return function (v) { var a = { type: 'regler' }; a[k] = v; agir(a); }; }) : null,
         h('div.rang', {}, hote && S.phase !== 'fin' ? h('button.secondaire', { type: 'button', onclick: function () { outils.fermer(); agir({ type: 'terminer' }); } }, 'Finir maintenant') : null, h('button.lien', { type: 'button', onclick: function () { outils.fermer(); agir({ type: 'quitter' }); } }, 'Quitter la partie'))));
     }
     // La pénalité prend tout l'écran, après le film pour ne pas gâcher la révélation. Une gorgée peut toujours devenir un gage.

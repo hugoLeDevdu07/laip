@@ -70,7 +70,7 @@ Modules.ascenseur = (function () {
     function pret() { var deja = moiDans(S, moi.id); return deja && deja.pret ? h('p.attente', {}, 'Prêt. On attend les autres.') : h('button.principal', { type: 'button', onclick: function (e) { e.currentTarget.disabled = true; if (S.hote === moi.id && !live.teles && !Son.actif) Son.ouvrir(true); agir({ type: 'pret' }); } }, 'Prêt'); }
     function menu() {
       var hote = S.hote === moi.id;
-      outils.feuille('La partie', h('div', {}, h('button.secondaire', { type: 'button', onclick: function () { outils.fermer(); if (Son.actif) { Son.actif = false; dire('Son coupé sur ce téléphone.'); } else { Son.ouvrir(); dire('Les bruits de l’ascenseur sortent de ce téléphone.'); } } }, Son.actif ? '🔇 Couper le son ici' : '🔊 Mettre le son sur ce téléphone'),
+      outils.feuille('La partie', h('div', {}, h('button.secondaire', { type: 'button', onclick: function () { outils.fermer(); if (Son.actif) { Son.couper(true); dire('Son coupé sur ce téléphone.'); } else { Son.couper(false); Son.ouvrir(); dire('Les bruits de l’ascenseur sortent de ce téléphone.'); } } }, Son.actif ? '🔇 Couper le son ici' : '🔊 Mettre le son sur ce téléphone'),
         h('b', {}, 'Ceux qu’il ne faut pas laisser entrer'), planche(Object.keys(A.MONSTRES), 70, 2), indice(76), hote ? outils.ambiance(S.options, function (k) { return function (v) { var a = { type: 'regler' }; a[k] = v; agir(a); }; }) : null,
         h('div.rang', {}, hote && S.phase !== 'fin' ? h('button.secondaire', { type: 'button', onclick: function () { outils.fermer(); agir({ type: 'terminer' }); } }, 'Finir maintenant') : null, h('button.lien', { type: 'button', onclick: function () { outils.fermer(); agir({ type: 'quitter' }); } }, 'Quitter la partie'))));
     }
