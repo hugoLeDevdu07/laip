@@ -7,7 +7,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { STYLES, concepteur, correcteur, decouper, developpeur, metteurEnScene, peintre, relecteur, retoucheur } from '../lib/atelier/agents.js';
-import { jugerBilan, jugerPartie, jugerRoles, mesurerRoles } from '../lib/atelier/controles.js';
+import { compiler, jugerBilan, jugerPartie, jugerRoles, mesurerRoles } from '../lib/atelier/controles.js';
 import { creerAtelier } from '../lib/atelier/index.js';
 import { ajouterVersion, poserJeu } from './atelier-banc.js';
 import { creerIA } from '../lib/ia.js';
@@ -68,6 +68,10 @@ test('les jeux modèles passent les contrôles, et chaque défaut déjà rencont
       ['mode social oublié', await E('ecran', 'kit.social ? null : terrain(vue, kit)', 'terrain(vue, kit)'), /kit.social/],
     ]) assert.match(erreurs.join('\n'), attendu, quoi);
   }
+});
+
+test('un écran qui ne peut pas s’ouvrir est refusé avant tout essai', () => {
+  assert.deepEqual(compiler(exemple('etoiles.ecran')), []); assert.match(compiler('const a = 1;\nlet x, KIT = null;\nfunction ecran() {}').join(), /ligne 2 \(« let x, KIT = null; »\).*nom réservé/); assert.match(compiler('function ecran( {').join(), /impossible à ouvrir/);
 });
 
 test('un rôle tiré au sort qui paie trop est refusé', () => {
