@@ -183,4 +183,6 @@ Un jeu créé porte `contrat: 2` ; ceux d'avant gardent leurs anciens contrôles
 
 - `node outils/atelier-controle.js [dossier] [style] [images]` : les contrôles et les images, sans Claude.
 - `node outils/atelier-creer.js <style> <ambiance> "<demande>" <dossier>` : une vraie création de bout en bout, 4 à 8 appels à Claude.
+- `node outils/atelier-creer.js reprendre <dossier du jeu> "<retouche>" <dossier>` : fait évoluer un jeu déjà rendu, 3 à 6 appels.
+- `node outils/atelier-poser.js <dossier du jeu> <données> <numéro du profil>` : le met dans LAIP, à l'essai, pour son seul créateur.
 - Nouveau défaut vu en soirée : une ligne dans la fiche, et un contrôle si une machine peut le voir, avec son essai.
