@@ -13,4 +13,5 @@ Ces règles viennent de vraies soirées. Chacune corrige un défaut qui a déjà
 - Les sensations comptent : un son ou un cri et une vibration à chaque moment fort (touché, trouvé, éliminé, manche gagnée), sur les téléphones autant que sur la télé. Un iPhone ne vibre pas : double toujours la vibration par un effet à l'écran.
 - Pas de monotonie : la partie change en route. Un événement, un renversement ou une nouvelle contrainte à mi-parcours et dans la dernière manche.
 - Les joueurs se parlent, se provoquent, se regardent : donne-leur une raison de lever les yeux.
+- Une pénalité vise une personne et une faute précises, jamais tous les derniers ex æquo : une par manche au plus pour toute la table.
 - Français impeccable, accents et ponctuation compris. Des phrases courtes, un ton joueur. Aucune marque ni personnage déposé.

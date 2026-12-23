@@ -129,7 +129,7 @@ var KIT = (function () {
       if (!b) return null; var l = (b.lignes || []).slice().sort(function (x, y) { return x.place - y.place; }), court = kit.social && !kit.tele;
       if (court) l = l.filter(function (x) { return String(x.id) === kit.moi; });
       return h('div.bilan-kit' + (l.length > 6 ? '.serre' : ''), { cle: 'bilan' + b.manche }, h('h1', {}, b.titre || 'Résultat'), b.rappel && !court ? h('p.rappel', {}, h('span', {}, b.rappel.q), h('b', {}, b.rappel.r)) : null,
-        h('ol', {}, l.map(function (x) { var g = typeof x.gain === 'number' ? x.gain : null; return h('li.or' + x.place + (String(x.id) === kit.moi ? '.toi' : ''), { cle: 'b' + x.id }, h('span.place', {}, x.place), kit.pion(x.id), h('div.qui', {}, h('b', {}, String(x.id) === kit.moi ? 'Toi' : kit.nom(x.id)), h('span', {}, x.valeur)), g === null ? null : h('span.gain' + (g < 0 ? '.moins' : g ? '' : '.nul'), {}, (g > 0 ? '+' : g < 0 ? '−' : '') + String(Math.abs(g)).replace('.', ','))); })));
+        h('ol', {}, l.map(function (x) { var g = typeof x.gain === 'number' ? x.gain : null; return h('li.or' + x.place + (String(x.id) === kit.moi ? '.toi' : ''), { cle: 'b' + x.id }, h('span.place', {}, x.place), kit.pion(x.id), h('div.qui', {}, h('b', {}, String(x.id) === kit.moi ? 'Toi' : kit.nom(x.id)), h('span', {}, (x.role ? x.role + ' · ' : '') + x.valeur)), g === null ? null : h('span.gain' + (g < 0 ? '.moins' : g ? '' : '.nul'), {}, (g > 0 ? '+' : g < 0 ? '−' : '') + String(Math.abs(g)).replace('.', ','))); })));
     },
     // Le grand 3, 2, 1 d'une phase de départ, calé sur le temps restant.
     depart: function (reste) { var e = h('div.depart-kit', { cle: 'depart', 'aria-hidden': 'true' }); e._compte = { fin: performance.now() + (+reste || 0) }; compter(e); return e; },
@@ -204,18 +204,19 @@ var KIT = (function () {
 
   // Contrôle automatique : l'écran est-il lisible, tient-il dans le cadre, et que font ses boutons ?
   function inspecter() {
-    var L = window.innerWidth, H = window.innerHeight, trop = [], petit = [], bas = [], serre = [], decor = 0, tout = racine.querySelectorAll('*'), i;
+    var L = window.innerWidth, H = window.innerHeight, trop = [], petit = [], coupe = [], bas = [], serre = [], decor = 0, tout = racine.querySelectorAll('*'), i;
     for (i = 0; i < tout.length; i++) {
       var e = tout[i], r = e.getBoundingClientRect(), t = [].some.call(e.childNodes, function (n) { return n.nodeType === 3 && n.data.trim(); }); if (!r.width || !r.height) continue;
       if ((r.right > L + 4 || r.left < -4) && (t || /^(BUTTON|CANVAS)$/.test(e.nodeName))) trop.push((e.textContent || e.nodeName).trim().slice(0, 40));
       if (t && parseFloat(getComputedStyle(e).fontSize) < (kit.tele ? 17 : 12)) petit.push(e.textContent.trim().slice(0, 40));
+      if (t && e.scrollWidth > e.clientWidth + 2 && e.clientWidth && getComputedStyle(e).textOverflow === 'ellipsis') coupe.push(e.textContent.trim().slice(0, 40));
       // Une commande sous le bas de l'écran, ou trop petite pour un pouce.
       var tenue = !!e._essai && (e.nodeName !== 'CANVAS' || !!e._toucher), clic = e.nodeName === 'BUTTON' && !e.disabled; if (e.nodeName === 'CANVAS' && !e._toucher && r.width > 140) decor++;
       if ((tenue || clic) && r.bottom > H + 6) bas.push({ nom: (e.textContent || e.className || e.nodeName).trim().slice(0, 40), tenue: tenue && e.nodeName !== 'DIV' || e.className.indexOf('manche') >= 0 });
       if (clic && Math.min(r.width, r.height) < (e.classList.contains('case') ? 30 : 40)) serre.push(e.textContent.trim().slice(0, 40) || 'sans texte');
     }
     sonde = []; var cl = [].slice.call(racine.querySelectorAll('*')), nb = 0; cl.forEach(function (e) { if (e._essai) { nb++; try { e._essai(); } catch (x) { plainte('geste', x); } } else if (e._on && e._on.click && !e.disabled && !e.classList.contains('tenir')) { nb++; e._on.click.call(e, { type: 'click', target: e, currentTarget: e, preventDefault: function () {}, stopPropagation: function () {} }); } });
-    return { texte: racine.textContent.trim().length, elements: tout.length, boutons: nb, actions: sonde.slice(0, 60), deborde: trop.slice(0, 5), petit: petit.slice(0, 5), bas: bas.slice(0, 8), serre: serre.slice(0, 5), decor: decor, lent: Object.keys(dessins).reduce(function (m, k) { var d = dessins[k]; return d[0] > 12 ? Math.max(m, Math.round(d[1] / (d[0] - 5) * 10) / 10) : m; }, 0), hauteur: Math.round(document.documentElement.scrollHeight), cadre: H, toiles: racine.querySelectorAll('canvas').length, extrait: racine.innerText.replace(/\s+/g, ' ').slice(0, 300) };
+    return { texte: racine.textContent.trim().length, elements: tout.length, boutons: nb, actions: sonde.slice(0, 60), deborde: trop.slice(0, 5), petit: petit.slice(0, 5), coupe: coupe.slice(0, 5), bas: bas.slice(0, 8), serre: serre.slice(0, 5), decor: decor, lent: Object.keys(dessins).reduce(function (m, k) { var d = dessins[k]; return d[0] > 12 ? Math.max(m, Math.round(d[1] / (d[0] - 5) * 10) / 10) : m; }, 0), hauteur: Math.round(document.documentElement.scrollHeight), cadre: H, toiles: racine.querySelectorAll('canvas').length, extrait: racine.innerText.replace(/\s+/g, ' ').slice(0, 300) };
   }
   window.addEventListener('message', function (e) {
     if (e.source !== parent0) return; var m = e.data || {};

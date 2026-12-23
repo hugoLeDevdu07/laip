@@ -6,7 +6,7 @@ import { chmodSync, cpSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, w
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { STYLES, concepteur, correcteur, decouper, developpeur, relecteur, retoucheur } from '../lib/atelier/agents.js';
-import { jugerBilan, jugerPartie } from '../lib/atelier/controles.js';
+import { jugerBilan, jugerPartie, jugerRoles, mesurerRoles } from '../lib/atelier/controles.js';
 import { creerAtelier } from '../lib/atelier/index.js';
 import { creerIA } from '../lib/ia.js';
 import { Moteur } from '../lib/atelier/moteur.js';
@@ -66,6 +66,12 @@ test('les jeux modèles passent les contrôles, et chaque défaut déjà rencont
       ['mode social oublié', await E('ecran', 'kit.social ? null : terrain(vue, kit)', 'terrain(vue, kit)'), /kit.social/],
     ]) assert.match(erreurs.join('\n'), attendu, quoi);
   }
+});
+
+test('un rôle tiré au sort qui paie trop est refusé', () => {
+  const soirs = (h, v) => Array.from({ length: 14 }, (_, i) => ({ manche: 1, lignes: [{ id: '1', role: 'Humain', gain: h * (i % 3 === 2 ? 2 : 1) }, ...['2', '3', '4', '5'].map((id, k) => ({ id, role: 'Vampire', gain: v[(i + k) % v.length] * (i % 3 === 2 ? 2 : 1) }))] }));
+  assert.match(jugerRoles(mesurerRoles(soirs(2.7, [2, -1, -1, -1]))).join(), /« Humain » gagne \+3,\d par manche en moyenne, « Vampire » -0,\d/); assert.deepEqual(jugerRoles(mesurerRoles(soirs(1, [2, -1, 2, 0]))), []);
+  assert.match(jugerRoles([], 'const role = tirer();').join(), /ne portent pas « role »/); assert.deepEqual(jugerRoles([], '// aucun rôle\nconst controle = 1;'), []); assert.deepEqual(jugerRoles(mesurerRoles(soirs(9, [0]).slice(0, 3))), [], 'trop peu de mesures pour juger');
 });
 
 test('les images de la partie arrivent à Claude avec la consigne', { skip: process.platform === 'win32' }, async () => {
