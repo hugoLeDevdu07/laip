@@ -55,7 +55,7 @@ Un tour enchaîne les phases `tour`, `de`, `intro`, puis `depart` (3, 2, 1), `de
 
 - Une question déjà vue par quelqu'un de la table ne revient que lorsque tout le reste a été vu, la plus ancienne d'abord. Cette mémoire est gardée par joueur dans la base (`questions_vues`).
 - Le thème est tiré avant la question, et un thème ne revient pas dans les dix questions suivantes.
-- Claude ne choisit pas ses sujets : le jeu lui impose le thème, le terrain, la forme et la difficulté, et lui donne les réponses déjà prises. Il relit ensuite ses propres questions sans voir les réponses ; celles où il se contredit sont jetées. Les autres sont gardées pour toutes les soirées (`questions`). Au-delà de soixante questions inédites pour la table, le jeu ne lui en demande plus.
+- Claude ne choisit pas ses sujets : le jeu lui impose le thème, le terrain, la forme et la difficulté, et lui donne les réponses déjà prises. Il relit ensuite ses propres questions sans voir les réponses ; celles où il se contredit, mal écrites ou devinables à leur forme sont jetées, et `soigner` écarte aussi les choix qui contiennent une explication. Le journal dit combien tombent, et pourquoi. Les autres sont gardées pour toutes les soirées (`questions`). Au-delà de soixante questions inédites pour la table, le jeu ne lui en demande plus.
 - Le modèle local n'écrit pas ces questions : il invente trop souvent les faits.
 - Essais : `node --test outils/questions.test.js`. Variété sur quarante soirées : `node outils/questions-mesures.js 40 12`.
 

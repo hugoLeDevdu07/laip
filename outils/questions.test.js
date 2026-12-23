@@ -9,7 +9,7 @@ import { ouvrir } from '../lib/db.js';
 import { DEFIS } from '../lib/defis.js';
 import { creerIA } from '../lib/ia.js';
 import { profilVierge } from '../lib/memoire.js';
-import { commande, dejaPosee, enReserve, inedites, piocher, ranger } from '../lib/questions.js';
+import { commande, dejaPosee, enReserve, inedites, piocher, ranger, soigner } from '../lib/questions.js';
 import { ESTIMATIONS, QUESTIONS } from '../lib/questions-base.js';
 
 const dossier = () => mkdtempSync(join(tmpdir(), 'laip-questions-'));
@@ -69,14 +69,16 @@ test('une question reformulée est reconnue, une question voisine passe', () => 
 
 test('Claude relit sans voir les réponses : fausses, ambiguës et déjà posées sont jetées, les autres restent', async () => {
   const a = table(['Ana', 'Bob']), faux = join(a.d, 'claude');
-  const ecrites = { questions: [['Quelle est la capitale de la Mongolie ?', 'Oulan-Bator', 'Astana', 'Lhassa', 'Bichkek'], ['Quelle est la capitale du Pérou ?', 'Cuzco', 'Lima', 'Arequipa', 'Trujillo'], ['Quel fruit est jaune ?', 'La banane', 'Le citron', 'La mirabelle', 'La fraise'], ['Quel est le plus grand océan ?', 'Pacifique', 'Atlantique', 'Indien', 'Arctique']].map(([texte, bonne, ...f], i) => ({ n: i + 1, texte, bonne, faux: f })), estimations: [{ texte: 'Combien de trous a une flûte à bec, en comptant tout ?', valeur: 8, unite: 'trous', min: 2, max: 20 }, { texte: 'Combien de lunes a la Terre ?', valeur: 9, unite: 'lunes', min: 0, max: 20 }] };
+  const ecrites = { questions: [['Quelle est la capitale de la Mongolie ?', 'Oulan-Bator', 'Astana', 'Lhassa', 'Bichkek'], ['Quelle est la capitale du Pérou ?', 'Cuzco', 'Lima', 'Arequipa', 'Trujillo'], ['Quel fruit est jaune ?', 'La banane', 'Le citron', 'La mirabelle', 'La fraise'], ['Quel est le plus grand océan ?', 'Pacifique', 'Atlantique', 'Indien', 'Arctique'], ['Dans Zelda, comment s’appelle le héros ?', 'Link, pas Zelda', 'Zelda, la princesse', 'Ganon, le roi', 'Epona, le cheval'], ['Lequel de ces proverbes est complet : qui sème le vent ?', 'Récolte la tempête', 'Perd sa place', 'Dort bien', 'Court vite']].map(([texte, bonne, ...f], i) => ({ n: i + 1, texte, bonne, faux: f })), estimations: [{ texte: 'Combien de trous a une flûte à bec, en comptant tout ?', valeur: 8, unite: 'trous', min: 2, max: 20 }, { texte: 'Combien de lunes a la Terre ?', valeur: 9, unite: 'lunes', min: 0, max: 20 }] };
   writeFileSync(faux, `#!${process.execPath}
 let s='';process.stdin.on('data',d=>s+=d).on('end',()=>{ let r=${JSON.stringify(ecrites)};
 if(s.includes('Relis')){ if(/réponse attendue|"bonne"/.test(s)) process.exit(2); const L=s.split('\\n'),n=(q,m)=>+new RegExp('\\\\((\\\\d)\\\\) '+m).exec(L.find(l=>l.includes(q)))[1];
-r={choix:[{n:1,c:n('Mongolie','Oulan')},{n:2,c:n('Pérou','Lima')},{n:3,c:0},{n:4,c:n('océan','Pacifique')}],estimations:[{n:1,v:8},{n:2,v:1}]}; }
+r={choix:[{n:1,c:n('Mongolie','Oulan')},{n:2,c:n('Pérou','Lima')},{n:3,c:0},{n:4,c:n('océan','Pacifique')},{n:5,c:n('proverbes','Récolte'),defaut:'mal écrite'}],estimations:[{n:1,v:8},{n:2,v:1}]}; }
 console.log(JSON.stringify({is_error:false,result:JSON.stringify(r)}))})`); chmodSync(faux, 0o755);
   const avant = process.env.PARTY_CLAUDE; process.env.PARTY_CLAUDE = faux;
-  try { await creerIA(a.pf).questions(a); } finally { if (avant === undefined) delete process.env.PARTY_CLAUDE; else process.env.PARTY_CLAUDE = avant; }
+  let dit = ''; const log = console.log; console.log = (x) => { dit += x; };
+  try { await creerIA(a.pf).questions(a); } finally { console.log = log; if (avant === undefined) delete process.env.PARTY_CLAUDE; else process.env.PARTY_CLAUDE = avant; }
+  assert.match(dit, /2 nouvelles questions gardées sur 8/); assert.match(dit, /mal formées 1, réponse différente à la relecture 2, douteuses 1, mal écrites 1, déjà posées 1/);
   assert.deepEqual(a.pf.db.questions('culture').map((q) => q.bonne), ['Oulan-Bator']); assert.deepEqual(a.pf.db.questions('estimation').map((q) => q.valeur), [8]);
   assert.equal(inedites(a, 'culture'), 1); assert.equal(ranger(a.pf, 'culture', a.pf.db.questions('culture')), 0, 'jamais deux fois la même');
 });
@@ -87,4 +89,15 @@ test('les deux défis donnent un contenu complet, sans la réponse', () => {
     const c = DEFIS.culture.creer(a); assert.equal(c.public.choix.length, 4); assert.ok(c.secret.bonne >= 0 && c.public.question && c.public.categorie); assert.ok(!('bonne' in c.public));
     const e = DEFIS.estimation.creer(a); assert.ok(e.public.min < e.secret.valeur && e.secret.valeur < e.public.max && !('valeur' in e.public));
   }
+});
+
+test('la forme : pas d’explication dans les choix, pas d’unité après une année, pas de date posée deux fois', () => {
+  const q = (texte, bonne, ...faux) => ({ texte, bonne, faux }), e = (texte, valeur, unite) => ({ texte, valeur, unite, min: 0, max: 3000 });
+  assert.equal(soigner('culture', q('Qui est le héros ?', 'Link, pas Zelda', 'Ganon', 'Epona', 'Midona')), null);
+  assert.equal(soigner('culture', q('Pourquoi le flamant est-il rose ?', 'À cause des crevettes qu’il mange', 'Le soleil', 'Le froid', 'Le sel')), null);
+  assert.equal(soigner('culture', q('Quel instrument ressemble à un violon alto ?', 'Violon', 'Tuba', 'Flûte', 'Harpe')), null);
+  assert.ok(soigner('culture', q('Quel est le plus grand océan ?', 'Pacifique', 'Atlantique', 'Indien', 'Arctique')));
+  assert.equal(soigner('estimation', e('En quelle année Pong est-il sorti ?', 1972, 'année')).unite, ''); assert.equal(soigner('estimation', e('Combien d’années vit un corbeau ?', 15, 'ans')).unite, 'ans');
+  const a = table(['Ana']); assert.equal(ranger(a.pf, 'estimation', [e('En quelle année le mur de Berlin est-il tombé ?', 1989, '')]), 0, 'déjà dans les questions à choix');
+  a.pf.db.ajouterQuestion('culture', { cle: 'vieille', cat: 'Jeux vidéo', diff: 1, ia: true, ...q('Qui est le héros ?', 'Link, pas Zelda', 'Ganon', 'Epona', 'Midona') }); assert.ok(!enReserve(a.pf, 'culture').some((x) => x.cle === 'vieille'), 'une ancienne question mal formée ne sort plus');
 });
