@@ -172,18 +172,19 @@ var KIT = (function () {
     // Une carte à jouer : { valeur, signe, cachee, action, choisie }
     carte: function (o) { var rouge = o.signe === '♥' || o.signe === '♦'; return h((o.action ? 'button' : 'div') + '.carte-jeu' + (o.cachee ? '.cachee' : '') + (rouge ? '.rouge' : '') + (o.choisie ? '.choisie' : '') + (o.classe ? '.' + o.classe : ''), { cle: o.cle, type: o.action ? 'button' : null, onclick: o.action ? function () { agir(valeur(o.action)); } : null }, o.cachee ? null : [h('b', {}, o.valeur), h('span', {}, o.signe || '')]); },
     de: function (n, o) { var P = { 1: [5], 2: [1, 9], 3: [1, 5, 9], 4: [1, 3, 7, 9], 5: [1, 3, 5, 7, 9], 6: [1, 3, 4, 6, 7, 9] }[n] || []; o = o || {}; return h((o.action ? 'button' : 'div') + '.de' + (o.garde ? '.garde' : ''), { cle: o.cle, type: o.action ? 'button' : null, onclick: o.action ? function () { agir(valeur(o.action)); } : null, 'aria-label': 'Dé ' + n }, [1, 2, 3, 4, 5, 6, 7, 8, 9].map(function (i) { return h('i' + (P.indexOf(i) >= 0 ? '.point' : '')); })); },
-    // La voix du joueur : une jauge qui monte quand il crie. rappel(force) renvoie une action, force de 0 (silence) à 1 (très fort), dix fois par seconde au plus.
+    // La voix du joueur : une jauge qui monte quand il crie. rappel(force, note) renvoie une action, force de 0 (silence) à 1 (très fort), dix fois par seconde au plus.
+    // note : la hauteur de la voix en hertz (environ 100 pour une voix grave, 400 pour un cri aigu), 0 sans micro ou sans note claire.
     // Sans micro (refusé, page non sécurisée), la même zone devient un bouton à tenir : la force monte pendant l'appui.
     micro: function (cle, rappel, o) {
       o = o || {}; var p = fixe('micro' + cle, function () {
-        var n = h('i'), t = h('b'), e = h('div.micro-kit', {}, n, t), envoi = cadence(100), der = 0, tenu = false, doigt = null, v = 0;
-        function dit(x) { x = Math.round(x * 50) / 50; n.style.transform = 'scaleY(' + x + ')'; e.classList.toggle('fort', x > 0.7); if (x !== der) { der = x; if (e._r) envoi(e._r(x), x === 0); } }
+        var n = h('i'), t = h('b'), e = h('div.micro-kit', {}, n, t), envoi = cadence(100), der = 0, tenu = false, doigt = null, v = 0, notes = [], hz = 0, derHz = 0;
+        function dit(x) { x = Math.round(x * 50) / 50; n.style.transform = 'scaleY(' + x + ')'; e.classList.toggle('fort', x > 0.7); if (x !== der || x && (!hz !== !derHz || hz && Math.abs(Math.log(hz / derHz)) > 0.03)) { der = x; derHz = hz; if (e._r) envoi(e._r(x, hz), x === 0); } }
         function lache() { tenu = false; doigt = null; e.classList.remove('tenu'); }
-        e._entendre = function (x) { v = x < 0.12 ? 0 : x > v ? v + (x - v) * 0.7 : v + (x - v) * 0.35; if (x < 0.12 && v < 0.06) v = 0; dit(v); };
+        e._entendre = function (x, note) { notes.push(note > 0 ? note : 0); if (notes.length > 5) notes.shift(); var l = notes.filter(Boolean).sort(function (a, b) { return a - b; }); hz = x >= 0.12 && l.length > 1 ? l[l.length >> 1] : 0; v = x < 0.12 ? 0 : x > v ? v + (x - v) * 0.7 : v + (x - v) * 0.35; if (x < 0.12 && v < 0.06) v = 0; dit(v); };
         e._pas = function () { if (kit.micOuvert) return; v = tenu ? Math.min(0.85, v + 0.035) : v < 0.05 ? 0 : v * 0.8; dit(v); };
         e.addEventListener('pointerdown', function (ev) { if (kit.micOuvert) return; ev.preventDefault(); try { e.setPointerCapture(ev.pointerId); } catch (x) { /* souris simulée */ } tenu = true; doigt = ev.pointerId; e.classList.add('tenu'); });
         e.addEventListener('pointerup', lache); e.addEventListener('pointercancel', lache); perdu(e, function () { return tenu ? doigt : null; }, lache); sansLoupe(e);
-        e._essai = function () { agir(e._r(0.9)); agir(e._r(0.4)); agir(e._r(0)); }; e._t = t; return e;
+        e._essai = function () { agir(e._r(0.9, 330)); agir(e._r(0.4, 150)); agir(e._r(0, 0)); }; e._t = t; return e;
       }), e = p._fixe; e._r = rappel; e._t.textContent = kit.micOuvert ? o.texte || 'Crie !' : o.secours || 'Tiens appuyé pour crier'; return p;
     },
     // La caméra du téléphone. rappel(m) renvoie une action, cinq fois par seconde : m.teinte (0 à 360), m.saturation, m.clarte et m.mouvement, de 0 à 1, au centre de l'image.
@@ -322,7 +323,7 @@ var KIT = (function () {
     if (m.type === 'vue') { kit.moi = m.moi; kit.tele = !m.moi; kit.joueurs = teinter(m.joueurs); kit.teleVisible = !!m.teleVisible; kit.social = !!m.social; kit.capteurs = !!m.capteurs; kit.micOuvert = !!m.micro; kit.camOuverte = !!m.camera; essai = !!m.essai; muet = !!m.muet; document.body.className = kit.tele ? 'tele' : 'tel'; vue = m.vue; rendre(); }
     if (m.type === 'capteurs') { if (m.secousse) { if (kit._secoue) agir(kit._secoue()); } else { if (kit._incline) envoiIncline(kit._incline(m.x, m.y)); if (kit._volant && typeof m.roulis === 'number') envoiVolant(kit._volant(Math.round(Math.max(-90, Math.min(90, m.roulis))))); if (kit._tourne && typeof m.tourne === 'number') { if (tour0 === null) tour0 = m.tourne; envoiTour(kit._tourne(Math.round(tour0 - m.tourne))); } } }
     if (m.type === 'camera') for (var z in fixes) if (fixes[z]._image && fixes[z].isConnected) fixes[z]._image(m.l, m.h, m.px);
-    if (m.type === 'micro') for (var k in fixes) if (fixes[k]._entendre && fixes[k].isConnected && kit.micOuvert) fixes[k]._entendre(Math.max(0, Math.min(1, +m.v || 0)));
+    if (m.type === 'micro') for (var k in fixes) if (fixes[k]._entendre && fixes[k].isConnected && kit.micOuvert) fixes[k]._entendre(Math.max(0, Math.min(1, +m.v || 0)), +m.h || 0);
     if (m.type === 'inspecter') dire({ type: 'inspection', n: m.n, r: inspecter() });
   });
   requestAnimationFrame(image);

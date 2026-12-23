@@ -15,3 +15,8 @@ Ces règles viennent de vraies soirées. Chacune corrige un défaut qui a déjà
 - Les joueurs se parlent, se provoquent, se regardent : donne-leur une raison de lever les yeux.
 - Une pénalité vise une personne et une faute précises, jamais tous les derniers ex æquo : une par manche au plus pour toute la table.
 - Français impeccable, accents et ponctuation compris. Des phrases courtes, un ton joueur. Aucune marque ni personnage déposé.
+- Le niveau à atteindre est « Sprint Hurlant » : le geste demandé est pris au mot (on crie, donc on court) ; un lieu à plusieurs étages remplit l'écran et montre toute la course ; un deuxième geste coupe le premier (grimper, sauter) ; les pièges sont logiques et on les tend soi-même aux autres ; chaque manche change de décor et ajoute une règle.
+- Une protection gagnée par un geste protège toujours : qui a ouvert la porte la passe, même si un autre la referme. Une porte ouverte ne se referme jamais devant quelqu'un qui arrive.
+- Deux joueurs font le même geste presque ensemble, sans se voir : essaie ce cas. Il ne doit jamais se retourner contre eux.
+- Quand on est frappé, l'écran dit par qui et pourquoi (« Piégé par Zoé »). Sinon le joueur croit à un défaut.
+- Un geste rare (secouer, pencher) s'annonce en grand au moment où il sert, à la place du bouton. Une règle lue au début est oubliée.
