@@ -9,6 +9,10 @@ on:
   workflow_dispatch:
 permissions:
   contents: read
+# Un nouvel envoi remplace l'essai précédent de la même PR : les machines Mac sont rares.
+concurrency:
+  group: application-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   windows:
