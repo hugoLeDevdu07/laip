@@ -26,3 +26,4 @@ test('équilibre : la parfaite paie, trop charger non, aucun bonus ne décide de
   const total = partie(4, 3).pts.length && 12; for (const k of [1, 2, 3]) { const v = valeur(4, 120, k); assert.ok(Math.abs(v) < total / 3, `bonus ${k} : ${v}`); }
 });
 test('tenir un bouton ne gèle plus l’écran', () => { assert.match(readFileSync(new URL('../public/kit.js', import.meta.url), 'utf8'), /!e\.target\.closest\('\.tenir'\)\) presse/); });
+test('la secousse d’écran ne transforme jamais #app : les jeux en plein écran disparaîtraient', () => { const s = readFileSync(new URL('../public/effets.js', import.meta.url), 'utf8'); assert.doesNotMatch(s, /\ba\.style\.transform/); assert.match(s, /aTrembler\(a\)/); });
