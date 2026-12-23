@@ -1,8 +1,8 @@
 // Le plateau en relief : une colline en terrasses, un chemin qui monte en spirale jusqu'à la Bête.
 // Pas de WebGL : la perspective est calculée une fois, puis dessinée avec le même SVG que le plateau plat. Une télé qui affiche l'un affiche l'autre.
-// Si l'écran ne suit pas quand même, Relief.surveiller repasse au plateau plat, et s'en souvient jusqu'à la fermeture de la page.
+// Le plateau reste en relief toute la partie. Si l'écran ne suit pas, Relief.surveiller l'allège : plus de caméra qui glisse ni de petits mouvements.
 var Relief = (function () {
-  var ANGLE = 52 * Math.PI / 180, S = Math.sin(ANGLE), C = Math.cos(ANGLE), LOIN = 2300, HAUT = 150, CX = 800, CY = 470, cle = 'laip-plat';
+  var ANGLE = 52 * Math.PI / 180, S = Math.sin(ANGLE), C = Math.cos(ANGLE), LOIN = 2300, HAUT = 150, CX = 800, CY = 470, cle = 'laip-leger';
   var force = /[?&]plat\b/.test(location.search), lent = false;
   try { lent = sessionStorage.getItem(cle) === '1'; } catch (e) { /* navigation privée */ }
 
@@ -42,13 +42,13 @@ var Relief = (function () {
     var flanc = el('path', { d: d }, g), dessus = el('ellipse', { rx: rx, ry: ry, 'class': 'case' }, g); el('ellipse', { rx: rx * 0.86, ry: ry * 0.86, fill: 'none', stroke: '#fff', 'stroke-opacity': 0.35, 'stroke-width': 2.5 * f }, g);
     return { teindre: function (c) { flanc.setAttribute('fill', ombrer(c, -0.45)); dessus.setAttribute('fill', c); } };
   }
-  // Compte les images pendant que la caméra bouge. Trois mesures lentes de suite : retour au plateau plat.
-  function surveiller(abandonner) {
-    var mesures = 0, vivant = true;
+  // Compte les images pendant que la caméra bouge. Trois mesures lentes de suite : le plateau s'allège, toujours en relief.
+  function surveiller(alleger) {
+    var mesures = 0, vivant = !lent;
     return { mesurer: function () {
       if (!vivant || document.hidden || !window.requestAnimationFrame) return; var n = 0, t0 = performance.now();
-      (function pas() { if (!vivant) return; n++; var t = performance.now() - t0; if (t < 900) return requestAnimationFrame(pas); mesures = n / t * 1000 < 18 ? mesures + 1 : 0; if (mesures >= 3) { vivant = false; lent = true; try { sessionStorage.setItem(cle, '1'); } catch (e) { /* tant pis */ } abandonner(); } })();
+      (function pas() { if (!vivant) return; n++; var t = performance.now() - t0; if (t < 900) return requestAnimationFrame(pas); mesures = n / t * 1000 < 18 ? mesures + 1 : 0; if (mesures >= 3) { vivant = false; lent = true; try { sessionStorage.setItem(cle, '1'); } catch (e) { /* tant pis */ } alleger(); } })();
     }, fin: function () { vivant = false; } };
   }
-  return { geometrie: geometrie, colline: colline, pave: pave, ombrer: ombrer, surveiller: surveiller, aplati: S, possible: function (s) { return s.options.relief !== false && !force && !lent; } };
+  return { geometrie: geometrie, colline: colline, pave: pave, ombrer: ombrer, surveiller: surveiller, aplati: S, possible: function (s) { return s.options.relief !== false && !force; }, leger: function () { return lent; } };
 })();

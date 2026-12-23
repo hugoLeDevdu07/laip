@@ -1,14 +1,16 @@
 // Undercover, côté écrans. Le mot secret ne vient que sur le téléphone de son joueur, et ne s'affiche que tant que le doigt reste posé dessus.
 var Modules = window.Modules || {};
 Modules.undercover = (function () {
-  var ROLES = { invite: ['🥂', 'invité', 'un invité'], doublure: ['🎭', 'doublure', 'une doublure'], bete: ['👹', 'la Bête', 'la Bête'] };
+  var ROLES = { civil: ['🥂', 'civil', 'un civil'], imposteur: ['👹', 'imposteur', 'un imposteur'], white: ['🎩', 'Mr. White', 'Mr. White'] };
   function trouver(s, id) { return s.joueurs.filter(function (j) { return j.id === id; })[0]; }
   function nom(s, id) { var j = trouver(s, id); return j ? j.nom : '?'; }
   function points(n) { return n + ' point' + (n > 1 ? 's' : ''); }
   function alaTable(s) { return s.ordre.map(function (id) { return trouver(s, id); }).filter(function (j) { return j && j.joue; }); }
-  function infiltres(r) { return r.mystere ? 'Un infiltré : une doublure ou la Bête, personne ne sait lequel' : (r.doublures > 1 ? r.doublures + ' doublures' : 'Une doublure') + (r.betes ? ' et la Bête' : ''); }
+  function infiltres(r) { return (r.imposteurs > 1 ? r.imposteurs + ' imposteurs' : 'Un imposteur') + (r.whites ? ' et Mr. White' : ''); }
+  function glisses(r) { return r.imposteurs + r.whites > 1 ? 'Des imposteurs parmi vous' : 'Un imposteur parmi vous'; }
   function indice(i) { return i.texte ? '« ' + i.texte + ' »' : i.dit ? 'à voix haute' : 'est resté muet'; }
   function indices(j, combien) { var l = combien ? j.indices.slice(-combien) : j.indices; return l.length ? h('span.uc-dits', {}, l.map(function (i) { return h('span.uc-dit' + (i.texte ? '' : '.uc-oral'), {}, indice(i)); })) : null; }
+  function caprice(s) { return s.caprice ? h('p.uc-caprice', {}, h('small', {}, s.verifie ? 'La Bête exige, et elle vérifie' : 'Caprice de la Bête'), h('b', {}, s.caprice)) : null; }
   function carteRole(role) { return h('span.uc-role.r-' + role, {}, ROLES[role][0] + ' ' + ROLES[role][1]); }
   function verres(s) { return s.verres.length ? h('div.verres', {}, s.verres.map(function (v) { var j = trouver(s, v.id); return j ? h('div.verre' + (v.boit ? '' : '.gage'), {}, h('span.icone', {}, v.boit ? '🍺' : '🎭'), jetonJoueur(j), h('div', {}, h('b', {}, v.boit ? j.nom + ' boit' : j.nom), h('span', {}, v.texte))) : null; })) : null; }
   function votes(s) {
@@ -16,7 +18,7 @@ Modules.undercover = (function () {
     var c = Object.keys(l).sort(function (a, b) { return l[b].length - l[a].length; });
     return c.length ? h('ul.uc-votes', {}, c.map(function (id) { var j = s.joueurs.filter(function (x) { return String(x.id) === id; })[0]; return j ? h('li', {}, jetonJoueur(j), h('b', {}, j.nom), h('span', {}, l[id].map(function (v) { return v ? jetonJoueur(v, '.uc-petit') : null; }))) : null; })) : h('p.attente', {}, 'Personne n’a voté.');
   }
-  function mots(s) { var r = s.resultat; return h('div.uc-mots', {}, h('div.r-invite', {}, h('small', {}, 'Le mot des invités'), h('b', {}, r.mots.invite)), h('div.r-doublure', {}, h('small', {}, 'Le mot voisin'), h('b', {}, r.mots.doublure))); }
+  function mots(s) { var r = s.resultat; return h('div.uc-mots', {}, h('div.r-civil', {}, h('small', {}, 'Le mot des civils'), h('b', {}, r.mots.civil)), h('div.r-imposteur', {}, h('small', {}, 'Le mot des imposteurs'), h('b', {}, r.mots.imposteur))); }
   function bilan(s) {
     var L = s.resultat.lignes; return h('ul.resultats.uc-bilan', {}, s.joueurs.filter(function (j) { return L[j.id]; }).sort(function (a, b) { return L[b.id].points - L[a.id].points; }).map(function (j) { var l = L[j.id]; return h('li' + (l.ok ? '.gagne' : '.perd') + (s.moi && j.id === s.moi.id ? '.toi' : ''), {}, h('span.badge', {}, ROLES[l.role][0]), jetonJoueur(j), h('b', {}, j.nom), h('span.detail', {}, l.texte), h('span.gain' + (l.points ? '.plus' : ''), {}, '+' + l.points)); }));
   }
@@ -25,7 +27,7 @@ Modules.undercover = (function () {
       s.prix && s.prix.length ? h('ul.uc-prix', {}, s.prix.map(function (p) { var j = trouver(s, p.id); return j ? h('li', {}, h('span', {}, p.icone), h('span', {}, h('b', {}, j.nom), ', ' + p.texte)) : null; })) : null);
   }
   function regles(s) {
-    return h('ul.uc-regles', {}, [['🥂', 'Les invités ont tous le même mot.'], ['🎭', 'Une doublure a un mot voisin. Elle ne le sait pas.'], s.roles.betes || s.roles.mystere ? ['👹', 'La Bête n’a pas de mot, et le sait. Démasquée, elle peut encore gagner en devinant le vôtre.'] : null].map(function (x) { return x ? h('li', {}, h('span', {}, x[0]), h('span', {}, x[1])) : null; }));
+    return h('ul.uc-regles', {}, [['🥂', 'Les civils ont tous le même mot.'], ['👹', s.roles.imposteurs > 1 ? 'Les imposteurs ont un mot voisin, le même pour tous. Ils ne le savent pas.' : 'L’imposteur a un mot voisin. Il ne le sait pas.'], s.roles.whites ? ['🎩', 'Mr. White n’a pas de mot, et le sait. Démasqué, il peut encore gagner en devinant celui des civils.'] : ['🗳️', 'Un indice chacun, puis un vote. Les civils gagnent quand il n’y a plus d’imposteur.']].map(function (x) { return h('li', {}, h('span', {}, x[0]), h('span', {}, x[1])); }));
   }
 
   // ---------- téléphone ----------
@@ -37,35 +39,34 @@ Modules.undercover = (function () {
 
     // Le mot reste caché : il n'est même pas dans la page tant qu'on n'appuie pas.
     function carteSecrete(s) {
-      var k = !s.moi || !s.moi.vivant || ['mots', 'indice', 'debat', 'vote'].indexOf(s.phase) < 0 ? null : s.manche + '/' + s.moi.mot + s.moi.bete; if (k === motVu) return; motVu = k; if (!k) return remplir(secret);
+      var k = !s.moi || !s.moi.vivant || ['mots', 'indice', 'debat', 'vote'].indexOf(s.phase) < 0 ? null : s.manche + '/' + s.moi.mot + s.moi.white; if (k === motVu) return; motVu = k; if (!k) return remplir(secret);
       var dedans = h('span.uc-face'), b = h('button.uc-secret', { type: 'button', 'aria-label': 'Maintenir pour voir ton mot' }, dedans);
       function cacher() { b.classList.remove('ouvert'); remplir(dedans, h('b', {}, 'Maintiens pour voir ton mot'), h('small', {}, 'Cache l’écran avec ta main')); }
-      function montrer(e) { if (e && e.preventDefault) e.preventDefault(); b.classList.add('ouvert'); if (s.moi.bete) remplir(dedans, h('b', {}, '👹 Tu es la Bête'), h('small', {}, 'Pas de mot pour toi. Tu flaires seulement le thème : ' + s.moi.theme + '. Écoute, et fais semblant.')); else remplir(dedans, h('b.uc-mot', {}, s.moi.mot)); }
+      function montrer(e) { if (e && e.preventDefault) e.preventDefault(); b.classList.add('ouvert'); if (s.moi.white) remplir(dedans, h('b', {}, '🎩 Tu es Mr. White'), h('small', {}, 'Pas de mot pour toi. Tu connais seulement le thème : ' + s.moi.theme + '. Écoute, et fais semblant.')); else remplir(dedans, h('b.uc-mot', {}, s.moi.mot)); }
       if (window.PointerEvent) { b.addEventListener('pointerdown', montrer); ['pointerup', 'pointercancel', 'pointerleave'].forEach(function (x) { b.addEventListener(x, cacher); }); } else { b.addEventListener('touchstart', montrer); b.addEventListener('touchend', cacher); b.addEventListener('mousedown', montrer); b.addEventListener('mouseup', cacher); }
       b.addEventListener('contextmenu', function (e) { e.preventDefault(); }); b.addEventListener('keydown', function (e) { if (e.key === ' ' || e.key === 'Enter') montrer(e); }); b.addEventListener('keyup', cacher); b.addEventListener('blur', cacher);
       cacher(); remplir(secret, b);
     }
     function pret(texte, attente) { var j = trouver(S, moi.id); return j && j.pret ? h('p.attente', {}, attente || 'On attend les autres.') : h('button.principal', { type: 'button', onclick: function (e) { e.currentTarget.disabled = true; agir({ type: 'pret' }); } }, texte); }
     function champ(quoi, placeholder, bouton) {
-      var c = h('input', { maxlength: 40, placeholder: placeholder, autocomplete: 'off', autocapitalize: 'off', enterkeyhint: 'send', 'aria-label': placeholder });
-      return h('form.uc-champ', { onsubmit: function (e) { e.preventDefault(); if (!c.value.trim()) return; var v = {}; v[quoi] = c.value; envoyer(v); } }, c, h('button.principal', {}, bouton));
+      var refus = h('p.uc-refus', { role: 'alert' }), c = h('input', { maxlength: 40, placeholder: placeholder, autocomplete: 'off', autocapitalize: 'off', enterkeyhint: 'send', 'aria-label': placeholder });
+      return h('form.uc-champ', { onsubmit: function (e) { e.preventDefault(); if (!c.value.trim()) return; var v = {}; v[quoi] = c.value; remplir(refus); api('/api/action', { type: 'jeu', v: v }).catch(function (x) { if (x.code) { remplir(refus, x.message); Effets.vibrer('rate'); c.focus(); } else dire('Le PC ne répond plus. Vérifie le Wi-Fi.'); }); } }, c, refus, h('button.principal', {}, bouton));
     }
     function tablee(s, avecEtat) { return h('ul.uc-liste', {}, alaTable(s).map(function (j) { return h('li' + (j.vivant ? '' : '.parti') + (s.parleur === j.id ? '.parle' : ''), {}, jetonJoueur(j), h('div', {}, h('b', {}, j.nom), j.role ? carteRole(j.role) : null, indices(j) || (avecEtat && s.parleur === j.id ? h('span.uc-dit.uc-oral', {}, 'cherche ses mots…') : null))); })); }
-    function caprice(s) { return s.caprice ? h('p.uc-caprice', {}, h('small', {}, 'Caprice de la Bête'), h('b', {}, s.caprice)) : null; }
 
     function contenu(s) {
       var m = s.moi || {}, ecrit = s.table.indices === 'ecrit';
       if (s.phase === 'fin') return [podium(s), s.hote === moi.id ? h('button.principal', { type: 'button', onclick: function () { agir({ type: 'rejouer' }); } }, 'Rejouer') : h('p.attente', {}, 'L’hôte peut relancer une partie.'), h('button.lien', { type: 'button', onclick: function () { agir({ type: 'quitter' }); } }, 'Retour au hall')];
       if (!m.joue && s.phase !== 'bilan') return [h('h2.question', {}, 'Tu entres à la prochaine manche'), tablee(s, true)];
       switch (s.phase) {
-        case 'mots': return [h('h1', {}, s.manche === 1 ? 'La Bête s’est glissée parmi vous' : 'Nouveaux mots, nouveaux rôles'), s.manche === 1 ? regles(s) : null, h('p.centre', {}, h('b', {}, infiltres(s.roles) + '.')), h('p.attente', {}, 'Regarde ton mot en bas de l’écran, sans le montrer.'), pret('J’ai retenu mon mot')];
+        case 'mots': return [h('h1', {}, s.manche === 1 ? glisses(s.roles) : 'Nouveaux mots, nouveaux rôles'), s.manche === 1 ? regles(s) : null, h('p.centre', {}, h('b', {}, infiltres(s.roles) + '.')), h('p.attente', {}, 'Regarde ton mot en bas de l’écran, sans le montrer.'), pret('J’ai retenu mon mot')];
         case 'indice':
-          if (s.parleur === moi.id) return [h('h1', {}, 'À toi !'), caprice(s) || h('p.centre', {}, m.bete ? 'Donne un indice qui pourrait coller au mot des autres.' : 'Donne un indice sur ton mot. Ni trop clair, ni trop flou.'), ecrit ? champ('indice', 'Ton indice', 'Envoyer') : h('button.principal.uc-dire', { type: 'button', onclick: function (e) { e.currentTarget.disabled = true; envoyer({ dit: true }); } }, h('b', {}, 'C’est dit'), h('small', {}, 'Dis ton indice à voix haute, puis touche ici'))];
+          if (s.parleur === moi.id) return [h('h1', {}, 'À toi !'), caprice(s) || h('p.centre', {}, m.white ? 'Donne un indice qui pourrait coller au mot des autres.' : 'Donne un indice sur ton mot. Ni trop clair, ni trop flou.'), ecrit ? champ('indice', 'Ton indice', 'Envoyer') : h('button.principal.uc-dire', { type: 'button', onclick: function (e) { e.currentTarget.disabled = true; envoyer({ dit: true }); } }, h('b', {}, 'C’est dit'), h('small', {}, 'Dis ton indice à voix haute, puis touche ici'))];
           return [h('h2.question', {}, nom(s, s.parleur) + (ecrit ? ' écrit son indice' : ' donne son indice')), caprice(s), tablee(s, true)];
         case 'debat': return [h('h1', {}, 'Qui sonne faux ?'), h('p.centre', {}, m.vivant ? 'Accusez, défendez-vous, mais ne dites jamais votre mot.' : 'Tu es éliminé : écoute, sans rien souffler.'), tablee(s), m.vivant ? pret('Prêt à voter') : null];
         case 'vote': return scrutin(s, m);
-        case 'depart': var j = trouver(s, s.part); return [j ? h('div.uc-depart.r-' + j.role, {}, h('span.pion.grand', { style: '--c:' + j.couleur }, j.emoji), h('h1', {}, j.id === moi.id ? 'Tu quittes la table' : j.nom + ' quitte la table'), h('p.uc-revele', {}, 'C’était ' + ROLES[j.role][2])) : h('div.uc-depart', {}, h('h1', {}, s.parole), h('p', {}, s.blancs >= 2 ? '' : 'Encore un vote sans départ, et les infiltrés gagnent.')), votes(s), j && j.id === moi.id && j.role !== 'bete' ? h('p.attente', {}, 'Tu peux encore marquer : à chaque vote, parie sur le prochain départ.') : null];
-        case 'devine': return s.part === moi.id ? [h('h1', {}, 'Quel était leur mot ?'), h('p.centre', {}, 'Un seul essai. Si tu trouves, les infiltrés gagnent la manche.'), champ('devine', 'Le mot des invités', 'C’est ça')] : [h('div.centre.icone-geante', {}, '👹'), h('h1', {}, nom(s, s.part) + ' cherche votre mot'), h('p.centre', {}, 'Une bonne réponse, et les infiltrés gagnent. Aucun visage ne doit bouger.')];
+        case 'depart': var j = trouver(s, s.part); return [j ? h('div.uc-depart.r-' + j.role, {}, h('span.pion.grand', { style: '--c:' + j.couleur }, j.emoji), h('h1', {}, j.id === moi.id ? 'Tu quittes la table' : j.nom + ' quitte la table'), h('p.uc-revele', {}, 'C’était ' + ROLES[j.role][2])) : h('div.uc-depart', {}, h('h1', {}, s.parole), h('p', {}, s.blancs >= 2 ? '' : 'Encore un vote sans départ, et les imposteurs gagnent.')), votes(s), j && j.id === moi.id && j.role !== 'white' ? h('p.attente', {}, 'Tu peux encore marquer : à chaque vote, parie sur le prochain départ.') : null];
+        case 'devine': return s.part === moi.id ? [h('h1', {}, 'Quel était leur mot ?'), h('p.centre', {}, 'Un seul essai. Si tu trouves, les imposteurs gagnent la manche.'), champ('devine', 'Le mot des civils', 'C’est ça')] : [h('div.centre.icone-geante', {}, '🎩'), h('h1', {}, nom(s, s.part) + ' cherche votre mot'), h('p.centre', {}, 'Une bonne réponse, et les imposteurs gagnent. Aucun visage ne doit bouger.')];
         case 'bilan': var r = s.resultat; return [h('p.categorie', {}, 'Manche ' + s.manche + ' sur ' + s.total), h('h1', {}, r.titre), h('p.centre', {}, r.raison + '.'), mots(s), bilan(s), r.remarque ? h('p.uc-remarque', {}, '« ' + r.remarque + ' »') : null, pret(s.manche >= s.total ? 'Voir le classement' : 'Manche suivante')];
       }
       return null;
@@ -84,14 +85,14 @@ Modules.undercover = (function () {
     }
     function menu() {
       var hote = S.hote === moi.id;
-      outils.feuille('La partie', h('div', {}, regles(S), h('p.note', {}, 'Points : ' + S.gains.invites + ' par invité si les invités gagnent, ' + S.gains.infiltres + ' par infiltré sinon. En plus, 1 par accusation juste pour un invité, 1 par vote traversé pour un infiltré, 1 par départ deviné pour un éliminé.'), hote ? outils.ambiance(S.options, function (k) { return function (v) { var a = { type: 'regler' }; a[k] = v; agir(a); }; }) : null,
+      outils.feuille('La partie', h('div', {}, regles(S), h('p.note', {}, 'Points : ' + S.gains.civils + ' par civil si les civils gagnent, ' + S.gains.infiltres + ' par imposteur' + (S.roles.whites ? ', Mr. White compris,' : '') + ' sinon. En plus, 1 par accusation juste pour un civil, 1 par vote traversé pour un imposteur, 1 par départ deviné pour un éliminé.'), hote ? outils.ambiance(S.options, function (k) { return function (v) { var a = { type: 'regler' }; a[k] = v; agir(a); }; }) : null,
         h('div.rang', {}, hote && S.phase !== 'fin' ? h('button.secondaire', { type: 'button', onclick: function () { outils.fermer(); agir({ type: 'terminer' }); } }, 'Finir maintenant') : null, h('button.lien', { type: 'button', onclick: function () { outils.fermer(); agir({ type: 'quitter' }); } }, 'Quitter la partie'))));
     }
     function situer(s) {
       var m = s.moi || {}, e = 'regarde', t = 'Regarde'; if (s.pause) { e = 'attend'; t = 'Pause'; }
       else if (s.phase === 'bilan') { var l = s.resultat.lignes[moi.id]; if (l) { e = l.ok ? 'gagne' : 'perd'; t = (l.ok ? 'Gagné' : 'Perdu') + ', +' + points(l.points); } }
       else if (s.phase === 'mots') { e = 'joue'; t = 'Regarde ton mot'; } else if (s.phase === 'indice') { e = s.parleur === moi.id ? 'joue' : 'attend'; t = s.parleur === moi.id ? 'À toi de parler' : 'Écoute bien'; }
-      else if (s.phase === 'vote') { e = m.vote === null || m.vote === undefined ? 'joue' : 'attend'; t = !m.vivant ? 'Tu paries' : e === 'joue' ? 'Vote' : 'A voté'; } else if (s.phase === 'debat') { e = m.vivant ? 'joue' : 'regarde'; t = m.vivant ? 'Débattez' : 'Éliminé'; } else if (s.phase === 'depart' || s.phase === 'devine') { e = 'bete'; t = s.phase === 'devine' && s.part === moi.id ? 'Dernière chance' : 'Verdict'; }
+      else if (s.phase === 'vote') { e = m.vote === null || m.vote === undefined ? 'joue' : 'attend'; t = !m.vivant ? 'Tu paries' : e === 'joue' ? 'Vote' : 'A voté'; } else if (s.phase === 'debat') { e = m.vivant ? 'joue' : 'regarde'; t = m.vivant ? 'Débattez' : 'Éliminé'; } else if (s.phase === 'depart' || s.phase === 'devine') { e = 'white'; t = s.phase === 'devine' && s.part === moi.id ? 'Dernière chance' : 'Verdict'; }
       document.body.setAttribute('data-etat', e); etat.textContent = t; etat.style.display = s.phase === 'fin' ? 'none' : '';
     }
     return { el: el, fin: function () { outils.fermer(); if (plein) plein.remove(); document.body.removeAttribute('data-etat'); },
@@ -119,15 +120,15 @@ Modules.undercover = (function () {
       var r = sieges[s.parleur] || sieges[s.part]; bete.style.setProperty('--rx', r ? (r.p[0] - 50) / 6 + 'px' : 0); bete.style.setProperty('--ry', r ? (r.p[1] - 48) / 5 + 'px' : 0);
     }
     function centre(s) {
-      if (s.phase === 'indice') return [h('h1', {}, nom(s, s.parleur)), s.caprice ? h('p.uc-caprice', {}, h('small', {}, 'Caprice de la Bête'), h('b', {}, s.caprice)) : h('p', {}, 'Un indice, ni trop clair, ni trop flou')];
+      if (s.phase === 'indice') return [h('h1', {}, nom(s, s.parleur)), s.caprice ? caprice(s) : h('p', {}, 'Un indice, ni trop clair, ni trop flou')];
       if (s.phase === 'debat') return [h('h1', {}, 'Qui sonne faux ?'), h('p', {}, 'Débattez, puis touchez « Prêt à voter »')];
       if (s.phase === 'vote') return [h('h1', {}, s.cibles ? 'Égalité, on revote' : 'Votez'), h('p', {}, s.cibles ? 'Entre ' + s.cibles.map(function (i) { return nom(s, i); }).join(' et ') : 'Sur vos téléphones, en secret')];
-      if (s.phase === 'devine') return [h('h1', {}, nom(s, s.part) + ' cherche votre mot'), h('p', {}, 'Une bonne réponse, et les infiltrés gagnent')]; return null;
+      if (s.phase === 'devine') return [h('h1', {}, nom(s, s.part) + ' cherche votre mot'), h('p', {}, 'Une bonne réponse, et les imposteurs gagnent')]; return null;
     }
     function carte(s) {
-      if (s.phase === 'mots') return h('div.scene.uc-scene', { style: '--f:#ffc94a' }, h('h1', {}, s.manche === 1 ? 'La Bête s’est glissée parmi vous' : 'Manche ' + s.manche + ', nouveaux rôles'), regles(s), h('p.consigne', {}, h('b', {}, infiltres(s.roles) + '.')), h('p', {}, 'Regardez votre mot sur votre téléphone, sans le montrer.'), h('p.reponses', {}, alaTable(s).map(function (j) { return jetonJoueur(j, j.pret || j.bot ? '.ok' : ''); })));
-      if (s.phase === 'depart') { var j = trouver(s, s.part); return h('div.scene.uc-scene' + (j ? '.r-' + j.role : ''), { style: '--f:' + (j && j.role !== 'invite' ? '#4fe08a' : '#ff6a4d') }, j ? [h('div.uc-depart', {}, h('span.pion.grand', { style: '--c:' + j.couleur }, j.emoji), h('h1', {}, j.nom + ' quitte la table'), h('p.uc-revele', {}, 'C’était ' + ROLES[j.role][2]))] : [h('h1', {}, s.parole), h('p.consigne', {}, s.blancs >= 2 ? '' : 'Encore un vote sans départ, et les infiltrés gagnent.')], votes(s)); }
-      if (s.phase === 'bilan') return h('div.scene.grande.uc-scene' + (s.joueurs.length > 6 || s.verres.length > 2 ? '.uc-serre' : ''), { style: '--f:' + (s.resultat.camp === 'invites' ? '#4fe08a' : '#ff6a4d') }, h('h1', {}, s.resultat.titre), h('p', {}, s.resultat.raison + '.'), mots(s), verres(s), bilan(s), s.resultat.remarque ? h('p.uc-remarque', {}, '« ' + s.resultat.remarque + ' »') : null);
+      if (s.phase === 'mots') return h('div.scene.uc-scene', { style: '--f:#ffc94a' }, h('h1', {}, s.manche === 1 ? glisses(s.roles) : 'Manche ' + s.manche + ', nouveaux rôles'), regles(s), h('p.consigne', {}, h('b', {}, infiltres(s.roles) + '.')), h('p', {}, 'Regardez votre mot sur votre téléphone, sans le montrer.'), h('p.reponses', {}, alaTable(s).map(function (j) { return jetonJoueur(j, j.pret || j.bot ? '.ok' : ''); })));
+      if (s.phase === 'depart') { var j = trouver(s, s.part); return h('div.scene.uc-scene' + (j ? '.r-' + j.role : ''), { style: '--f:' + (j && j.role !== 'civil' ? '#4fe08a' : '#ff6a4d') }, j ? [h('div.uc-depart', {}, h('span.pion.grand', { style: '--c:' + j.couleur }, j.emoji), h('h1', {}, j.nom + ' quitte la table'), h('p.uc-revele', {}, 'C’était ' + ROLES[j.role][2]))] : [h('h1', {}, s.parole), h('p.consigne', {}, s.blancs >= 2 ? '' : 'Encore un vote sans départ, et les imposteurs gagnent.')], votes(s)); }
+      if (s.phase === 'bilan') return h('div.scene.grande.uc-scene' + (s.joueurs.length > 6 || s.verres.length > 2 ? '.uc-serre' : ''), { style: '--f:' + (s.resultat.camp === 'civils' ? '#4fe08a' : '#ff6a4d') }, h('h1', {}, s.resultat.titre), h('p', {}, s.resultat.raison + '.'), mots(s), verres(s), bilan(s), s.resultat.remarque ? h('p.uc-remarque', {}, '« ' + s.resultat.remarque + ' »') : null);
       if (s.phase === 'fin') return h('div.scene.uc-scene', { style: '--f:#ffc94a' }, podium(s)); return null;
     }
     return { el: el, fin: function () {}, maj: function (s) {
@@ -140,13 +141,14 @@ Modules.undercover = (function () {
   function attente(s, moi, rang, regler) {
     var hote = s.hote === moi.id, r = s.table, assez = s.joueurs.length >= 3;
     return h('div', {}, assez ? h('p', {}, h('b', {}, 'À ' + s.joueurs.length + ' : '), infiltres(s.roles).replace(/^U/, 'u') + ', ' + s.total + ' manche' + (s.total > 1 ? 's' : '') + ', environ ' + s.minutes + ' minutes.') : h('p', {}, 'Dès 3 joueurs, encore mieux à 5 ou plus.'),
-      hote ? [h('label', {}, 'Les indices'), rang([{ v: 'voix', t: '🗣️ À voix haute' }, { v: 'ecrit', t: '✍️ Écrits' }], r.indices, regler('indices')), h('p.note', {}, r.indices === 'ecrit' ? 'Chacun tape son indice, il reste affiché. Parfait à distance ou avec des joueurs IA, qui savent alors les lire.' : 'Plus vivant : le téléphone dit seulement à qui le tour.'),
+      hote ? [h('label', {}, 'Les indices'), rang([{ v: 'voix', t: '🗣️ À voix haute' }, { v: 'ecrit', t: '✍️ Écrits' }], r.indices, regler('indices')), h('p.note', {}, r.indices === 'ecrit' ? 'Chacun tape son indice, il reste affiché. Le PC refuse un mot déjà dit et vérifie les caprices de la Bête. Parfait à distance ou avec des joueurs IA, qui savent alors les lire.' : 'Plus vivant : le téléphone dit seulement à qui le tour. À vous de surveiller les répétitions et les caprices.'),
         h('label', {}, 'Les deux mots'), rang([{ v: 'loin', t: 'Cousins' }, { v: 'proches', t: 'Proches' }, { v: 'jumeaux', t: 'Presque jumeaux' }, { v: 'adapte', t: 'S’adaptent à vous' }], r.mots, regler('mots')),
+        h('label', {}, 'Mr. White'), rang([{ v: false, t: 'Sans' }, { v: true, t: '🎩 Avec' }], r.white, regler('white')), h('p.note', {}, r.white && s.joueurs.length < s.minWhite ? 'Il viendra à partir de ' + s.minWhite + ' joueurs.' : 'Il remplace un imposteur. Il n’a pas de mot et il le sait : à lui de faire semblant.'),
         h('label', {}, 'Thème'), rang([{ v: 'tout', t: 'Mélange' }].concat(s.themes.map(function (t) { return { v: t, t: t }; })), r.theme, regler('theme'), '.uc-themes')] : h('p.note', {}, r.indices === 'ecrit' ? 'Les indices s’écrivent sur le téléphone.' : 'Les indices se donnent à voix haute.'));
   }
 
   // ---------- image d'entrée ----------
-  // Un dîner aux chandelles. Cinq invités, cinq ombres sur le mur, et l'une d'elles n'est pas humaine.
+  // Un dîner aux chandelles. Cinq civils, cinq ombres sur le mur, et l'une d'elles n'est pas humaine.
   function affiche() {
     var s = '<defs><radialGradient id="uc-mur" cx=".5" cy=".62" r=".75"><stop offset="0" stop-color="#ffb45e"/><stop offset=".45" stop-color="#b8502f"/><stop offset="1" stop-color="#3a1426"/></radialGradient><radialGradient id="uc-feu" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#fff3c4"/><stop offset=".35" stop-color="#ffd36b" stop-opacity=".7"/><stop offset="1" stop-color="#ffb45e" stop-opacity="0"/></radialGradient><linearGradient id="uc-nappe" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff6e2"/><stop offset="1" stop-color="#d9b48f"/></linearGradient><linearGradient id="uc-vin" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#c2224a"/><stop offset="1" stop-color="#7d1230"/></linearGradient></defs><rect width="320" height="150" fill="url(#uc-mur)"/>', i;
     for (i = 0; i < 17; i++) s += '<path d="M' + (i * 20) + ' 0V112" stroke="#3a1426" stroke-width="7" opacity=".10"/>';
