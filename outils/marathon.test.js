@@ -196,7 +196,8 @@ test('le classement suit la performance de chaque mini-jeu, quel que soit le pas
     seuls(s, fam);
     for (;;) {
       const f = s.defi; ordre.forEach((id, k) => { const { t, ...r } = ECHELLES[fam](f.d, id)[k]; assert.ok(s.repondre(id, r), fam); if (t) f.reps[id].t = t; }); s.juger(); clearTimeout(s.minuteur);
-      const L = s.resultat.lignes; ordre.forEach((id, k) => { const dernier = L[id].place === null; assert.equal(dernier ? 4 : L[id].place, k + 1, `${fam} : ${JSON.stringify(ordre.map((i) => [L[i].place, L[i].texte]))}`); assert.ok(!/objectif|undefined|NaN/.test(L[id].texte), L[id].texte); });
+      const L = s.resultat.lignes; ordre.forEach((id, k) => { const dernier = L[id].place === null; assert.equal(dernier ? 4 : L[id].place, k + 1, `${fam} : ${JSON.stringify(ordre.map((i) => [L[i].place, L[i].texte]))}`); assert.ok(!/objectif|undefined|NaN/.test(L[id].texte), L[id].texte); assert.ok(/\d|raté|introuvable|mauvaise|trop tôt|✗/.test(L[id].texte) || (fam === 'culture' && k === 3), `${fam} ne montre pas sa valeur : ${L[id].texte}`); });
+      if (['culture', 'estimation', 'chrono', 'boussole', 'couleur'].includes(fam)) { const R = s.resultat.rappels; assert.equal(R.length, s.phase === 'resultat' ? f.total : 1, fam); assert.ok(R.every((x) => x.q && x.r)); }
       if (s.phase === 'resultat') { assert.deepEqual(ordre.map((id) => L[id].base), [4, 3, 1, 0], fam); break; } s.mancheSuivante(); s.jouerDefi(); clearTimeout(s.minuteur);
     }
     stop(s);

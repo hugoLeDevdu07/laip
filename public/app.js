@@ -368,9 +368,9 @@
         manette = Manettes[d.fam](d, function (rep) { agir({ type: 'reponse', rep: rep }); }, s);
         return h('div.manette' + (s.moi.brouillard ? '.brouillard' : ''), {}, d.total > 1 ? h('p.manche', {}, 'Manche ' + d.manche + ' sur ' + d.total) : null, d.direct ? h('div.regle-directe', { style: '--f:' + FAM[d.fam][1] }, h('b', {}, d.icone + ' ' + d.nom), h('span', {}, d.consigne)) : null, manette.el);
       }
-      if (s.phase === 'manche') return [h('p.categorie', {}, 'Manche ' + d.manche + ' sur ' + d.total), h('h2.question', {}, s.resultat.titre), Tele.corrige(s), Tele.lignes(s), pret('Manche suivante')];
+      if (s.phase === 'manche') return [h('p.categorie', {}, 'Manche ' + d.manche + ' sur ' + d.total), h('h2.question', {}, s.resultat.titre), Tele.rappels(s), Tele.corrige(s), Tele.lignes(s), pret('Manche suivante')];
       if (s.phase === 'evenement') return [h('div.centre.icone-geante', {}, s.evt.icone), h('h1', {}, s.evt.nom), h('p.centre', {}, s.evt.texte), Tele.evenements(s), pret()];
-      if (s.phase === 'resultat') return [h('h2.question', {}, s.resultat.titre), offrir(s), Tele.corrige(s) || (d.fam === 'bluff' ? Tele.revele(s) : null), Tele.lignes(s), Tele.evenements(s), pret()];
+      if (s.phase === 'resultat') return [h('h2.question', {}, s.resultat.titre), offrir(s), Tele.rappels(s), Tele.corrige(s) || (d.fam === 'bluff' ? Tele.revele(s) : null), Tele.lignes(s), Tele.evenements(s), pret()];
       if (s.phase === 'mutation') return [h('p.categorie', {}, s.mutation.ia ? 'Mutation inventée par l’IA' : 'La Bête mute'), h('h2.question', {}, s.mutation.observation), h('div.regles', {}, s.mutation.choix.map(function (r, i) { return h('button.regle', { type: 'button', onclick: function (e) { [].forEach.call(e.currentTarget.parentNode.children, function (x) { x.classList.remove('pris'); }); e.currentTarget.classList.add('pris'); agir({ type: 'vote', c: i }); } }, h('b', {}, r.nom), h('span', {}, r.texte)); }))];
       if (s.phase === 'regle') return [h('div.monstre', { svg: dessinerBete(live.bete) }), h('p.categorie', {}, 'Nouvelle règle'), h('h1', {}, s.nouvelle.regle.nom), h('p.centre', {}, s.nouvelle.regle.texte), pret()];
       if (s.phase === 'fin') return [Tele.podium(s), s.hote === moi.id ? h('button.principal', { type: 'button', onclick: function () { agir({ type: 'rejouer' }); } }, 'Rejouer') : h('p.attente', {}, 'L’hôte peut relancer une partie.'), h('button.lien', { type: 'button', onclick: function () { agir({ type: 'quitter' }); } }, 'Retour au hall')];
@@ -444,6 +444,13 @@
     if (Son.actif || !live || !live.salon || !moi || live.salon.hote !== moi.id || live.teles) return;
     Son.ouvrir(true); if (Voix.possible()) speechSynthesis.speak(new SpeechSynthesisUtterance(' ')); Ambiance.suivre(live.salon);
   });
+  // En plein écran, la souris immobile disparaît après 2,5 secondes, et revient dès qu'elle bouge.
+  var cachee = null, ici = '';
+  function souris(e) {
+    if (e && e.type === 'mousemove') { var o = e.screenX + ' ' + e.screenY; if (o === ici) return; ici = o; } // un changement d'écran sous la souris n'est pas un mouvement
+    document.body.classList.remove('sans-souris'); clearTimeout(cachee); cachee = setTimeout(function () { if (page === '/tv' || window.innerHeight >= screen.height - 1) document.body.classList.add('sans-souris'); }, 2500);
+  }
+  ['mousemove', 'mousedown'].forEach(function (t) { document.addEventListener(t, souris); }); souris();
   if (page === '/tv') { var reveiller = function () { if (!Son.actif) { Son.ouvrir(); document.body.classList.remove('muet'); if (live) { Ambiance.cle = null; Ambiance.suivre(live.salon); } } var d = document; try { d = window.top.document; } catch (e) { /* ailleurs */ } if (d.documentElement.requestFullscreen && !d.fullscreenElement) d.documentElement.requestFullscreen().catch(function () {}); }; document.addEventListener('click', reveiller); document.addEventListener('keydown', reveiller); document.body.classList.add('muet');
     // Certains navigateurs autorisent le son d'emblée sur un site déjà utilisé : autant en profiter.
     Son.ouvrir(true); setTimeout(function () { if (Son.ctx && Son.ctx.state === 'running') { Son.actif = true; document.body.classList.remove('muet'); Ambiance.cle = null; if (live) Ambiance.suivre(live.salon); } }, 700); Son.actif = false; if (Son.ctx) Son.ctx.onstatechange = function () { Son.actif = Son.ctx.state === 'running'; document.body.classList.toggle('muet', !Son.actif); }; }
