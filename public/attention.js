@@ -65,5 +65,34 @@ var Attention = (function () {
   // Ce que vaut une touche : vrai si la Bête la voulait.
   function juste(o, c) { return o.quoi === 'touche' ? c === o.couleur : o.quoi === 'sauf' ? c !== o.couleur : false; }
 
-  return { tirage: tirage, POINTS: POINTS, sauts: sauts, regards: regards, sommeil: sommeil, etatA: etatA, vitesse: vitesse, FREMIT: FREMIT, GRACE: GRACE, METRES: METRES, FAUTE: FAUTE, COULEURS: COULEURS, ordres: ordres, juste: juste };
+  // ---------- mode social : on regarde la télé, le téléphone n'est qu'une manette à six touches ----------
+  // La télé a un léger retard et le pouce cherche sa touche : tout dure donc un peu plus longtemps, et chaque changement laisse un délai de grâce.
+  var ZONES = 6, GRACE_TELE = 0.85, GRACE_SOMMEIL_TELE = 0.3;
+  function autreZone(r, evite) { var z; do z = Math.floor(r() * ZONES); while (evite.indexOf(z) >= 0); return z; }
+  // Zone rouge : la touche allumée change pour tout le monde au même moment, de plus en plus vite. Deux fois, c'est un crâne : il faut lever le doigt.
+  // Sans ces crânes, tapoter vite sans regarder rapporterait plus que regarder (outils/attention-mesures.js).
+  function allumages(graine, secondes) {
+    var r = tirage(graine), t = [], a = 0.3, z = -1, pieges = [1 + Math.floor(r() * 2), 3 + Math.floor(r() * 2)];
+    while (a < secondes - 0.6) { z = autreZone(r, [z]); var piege = pieges.indexOf(t.length) >= 0, d = piege ? 1.7 : 2.5 - 0.8 * a / secondes + r() * 0.4; t.push({ t: a, z: z, piege: piege, fin: Math.min(secondes, a + d) }); a += d; }
+    return t;
+  }
+  // Les yeux, les cœurs et les crânes, chacun dans une des six zones. Jamais deux à la fois dans la même.
+  function guet(graine, secondes) {
+    var r = tirage(graine), t = [], avant = [], sac = ['oeil', 'oeil'], a = 0.4;
+    while (a < secondes - 1.6) {
+      if (!sac.length) sac = melanger(['oeil', 'oeil', 'oeil', 'oeil', 'oeil', 'coeur', 'coeur', 'crane'], r);
+      var z = autreZone(r, avant); avant.push(z); if (avant.length > 3) avant.shift();
+      t.push({ t: a, z: z, quoi: sac.pop(), vie: 1.75 - 0.35 * a / secondes }); a += 0.68 + r() * 0.24;
+    }
+    return t;
+  }
+  // Ce que vaut une touche sur la zone z à l'instant s. Zone rouge : 'bon', 'faute', 'crane' (deux fautes d'un coup), ou null pendant le délai de grâce.
+  function toucheZone(T, z, s) {
+    for (var i = T.length - 1; i >= 0; i--) if (s >= T[i].t) return T[i].z === z && !T[i].piege ? 'bon' : s - T[i].t < GRACE_TELE ? null : T[i].piege ? 'crane' : 'faute';
+    return null;
+  }
+  // Ce qui est ouvert dans la zone z à l'instant s, ou s'y trouvait à l'instant : son numéro, ou -1.
+  function ouvertDans(G, z, s) { for (var i = 0; i < G.length; i++) if (G[i].z === z && s >= G[i].t && s < G[i].t + G[i].vie + 0.2) return i; return -1; }
+
+  return { ZONES: ZONES, GRACE_TELE: GRACE_TELE, GRACE_SOMMEIL_TELE: GRACE_SOMMEIL_TELE, allumages: allumages, guet: guet, toucheZone: toucheZone, ouvertDans: ouvertDans, tirage: tirage, POINTS: POINTS, sauts: sauts, regards: regards, sommeil: sommeil, etatA: etatA, vitesse: vitesse, FREMIT: FREMIT, GRACE: GRACE, METRES: METRES, FAUTE: FAUTE, COULEURS: COULEURS, ordres: ordres, juste: juste };
 })();

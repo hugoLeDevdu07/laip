@@ -7,7 +7,7 @@ var Manettes = (function () {
     options.forEach(function (o) {
       el.appendChild(h('button.option' + (o.classe || ''), { type: 'button', style: o.style, onclick: function (e) {
         if (fait) return; fait = true; e.currentTarget.classList.add('pris'); el.classList.add('clos'); envoyer(o.rep);
-      } }, o.icone ? h('b.gros', {}, o.icone) : null, h('span', {}, o.texte)));
+      } }, o.lettre ? h('b.lettre', {}, o.lettre) : null, o.icone ? h('b.gros', {}, o.icone) : null, h('span', {}, o.texte)));
     });
     return el;
   }
@@ -44,6 +44,7 @@ var Manettes = (function () {
 
   // Les yeux, les cœurs et les crânes qui s'ouvrent dans le noir. o.change(r) à chaque touche, o.dit(r) pour le score affiché.
   function regards(d, envoyer, o) {
+    if (d.social) return guetter(d, envoyer, o);
     var T = d.public.secondes, R = Attention.regards(d.public.graine, T).filter(function (x) { return x.t >= d.deja; }), r = { n: 0, c: 0, mort: false }, somme = 0, fini = false, m = [], VU = { oeil: 'Œil', coeur: 'Cœur', crane: 'Crâne' };
     var terrain = h('div.terrain'), info = h('p.centre', {}, 'Crève les yeux. Évite 💚 et 💀');
     function terminer(texte) { if (fini) return; fini = true; m.forEach(clearTimeout); remplir(terrain, h('p.centre.fin-terrain', {}, texte || 'Terminé !')); envoyer({ n: r.n, c: r.c, mort: r.mort, ms: r.n ? somme / r.n : 0 }); }
@@ -63,6 +64,34 @@ var Manettes = (function () {
     return { el: h('div', {}, terrain, info), arreter: terminer, fin: function () { terminer(); } };
   }
 
+  // Mode social : les mêmes yeux, mais chacun dans une des six zones de la télé. On touche la zone, sans viser.
+  // Sans télé, les six touches montrent elles-mêmes ce qui s'ouvre (la feuille de style le cache quand la télé est là).
+  function guetter(d, envoyer, o) {
+    var T = d.public.secondes, G = Attention.guet(d.public.graine, T), debut = performance.now() - (d.ecoule || 0), pris = {}, r = { n: 0, c: 0, mort: false }, somme = 0, fini = false, info = h('p.centre.sc-dit', {}, o.dit(r)), stop;
+    function s() { return (performance.now() - debut) / 1000; }
+    function terminer(texte) { if (fini) return; fini = true; stop(); Z.el.classList.add('clos'); info.textContent = texte || 'Terminé !'; envoyer({ n: r.n, c: r.c, mort: r.mort, ms: r.n ? somme / r.n : 0 }); }
+    var Z = Social.zones('button', function (z) {
+      if (fini) return; var t = s(), i = Attention.ouvertDans(G, z, t); if (i < 0 || pris[i]) return; pris[i] = true; var x = G[i];
+      if (x.quoi === 'oeil') { r.n++; somme += (t - x.t) * 1000; Effets.vibrer(25); } else { if (x.quoi === 'coeur') r.c++; else r.mort = true; Effets.vibrer(r.mort ? [300, 80, 300] : [90, 40, 90]); }
+      Z.eclat(z, x.quoi === 'oeil'); info.textContent = o.dit(r); o.change({ n: r.n, c: r.c, mort: r.mort }); if (r.mort) { Effets.cri('impact', 0.7); terminer('💀 Un crâne t’a tué'); }
+    });
+    stop = boucle(function () { var t = s(); Social.montrerYeux(Z, G, t, pris); if (t >= T) terminer(); });
+    return { el: h('div', {}, Z.el, info), arreter: terminer, fin: function () { terminer(); } };
+  }
+  function tapoter(d, envoyer) {
+    var A = Attention, P = A.POINTS, T = d.public.secondes, L = A.allumages(d.public.graine, T), debut = performance.now() - (d.ecoule || 0), n = 0, f = 0, ms = 0, fini = false, info = h('p.centre.sc-dit', {}, '0 point'), stop;
+    function s() { return (performance.now() - debut) / 1000; }
+    function points() { return Math.max(0, P.bon * n + P.faute * f); }
+    var Z = Social.zones('button', function (z) {
+      if (fini) return; var t = s(), v = A.toucheZone(L, z, t); if (!v) return;
+      if (v === 'bon') { n++; ms = t * 1000; } else { f += v === 'crane' ? 2 : 1; Effets.vibrer([90, 40, 90]); }
+      Z.eclat(z, v === 'bon'); info.textContent = points() + ' point' + (points() > 1 ? 's' : ''); Direct.envoyer([Math.min(1, points() / 200), points()]);
+    });
+    function terminer() { if (fini) return; fini = true; stop(); Z.el.classList.add('clos'); Effets.vibrer([60, 40, 160]); envoyer({ n: n, f: f, ms: Math.min(T * 1000, ms) }); }
+    stop = boucle(function () { var t = s(); Social.montrerCible(Z, L, t); if (t >= T) terminer(); });
+    return { el: h('div', {}, Z.el, info), fin: terminer };
+  }
+
   return {
     reflexe: function (d, envoyer) {
       var pad = h('button.pad', { type: 'button' }, h('span', {}, 'Attends le vert')), txt = pad.firstChild, vertA = 0, fini = false, minuteries = [];
@@ -75,13 +104,13 @@ var Manettes = (function () {
       pad.addEventListener('pointerdown', function (e) {
         e.preventDefault(); if (fini) return; fini = true;
         if (!vertA) { pad.className = 'pad rate'; txt.textContent = 'Trop tôt !'; envoyer({ faux: true }); }
-        else { var ms = performance.now() - vertA; txt.textContent = Math.round(ms) + ' ms'; envoyer({ ms: ms }); }
+        else { var ms = performance.now() - vertA; pad.classList.add('fait'); txt.textContent = Math.round(ms) + ' ms'; envoyer({ ms: ms }); }
       });
       return { el: pad, fin: function () { minuteries.forEach(clearTimeout); } };
     },
     culture: function (d, envoyer) {
       return { el: h('div', {}, h('p.categorie', {}, d.public.categorie, d.public.ia ? ' · question inédite' : ''), h('h2.question', {}, d.public.question),
-        choix(d.public.choix.map(function (c, i) { return { texte: c, rep: { c: i }, classe: '.q' + i }; }), envoyer, '.liste')) };
+        choix(d.public.choix.map(function (c, i) { return { texte: c, lettre: 'ABCD'.charAt(i), rep: { c: i }, classe: '.q' + i }; }), envoyer, '.liste')) };
     },
     estimation: function (d, envoyer) {
       var p = d.public, v = Math.round((p.min + p.max) / 2), pas = p.max - p.min > 5000 ? 5 : 1;
@@ -105,7 +134,7 @@ var Manettes = (function () {
       return { el: h('div', {}, h('h2.question', {}, d.public.question), choix([{ icone: '🙋', texte: 'Je l’ai déjà fait', rep: { fait: true }, classe: '.mauvais' }, { icone: '😇', texte: 'Jamais', rep: { fait: false }, classe: '.bon' }], envoyer, '.deux')) };
     },
     prefere: function (d, envoyer) {
-      return { el: h('div', {}, h('h2.question', {}, 'Tu préfères…'), choix([{ texte: d.public.a, rep: { c: 0 }, classe: '.q1' }, { texte: d.public.b, rep: { c: 1 }, classe: '.q2' }], envoyer, '.liste.hautes')) };
+      return { el: h('div', {}, h('h2.question', {}, 'Tu préfères…'), choix([{ texte: d.public.a, lettre: 'A', rep: { c: 0 }, classe: '.q1' }, { texte: d.public.b, lettre: 'B', rep: { c: 1 }, classe: '.q2' }], envoyer, '.liste.hautes')) };
     },
     bluff: function (d, envoyer, s) {
       var el = h('div'), etape = null, menteur = d.public.menteur, nom = s.joueurs.filter(function (j) { return j.id === menteur; })[0].nom;
@@ -174,8 +203,9 @@ var Manettes = (function () {
         grille.appendChild(b); return b;
       });
       function allumer(i, ms) { touches[i].classList.add('allumee'); m.push(setTimeout(function () { touches[i].classList.remove('allumee'); }, ms)); }
+      grille.classList.add('montre'); // pendant la démonstration, la manette ne s'allume pas : c'est la télé qu'on regarde
       suite.forEach(function (c, i) { m.push(setTimeout(function () { allumer(c, 380); }, 900 + i * 620)); });
-      m.push(setTimeout(function () { ouvert = true; info.textContent = 'À toi : ' + suite.length + ' couleurs'; }, 900 + suite.length * 620));
+      m.push(setTimeout(function () { ouvert = true; grille.classList.remove('montre'); info.textContent = 'À toi : ' + suite.length + ' couleurs'; }, 900 + suite.length * 620));
       return { el: h('div', {}, info, grille), fin: function () { m.forEach(clearTimeout); } };
     },
     gage: function (d, envoyer, s) {
@@ -192,7 +222,7 @@ var Manettes = (function () {
     },
     intrus: function (d, envoyer) {
       var fait = false, el = h('div.grille-intrus', { style: 'grid-template-columns:repeat(' + d.public.n + ',1fr);font-size:' + Math.round(230 / d.public.n) + 'px' });
-      d.public.grille.forEach(function (x, i) { el.appendChild(h('button', { type: 'button', onclick: function (e) { if (fait) return; fait = true; e.currentTarget.classList.add('pris'); el.classList.add('clos'); envoyer({ i: i }); } }, x)); });
+      d.public.grille.forEach(function (x, i) { el.appendChild(h('button', { type: 'button', 'data-case': 'ABCDEFGHIJ'.charAt(i % d.public.n) + (Math.floor(i / d.public.n) + 1), onclick: function (e) { if (fait) return; fait = true; e.currentTarget.classList.add('pris'); el.classList.add('clos'); envoyer({ i: i }); } }, x)); });
       return { el: el };
     },
 
@@ -274,7 +304,7 @@ var Manettes = (function () {
     // le téléphone n'est jamais à l'envers et la page ne bascule pas en paysage. On passe de l'un à l'autre quand on veut.
     coffre: function (d, envoyer) {
       var angles = d.prive.angles, n = 0, debut = 0, avant = 0, tenu = 0, angle = 0, fini = false, volant = !!Capteurs.incline && Capteurs.roulis !== null, zero = null, doigt = null, BORD = 150, GAIN = 3.3;
-      var molette = h('div.molette', {}, h('i')), chaleur = h('div.chaleur', {}, h('i')), verrous = h('div.verrous', {}, angles.map(function () { return h('span', {}, '🔒'); })), info = h('p.centre', {}), aide = h('p.centre.aide', {}), mode = h('button.lien', { type: 'button', onclick: function () { volant = !volant; zero = null; doigt = null; dire(); } });
+      var molette = h('div.molette', {}, h('i')), chaleur = h('div.chaleur', {}, h('i')), verrous = h('div.verrous', {}, angles.map(function () { return h('span', {}, '🔒'); })), info = h('p.centre.chaud', {}), aide = h('p.centre.aide', {}), mode = h('button.lien', { type: 'button', onclick: function () { volant = !volant; zero = null; doigt = null; dire(); } });
       function a(e) { var r = molette.getBoundingClientRect(); return Math.atan2(e.clientY - r.top - r.height / 2, e.clientX - r.left - r.width / 2) * 180 / Math.PI; }
       function borner(x) { return Math.max(-BORD, Math.min(BORD, x)); }
       function dire() { aide.textContent = volant ? 'Penche le téléphone à droite ou à gauche, comme un volant.' : 'Tourne la molette avec le doigt.'; mode.textContent = volant ? 'Je préfère au doigt' : 'Je préfère pencher le téléphone'; mode.style.display = Capteurs.roulis === null ? 'none' : ''; }
@@ -310,6 +340,7 @@ var Manettes = (function () {
       return regards(d, envoyer, { change: function (r) { Direct.envoyer([Math.min(1, points(r) / 90), points(r), r.mort ? 1 : 0]); }, dit: function (r) { return points(r) + ' points'; } });
     },
     cible: function (d, envoyer) {
+      if (d.social) return tapoter(d, envoyer);
       var P = Attention.POINTS, S = Attention.sauts(d.public.graine), T = d.public.secondes, i = -1, reste = 0, n = 0, f = 0, fini = false, debut = performance.now() - d.deja * 1000, sauteA = -1e9, ms = 0, stop, saut = null;
       var score = h('b.grandnombre', {}, '0'), info = h('p.centre', {}, 'Ta moyenne : ' + d.prive.cible), bouton = h('button.mobile', { type: 'button', 'aria-label': 'Le bouton' }), terrain = h('div.terrain.rouge', {}, bouton);
       function points() { return Math.max(0, P.bon * n + P.faute * f); }
@@ -341,9 +372,9 @@ var Manettes = (function () {
       function terminer(s) { if (fini) return; fini = true; stop(); lacher(); pad.className = 'pad course clos'; aide.textContent = m >= A.METRES ? 'Arrivé !' : 'Terminé !'; Effets.vibrer([60, 40, 160]); envoyer({ m: m, ms: Math.min(T, s || T) * 1000, f: f }); }
       stop = boucle(function (t) {
         if (fini) return; var s = (t - debut) / 1000, dt = avant ? Math.min(0.1, (t - avant) / 1000) : 0, p = A.etatA(phases, s); avant = t;
-        if (oeil.poser(p.etat)) Effets.vibrer(p.etat === 'ouvre' ? [30, 30, 30] : p.etat === 'fremit' ? 25 : 0);
+        if (oeil.poser(p.etat) && !d.social) Effets.vibrer(p.etat === 'ouvre' ? [30, 30, 30] : p.etat === 'fremit' ? 25 : 0);
         if (p.etat === 'ouvre') {
-          if (court && puni !== p && s - p.de > A.GRACE) { puni = p; f++; m = Math.max(0, m - A.FAUTE); lacher(); Effets.vibrer([200, 60, 200]); aide.textContent = 'Elle t’a vu ! −' + A.FAUTE + ' m'; }
+          if (court && puni !== p && s - p.de > (d.social ? A.GRACE_SOMMEIL_TELE : A.GRACE)) { puni = p; f++; m = Math.max(0, m - A.FAUTE); lacher(); Effets.vibrer([200, 60, 200]); aide.textContent = 'Elle t’a vu ! −' + A.FAUTE + ' m'; }
         } else if (puni) { puni = null; aide.textContent = 'Garde le doigt posé pour courir'; }
         if (court && !(p.etat === 'ouvre' && puni === p)) { tenu += dt; m = Math.min(A.METRES, m + A.vitesse(tenu) * dt); }
         pad.className = 'pad course ' + (puni ? 'vu' : court ? 'court' : ''); dit.textContent = Math.floor(m) + ' m'; jauge.style.transform = 'scaleX(' + m / A.METRES + ')';
@@ -359,7 +390,7 @@ var Manettes = (function () {
       function montrer(o) {
         joue = false; tete.textContent = o.quoi === 'muet' ? '…' : 'La Bête dit :'; avis.textContent = '';
         mot.textContent = o.quoi === 'rien' ? 'Ne touche à rien' : (o.quoi === 'sauf' ? 'Tout sauf ' : '') + A.COULEURS[o.couleur][0].toLowerCase(); mot.style.color = o.quoi === 'rien' ? '' : A.COULEURS[o.encre][1];
-        remplir(boutons, o.places.map(function (c) { var x = A.COULEURS[c]; return h('button.option', { type: 'button', style: 'background:' + x[1], onpointerdown: function (e) { e.preventDefault(); toucher(o, c, e.currentTarget); } }, h('b.gros', {}, x[2]), h('span', {}, x[0])); })); boutons.classList.remove('clos');
+        remplir(boutons, (d.social ? [0, 1, 2, 3] : o.places).map(function (c) { var x = A.COULEURS[c]; return h('button.option', { type: 'button', style: 'background:' + x[1], onpointerdown: function (e) { e.preventDefault(); toucher(o, c, e.currentTarget); } }, h('b.gros', {}, x[2]), h('span', {}, x[0])); })); boutons.classList.remove('clos');
       }
       function toucher(o, c, b) {
         if (fini || joue) return; joue = true; boutons.classList.add('clos'); b.classList.add('pris'); var ok = A.juste(o, c);
@@ -382,7 +413,7 @@ var Manettes = (function () {
         var p = d2.public, k = p.porteur + p.calcul; if (k === sig) return; sig = k; var qui = s.joueurs.filter(function (j) { return j.id === p.porteur; })[0];
         if (p.porteur !== s.moi.id) { el.className = ''; return remplir(el, h('div.bombe.loin', {}, '💣'), h('h2.question', {}, (qui ? qui.nom : '?') + ' tient la bombe')); }
         Effets.vibrer(p.erreur ? [40, 40, 200] : 60); el.className = 'moi-bombe'; var bloque = p.erreur;
-        remplir(el, h('div.bombe', {}, '💣'), h('p.categorie', {}, p.erreur ? 'Raté ! Encore une' : 'Vite, passe-la !'), h('div.grandnombre.centre', {}, p.calcul), h('div.choix.trois' + (bloque ? '.clos' : ''), {}, p.choix.map(function (c, i) { return h('button.option', { type: 'button', onclick: function () { if (!bloque) agir({ type: 'geste', v: { c: i } }); } }, h('b.gros', {}, c)); })));
+        remplir(el, h('div.bombe', {}, '💣'), h('p.presse', {}, p.erreur ? 'Raté ! Encore une' : 'Vite, passe-la !'), h('div.grandnombre.centre.calcul', {}, p.calcul), h('div.choix.trois' + (bloque ? '.clos' : ''), {}, p.choix.map(function (c, i) { return h('button.option', { type: 'button', onclick: function () { if (!bloque) agir({ type: 'geste', v: { c: i } }); } }, h('b.gros', {}, c)); })));
         if (bloque) setTimeout(function () { bloque = false; var c = el.querySelector('.choix'); if (c) c.classList.remove('clos'); }, 1200);
       }
       maj(d); return { el: el, maj: maj };
@@ -391,7 +422,7 @@ var Manettes = (function () {
     dessin: function (d, envoyer, s) {
       if (d.public.etape === 'vote') {
         var fait = false, g = h('div.galerie');
-        d.public.dessins.forEach(function (x) { var mien = x.id === s.moi.id; g.appendChild(h('button.tableau', { type: 'button', disabled: mien, onclick: function (e) { if (fait) return; fait = true; e.currentTarget.classList.add('pris'); envoyer({ v: x.id }); } }, toile(x.traits), h('small', {}, mien ? 'le tien' : 'Je vote'))); });
+        d.public.dessins.forEach(function (x) { var mien = x.id === s.moi.id; g.appendChild(h('button.tableau', { type: 'button', disabled: mien, 'data-lettre': 'ABCDEFGHIJKL'.charAt(g.children.length), onclick: function (e) { if (fait) return; fait = true; e.currentTarget.classList.add('pris'); envoyer({ v: x.id }); } }, toile(x.traits), h('small', {}, mien ? 'le tien' : 'Je vote'))); });
         return { el: h('div', {}, h('h2.question', {}, 'Le meilleur : ' + d.public.mot), g) };
       }
       var c = h('canvas.feuille-dessin', { width: 600, height: 600 }), traits = [], cours = null, encre = 0, n = 0, envoye = false, couleurs = h('div.encres'), fini = h('button.principal', { type: 'button', onclick: function () { rendre(); } }, 'J’ai fini');

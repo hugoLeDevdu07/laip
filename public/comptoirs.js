@@ -136,7 +136,7 @@ Modules.comptoirs = (function () {
   function telephone(s0, live, outils) {
     var moi = outils.moi, S = s0, cle = null, carte = null, vues = {}, plein = null, secousse = null, annoncer = null, compte = null, signeB = '', signeF = '', signeT = '', voteFait = null, dernierVote = '', G = [campBarre(0), campBarre(1, true)];
     var bandeau = h('div.cw-annonce', { role: 'status' }), zone = h('div.cw-scene'), or = h('b.cw-or'), renom = h('b.cw-renom'), file = h('button.cw-file', { type: 'button', 'aria-label': 'Annuler la dernière commande', onclick: function () { geste({ x: 1 }); } }), caisse = h('div.cw-caisse', {}, or, renom, file), voile = h('div.cw-voile'), tribune = h('div.cw-tribune'), B = {}, sc = Scene({ seul: !live.teles, quand: quand });
-    zone.appendChild(sc.el); zone.appendChild(bandeau);
+    var cote = h('p.cw-cote'); zone.appendChild(sc.el); zone.appendChild(cote); zone.appendChild(bandeau);
     function toucher(e, f) { if (window.PointerEvent) e.addEventListener('pointerdown', function (x) { x.preventDefault(); f(); }); else e.addEventListener('click', f); e.addEventListener('keydown', function (x) { if ((x.key === 'Enter' || x.key === ' ') && !x.repeat) { x.preventDefault(); f(); } }); return e; }
     var troupes = h('div.cw-troupes', {}, ROLES.map(function (r) { var b = B[r] = h('button', { type: 'button' }), q = b.prix = h('em'); b.image = h('span'); ajouter(b, [b.image, h('b', {}, NOMS[r]), h('small', {}, BAT[r]), q]); return toucher(b, function () { former(r); }); }));
     function bouton(nom, f) { var b = B[nom] = h('button', { type: 'button' }); b.jauge = h('s'); b.haut = h('b'); b.bas = h('small'); ajouter(b, [b.jauge, b.haut, b.bas]); return toucher(b, f); }
@@ -167,8 +167,8 @@ Modules.comptoirs = (function () {
     }
     function peindre() { // tout ce qui bouge pendant le duel, dix fois par seconde
       var t = trame(), d = S.duel, i = camp(); if (!t || !d) return; var g = i === 1 ? 1 : 0, C = sc.couleurs(); G[0].maj(d.camps[g], C[g], t.c[g][0]); G[1].maj(d.camps[1 - g], C[1 - g], t.c[1 - g][0]);
-      var m = t.moi; if (!m) return voter(t); var ep = t.c[i][1], e = S.fiche.epoques[ep], k = ep + C[i]; or.textContent = '💰 ' + m.o; renom.textContent = '⭐ ' + m.r;
-      if (signeT !== k) { signeT = k; ROLES.forEach(function (r) { remplir(B[r].image, vignette(r, ep, C[i], 84, 72)); B[r].setAttribute('aria-label', NOMS[r] + ', ' + e.noms[r]); }); signeF = ''; }
+      var m = t.moi; if (!m) { cote.textContent = signeT = ''; return voter(t); } var ep = t.c[i][1], e = S.fiche.epoques[ep], k = ep + C[i]; or.textContent = '💰 ' + m.o; renom.textContent = '⭐ ' + m.r;
+      if (signeT !== k) { signeT = k; cote.style.color = C[i]; cote.textContent = i ? 'Ton bar est à droite ▶' : '◀ Ton bar est à gauche'; ROLES.forEach(function (r) { remplir(B[r].image, vignette(r, ep, C[i], 84, 72)); B[r].setAttribute('aria-label', NOMS[r] + ', ' + e.noms[r]); }); signeF = ''; }
       ROLES.forEach(function (r, q) { B[r].prix.textContent = m.p[q]; B[r].classList.toggle('non', !peut(r)); B[r].classList.toggle('rabais', !!(t.o && t.o[0] === 'happy')); });
       var f = m.q.join(); if (f !== signeF) { signeF = f; remplir(file, m.q.map(function (q, n) { return h('i', {}, vignette(ROLES[q], ep, C[i], 28, 34), n ? null : h('s')); })); } var av = file.querySelector('s'); if (av) av.style.height = m.a + '%';
       var n = t.c[i][2]; montrer('toit', m.d === null ? 'Tireuse au max' : n ? 'Tireuse ' + n + ' → ' + (n + 1) : 'Tireuse', m.d === null ? '🍺🍺🍺' : '💰 ' + m.d, m.d === null ? 1 : m.o / m.d, false);

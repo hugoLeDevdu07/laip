@@ -55,7 +55,7 @@ var ModuleCree = (function () {
     if (!tele) Capteurs.secousse = function () { c.envoyer({ type: 'capteurs', secousse: true }); };
     return { el: c.el, fin: function () { clearInterval(pente); Capteurs.secousse = null; c.fin(); }, voir: function (t, S) {
       if (!t || !t.vue) return; var vue; try { vue = JSON.parse(t.vue); } catch (e) { return; } if (!vue) return;
-      c.voir({ vue: vue, moi: tele ? null : t.moi, joueurs: S.joueurs.map(function (j) { return { id: String(j.id), nom: j.nom, emoji: j.emoji, couleur: j.couleur }; }), teleVisible: Direct.tele, capteurs: !!Capteurs.incline, muet: S.pause });
+      c.voir({ vue: vue, moi: tele ? null : t.moi, joueurs: S.joueurs.map(function (j) { return { id: String(j.id), nom: j.nom, emoji: j.emoji, couleur: j.couleur }; }), teleVisible: Direct.tele, social: Social.actif(S), capteurs: !!Capteurs.incline, muet: S.pause });
       if (typeof vue.annonce === 'string' && vue.annonce !== annonce) { annonce = vue.annonce; if (S.options.voix && sonore()) Voix.dire(annonce.slice(0, 300)); }
     } };
   }

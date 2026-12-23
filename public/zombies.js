@@ -196,7 +196,7 @@ Modules.zombies = (function () {
   function telephone(s0, live, outils) {
     var moi = outils.moi, sc = Scene({ moi: moi.id, seul: !live.teles }), S = s0, num = Date.now() % 1e9, cle = null, signe = null, doigt = null, touches = {}, cmd = [0, 0], dit = [0, 0], ditA = 0, enVol = 0;
     var fus = h('div.zo-fus'), statut = h('b.zo-statut'), action = h('button.zo-action', { type: 'button', 'aria-label': 'Utiliser' }), voile = h('div.zo-voile'), conseil = h('p.zo-conseil'), manche = h('div.zo-manche', {}, h('i')), guide = h('div.zo-manche.zo-guide', {}, h('i'));
-    var el = h('main.zo-tel', {}, sc.el, h('header.barre', {}, fus, statut, Pause.bouton(), h('button.croix', { type: 'button', 'aria-label': 'Menu de la partie', onclick: menu }, '≡')), sablier(), sc.mini, conseil, guide, manche, action, voile);
+    var el = h('main.zo-tel', {}, sc.el, Social.pave(moi, 'Pousse un peu pour marcher, à fond pour courir').el, h('header.barre', {}, fus, statut, Pause.bouton(), h('button.croix', { type: 'button', 'aria-label': 'Menu de la partie', onclick: menu }, '≡')), sablier(), sc.mini, conseil, guide, manche, action, voile);
     // Le joystick naît sous le doigt, n'importe où. Doucement on marche sans bruit, à fond on court.
     var R = 58;
     function commander(x, y) { cmd = [x, y]; sc.commander(x, y); envoyer(); }
