@@ -7,7 +7,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { creerLieu, voit } from '../lib/zombies-lieu.js';
 import { Monde, OBJETS, POINTS, pressionJuste, REGLES } from '../lib/zombies-monde.js';
-const { avancer, bouger, libre } = globalThis.ZombiesCorps;
+const { avancer, bouger, libre, pousser, COURSE } = globalThis.ZombiesCorps;
 const robots = (f, z = 0) => Array.from({ length: f + z }, (_, i) => ({ id: i, role: i < f ? 'fuyard' : 'chasseur', ia: () => true }));
 const jouer = (o, max = 180) => { const m = new Monde(o); while (!m.fini && m.t < max) m.pas(0.05); if (!m.fini) m.conclure(true); return m; };
 
@@ -31,6 +31,14 @@ test('les murs : jamais traversés, même à toute vitesse, en coin et avec un r
       if (Math.hypot(p.x - x, p.y - y) < 0.3) for (let q = 1; q < n; q++) assert.ok(!P.murs.some((m) => x + (p.x - x) * q / n > m[0] && x + (p.x - x) * q / n < m[0] + m[2] && y + (p.y - y) * q / n > m[1] && y + (p.y - y) * q / n < m[1] + m[3]), 'à travers un mur');
     }
   }
+});
+
+test('le joystick : tout le cercle marche, on court en sortant, et trembler sur la limite ne fait pas courir', () => {
+  const R = 90, loin = 200;
+  for (let d = 8; d < R; d++) { const p = pousser(d, R, loin, false); assert.ok(!p.court && p.m >= 0.12 && p.m < COURSE, 'marche à ' + d); }
+  assert.equal(pousser(5, R, loin, false).m, 0); assert.ok(pousser(45, R, loin, false).m > COURSE - 0.03, 'pleine marche dès la moitié');
+  assert.ok(pousser(R, R, loin, false).court); assert.ok(pousser(R - 12, R, loin, true).court, 'la course tient'); assert.ok(!pousser(R - 20, R, loin, true).court, 'et se quitte en rentrant');
+  assert.ok(pousser(50, R, 5, false).court, 'au bord de l’écran on peut courir'); assert.ok(!pousser(30, R, 5, false).court);
 });
 
 test('les règles : morsure, secours, antidote, transformation, vapeur, fusibles, sortie', () => {
