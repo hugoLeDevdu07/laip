@@ -120,6 +120,11 @@ var KIT = (function () {
       }), e = p._fixe; e._o = o; e._i.placeholder = o.indication || ''; e._i.setAttribute('aria-label', o.indication || 'Ta réponse'); e._i.maxLength = o.max || 60; return p;
     },
     temps: function (reste, total) { var e = h('div.temps', { cle: 'temps' }, h('i')); e._temps = { fin: performance.now() + (+reste || 0), total: Math.max(1, +total || 1) }; return e; },
+    // Tous les scores sur une seule ligne, quel que soit le nombre de joueurs : pour le haut de la télé.
+    scores: function (points, o) {
+      var n = kit.joueurs.length, max = Math.max.apply(null, kit.joueurs.map(function (j) { return points[j.id] || 0; })); o = o || {};
+      return h('div.scores-kit' + (n > 8 ? '.serres' : ''), {}, kit.joueurs.map(function (j) { var v = points[j.id] || 0; return h('div.puce' + (v === max && v ? '.meneur' : ''), { cle: 's' + j.id }, kit.pion(j.id), h('b', {}, (n > 5 ? '' : j.nom + ' ') + v + (o.unite ? ' ' + o.unite : ''))); }));
+    },
     classement: function (points, gains) {
       var l = kit.joueurs.slice().sort(function (a, b) { return (points[b.id] || 0) - (points[a.id] || 0); });
       return h('ol.classement', {}, l.map(function (j) { var g = gains && gains[j.id], place = 1 + l.filter(function (x) { return (points[x.id] || 0) > (points[j.id] || 0); }).length; return h('li.or' + place + (j.id === kit.moi ? '.toi' : ''), { cle: 'l' + j.id }, h('span.place', {}, place), kit.pion(j.id, { nom: true }), g ? h('span.gain' + (g < 0 ? '.moins' : ''), {}, (g > 0 ? '+' : '') + g) : null, h('b.points', {}, points[j.id] || 0)); }));
@@ -292,9 +297,10 @@ var KIT = (function () {
 
   // Contrôle automatique : l'écran est-il lisible, tient-il dans le cadre, et que font ses boutons ?
   function inspecter() {
-    var L = window.innerWidth, H = window.innerHeight, trop = [], petit = [], coupe = [], bas = [], serre = [], decor = 0, tranche = 0, scene = 0, gauche = L, droite = 0, tout = racine.querySelectorAll('*'), i;
+    var L = window.innerWidth, H = window.innerHeight, trop = [], petit = [], coupe = [], bas = [], serre = [], decor = 0, tranche = 0, scene = 0, fond = 0, H0 = 0, B0 = H, bande = racine.querySelector('.plein > .haut'), pied = racine.querySelector('.plein > .bas'), gauche = L, droite = 0, tout = racine.querySelectorAll('*'), i;
     for (i = 0; i < tout.length; i++) {
       var e = tout[i], r = e.getBoundingClientRect(), t = [].some.call(e.childNodes, function (n) { return n.nodeType === 3 && n.data.trim(); }); if (!r.width || !r.height) continue;
+      if (t || e._essai || /^(BUTTON|CANVAS|INPUT|TEXTAREA|IMG|svg)$/.test(e.nodeName)) fond = Math.max(fond, Math.min(H, r.bottom));
       if ((r.right > L + 4 || r.left < -4) && (t || /^(BUTTON|CANVAS)$/.test(e.nodeName))) trop.push((e.textContent || e.nodeName).trim().slice(0, 40));
       if (t && parseFloat(getComputedStyle(e).fontSize) < (kit.tele ? 17 : 12)) petit.push(e.textContent.trim().slice(0, 40));
       if (t && e.scrollWidth > e.clientWidth + 2 && e.clientWidth && getComputedStyle(e).textOverflow === 'ellipsis') coupe.push(e.textContent.trim().slice(0, 40));
@@ -306,8 +312,9 @@ var KIT = (function () {
       if ((tenue || clic) && r.bottom > H + 6) bas.push({ nom: (e.textContent || e.className || e.nodeName).trim().slice(0, 40), tenue: tenue && e.nodeName !== 'DIV' || e.className.indexOf('manche') >= 0 });
       if (clic && Math.min(r.width, r.height) < (e.classList.contains('case') ? 30 : 40)) serre.push(e.textContent.trim().slice(0, 40) || 'sans texte');
     }
+    if (bande) H0 = bande.getBoundingClientRect().bottom; if (pied) B0 = pied.getBoundingClientRect().top;
     sonde = []; var cl = [].slice.call(racine.querySelectorAll('*')), nb = 0; cl.forEach(function (e) { if (e._essai) { nb++; try { e._essai(); } catch (x) { plainte('geste', x); } } else if (e._on && e._on.click && !e.disabled && !e.classList.contains('tenir')) { nb++; e._on.click.call(e, { type: 'click', target: e, currentTarget: e, preventDefault: function () {}, stopPropagation: function () {} }); } });
-    return { texte: racine.textContent.trim().length, elements: tout.length, boutons: nb, actions: sonde.slice(0, 60), deborde: trop.slice(0, 5), petit: petit.slice(0, 5), coupe: coupe.slice(0, 5), bas: bas.slice(0, 8), serre: serre.slice(0, 5), decor: decor, tranche: tranche, large: scene > 0.25 ? Math.round(Math.max(0, droite - gauche) / L * 100) : 100, lent: Object.keys(dessins).reduce(function (m, k) { var d = dessins[k]; return d[0] > 12 ? Math.max(m, Math.round(d[1] / (d[0] - 5) * 10) / 10) : m; }, 0), hauteur: Math.round(document.documentElement.scrollHeight), cadre: H, lourd: [].slice.call(racine.querySelectorAll('canvas.trois')).reduce(function (m, c) { var i = c._info || [0, 0]; return [Math.max(m[0], i[0]), Math.max(m[1], i[1])]; }, [0, 0]), toiles: racine.querySelectorAll('canvas').length, extrait: racine.innerText.replace(/\s+/g, ' ').slice(0, 300) };
+    return { texte: racine.textContent.trim().length, elements: tout.length, boutons: nb, actions: sonde.slice(0, 60), deborde: trop.slice(0, 5), petit: petit.slice(0, 5), coupe: coupe.slice(0, 5), bas: bas.slice(0, 8), serre: serre.slice(0, 5), decor: decor, tranche: tranche, vide: Math.round((1 - fond / H) * 100), bandes: [Math.round(H0 / H * 100), Math.round((H - B0) / H * 100)], large: scene > 0.25 ? Math.round(Math.max(0, droite - gauche) / L * 100) : 100, lent: Object.keys(dessins).reduce(function (m, k) { var d = dessins[k]; return d[0] > 12 ? Math.max(m, Math.round(d[1] / (d[0] - 5) * 10) / 10) : m; }, 0), hauteur: Math.round(document.documentElement.scrollHeight), cadre: H, lourd: [].slice.call(racine.querySelectorAll('canvas.trois')).reduce(function (m, c) { var i = c._info || [0, 0]; return [Math.max(m[0], i[0]), Math.max(m[1], i[1])]; }, [0, 0]), toiles: racine.querySelectorAll('canvas').length, extrait: racine.innerText.replace(/\s+/g, ' ').slice(0, 300) };
   }
   window.addEventListener('message', function (e) {
     if (e.source !== parent0) return; var m = e.data || {};

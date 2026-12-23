@@ -6,4 +6,6 @@ Le même jeu se joue de deux façons, avec les mêmes règles et les mêmes poin
 - La télé a un léger retard sur les téléphones : pas de duel de réflexe au centième entre les deux.
 - Le téléphone social n'est jamais à moitié vide ni réduit à « Regarde la télé » : les commandes occupent la place sous le pouce, et quand il n'y a rien à faire il montre en grand ce qui concerne ce joueur (son choix, son verre, sa place).
 - Sur le téléphone immersif, le terrain se voit en entier, même en 360 × 560 et pendant un débat ou un vote : c'est lui qui rétrécit, pas l'écran qui défile.
+- Tout tient au nombre maximal de joueurs : les scores de la télé restent sur une ligne (au-delà de six, un pion et un chiffre, sans nom), et ne passent jamais devant l'arrivée, un bouton ou un joueur. Quand des personnages se serrent, leurs noms s'écartent ou s'effacent, sauf « Toi ».
+- Le téléphone est rempli de haut en bas pendant l'action, et aussi une fois qu'on a fini : la course des autres en grand, de quoi les encourager ou les gêner.
 Dans le code : une fonction pour la télé, une pour le téléphone, et dans celle du téléphone, `kit.social ? null : terrain`.
