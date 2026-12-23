@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=LAIP
+Comment=Des jeux de soirée sur le Wi-Fi de la maison
+Exec=AppRun
+Icon=laip
+Categories=Game;
+Terminal=false

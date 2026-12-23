@@ -16,6 +16,22 @@ Des joueurs IA complètent la table. Chaque hasard et chaque récompense est mes
 
 ## Installer
 
+Télécharge l'application, ouvre-la, et la page de LAIP s'affiche. Rien d'autre à installer.
+
+| Système | Fichier | Au premier lancement |
+| --- | --- | --- |
+| Windows 10 ou 11 | [LAIP-Windows.exe](https://github.com/hugoLeDevdu07/laip/releases/latest/download/LAIP-Windows.exe) | « Windows a protégé votre ordinateur » : **Informations complémentaires**, puis **Exécuter quand même**. Accepte ensuite les droits administrateur, ils servent à ouvrir le pare-feu aux téléphones. |
+| Mac, macOS 13.5 ou plus | [LAIP-Mac.dmg](https://github.com/hugoLeDevdu07/laip/releases/latest/download/LAIP-Mac.dmg) | Glisse LAIP dans Applications et ouvre-la. macOS refuse : va dans **Réglages Système**, **Confidentialité et sécurité**, puis **Ouvrir quand même**. |
+| Linux, PC 64 bits | [LAIP-Linux.AppImage](https://github.com/hugoLeDevdu07/laip/releases/latest/download/LAIP-Linux.AppImage) | Clic droit, **Propriétés**, autorise l'exécution, puis double-clique. |
+
+Ces avertissements viennent de l'absence de signature payante. Le code est ici, et GitHub fabrique les fichiers à partir de lui. Si Windows ou un Mac d'entreprise refuse sans proposer de continuer, passe par les sources, plus bas.
+
+Les téléphones scannent le QR code, la télé ouvre la même adresse suivie de `/tv`. Pour arrêter : ferme la fenêtre noire sous Windows, quitte l'application sur Mac, ou utilise **Arrêter LAIP** en bas de <http://localhost:7777/hote>, la seule façon sous Linux.
+
+**Pare-feu.** L'application n'accepte que le réseau local (et Tailscale), jamais Internet. Windows est réglé par l'installateur. Mac et Linux ne bloquent en général rien ; si un pare-feu actif risque de gêner, LAIP demande ton mot de passe une fois. Si un téléphone ne se connecte toujours pas, vérifie qu'il est sur le même Wi-Fi, et pas sur un réseau « invité ».
+
+### Depuis les sources
+
 Il faut [Node.js](https://nodejs.org) 22.13 ou plus.
 
 ```
@@ -23,9 +39,7 @@ npm install
 npm start
 ```
 
-Ouvre ensuite <http://localhost:7777>. Les téléphones scannent le QR code, la télé ouvre la même adresse suivie de `/tv`.
-
-Sous Windows, tu peux aussi double-cliquer sur `Lancer LAIP.bat`. Si les téléphones n'arrivent pas à se connecter, `Autoriser le Wi-Fi.bat` ouvre les ports 7777 et 7778 au réseau local, pas à Internet.
+Ouvre ensuite <http://localhost:7777>. Sous Windows, `Lancer LAIP.bat` fait la même chose, et `Autoriser le Wi-Fi.bat` ouvre les ports 7777 et 7778 au réseau local.
 
 LAIP est prévu pour un réseau de confiance, chez toi. Ne l'expose pas sur Internet : les profils n'ont pas de mot de passe.
 
@@ -38,7 +52,7 @@ Tous les jeux marchent sans IA, sauf la création dans l'atelier. Les réglages 
 
 ## Tes données
 
-Les profils, les souvenirs et l'historique restent sur le PC, dans `donnees/`, ou dans `%LOCALAPPDATA%\LAIP` avec `Lancer LAIP.bat`. Ce dossier n'est jamais versionné. Les commentaires demandés à Claude partent avec des alias (J1, J2…), jamais les prénoms. L'idée écrite dans l'atelier lui est envoyée telle quelle. Le son et l'image des mini-jeux sont analysés dans le téléphone et n'en sortent pas.
+Les profils, les souvenirs et l'historique restent sur le PC, dans `%LOCALAPPDATA%\LAIP` (Windows), `~/Library/Application Support/LAIP` (Mac) ou `~/.local/share/laip` (Linux), et dans `donnees/` avec `npm start`. Désinstaller l'application ne les efface pas. Ce dossier n'est jamais versionné. Les commentaires demandés à Claude partent avec des alias (J1, J2…), jamais les prénoms. L'idée écrite dans l'atelier lui est envoyée telle quelle. Le son et l'image des mini-jeux sont analysés dans le téléphone et n'en sortent pas.
 
 ## Voix naturelles, en option
 
