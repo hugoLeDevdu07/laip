@@ -11,7 +11,7 @@ const json = async (chemin, corps, jeton = '') => {
 };
 async function attendre(quoi, f, s = 60) { for (let i = 0; i < s * 2; i++) { try { const x = await f(); if (x) return x; } catch { /* pas encore */ } await pause(500); } throw new Error('Trop long : ' + quoi); }
 
-const accueil = await attendre('le démarrage', () => json('/api/accueil'));
+const accueil = await attendre('le démarrage', async () => { const x = await json('/api/accueil'); return x.urls.https && x; }); // le https arrive un peu après, le temps de faire le certificat
 console.log('Lancé :', accueil.jeux.length, 'jeux,', accueil.urls);
 assert.ok((await fetch(accueil.urls.http)).ok, 'par l’adresse du réseau');
 assert.equal(await new Promise((oui, non) => https.get(accueil.urls.https, { rejectUnauthorized: false }, (r) => { r.resume(); oui(r.statusCode); }).on('error', non)), 200);
