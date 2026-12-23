@@ -202,9 +202,20 @@ var Tele = (function () {
     gage: function (s) { var p = s.defi.public, j = joueur(s, p.victime); return { el: h('div', {}, j ? jetonJoueur(j, '.grand') : null, h('p.categorie', {}, 'Gage pour ' + nom(s, p.victime)), h('h1.question', {}, p.gage), h('p', {}, p.accepte === null ? 'Accepte ou refuse ?' : p.accepte ? 'Le groupe juge sur les téléphones.' : 'Refusé.')) }; },
     bluff: function (s) { var p = s.defi.public; return { el: h('div', {}, h('div.carteajouer.dos', {}, '?'), h('div.echelle' + (p.annonce ? '.' + p.annonce : ''), {}, [1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map(function (x) { return h('i.' + (x > 5 ? 'haut' : 'bas'), {}, x); }), h('span', {}, 'basse'), h('span', {}, 'haute')), h('h1.question', {}, p.muet ? nom(s, p.menteur) + ' n’a rien annoncé' : p.annonce ? nom(s, p.menteur) + ' annonce une carte ' + p.annonce + '. Vrai ou faux ?' : nom(s, p.menteur) + ' regarde sa carte…')) }; },
     reflexe: function (s) { return couloirs(s, signe('⚡', '')); },
-    secoue: function (s) { return couloirs(s, function () { return barre(function (v) { return Math.floor(v[0] * 100) + ' %'; }); }); },
+    secoue: function (s) { return couloirs(s, function () { return barre(function (v) { return v[1]; }); }); },
+    martele: function (s) { return Vivants.secoue(s); },
     seisme: function (s) { return couloirs(s, function () { return barre(function (v) { return v[1]; }); }); },
     clic: function (s) { return couloirs(s, function () { return barre(function (v) { return v[1]; }); }); },
+    cible: function (s) { return couloirs(s, function () { return barre(function (v) { return v[1]; }); }); },
+    yeux: function (s) { return couloirs(s, function () { return barre(function (v) { return v[2] ? '💀 ' + v[1] : v[1]; }); }); },
+    ordres: function (s) { return couloirs(s, function () { return barre(function (v) { return v[1]; }); }); },
+    // La Bête dort au-dessus des coureurs. Son sommeil vient de la même graine que sur les téléphones, et son horloge du temps restant.
+    sommeil: function (s) {
+      var c = couloirs(s, function () { return barre(function (v) { return v[1] + ' m'; }); }), oeil = OeilBete(), T = s.defi.public.secondes, phases = Attention.sommeil(s.defi.public.graine, T);
+      c.el = h('div.sommeil-tv', {}, oeil.el, c.el); oeil.poser('dort');
+      var m = setInterval(function () { if (!document.documentElement.contains(oeil.el)) return clearInterval(m); var r = Temps.pause ? Temps.reste : Math.max(0, Temps.fin - Date.now()); oeil.poser(Attention.etatA(phases, T - r / 1000).etat); }, 60);
+      return c;
+    },
     memoire: function (s) { return couloirs(s, barre); },
     equilibre: function (s) { return couloirs(s, function () { var b = h('i.bille'), t = h('span', {}, '0 %'); return { el: h('div.arene', {}, h('i.cible'), b, t), direct: function (v) { b.style.left = 50 + v[0] * 50 + '%'; b.style.top = 50 + v[1] * 50 + '%'; b.classList.toggle('ok', Math.hypot(v[0], v[1]) < 0.49); t.textContent = Math.round(v[2] * 100) + ' %'; } }; }); },
     voix: function (s) { return couloirs(s, function () { var b = h('i.niveau'), z = h('i.zone-voix'); return { el: h('div.tube', {}, z, b), direct: function (v) { b.style.bottom = v[0] * 100 + '%'; z.style.bottom = (v[1] - 0.15) * 100 + '%'; b.parentNode.classList.toggle('ok', Math.abs(v[0] - v[1]) < 0.15); } }; }); },
@@ -215,7 +226,7 @@ var Tele = (function () {
     intrus: function (s) { var p = s.defi.public; return { el: h('div.grille-intrus', { style: 'grid-template-columns:repeat(' + p.n + ',1fr);font-size:' + (30 / p.n).toFixed(2) + 'vw' }, p.grille.map(function (x) { return h('span', {}, x); })) }; },
     boss: function (s, live) {
       var vie = h('i'), t = h('b', {}), m = h('div.monstre', { svg: dessinerBete(live.bete) }), pv = null;
-      return { el: h('div.combat', {}, m, h('div.vie', {}, vie, t)), maj: function (s) { var p = s.defi.public; vie.style.transform = 'scaleX(' + p.pv / p.max + ')'; t.textContent = p.pv + ' / ' + p.max; if (pv !== null && p.pv < pv) { m.classList.remove('touchee'); void m.offsetWidth; m.classList.add('touchee'); if (Son.actif) Son.jouer([[160 + Math.random() * 80, 0, 0.1]], 'square'); } m.classList.toggle('vaincue', !p.pv); pv = p.pv; } };
+      return { el: h('div.combat', {}, m, h('div.vie', {}, vie, t)), maj: function (s) { var p = s.defi.public; vie.style.transform = 'scaleX(' + p.pv / p.max + ')'; t.textContent = p.pv + ' / ' + p.max + (p.morts && p.morts.length ? ' · 💀 ' + p.morts.map(function (i) { return nom(s, i); }).join(', ') : ''); if (pv !== null && p.pv < pv) { m.classList.remove('touchee'); void m.offsetWidth; m.classList.add('touchee'); if (Son.actif) Son.jouer([[160 + Math.random() * 80, 0, 0.1]], 'square'); } m.classList.toggle('vaincue', !p.pv); pv = p.pv; } };
     },
     bombe: function (s) {
       var calcul = h('b', {}), info = h('small', {}), ronde = h('div.ronde'), P = participants(s), bombe = h('div.bombe', {}, '💣'), E = {}, passes = 0;

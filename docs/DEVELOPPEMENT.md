@@ -104,6 +104,15 @@ Un grand jeu (Labyrinthe, Évasion, L'ascenseur) se joue en une manche, dans un 
 
 Mesures : `node outils/marathon-mesures.js [parties] [joueurs] [longueur]`, par exemple `400 4 e20`. Essais : `node --test outils/marathon.test.js`.
 
+## Les mini-jeux d'attention, le temps et les capteurs
+
+- `chrono: true` : le mini-jeu dure `d.public.secondes`, et la barre de temps montre exactement ce temps. Le PC attend 1,5 seconde de plus (`MARGE`, `lib/salon.js`) pour recevoir les réponses. Sur le téléphone, `d.deja` dit combien de secondes sont passées si la page a été rechargée. `arrive(rep)` donne le moment où un joueur IA finit en avance.
+- `public/attention.js` tire les épreuves (sauts du bouton, yeux et pièges, sommeil de la Bête, ordres) à partir d'une graine envoyée par le PC : tous les écrans jouent la même. `outils/attention-mesures.js` y fait jouer des mains attentives, pressées ou aveugles : l'attentif doit gagner, celui qui tape sans regarder doit finir dernier.
+- Barème : une faute coûte deux bonnes touches, donc taper au hasard ne paie qu'au-dessus de deux chances sur trois. Dans Crève les yeux, mourir divise par deux : c'est toujours au moins la moitié du total, même à la dernière seconde. Dans Pas de loup, rester une demi-seconde de trop rapporte 4 mètres et en coûte 15 trois fois sur quatre.
+- `objectif({ … })` (`lib/defis.js`) fabrique un « atteins ce nombre sans le dépasser » : sans marge au doigt, 8 % en secouant.
+- `mouvement: true` réserve un mini-jeu aux tables dont tous les téléphones connectés ont activé leurs capteurs (`permet()` dans `lib/salon.js`).
+- `essai: 'micro' | 'camera' | 'mouvement'` ajoute à l'écran des explications de quoi l'autoriser et l'essayer (`Essai`, `public/outils.js`). Pour le micro et la caméra, cet écran attend jusqu'à 35 secondes, ou que tout le monde soit prêt. Le flux est coupé dès la fin du mini-jeu.
+
 ## Le classement d'un mini-jeu
 
 `perf` donne une note à la réponse, et cette note seule fait la place. Elle suit ce que le joueur voit : millisecondes, pourcentage, nombre de clics, écart à la cible, bonne réponse puis temps. Le passé du joueur n'y entre pas : la difficulté se règle sur le niveau moyen de la table (`niveau` dans `lib/defis.js`), et tout le monde joue la même épreuve. À plusieurs manches, on additionne les places, puis la performance départage. Les ex æquo se partagent les gains de leurs places.

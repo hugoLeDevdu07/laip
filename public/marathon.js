@@ -35,7 +35,7 @@ Modules.marathon = (function () {
     var pris = m.jeux.filter(function (k) { return m.catalogue.some(function (c) { return c.k === k; }); });
     function tuiles(grand) {
       return h('div.ma-jeux', {}, m.catalogue.filter(function (c) { return !!c.grand === grand; }).map(function (c) {
-        var n = pris.indexOf(c.k); return h('button.ma-jeu' + (c.ok ? '' : '.trop-peu'), { type: 'button', 'aria-pressed': String(n >= 0), onclick: function () { serie({ jeu: c.k }); } }, h('span.gros', {}, c.icone), h('b', {}, c.nom), c.ok ? null : h('small', {}, 'pas à ' + s.joueurs.length), n >= 0 ? h('i', {}, m.ordre === 'fixe' ? n + 1 : '✓') : null);
+        var n = pris.indexOf(c.k); return h('button.ma-jeu' + (c.ok ? '' : '.trop-peu'), { type: 'button', 'aria-pressed': String(n >= 0), onclick: function () { serie({ jeu: c.k }); } }, h('span.gros', {}, c.icone), h('b', {}, c.nom), c.ok ? null : h('small', {}, c.mouvement ? 'mouvement à activer' : 'pas à ' + s.joueurs.length), n >= 0 ? h('i', {}, m.ordre === 'fixe' ? n + 1 : '✓') : null);
       }));
     }
     return h('div', {}, h('label', {}, 'Quels jeux ?'), seg('choix', CHOIX), DITS[m.choix] ? h('p.note', {}, DITS[m.choix]) : null,

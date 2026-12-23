@@ -55,7 +55,7 @@
       if (m.type === 'carte') { Son.jouer([[880, 0], [1175, 0.08]]); return dire(m.icone + ' ' + m.nom + ' joue ' + m.carte + (m.cible ? ' sur ' + m.cible : '') + (m.detail ? ' : ' + m.detail : ''), 4200); }
       if (m.type !== 'etat') return;
       if (m.version !== window.LAIP_version && Fraicheur.recharger(m.version)) return; // LAIP a été mis à jour
-      var avant = live; live = m; Voix.pc = !!m.voix; suivreSalon(m.salon); if (moi) Atelier.prevenir(m.atelier, local && local.type === 'atelier' && local.id); live.urls = accueil && accueil.urls; if (live.salon) reglerTemps(live.salon); Direct.tele = m.teles > 0;
+      var avant = live; live = m; Voix.pc = !!m.voix; suivreSalon(m.salon); if (moi) Atelier.prevenir(m.atelier, local && local.type === 'atelier' && local.id); live.urls = accueil && accueil.urls; if (live.salon) { reglerTemps(live.salon); direMouvement(live.salon); } Essai.suivre(live.salon); Direct.tele = m.teles > 0;
       // Le son sort de la télé. Sans télé, c'est le téléphone de l'hôte qui joue la musique et lit les textes.
       if (live.salon) Effets.niveau = live.salon.options.cris === undefined ? 1 : live.salon.options.cris;
       if (page !== '/hote') Effets.ressentir(live.salon, moi && moi.id);
@@ -177,6 +177,13 @@
     if (!('ontouchstart' in window)) return null;
     return h('button.secondaire', { type: 'button', onclick: function () { if (Capteurs.possible()) Capteurs.demander().then(function () { dire('Capteurs activés : secoue pour lancer le dé. Le micro et la caméra te demanderont ton accord au bon moment.', 6000); rafraichirEcran(); }).catch(function (e) { dire(e.message, 6000); }); else aller({ type: 'capteurs' }); } }, '📳 Activer micro, caméra et mouvement');
   }
+  // Le PC doit savoir quels téléphones savent sentir le mouvement : le Séisme n'est tiré que si tous le peuvent.
+  function direMouvement(s) {
+    var t = Date.now(); if (!s.moi || s.moi.mouvement === undefined || s.moi.mouvement === Capteurs.actif || t - (direMouvement.a || 0) < 2000) return;
+    direMouvement.a = t; agir({ type: 'mouvement', v: Capteurs.actif });
+  }
+  Essai.securisee = function () { var u = accueil.urls.https; return u ? 'https://' + location.hostname + ':' + u.split(':')[2] + '/#t=' + encodeURIComponent(Jeton.lire() || '') : '#'; };
+  Capteurs.suivi = function () { direMouvement.a = 0; if (live && live.salon) direMouvement(live.salon); };
   function rafraichirEcran() { if (ecran) ecran.cle = null; rafraichir(); }
   function ecranCapteurs() {
     // On garde l'adresse par laquelle ce téléphone est arrivé (Wi-Fi ou VPN) : seul le port change.
@@ -220,7 +227,7 @@
   // ---------- salle d'attente ----------
   // De haut en bas : le jeu, qui joue, ce qui se règle pour ce jeu-là, puis les pénalités et le son.
   function ecranAttente() {
-    var retouche = h('div'), joueurs = h('div.grille'), combien = h('h2'), haut = h('div'), chef = h('div'), pied = h('div'), dernier = '', dernierJeu = '', capteurs = boutonCapteurs();
+    var retouche = h('div'), joueurs = h('div.grille'), sansMouvement = h('p.note'), combien = h('h2'), haut = h('div'), chef = h('div'), pied = h('div'), dernier = '', dernierJeu = '', capteurs = boutonCapteurs();
     function regler(k) { return function (v) { var a = { type: 'regler' }; a[k] = v; agir(a).then(function () { dernier = ''; }); }; }
     function changer() {
       feuille('Changer de jeu', h('div.vitrine.petite', {}, accueil.jeux.concat(accueil.crees).map(function (j) {
@@ -232,12 +239,14 @@
     }
     function tuile(icone, texte, faire) { return h('button.profil.ajout', { type: 'button', onclick: faire }, h('span.pion', {}, icone), h('b', {}, texte)); }
     function ligne(titre, valeur, faire) { return h('button.ligne-reglage', { type: 'button', onclick: faire }, h('b', {}, titre), h('span', {}, valeur), h('i', {}, '›')); }
-    return { el: h('main.simple.attente-jeu', {}, h('header.barre', {}, h('b.logo', {}, 'LAIP'), h('button.lien', { type: 'button', onclick: function () { agir({ type: 'quitter' }); } }, 'Quitter')), haut, combien, joueurs, chef, retouche, capteurs, pied),
+    return { el: h('main.simple.attente-jeu', {}, h('header.barre', {}, h('b.logo', {}, 'LAIP'), h('button.lien', { type: 'button', onclick: function () { agir({ type: 'quitter' }); } }, 'Quitter')), haut, combien, joueurs, capteurs, sansMouvement, chef, retouche, pied),
       maj: function (s) {
         var hote = s.hote === moi.id, M = moduleDe(s), O = s.options, J = accueil.jeux.concat(accueil.crees).filter(function (j) { return j.id === s.jeu; })[0] || s.cree || { id: s.jeu, nom: s.nomJeu, accroche: '' }, min = (s.cree || J).min || 2, max = (s.cree || J).max || 12, graduees = !s.cree && s.jeu !== 'ascenseur'; // une seule pénalité par partie : rien à multiplier
         if (dernierJeu !== s.jeu + hote) { dernierJeu = s.jeu + hote; remplir(retouche, s.cree ? Atelier.bouton(s.cree, moi, { feuille: feuille, fermer: fermerFeuille }) : null); remplir(haut, h('div.affiche-jeu.grande', { svg: Affiches.de(J, live.bete) }), h('div.barre.titre-jeu', {}, h('h1', {}, s.nomJeu), hote ? h('button.secondaire', { type: 'button', onclick: changer }, 'Changer de jeu') : null), h('p', {}, J.accroche)); }
         var absents = accueil.joueurs.filter(function (j) { return j.parties > 0 && !s.joueurs.some(function (x) { return x.id === j.id || x.nom === 'Double de ' + j.pseudo; }); }), place = s.joueurs.length < max;
         combien.textContent = pluriel(s.joueurs.length, 'joueur');
+        var fixes = ['bete', 'blitz', 'marathon'].indexOf(s.jeu) >= 0 ? s.joueurs.filter(function (j) { return j.mouvement === false && j.connecte; }) : [];
+        sansMouvement.textContent = fixes.length ? '📳 Le Séisme se joue seulement si tous les téléphones ont activé le mouvement. Il manque : ' + fixes.map(function (j) { return j.nom; }).join(', ') + '.' : ''; sansMouvement.style.display = fixes.length ? '' : 'none';
         remplir(joueurs, s.joueurs.map(function (j) { return h('div.profil', {}, jetonJoueur(j), h('b', {}, j.nom), h('small', {}, M ? M.etiquette(j, s) : j.bot ? 'joueur IA' : j.id === s.hote ? 'hôte' : j.portrait), hote && j.id !== moi.id ? h('button.croix', { type: 'button', 'aria-label': 'Retirer ' + j.nom, onclick: function () { agir({ type: 'virer', id: j.id }); } }, '×') : null); }),
           hote && place ? tuile('🤖', 'Ajouter un joueur IA', function () { agir({ type: 'bot' }); }) : null, hote && place && absents.length ? tuile('👻', 'Double d’un absent', function () { doubles(absents); }) : null, tuile('📱', 'Inviter quelqu’un', function () { feuille('Inviter quelqu’un', h('div.invitation', {}, h('p', {}, 'Sur le même Wi-Fi, scanne ce code puis touche « Rejoindre ».'), Tele.qr(live))); }));
         var sig = JSON.stringify([O, s.jeu, hote, M && M.signature(s), s.joueurs.length, live.timbres, accueil.crees.length]); if (sig === dernier) return; dernier = sig;
@@ -313,7 +322,7 @@
       if (s.pause) r = ['attend', 'Pause'];
       else if (s.phase === 'tour') r = s.actif === moi.id ? ['joue', 'À toi de jouer'] : ['attend', 'Au tour de ' + actif];
       else if (s.phase === 'de') r = s.actif !== moi.id ? ['attend', 'Au tour de ' + actif] : s.lance.deplacement < 0 ? ['perd', 'Tu recules'] : !s.lance.deplacement ? ['perd', 'Zéro !'] : ['gagne', 'Tu avances'];
-      else if (['intro', 'depart', 'defi'].indexOf(s.phase) >= 0) r = !d.joue ? ['regarde', 'Tu regardes'] : d.rep && s.phase === 'defi' ? ['attend', 'Réponse envoyée'] : ['joue', s.phase !== 'defi' ? 'Tu vas jouer' : 'À toi de jouer'];
+      else if (['intro', 'depart', 'defi'].indexOf(s.phase) >= 0) r = !d.joue ? ['regarde', 'Tu regardes'] : d.rep && s.phase === 'defi' ? ['attend', d.geste ? 'Terminé' : 'Réponse envoyée'] : ['joue', s.phase !== 'defi' ? 'Tu vas jouer' : 'À toi de jouer'];
       else if (l && s.phase === 'manche') r = l.place === 1 ? ['gagne', 'Tu gagnes la manche'] : l.place ? ['attend', 'Tu es ' + l.place + 'e'] : l.ok ? ['gagne', 'Manche réussie'] : ['perd', 'Manche ratée'];
       else if (s.phase === 'retour') r = ['attend', 'Retour au plateau'];
       else if (l && s.phase === 'resultat') r = l.gain > 0 ? ['gagne', (l.place === 1 ? 'Premier ! ' : '') + '+' + pluriel(l.gain, 'case')] : l.gain < 0 ? ['perd', '−' + pluriel(-l.gain, 'case')] : ['attend', 'Aucune case gagnée'];
@@ -357,14 +366,16 @@
       if (s.phase === 'intro') {
         var c = s.joueurs.filter(function (j) { return j.id === moi.id; })[0].cote, equipe = d.equipes ? d.equipes[0].indexOf(moi.id) >= 0 ? 0 : 1 : -1;
         return h('div.annonce-defi' + (d.piege ? '.piege' : ''), { style: '--f:' + FAM[d.fam][1] }, Tele.etiquetteType(d), h('span.icone', {}, d.icone), h('h1', {}, d.nom), d.participants.length < s.joueurs.length || d.equipes || d.fam === 'bluff' ? Tele.affiche(s) : null, h('p', {}, d.consigne), d.enjeu ? h('p.enjeu', {}, d.enjeu) : null, equipe >= 0 ? h('p.cote', {}, 'Tu joues pour l’équipe ' + EQUIPES[equipe][0] + '.') : null,
-          d.joue && COTES.indexOf(d.fam) >= 0 && d.format === 'tous' ? h('p.cote', {}, c === 3 ? 'La Bête ne croit pas en toi : bats ton objectif et tu gagnes une carte.' : c === 1 ? 'La Bête te voit gagner.' : 'La Bête hésite sur ton cas.') : null, d.total > 1 ? h('p', {}, 'En ' + d.total + ' manches') : null, d.joue ? null : paris(s, d), pret(d.joue ? 'Prêt' : 'Je regarde'), ecouter(d.nom + '. ' + d.consigne + ' ' + (d.enjeu || '')));
+          d.joue && COTES.indexOf(d.fam) >= 0 && d.format === 'tous' ? h('p.cote', {}, c === 3 ? 'La Bête ne croit pas en toi : bats ton objectif et tu gagnes une carte.' : c === 1 ? 'La Bête te voit gagner.' : 'La Bête hésite sur ton cas.') : null, d.total > 1 ? h('p', {}, 'En ' + d.total + ' manches') : null, d.joue ? d.essai ? Essai.monter(d.essai) : null : paris(s, d), pret(d.joue ? 'Prêt' : 'Je regarde'), ecouter(d.nom + '. ' + d.consigne + ' ' + (d.enjeu || '')));
       }
       if (s.phase === 'depart') return Tele.decompte(s);
       if (s.phase === 'retour') return [h('h2.question', {}, 'Retour au plateau'), h('ul.trajets', {}, s.joueurs.slice().sort(function (a, b) { return b.pos - a.pos; }).map(function (j) { var t = (s.resultat.lignes[j.id] || {}).total || 0; return h('li' + (j.id === moi.id ? '.toi' : ''), {}, jetonJoueur(j), h('b', {}, j.nom), h('span', {}, 'case ' + j.pos), h('span.puce' + (t > 0 ? '.plus' : t < 0 ? '.moins' : ''), {}, t > 0 ? '+' + t : t < 0 ? '−' + -t : '=')); }))];
       if (s.phase === 'defi') {
         var acteurs = d.participants.map(function (i) { return Tele.nom(s, i); }).join(' et ');
         if (!d.joue) return [h('div.centre.gros', {}, d.icone), h('h2.question', {}, acteurs + (d.participants.length > 1 ? ' jouent' : ' joue')), h('p.attente', {}, d.pari ? 'Tu as parié ' + (d.pari === 'oui' ? 'sur la réussite.' : d.pari === 'non' ? 'sur l’échec.' : 'sur ' + Tele.nom(s, d.pari) + '.') : 'Regarde et déconcentre.')];
-        if (d.rep && !(d.fam === 'gage' || d.fam === 'bluff')) return h('p.attente', {}, 'Réponse envoyée. On attend les autres.');
+        if (d.rep && !(d.fam === 'gage' || d.fam === 'bluff')) return h('p.attente', {}, (d.geste ? 'Terminé.' : 'Réponse envoyée.') + ' On attend les autres.');
+        // Page rechargée en plein mini-jeu : on reprend là où en est la table, sans temps en plus.
+        var ecoule = d.chrono && s.reste !== null ? d.public.secondes - s.reste / 1000 : 0; d.deja = ecoule > 0.7 ? ecoule : 0;
         manette = Manettes[d.fam](d, function (rep) { agir({ type: 'reponse', rep: rep }); }, s);
         return h('div.manette' + (s.moi.brouillard ? '.brouillard' : ''), {}, d.total > 1 ? h('p.manche', {}, 'Manche ' + d.manche + ' sur ' + d.total) : null, d.direct ? h('div.regle-directe', { style: '--f:' + FAM[d.fam][1] }, h('b', {}, d.icone + ' ' + d.nom), h('span', {}, d.consigne)) : null, manette.el);
       }
