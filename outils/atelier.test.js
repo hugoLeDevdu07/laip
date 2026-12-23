@@ -5,10 +5,13 @@ import { spawn } from 'node:child_process';
 import { chmodSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { STYLES, decouper, developpeur, relecteur } from '../lib/atelier/agents.js';
+import { STYLES, concepteur, correcteur, decouper, developpeur, relecteur, retoucheur } from '../lib/atelier/agents.js';
+import { jugerBilan, jugerPartie } from '../lib/atelier/controles.js';
 import { creerAtelier } from '../lib/atelier/index.js';
+import { creerIA } from '../lib/ia.js';
 import { Moteur } from '../lib/atelier/moteur.js';
 
+process.env.LAIP_NAVIGATEUR = ''; // les écrans se contrôlent avec outils/atelier-controle.js
 const OFFERTS = readdirSync(new URL('../lib/atelier/offerts/', import.meta.url)).length;
 const exemple = (f) => readFileSync(new URL(`../lib/atelier/exemples/${f}.js`, import.meta.url), 'utf8');
 const JOUEURS = [1, 2, 3].map((i) => ({ id: String(i), nom: 'J' + i, emoji: '🦊', couleur: '#ff6a4d', robot: true }));
@@ -16,6 +19,59 @@ const JOUEURS = [1, 2, 3].map((i) => ({ id: String(i), nom: 'J' + i, emoji: '�
 test('la règle d’équilibre est dans les consignes de l’atelier', () => {
   const j = { nom: 'X', accroche: '', style: Object.keys(STYLES)[0], ambiance: 'nuit', min: 2, max: 4, minutes: 2, regles: ['a'], reponses: [], plan: '', demande: '' };
   assert.match(developpeur(j).consigne, /espérance/); assert.match(relecteur(j, { logique: '', ecran: '' }, '').consigne, /espérance/);
+});
+
+test('chaque agent reçoit les leçons, et chaque style son savoir-faire', () => {
+  const c = { logique: 'L', ecran: 'E', css: '' };
+  for (const style of Object.keys(STYLES)) {
+    const j = { nom: 'X', accroche: '', style, ambiance: 'nuit', min: 2, max: 4, minutes: 2, regles: ['a'], reponses: [], plan: 'p', demande: 'd', contrat: 2 };
+    for (const a of [concepteur(j), developpeur(j), retoucheur(j, c, 'plus vite'), relecteur(j, c, '')]) for (const m of [/vraies soirées/, /Mode social/, /Un lieu, pas un fond/, /espérance/]) assert.match(a.consigne, m, style);
+    for (const a of [concepteur(j), developpeur(j), correcteur(j, c, ['x']), retoucheur(j, c, 'x')]) { assert.match(a.consigne, /### Le bilan d'une manche/); assert.doesNotMatch(a.consigne, /: undefined|^undefined|\$\{/m); assert.ok(!/\[object Object\]/.test(a.consigne)); }
+  }
+  assert.match(correcteur({ style: 'quiz', ambiance: 'nuit', regles: [], reponses: [] }, c, ['x']).consigne, /date d’une version précédente/, 'un ancien jeu garde son contrat');
+});
+
+test('les remplacements ciblés s’appliquent, ou sont refusés avec leur raison', () => {
+  const avant = { logique: 'const a = 1;\nconst b = 2;\nconst c = 1;', ecran: 'y', css: '' }, m = (v, n) => `===MODIFIER LOGIQUE===\n<<<<<<<\n${v}\n=======\n${n}\n>>>>>>>\n===FIN===`;
+  assert.equal(decouper(m('const b = 2;', 'const b = $1;'), avant).logique, 'const a = 1;\nconst b = $1;\nconst c = 1;');
+  assert.throws(() => decouper(m('const z', 'x'), avant), /introuvable/); assert.throws(() => decouper(m('= 1;', 'x'), avant), /plusieurs fois/);
+});
+
+test('un bilan qui ne suit pas le classement est refusé', () => {
+  const b = (...l) => ({ manche: 1, lignes: l.map(([place, gain, valeur = '3 coups'], i) => ({ id: String(i), place, gain, valeur })) }), e = (x, o) => jugerBilan(x, null, o).join(' ');
+  assert.equal(e(b([1, 4], [2, 2], [3, 0])), ''); assert.equal(e(b([1, 0], [1, 0])), ''); assert.equal(e(b([1, 3], [1, 3], [3, -1])), '');
+  assert.match(e(b([1, 2], [2, 3], [3, 0])), /ne suivent pas/); assert.match(e(b([1, 3], [2, 3])), /gagnent pareil/); assert.match(e(b([1, 3], [1, 3])), /tout le monde marque/); assert.match(e(b([1, 4], [2, 1])), /dernier marque/);
+  assert.match(e(b([1, 4, ''], [2, 0])), /valeur/); assert.match(e(b([1, 4, '7.21 s'], [2, 0])), /virgule/); assert.equal(e(b([1, 3], [1, 3]), { collectif: true }), '');
+  assert.match(jugerPartie({ scores: { 0: 9, 1: 0 }, debut: { 0: 0, 1: 0 }, bilans: [{ ...b([1, 4], [2, 0]), vuParJoueur: true, duree: 5000 }] }).join(' '), /ne tombent pas juste/);
+});
+
+test('les jeux modèles passent les contrôles, et chaque défaut déjà rencontré est attrapé', { timeout: 180000 }, async () => {
+  const pf = { db: { reglage: () => null }, diffuser() {}, ia: { claudeInstalle: () => false } };
+  {
+    const a = creerAtelier(pf, mkdtempSync(join(tmpdir(), 'laip-modeles-')));
+    const essayer = async (nom, style, minutes, fichier = '', avant = '', apres = '') => { const c = { logique: exemple(nom + '.logique'), ecran: exemple(nom + '.ecran'), css: '' }; if (avant) { assert.ok(c[fichier].includes(avant), 'passage à abîmer : ' + avant); c[fichier] = c[fichier].replace(avant, apres); } return (await a.simuler({ contrat: 2, style, min: style === 'soiree' ? 3 : 2, max: 6, minutes }, c)).erreurs; };
+    const M = (...x) => essayer('majorite', 'soiree', 1.5, ...x), E = (...x) => essayer('etoiles', 'arcade', 1.4, ...x);
+    assert.deepEqual(await M(), []); assert.deepEqual(await E(), []);
+    for (const [quoi, erreurs, attendu] of [
+      ['toute la table marque', await M('logique', 'g = haut === bas ? 0 : gains[i]', 'g = 3'), /gagnent pareil|tout le monde marque/],
+      ['le dernier marque', await M('logique', 'n[r] === max ? 3 : 0;', 'n[r] === max ? 3 : 1;'), /dernier marque/],
+      ['points hors bilan', await M('logique', 'e.points[j.id] += g;', 'e.points[j.id] += g + 1;'), /ne tombent pas juste/],
+      ['pas de valeur', await M('logique', "valeur: r === undefined ? 'pas répondu' : ", "valeur: r !== undefined ? '' : "), /« valeur » est vide/],
+      ['temps affiché faux', await M('logique', 'reste: Math.max(0, e.finA - ctx.maintenant)', 'reste: Math.max(0, e.finA - ctx.maintenant - 5000)'), /barre de temps est à zéro/],
+      ['temps coupé trop tôt', await M('logique', 'reste: Math.max(0, e.finA - ctx.maintenant)', 'reste: Math.max(0, e.finA - ctx.maintenant + 5000)'), /s’arrête alors que/],
+      ['bilan trop court', await M('logique', 'VOIR = 6000', 'VOIR = 2000'), /moins de 4 secondes/],
+      ['départ sans prévenir', await E('logique', "phase: 'depart', finA: DEPART", "phase: 'jeu', finA: DUREE"), /phase « depart »/],
+      ['le talent ne paie pas', await E('logique', 'q = ctx.niveau', 'q = 0.6'), /Bien jouer ne paie pas/],
+      ['la paresse paie', await E('logique', 'e.points[j.id] = Math.max(0, e.points[j.id] - 4)', 'for (const k of js) if (!e.v[k.id].prises) e.points[k.id] += 30'), /Ne rien faire paie/],
+      ['mode social oublié', await E('ecran', 'kit.social ? null : terrain(vue, kit)', 'terrain(vue, kit)'), /kit.social/],
+    ]) assert.match(erreurs.join('\n'), attendu, quoi);
+  }
+});
+
+test('les images de la partie arrivent à Claude avec la consigne', { skip: process.platform === 'win32' }, async () => {
+  const d = mkdtempSync(join(tmpdir(), 'laip-images-')), f = join(d, 'claude'), avant = process.env.PARTY_CLAUDE;
+  writeFileSync(f, `#!${process.execPath}\nlet s='';process.stdin.on('data',d=>s+=d).on('end',()=>{const m=JSON.parse(s).message.content;console.log(JSON.stringify({type:'system'}));console.log(JSON.stringify({type:'result',is_error:false,result:JSON.stringify({types:m.map(x=>x.type),texte:m[m.length-1].text,args:process.argv.includes('stream-json')})}));});`); chmodSync(f, 0o755); process.env.PARTY_CLAUDE = f;
+  try { assert.deepEqual(await creerIA({ db: { reglage: () => null } }).claude('Regarde', { type: 'object' }, { images: ['aa', 'bb'] }), { types: ['image', 'image', 'text'], texte: 'Regarde\n\nRéponds uniquement par un objet JSON conforme à ce schéma :\n{"type":"object"}', args: true }); } finally { if (avant === undefined) delete process.env.PARTY_CLAUDE; else process.env.PARTY_CLAUDE = avant; }
 });
 
 test('un code malveillant ou bloqué reste dans son bac', { timeout: 60000 }, async () => {
@@ -43,7 +99,7 @@ test.before(async () => {
   writeFileSync(join(dossier, 'jeu.json'), JSON.stringify({ logique: exemple('etoiles.logique'), ecran: exemple('etoiles.ecran') }));
   writeFileSync(faux, `#!${process.execPath}
 let s='';process.stdin.on('data',d=>s+=d).on('end',()=>{ const j=JSON.parse(require('fs').readFileSync(${JSON.stringify(join(dossier, 'jeu.json'))},'utf8')), dire=(r)=>console.log(JSON.stringify({is_error:false,result:typeof r==='string'?r:JSON.stringify(r)}));
-if(s.includes('Tu es le concepteur')) return dire({refus:'',nom:'Étoiles',icone:'⭐',accroche:'Attrape.',regles:['Glisse.','Une étoile vaut 1 point.'],min:1,max:8,minutes:2,adultes:false,plan:'p',equilibre:'e',questions:[{question:'Durée ?',choix:['1 minute','2 minutes']}]});
+if(s.includes('Tu es le concepteur')) return dire({refus:'',nom:'Étoiles',icone:'⭐',accroche:'Attrape.',regles:['Glisse.','Une étoile vaut 1 point.'],min:1,max:8,minutes:2,adultes:false,collectif:false,plan:'p',equilibre:'e',questions:[{question:'Durée ?',choix:['1 minute','2 minutes']}]});
 if(s.includes('Tu relis')) return dire({regles:['Glisse le doigt.','Une étoile vaut 1 point.'],problemes:[],questions:[]});
 if(s.includes('demande des changements')) return dire('===FIN==='); // rien à réécrire : le code d’avant reste
 dire('===LOGIQUE===\\n'+(s.includes('exécuté tel quel')?'throw new Error("raté");\\n':'')+j.logique+'\\n===ECRAN===\\n'+j.ecran+'\\n===FIN==='); })`);
@@ -78,7 +134,7 @@ test('de l’idée à la partie, puis redémarrage', { timeout: 180000 }, async 
   await appel('/api/action', a.jeton, { type: 'creer', jeu: 'cree:' + id }); await jusqua(() => g.etat.salons.length, 'salon');
   await appel('/api/action', b.jeton, { type: 'rejoindre', salon: g.etat.salons[0].id }); await appel('/api/action', a.jeton, { type: 'demarrer' });
   await jusqua(() => g.etat.salon && g.etat.salon.phase === 'regles', 'règles'); for (const x of [a, b]) await appel('/api/action', x.jeton, { type: 'pret' });
-  await jusqua(() => f.trames > 10 && g.trames > 10, 'images en direct'); assert.equal(f.vue.phase, 'jeu');
+  await jusqua(() => f.trames > 10 && g.trames > 10, 'images en direct'); assert.ok(['depart', 'jeu'].includes(f.vue.phase)); assert.ok(f.etat.salon.cree.nom);
   await appel('/api/redemarrer', a.jeton, {}, 400);
   await appel('/api/action', a.jeton, { type: 'terminer' }); await jusqua(() => f.etat.salon.phase === 'fin', 'fin'); assert.equal(f.etat.salon.classement.length, 2);
   for (const x of [a, b]) await appel('/api/action', x.jeton, { type: 'quitter' }); f.fermer(); g.fermer();

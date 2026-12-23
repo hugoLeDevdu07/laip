@@ -30,7 +30,8 @@ LAIP-sauvegarde-*/
 *.zip
 
 # Réglages propres à une machine
-.claude/
+.claude/*
+!.claude/skills/
 .vscode/
 .idea/
 .DS_Store

@@ -1,0 +1,11 @@
+C'est une règle du projet. Chaque dé, carte, mise, bonus et récompense se justifie par son espérance (le gain moyen sur un grand nombre de coups).
+- Calcule l'espérance de chaque option proposée à un joueur, et écris-la en commentaire à côté du chiffre dans le code.
+- Une option risquée ne rapporte pas plus en moyenne qu'une option prudente : elle a la même espérance ou un peu moins, avec une plus grande dispersion. Elle est un bon choix quand on est mené, un mauvais quand on mène. Aucune option n'est toujours la meilleure, aucune n'est toujours inutile.
+- Un bonus a un revers (plus fort mais plus lent, plus rapide mais plus dur à doser). Un gain sans risque n'est pas un choix.
+- On se bat : les gains suivent le classement affiché. Le premier d'une manche gagne strictement plus que le deuxième, le dernier gagne zéro ou perd. Barème de référence : 4 points au premier, 0 au dernier, répartis entre les deux, 2 en moyenne. Une égalité générale ne rapporte rien. Jamais de manche où toute la table marque (sauf dans un jeu collectif, où l'on gagne ou perd ensemble contre le jeu).
+- La même épreuve pour tous : même question, même cible, même difficulté, mêmes objets à portée. La difficulté peut suivre le niveau de la table, jamais celui d'un seul joueur, sinon le classement est faux.
+- Ne rien faire ne doit jamais payer, et taper au hasard non plus. Une faute coûte environ deux bonnes actions : le hasard ne devient rentable qu'au-dessus de deux chances sur trois.
+- La part du talent dépasse celle du hasard sur une partie entière, et l'ordre des joueurs à la table ne donne pas d'avantage.
+- Le nombre de manches vient du jeu : une épreuve qui se joue seul et ne surprend qu'une fois, une manche ; des questions ou des duels rapides, plusieurs. On ne répète que ce qui change.
+- Les derniers gardent une chance : la fin vaut davantage (le dernier cinquième compte double, par exemple), sans annuler ce qui précède.
+- Les effets fous sont bienvenus, si leur prix ou leur rareté les équilibre.

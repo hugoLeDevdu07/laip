@@ -118,3 +118,18 @@ Mesures : `node outils/marathon-mesures.js [parties] [joueurs] [longueur]`, par 
 `perf` donne une note à la réponse, et cette note seule fait la place. Elle suit ce que le joueur voit : millisecondes, pourcentage, nombre de clics, écart à la cible, bonne réponse puis temps. Le passé du joueur n'y entre pas : la difficulté se règle sur le niveau moyen de la table (`niveau` dans `lib/defis.js`), et tout le monde joue la même épreuve. À plusieurs manches, on additionne les places, puis la performance départage. Les ex æquo se partagent les gains de leurs places.
 
 Le résultat montre toujours la valeur : `texte` sur chaque ligne (« 7,21 s, à 0,21 s près »), `bref` dès qu'il y a plusieurs manches (« 7,21 s (écart 0,21 s) »), et `rappel: { q, r }` pour la question ou la cible et sa réponse, affiché manche par manche. Un nouveau mini-jeu classé doit avoir son échelle dans `ECHELLES` (`outils/marathon.test.js`), sinon l'essai échoue.
+
+## L'atelier : comment un jeu est bon du premier coup
+
+Quatre étages, du moins cher au plus cher :
+
+1. **Le savoir-faire** (`lib/atelier/savoir/*.md`) : le contrat technique, et une fiche par sujet (leçons des vraies soirées, équilibre, télé et téléphone, dessin, temps réel, tours, textes, secrets). `STYLES` dans `agents.js` dit quelles fiches vont à quel style. Changer ce que l'atelier sait faire, c'est changer une fiche.
+2. **Les modèles** (`lib/atelier/exemples/`) : le développeur les imite, donc leur soin fixe le niveau.
+3. **Les contrôles** (`controles.js`, `bac.js`, `public/essai.js`), sans appel à Claude : bilan de chaque manche (vraie valeur, gains dans l'ordre du classement, le dernier à zéro, somme juste), temps affiché égal au temps réel, 3, 2, 1 avant la vitesse, un robot habile bat des maladroits, un joueur inactif perd, télé, téléphone, petit téléphone et mode social examinés.
+4. **Le relecteur** voit le code, les mesures et quatre images de la partie (`photos.js`), puis le correcteur applique ses remarques par remplacements ciblés.
+
+Un jeu créé porte `contrat: 2` ; ceux d'avant gardent leurs anciens contrôles. `social: true` dit que ses écrans connaissent le mode social (`kit.social`).
+
+- `node outils/atelier-controle.js [dossier] [style] [images]` : les contrôles et les images, sans Claude.
+- `node outils/atelier-creer.js <style> <ambiance> "<demande>" <dossier>` : une vraie création de bout en bout, 4 à 8 appels à Claude.
+- Nouveau défaut vu en soirée : une ligne dans la fiche, et un contrôle si une machine peut le voir, avec son essai.

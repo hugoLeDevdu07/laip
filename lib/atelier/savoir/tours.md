@@ -1,0 +1,4 @@
+- Cadence 4. Tout le monde joue en même temps quand c'est possible ; sinon des tours de 20 secondes au plus, et les autres ont quelque chose à faire (parier, voter, gêner).
+- Temps de réponse : 12 à 20 secondes pour choisir, 30 à 60 pour écrire ou dessiner. Dès que tous les joueurs présents ont répondu, la phase se termine après une demi-seconde.
+- À l'heure dite, qui n'a pas répondu garde un choix neutre et le jeu avance. Une réponse envoyée se voit, et peut se changer jusqu'à la fin si le jeu s'y prête.
+- La révélation est un moment : d'abord les réponses, puis la vérité, puis les points. Deux ou trois secondes entre chaque, sur la télé.

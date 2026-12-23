@@ -1,0 +1,14 @@
+Ces règles viennent de vraies soirées. Chacune corrige un défaut qui a déjà gâché une partie.
+- Trois secondes pour comprendre : une consigne courte et active en haut du téléphone, une seule action principale, des zones d'au moins 56 pixels. Rien d'utile sous le bas de l'écran : les commandes se voient sans défiler, même sur un petit téléphone (360 × 560).
+- L'image ne se fige jamais : le jeu continue de bouger pendant qu'on appuie, qu'on charge ou qu'on attend. L'écran montre tout de suite l'effet du doigt, sans attendre le serveur.
+- Jamais d'écran vide ni de joueur bloqué : après avoir répondu, on voit ce qu'on a choisi et qui l'on attend ; qui est éliminé garde quelque chose à faire ou revient vite.
+- Le temps affiché est le vrai temps : on peut jouer jusqu'à la dernière seconde, et la phase se termine quand la barre arrive à zéro. Seule exception : tout le monde a répondu.
+- Une épreuve de vitesse commence par une phase « depart » de 3 secondes, avec kit.depart, pour que tous partent ensemble. Pas de décompte avant un jeu de réflexion.
+- La vitesse ne suffit pas : il faut aussi regarder. Mets des pièges, des choses à ne pas toucher, des changements de consigne, avec un malus clair.
+- Le hasard ne décide pas : le joueur peut lire le danger avant qu'il arrive (une ombre, une couleur, un bruit), et l'éviter s'il est attentif.
+- On voit pourquoi on a gagné : la vraie valeur de chacun, la bonne réponse, le gain. C'est le rôle du bilan.
+- Le jeu nomme toujours la bonne personne, avec kit.nom ou ctx.nom, jamais un numéro. « Toi » pour le joueur du téléphone.
+- Les sensations comptent : un son ou un cri et une vibration à chaque moment fort (touché, trouvé, éliminé, manche gagnée), sur les téléphones autant que sur la télé. Un iPhone ne vibre pas : double toujours la vibration par un effet à l'écran.
+- Pas de monotonie : la partie change en route. Un événement, un renversement ou une nouvelle contrainte à mi-parcours et dans la dernière manche.
+- Les joueurs se parlent, se provoquent, se regardent : donne-leur une raison de lever les yeux.
+- Français impeccable, accents et ponctuation compris. Des phrases courtes, un ton joueur. Aucune marque ni personnage déposé.

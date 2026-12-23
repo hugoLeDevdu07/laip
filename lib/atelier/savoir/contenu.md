@@ -1,0 +1,5 @@
+- Au moins 40 textes ou questions, écrits dans le code, tirés sans répétition avec ctx.melanger, et rangés en thèmes que le tirage alterne. Deux parties de suite ne doivent pas se ressembler.
+- N'écris que des faits dont tu es certain. Une question a une seule bonne réponse, et trois fausses de même longueur et de même forme : on ne doit pas deviner à l'allure. Mélange la place de la bonne réponse.
+- Des sujets variés et concrets, du facile au difficile. Pas de question qu'un groupe d'amis français ne peut ni connaître ni deviner.
+- Les textes drôles visent des situations, jamais une personne.
+- Compare les textes écrits par les joueurs sans tenir compte des accents, des majuscules ni des espaces.

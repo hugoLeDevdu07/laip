@@ -1,0 +1,2 @@
+.panneaux { flex: 1; min-height: 0; } .panneau { display: flex; align-items: center; gap: 22px; font-size: 40px; position: relative; } .lettre { width: 76px; height: 76px; flex: none; display: grid; place-items: center; border-radius: 50%; background: rgba(0, 0, 0, .18); font-size: 44px; font-weight: 800; }
+.panneau .qui { margin-left: auto; } .reponses.grandes { flex: 1; display: grid; } .reponses.grandes .bouton { height: 100%; min-height: 150px; font-size: 22px; }
