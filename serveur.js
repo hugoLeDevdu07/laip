@@ -49,10 +49,12 @@ const urls = () => ({ http: `http://${ip()}:${ports.http}`, https: ports.https ?
 
 // ---------- diffusion (Server-Sent Events) ----------
 // Pas de WebSocket : Safari sur iPhone refuse souvent les WebSockets derrière un certificat fait maison.
+// Une salle dans un état imprévu ne prive pas les autres écrans, et ne fait pas tomber LAIP.
+const sans = (f) => { try { return f(); } catch (e) { panne('ERREUR DU SERVEUR', e); return null; } };
 let prevu = false;
 pf.diffuser = () => {
   if (prevu) return; prevu = true;
-  setTimeout(() => { prevu = false; for (const f of pf.flux) envoyer(f); }, 25);
+  setTimeout(() => { prevu = false; for (const f of pf.flux) sans(() => envoyer(f)); }, 25);
 };
 const connectes = () => [...new Set([...pf.flux].filter((f) => f.joueur).map((f) => f.joueur))];
 function salonDe(f) {
@@ -65,7 +67,7 @@ function envoyer(f) {
   const s = salonDe(f);
   const m = { type: 'etat', version: VERSION, profils: db.nombreJoueurs(), voix: voix.prete, timbres: voix.naturelle, maj: miseAJour, atelier: f.vue === 'tv' ? null : pf.atelier.resume(f.joueur), bete: { ...pf.bete.genes, generation: pf.bete.generation, parties: pf.bete.parties, regles: pf.bete.regles },
     connectes: connectes().map((id) => { const j = db.joueur(id); return j && { id, pseudo: j.pseudo, emoji: j.emoji, couleur: j.couleur }; }).filter(Boolean),
-    reactions: lireReactions(db), pc: f.ici, teles: [...pf.flux].filter((x) => x.vue === 'tv').length, ici: s ? pf.teles(s) : 0, salons: [...pf.salons.values()].map((x) => x.resume()), salon: s ? { ...s.vue(f.joueur), ...s.etatPause(), reagir: s.peutReagir(f.joueur) } : null };
+    reactions: lireReactions(db), pc: f.ici, teles: [...pf.flux].filter((x) => x.vue === 'tv').length, ici: s ? pf.teles(s) : 0, salons: [...pf.salons.values()].map((x) => sans(() => x.resume())).filter(Boolean), salon: s ? sans(() => ({ ...s.vue(f.joueur), ...s.etatPause(), reagir: s.peutReagir(f.joueur) })) : null };
   f.rep.write(`data: ${JSON.stringify(m)}\n\n`);
 }
 pf.evenement = (s, m, teleSeule) => { for (const f of pf.flux) if ((!teleSeule || f.vue === 'tv') && salonDe(f) === s) f.rep.write(`data: ${JSON.stringify(m)}\n\n`); };
@@ -111,17 +113,24 @@ function noter(req, quoi) {
   // Derrière Tailscale Serve, tout arrive de 127.0.0.1 : la vraie adresse est dans l'en-tête.
   if (ip === '127.0.0.1' || ip === '::1') ip = String(req.headers['x-forwarded-for'] || '').replace(/[^0-9a-f.:, ]/gi, '').slice(0, 60);
   if (!ip) return;
+  consigner(ip, quoi, ` [${String(req.headers['user-agent'] || '').slice(0, 160)}]`);
+}
+function consigner(ip, quoi, suite = '') {
   const f = join(DONNEES, 'journal.txt'), cle = ip + ' ' + quoi, vu = dejaNote.get(cle);
   if (quoi.startsWith('ERREUR')) {
-    if (vu && Date.now() - vu.t < 6e5) { vu.n++; return; }
+    if (vu && Date.now() - vu.t < 6e5) { vu.n++; return false; }
     if (dejaNote.size > 500) dejaNote.clear();
     dejaNote.set(cle, { t: Date.now(), n: 0 }); if (vu && vu.n) quoi += ` (répétée ${vu.n} fois depuis la dernière ligne)`;
   }
   try {
     if (existsSync(f) && statSync(f).size >= 1e6) renameSync(f, join(DONNEES, 'journal-ancien.txt'));
-    appendFileSync(f, `${new Date().toISOString()} ${ip} ${quoi} [${String(req.headers['user-agent'] || '').slice(0, 160)}]\n`);
+    appendFileSync(f, `${new Date().toISOString()} ${ip} ${quoi}${suite}\n`);
   } catch { /* disque plein ou protégé */ }
+  return true;
 }
+function panne(quoi, e) { if (consigner('PC', quoi + ' ' + String((e && e.stack) || e).replace(/\s+/g, ' ').slice(0, 700))) console.error(e); }
+// Un plantage laisse sa cause dans le journal : la fenêtre de LAIP se ferme, le journal reste. server.js relance ensuite le serveur.
+process.on('uncaughtExceptionMonitor', (e) => panne('PLANTAGE', e));
 
 const nommer = (x) => { const p = String(x || '').replace(/\s+/g, ' ').trim(); if (p.length < 1 || p.length > 16) throw new Refus('Choisis un pseudo de 1 à 16 caractères.'); return p; };
 const emojiValide = (e) => typeof e === 'string' && /^\p{Extended_Pictographic}/u.test(e) && e.length <= 8, couleurValide = (c) => typeof c === 'string' && /^#[0-9a-f]{6}$/i.test(c);
