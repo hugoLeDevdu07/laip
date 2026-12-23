@@ -88,6 +88,13 @@ test('les jeux offerts sont installés, se simulent, et ne reviennent pas une fo
   assert.equal(creerAtelier(pf, d).publics().length, 0);
 });
 
+test('un développeur trop lent recommence une seule fois, en plus simple', { timeout: 60000 }, async () => {
+  const vus = [], notes = new Map(), pf = { db: { reglage: (k, v) => (v === undefined ? notes.get(k) ?? null : notes.set(k, v)) }, diffuser() {}, ia: { claudeInstalle: () => true, claude: async (consigne, schema, o) => {
+    vus.push([!!schema, o.effort, o.delai, /dépassé le temps permis/.test(consigne)]); if (schema) return { nom: 'X', regles: ['a', 'b'], min: 2, max: 4, minutes: 2, plan: 'p', equilibre: 'e', questions: [] }; throw Object.assign(new Error('Claude a mis plus de 30 minutes à répondre.'), { lent: true }); } } };
+  const a = creerAtelier(pf, mkdtempSync(join(tmpdir(), 'laip-lent-'))), { id } = a.agir({ id: 1, pseudo: 'Zoé', emoji: '🦊' }, { quoi: 'creer', demande: 'Une course de tortues', style: 'arcade', ambiance: 'neon' });
+  await jusqua(() => a.dossierDe(id).etat === 'echec', 'échec'); assert.deepEqual(vus, [[true, 'high', 900, false], [false, 'medium', 1800, false], [false, 'low', 1800, true]]); assert.match(a.dossierDe(id).echec, /30 minutes/); assert.equal(a.dossierDe(id).durees.length, 3);
+});
+
 test('une réponse coupée est refusée, un bloc absent garde l’ancien', () => {
   assert.throws(() => decouper('===LOGIQUE===\nabc')); assert.deepEqual(decouper('===LOGIQUE===\nabc\n===FIN===', { logique: 'x', ecran: 'y', css: 'z' }), { logique: 'abc', ecran: 'y', css: 'z' });
 });
