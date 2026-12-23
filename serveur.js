@@ -5,12 +5,12 @@ import { appendFileSync, renameSync, existsSync, readdirSync, readFileSync, stat
 import { createHash } from 'node:crypto';
 import { dirname, extname, join, normalize, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { spawn } from 'node:child_process';
 import QRCode from 'qrcode';
 import { ouvrir } from './lib/db.js';
 import { creerIA } from './lib/ia.js';
 import { creerVoix, TIMBRES } from './lib/voix.js';
 import { adresses, certificat } from './lib/reseau.js';
+import { ouvrirPage } from './lib/navigateur.js';
 import { portrait, TRAITS } from './lib/memoire.js';
 import { CARTES, JEUX, Salon } from './lib/salon.js';
 import './lib/evasion.js';
@@ -179,6 +179,11 @@ const API = {
     if (pf.atelier.occupe()) throw new Refus('L’atelier fabrique un jeu. Redémarre quand il aura fini.');
     setTimeout(() => arreter(75), 400); return {};
   },
+  // Le bouton « Arrêter LAIP » : l'application n'a pas toujours de fenêtre à fermer. Une partie en cours est enregistrée.
+  'POST /api/arreter': async (req) => {
+    if (!surLePC(req)) throw new Refus('LAIP s’arrête seulement depuis le PC qui l’héberge.', 403);
+    await corps(req); setTimeout(() => arreter(), 400); return {};
+  },
   'GET /api/hote': (req) => { if (!surLePC(req)) throw new Refus('Réglages accessibles seulement depuis le PC qui héberge le jeu.', 403); return vueHote(); },
   'POST /api/hote': async (req) => {
     if (!surLePC(req)) throw new Refus('Réglages accessibles seulement depuis le PC qui héberge le jeu.', 403);
@@ -318,6 +323,6 @@ const u = urls();
 console.log(`\n  LAIP est lancé\n\n  Téléphones : ${u.http}   (ou scanne le QR code)\n  Télé       : ${u.http}/tv\n  Réglages   : http://localhost:${ports.http}/hote\n\n  Garde cette fenêtre ouverte pendant la soirée. Ctrl+C pour arrêter.\n`);
 console.log(await QRCode.toString(u.http + '/', { type: 'terminal', small: true }));
 // Une page de LAIP déjà ouverte sur ce PC se rebranche toute seule en une seconde ou deux : on n'ouvre un onglet que s'il n'y en a pas.
-if (process.argv.includes('--ouvrir') && process.platform === 'win32') setTimeout(() => { if (![...pf.flux].some((f) => f.ici)) spawn('cmd', ['/c', 'start', '', `http://localhost:${ports.http}/`], { detached: true, stdio: 'ignore', windowsHide: true }).unref(); }, 4000);
+if (process.argv.includes('--ouvrir')) setTimeout(() => { if (![...pf.flux].some((f) => f.ici)) ouvrirPage(`http://localhost:${ports.http}/`); }, 4000);
 const arreter = (code = 0) => { pf.atelier.arreter(); for (const s of pf.salons.values()) if (s.debut) s.sauver(); voix.fermer(); db.fermer(); process.exit(code); };
-for (const x of ['SIGINT', 'SIGTERM', 'disconnect']) process.on(x, () => arreter());
+for (const x of ['SIGINT', 'SIGTERM', 'SIGHUP', 'disconnect']) process.on(x, () => arreter());
