@@ -130,7 +130,11 @@ L'hôte choisit pour tous les jeux, avant ou pendant la partie : `options.ecran`
 
 Côté téléphone, `body.mode-social` est posé tant que le mode est actif, et `public/social.css` cache ce que la télé montre. Un nouveau jeu commence par là. `Social.pave(moi, geste)` donne une manette de déplacement toute faite, `Social.actif(s)` sert quand le CSS ne suffit pas.
 
-**Mini-jeux.** `defi.social` est fixé au départ (`creerDefi`) et ne change plus, car le barème et les moyennes en dépendent (`cleDe` range les records à part). `consigneTele` remplace la consigne, `Social.vivants[famille]` dessine la scène de la télé, `.commande` cache ce qui est en double sur la manette. Funambule, la chasse à la couleur, les dessins et les compteurs d'objectif restent sur le téléphone : on ne peut pas les jouer sans le regarder.
+**Mini-jeux.** `defi.social` est fixé au départ (`creerDefi`) et ne change plus, car le barème et les moyennes en dépendent (`cleDe` range les records à part). `consigneTele` remplace la consigne, `Social.vivants[famille]` dessine la scène de la télé, `.commande` cache ce qui est en double sur la manette. `surTelephone: true` garde un mini-jeu entier sur le téléphone, même en social : c'est le cas de L'intrus. Funambule, la chasse à la couleur, les dessins et les compteurs d'objectif restent sur le téléphone : on ne peut pas les jouer sans le regarder.
+
+**Joueurs IA à la télé.** `lib/gestes.js` fait jouer les joueurs IA en direct, au même format que `Direct.envoyer`. Leur réponse est tirée au départ et leurs gestes en découlent, donc ce qu'on voit finit sur le résultat affiché. Un mini-jeu dont la télé montre les gestes (`Vivants[famille].direct`) ajoute sa ligne dans `GESTES`. Au Réflexe et à l'Écho, ils attendent le vert ou la fin de la suite, comme tout le monde.
+
+**Images à comparer.** Les emojis changent d'un téléphone à l'autre. Dès qu'il faut repérer une différence, on dessine en SVG, comme `public/intrus.js`.
 
 **Équité.** La télé a du retard (0,1 à 0,2 s) et le pouce cherche sa touche sans regarder. Zone rouge, Crève les yeux et La Bête attaque passent donc à six grandes zones fixes, avec une tolérance plus longue. Le retard est le même pour tous, donc le classement reste juste. Moyennes sur 3000 parties simulées (`node outils/attention-mesures.js`), dans l'ordre attentif, moyen, pressé, au hasard : Zone rouge 121, 92, 98, 0 ; Crève les yeux 42, 37, 26, 7 ; Pas de loup 93, 99, 72, 47 ; La Bête a dit 64, 51, 37, 0. Les gains suivent le classement, comme en immersif : leur espérance ne change pas.
 

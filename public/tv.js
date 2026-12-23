@@ -223,7 +223,7 @@ var Tele = (function () {
     chrono: function (s) { var c = couloirs(s, signe('⏱️', '.tournant')); c.el = h('div', {}, h('h1.question', {}, 'Arrête le chrono à ' + s.defi.public.cible + ' secondes'), c.el); return c; },
     boussole: function (s) { var c = couloirs(s, signe('🧭', '.tournant')); c.el = h('div', {}, h('h1.question', {}, 'Tourne de ' + s.defi.public.cible + '°, sans repère'), c.el); return c; },
     couleur: function (s) { var c = couloirs(s, barre), p = s.defi.public; c.el = h('div', {}, h('div.pastille', { style: 'background:hsl(' + p.teinte + ',85%,55%)' }), h('h1.question', {}, 'Trouve du ' + p.nom), c.el); return c; },
-    intrus: function (s) { var p = s.defi.public; return { el: h('div.grille-intrus', { style: 'grid-template-columns:repeat(' + p.n + ',1fr);font-size:' + (30 / p.n).toFixed(2) + 'vw' }, p.grille.map(function (x) { return h('span', {}, x); })) }; },
+    intrus: function (s) { var p = s.defi.public; return { el: h('div.grille-intrus', { style: 'grid-template-columns:repeat(' + p.n + ',1fr)' }, p.grille.map(function (x) { return h('span', { svg: Intrus.svg(x) }); })) }; },
     boss: function (s, live) {
       var vie = h('i'), t = h('b', {}), m = h('div.monstre', { svg: dessinerBete(live.bete) }), pv = null;
       return { el: h('div.combat', {}, m, h('div.vie', {}, vie, t)), maj: function (s) { var p = s.defi.public; vie.style.transform = 'scaleX(' + p.pv / p.max + ')'; t.textContent = p.pv + ' / ' + p.max + (p.morts && p.morts.length ? ' · 💀 ' + p.morts.map(function (i) { return nom(s, i); }).join(', ') : ''); if (pv !== null && p.pv < pv) { m.classList.remove('touchee'); void m.offsetWidth; m.classList.add('touchee'); if (Son.actif) Son.jouer([[160 + Math.random() * 80, 0, 0.1]], 'square'); } m.classList.toggle('vaincue', !p.pv); pv = p.pv; } };
@@ -252,7 +252,7 @@ var Tele = (function () {
     var d = s.defi, r = s.resultat.revele, p = d.public; if (!r) return null;
     if (d.fam === 'dessin' && p.dessins) return h('div.galerie.petite', {}, p.dessins.slice().sort(function (a, b) { return r.voix[b.id] - r.voix[a.id]; }).slice(0, 4).map(function (x) { return h('div.tableau', {}, toile(x.traits, 300), h('small', {}, nom(s, x.id) + ' · ' + pluriel(r.voix[x.id], 'vote'))); }));
     if (d.fam === 'bluff') return h('div.carteajouer.' + r.sorte, {}, h('b', {}, r.carte), h('small', {}, 'carte ' + r.sorte));
-    if (d.fam === 'intrus') return h('div.pastille.emoji', {}, p.grille[r.i]);
+    if (d.fam === 'intrus') return h('div.pastille.emoji', { svg: Intrus.svg(p.grille[r.i]) });
     return null;
   }
 

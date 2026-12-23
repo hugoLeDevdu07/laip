@@ -221,8 +221,8 @@ var Manettes = (function () {
       return { el: h('div', {}, h('h2.question', {}, 'Une seule carte. Fais-toi confiance.'), choix([0, 1, 2].map(function (i) { return { icone: '🂠', texte: ['Gauche', 'Milieu', 'Droite'][i], rep: { c: i }, classe: '.carton' }; }), envoyer, '.trois')) };
     },
     intrus: function (d, envoyer) {
-      var fait = false, el = h('div.grille-intrus', { style: 'grid-template-columns:repeat(' + d.public.n + ',1fr);font-size:' + Math.round(230 / d.public.n) + 'px' });
-      d.public.grille.forEach(function (x, i) { el.appendChild(h('button', { type: 'button', 'data-case': 'ABCDEFGHIJ'.charAt(i % d.public.n) + (Math.floor(i / d.public.n) + 1), onclick: function (e) { if (fait) return; fait = true; e.currentTarget.classList.add('pris'); el.classList.add('clos'); envoyer({ i: i }); } }, x)); });
+      var fait = false, el = h('div.grille-intrus', { style: 'grid-template-columns:repeat(' + d.public.n + ',1fr)' });
+      d.public.grille.forEach(function (x, i) { el.appendChild(h('button', { type: 'button', 'aria-label': 'Image ' + (i + 1), svg: Intrus.svg(x), onclick: function (e) { if (fait) return; fait = true; e.currentTarget.classList.add('pris'); el.classList.add('clos'); envoyer({ i: i }); } })); });
       return { el: el };
     },
 
@@ -230,20 +230,22 @@ var Manettes = (function () {
       // Le micro a été autorisé et essayé sur l'écran des explications : tout le monde part en même temps, au micro ou au doigt.
       var D = d.public.secondes, micro = !!Micro.analyse, niveau = 0, doigt = 0, dedans = 0, fini = false, debut = performance.now() - d.deja * 1000, avant = performance.now(), entendu = avant;
       var bulle = h('i.niveau'), zone = h('i.zone-voix'), tube = h('div.tube', {}, zone, bulle), info = h('p.centre', {}, '');
-      function dire() { info.textContent = (micro ? 'Fais « aaah », plus ou moins fort' : 'Glisse ton doigt sur le tube') + '. Objectif : ' + d.prive.cible + ' %'; } dire();
+      // Mode social : le tube est sur la télé. Ici, un levier et son câble montrent qu'on commande quelque chose là-haut.
+      var levier = Social.levier(poser);
+      function dire() { levier.mode(micro); info.textContent = (micro ? 'Fais « aaah », plus ou moins fort' : 'Glisse ton doigt pour monter et descendre') + '. Objectif : ' + d.prive.cible + ' %'; } dire();
       function cible(t) { return 0.5 + 0.3 * Math.sin(t * 0.9 + d.public.phase) + 0.1 * Math.sin(t * 2.3); }
-      function poser(e) { e.preventDefault(); if (micro) { micro = false; dire(); } var r = tube.getBoundingClientRect(); doigt = 1 - Math.max(0, Math.min(1, (e.clientY - r.top) / r.height)); }
+      function poser(e) { e.preventDefault(); if (micro) { micro = false; dire(); } var r = e.currentTarget.getBoundingClientRect(); doigt = 1 - Math.max(0, Math.min(1, (e.clientY - r.top) / r.height)); }
       tube.addEventListener('pointerdown', function (e) { tube.setPointerCapture(e.pointerId); poser(e); }); tube.addEventListener('pointermove', function (e) { if (!micro && e.buttons) poser(e); });
       var stop = boucle(function (t) {
         if (fini) return; var dt = Math.min(0.05, (t - avant) / 1000), s = (t - debut) / 1000; avant = t;
-        var veut = micro ? Micro.niveau() : doigt; if (veut > 0.12) entendu = t; else if (micro && t - entendu > 2000) info.textContent = 'Je n’entends rien : glisse ton doigt sur le tube.';
+        var veut = micro ? Micro.niveau() : doigt; if (veut > 0.12) entendu = t; else if (micro && t - entendu > 2000) info.textContent = 'Je n’entends rien : glisse plutôt ton doigt.';
         niveau += (veut - niveau) * Math.min(1, dt * (micro ? 7 : 4));
         var c = cible(s), ok = Math.abs(niveau - c) < 0.15; if (ok) dedans += dt;
-        bulle.style.bottom = niveau * 100 + '%'; zone.style.bottom = (c - 0.15) * 100 + '%'; tube.classList.toggle('ok', ok); Direct.envoyer([niveau, c, dedans / D]);
+        bulle.style.bottom = niveau * 100 + '%'; zone.style.bottom = (c - 0.15) * 100 + '%'; tube.classList.toggle('ok', ok); levier.poser(niveau, ok); Direct.envoyer([niveau, c, dedans / D]);
         if (s >= D) terminer();
       });
       function terminer() { if (fini) return; fini = true; stop(); var p = Math.min(100, Math.round(dedans / D * 100)); info.textContent = p + ' % du temps dans la zone'; envoyer({ p: p }); }
-      return { el: h('div', {}, tube, info), fin: terminer };
+      return { el: h('div', {}, levier.el, tube, info), fin: terminer };
     },
 
     couleur: function (d, envoyer) {
