@@ -1,8 +1,8 @@
 // L'atelier de création : bac à sable, essais automatiques, puis un jeu inventé, fabriqué, corrigé, publié et joué avec un faux Claude.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { spawn } from 'node:child_process';
-import { chmodSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { execFileSync, spawn } from 'node:child_process';
+import { chmodSync, cpSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { STYLES, concepteur, correcteur, decouper, developpeur, relecteur, retoucheur } from '../lib/atelier/agents.js';
@@ -173,6 +173,9 @@ test('une mise à jour de LAIP n’écrase pas les évolutions, et une ancienne 
   j = lire(); delete j.livree; for (const y of j.versions) delete y.livree; ecrire(j); ouvrir(); j = lire(); assert.deepEqual([j.livree, j.version, j.versionPublique, j.versions.find((y) => y.v === 2).livree], [2, 4, 4, 2]);
   // LAIP livre une version plus récente (ici, l'installation croit n'avoir reçu que la 1) : la version évoluée reste, l'autre est proposée.
   j = lire(); j.livree = 1; ecrire(j); a = ouvrir(); let x = trouver(a); assert.deepEqual([x.version, x.versionPublique, x.proposee], [4, 4, 5]); assert.equal(a.code('sumo-neon', 3).logique, '// copie');
+  { const e = mkdtempSync(join(tmpdir(), 'laip-regles-')); cpSync(d, e, { recursive: true }); const t = join(e, 'r.txt'), g = () => JSON.parse(readFileSync(join(e, 'jeux', 'sumo-neon', 'jeu.json'), 'utf8')); writeFileSync(t, 'Pousse.\r\nReste dedans.\r\n');
+    execFileSync(process.execPath, ['outils/atelier-regles.js', e, 'sumo-neon', t], { cwd: new URL('..', import.meta.url) }); const y = g(), v = y.version;
+    assert.deepEqual([v, y.versionPublique, y.questions.length, y.regles], [6, 6, 1, ['Pousse.', 'Reste dedans.']]); assert.deepEqual(y.versions.find((x) => x.v === 4).regles, ['bananes']); assert.equal(readFileSync(join(e, 'jeux', 'sumo-neon', 'v6', 'logique.js'), 'utf8'), '// retouche c1c1'); }
   a.agir(qui, { quoi: 'revenir', id: 'sumo-neon', v: 5 }); assert.equal(a.fiche('cree:sumo-neon', 99).version, 4); a.agir(qui, { quoi: 'publier', id: 'sumo-neon' }); assert.equal(trouver(a).proposee, null); assert.notEqual(a.fiche('cree:sumo-neon', 99).code.logique, '// copie');
   assert.throws(() => a.agir(qui, { quoi: 'modifier', id: 'sumo-neon', demande: 'Plus rapide' }), /Claude Code/); assert.equal(trouver(a).retouche, lire().retouche ?? undefined, 'une demande refusée ne change rien');
 });
