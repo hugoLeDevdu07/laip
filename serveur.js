@@ -64,7 +64,7 @@ function envoyer(f) {
   const s = salonDe(f);
   const m = { type: 'etat', version: VERSION, profils: db.nombreJoueurs(), voix: voix.prete, timbres: voix.naturelle, maj: miseAJour, atelier: f.vue === 'tv' ? null : pf.atelier.resume(f.joueur), bete: { ...pf.bete.genes, generation: pf.bete.generation, parties: pf.bete.parties, regles: pf.bete.regles },
     connectes: connectes().map((id) => { const j = db.joueur(id); return j && { id, pseudo: j.pseudo, emoji: j.emoji, couleur: j.couleur }; }).filter(Boolean),
-    teles: [...pf.flux].filter((x) => x.vue === 'tv').length, ici: s ? pf.teles(s) : 0, salons: [...pf.salons.values()].map((x) => x.resume()), salon: s ? { ...s.vue(f.joueur), ...s.etatPause() } : null };
+    teles: [...pf.flux].filter((x) => x.vue === 'tv').length, ici: s ? pf.teles(s) : 0, salons: [...pf.salons.values()].map((x) => x.resume()), salon: s ? { ...s.vue(f.joueur), ...s.etatPause(), reagir: s.peutReagir(f.joueur) } : null };
   f.rep.write(`data: ${JSON.stringify(m)}\n\n`);
 }
 pf.evenement = (s, m, teleSeule) => { for (const f of pf.flux) if ((!teleSeule || f.vue === 'tv') && salonDe(f) === s) f.rep.write(`data: ${JSON.stringify(m)}\n\n`); };

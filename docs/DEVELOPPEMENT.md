@@ -88,6 +88,8 @@ Tout est dans `public/effets.js` (téléphone et télé) et `lib/salon.js` (PC).
 
 **Depuis le PC.** `salon.effet({ cri, vibre, surgit, texte, pour: [id] })`. Sans `pour`, l'effet est pour tout le monde et le cri sort de tous les téléphones ; avec `pour`, seuls ces téléphones réagissent, et l'écran sonore joue le cri.
 
+**Réactions.** À la fin d'un défi, d'une manche et de la partie, chaque téléphone montre la même barre (🔥 😂 😴, `Reactions` dans `public/effets.js`), et les émojis s'envolent sur tous les écrans. Un jeu ne dessine rien : le PC dit quand la montrer (`Salon.peutReagir`), et un jeu dont les étapes ont d'autres noms redéfinit `momentsReaction()`. La barre prend 64 px en bas : `body.reagit` rétrécit les écrans fixes, un écran qui défile gagne une marge. Pour un jeu de l'atelier, c'est automatique quand sa vue porte un `bilan` ou la phase « resultat ». Aucun point, aucune pénalité ; six réactions au plus par personne toutes les trois secondes.
+
 **3, 2, 1.** `var annuler = Effets.decompte(fin, { de: 3, pas: 800, titre, go: 'GO', dans: element })`. `fin()` est appelée au « GO ». S'arrête avec la pause. Le PC doit compter la durée du décompte dans celle du défi.
 
 **Pause.** N'importe quel joueur touche l'icône ; n'importe qui reprend. Le voile, le nom, le bouton et le 3, 2, 1 de reprise sont communs : un jeu ne dessine rien.

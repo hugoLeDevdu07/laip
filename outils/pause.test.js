@@ -59,3 +59,18 @@ test('changer de nom garde le profil et refuse un nom déjà pris', async () => 
   for (const v of [0, 2, 1]) { await c.agir({ type: 'regler', cris: v }); await c.jusqua((s) => s.options.cris === v, 'cris ' + v); }
   c.fermer(); d.fermer();
 });
+
+test('la barre de réactions s’ouvre à la fin des défis, dans chaque jeu, et une personne ne peut pas inonder la télé', async () => {
+  const { Salon } = await import('../lib/salon.js'), { SalonCree } = await import('../lib/atelier/salon-cree.js'), { Marathon } = await import('../lib/marathon.js');
+  const moments = { ascenseur: ['Ascenseur', 'fin', 'jeu'], toz: ['Toz', 'revele', 'verdict'], undercover: ['Undercover', 'bilan', 'vote'], spiritueux: ['Spiritueux', 'resultat', 'accuse'], evasion: ['Evasion', 'bilan', 'jeu'], zombies: ['Evasion', 'bilan', 'jeu'], comptoirs: ['Comptoirs', 'bilan', 'jeu'] };
+  const faux = (P, phase, plus) => Object.assign(Object.create(P), { phase, joueurs: [{ id: 1, nom: 'Ana' }] }, plus);
+  for (const [jeu, [classe, oui, non]] of Object.entries(moments)) {
+    const P = (await import('../lib/' + jeu + '.js'))[classe].prototype;
+    assert.equal(faux(P, oui).peutReagir(1), true, jeu + ' ' + oui); assert.equal(faux(P, 'fin').peutReagir(1), true, jeu + ' fin'); assert.equal(faux(P, non).peutReagir(1), false, jeu + ' ' + non);
+    assert.equal(faux(P, oui, { pause: {} }).peutReagir(1), false, jeu + ' en pause'); assert.equal(faux(P, oui).peutReagir(2), false, 'pas pour la télé');
+  }
+  assert.equal(faux(Marathon.prototype, 'grand', { enfant: faux(Salon.prototype, 'bilan') }).peutReagir(1), true, 'un grand jeu dans le marathon');
+  const cree = (v) => faux(SalonCree.prototype, 'cree', { vues: { 1: JSON.stringify(v) } }).peutReagir(1);
+  assert.equal(cree({ phase: 'voir', bilan: { lignes: [] } }), true); assert.equal(cree({ phase: 'resultat' }), true); assert.equal(cree({ phase: 'jeu', bilan: null }), false); assert.equal(cree({ phase: 'jeu', texte: '"bilan":{' }), false);
+  let n = 0; const s = faux(Salon.prototype, 'resultat', { pf: { evenement() { n++; } } }); for (let i = 0; i < 30; i++) s.reagir(1, '🔥'); assert.equal(n, 6);
+});

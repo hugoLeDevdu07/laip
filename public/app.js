@@ -48,7 +48,7 @@
       nouvelles = Date.now(); var m = JSON.parse(e.data); if (m.type === 'pouls') return;
       if (m.type === 'dehors') { Jeton.ecrire(null); moi = null; return rafraichir(); }
       if (m.type === 'direct') { if (ecran && ecran.direct) ecran.direct(m.id, m.v); return; }
-      if (m.type === 'trame') { if (ecran && ecran.trame) ecran.trame(m); return; }
+      if (m.type === 'trame') { Reactions.montrer(page === '/' && m.reagir); if (ecran && ecran.trame) ecran.trame(m); return; }
       if (m.type === 'reaction') return flotter(m.emoji);
       if (m.type === 'annonce') return dire(m.texte);
       if (m.type === 'effet') return Effets.recevoir(m, moi && moi.id, sonore());
@@ -71,11 +71,14 @@
   function sonore() { return page === '/tv' || !!(moi && live && live.salon && live.salon.hote === moi.id && !live.teles); }
   function flotter(emoji) { var e = h('div.flottant', { style: 'left:' + (10 + Math.random() * 80) + '%' }, emoji); document.body.appendChild(e); setTimeout(function () { e.remove(); }, 2400); }
 
+  Reactions.envoyer = function (e) { agir({ type: 'reaction', emoji: e }); };
+
   // La télé vient de s'éteindre : chaque téléphone redevient complet, sans rien perdre de la partie.
   Social.change = function () { var s = live && live.salon; if (s && page === '/' && s.options.ecran === 'social' && ['attente', 'fin'].indexOf(s.phase) < 0 && Social.permis(s)) dire('La télé ne répond plus : tout est maintenant sur ton téléphone.', 5000); rafraichir(); };
   function rafraichir() {
     if (!live || !accueil) return;
     document.body.classList.toggle('mode-social', page === '/' && !!live.salon && live.salon.phase !== 'attente' && Social.actif(live.salon));
+    Reactions.montrer(page === '/' && !!moi && !!live.salon && live.salon.reagir);
     var s = live.salon; document.body.className = document.body.className.replace(/\bvue-\w+/g, '') + ' vue-' + (page === '/tv' ? 'tv' : 'tel');
     if (page === '/hote') return monter('hote', ecranHote);
     if (page === '/tv') {
@@ -303,7 +306,7 @@
 
   // ---------- partie, côté téléphone ----------
   function ecranPartie() {
-    var piste = h('div.piste'), dit = h('p.dit'), corps = h('div.corps'), main = h('div.main'), reac = h('div.reactions'), cle = null, manette = null, deChoisi = 'normal';
+    var piste = h('div.piste'), dit = h('p.dit'), corps = h('div.corps'), main = h('div.main'), cle = null, manette = null, deChoisi = 'normal';
     // La pénalité prend tout l'écran : impossible de la rater. Une gorgée peut toujours devenir un gage.
     var vues = {}, plein = null, attente = null, etat = h('p.etat-jeu');
     function trinquer(s) {
@@ -413,7 +416,7 @@
       return null;
     }
     function nettoyer() { if (manette && manette.fin) manette.fin(); manette = null; Capteurs.secousse = null; }
-    return { el: h('main.jeu-tel', {}, h('header.barre', {}, piste, Pause.bouton(), h('button.croix', { type: 'button', 'aria-label': 'Menu de la partie', onclick: menu }, '≡')), sablier(), etat, dit, corps, reac, main), fin: function () { nettoyer(); fermerFeuille(); if (attente) clearTimeout(attente.m); if (plein) plein.remove(); document.body.removeAttribute('data-etat'); },
+    return { el: h('main.jeu-tel', {}, h('header.barre', {}, piste, Pause.bouton(), h('button.croix', { type: 'button', 'aria-label': 'Menu de la partie', onclick: menu }, '≡')), sablier(), etat, dit, corps, main), fin: function () { nettoyer(); fermerFeuille(); if (attente) clearTimeout(attente.m); if (plein) plein.remove(); document.body.removeAttribute('data-etat'); },
       maj: function (s) {
         remplir(piste, s.joueurs.slice().sort(function (a, b) { return b.pos - a.pos; }).map(function (j) { return h('span.coureur' + (j.id === moi.id ? '.moi' : '') + (j.connecte ? '' : '.absent') + (j.repondu && s.phase === 'defi' ? '.ok' : ''), {}, jetonJoueur(j), h('b', {}, j.pos), j.bouclier ? '🛡️' : null, s.options.alcool && j.gorgees ? h('small.compte-verres', {}, '🍺' + j.gorgees) : null, j.fois > 1 ? h('small.fois', {}, '×' + j.fois) : null); }), h('small', {}, 'sur ' + s.nbCases));
         dit.textContent = s.pause ? 'Pause' : ['tour', 'de', 'resultat'].indexOf(s.phase) >= 0 ? s.parole : ''; dit.style.display = dit.textContent ? '' : 'none';
@@ -425,7 +428,6 @@
         situer(s); if (s.moi) trinquer(s);
         document.body.classList.toggle('en-defi', s.phase === 'defi');
         remplir(main, s.moi && s.phase !== 'fin' ? s.moi.cartes.map(function (c, i) { var C = accueil.cartes[c]; return h('button.carte', { type: 'button', onclick: function () { jouerCarte(s, i, c); } }, h('span.gros', {}, C.icone), h('small', {}, C.nom)); }) : null);
-        remplir(reac, s.moi && (s.phase === 'resultat' || s.phase === 'manche') ? ['🔥', '😂', '😴'].map(function (e) { return h('button', { type: 'button', 'aria-label': 'Réagir ' + e, onclick: function () { agir({ type: 'reaction', emoji: e }); } }, e); }) : null);
       } };
   }
 
