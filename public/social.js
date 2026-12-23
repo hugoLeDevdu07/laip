@@ -20,6 +20,14 @@ var Social = (function () {
     var mot = h('p', {}, geste), el = h('div.sc-pave', { 'aria-hidden': 'true' }, h('div.sc-croix', {}, ['▲', '▶', '▼', '◀'].map(function (x) { return h('i', {}, x); }), h('span.pion', { style: '--c:' + moi.couleur }, moi.emoji)), mot);
     return { el: el, dire: function (t) { if (mot.vu !== t) { mot.vu = t; mot.textContent = t; } } };
   };
+  // Dompteur : un levier relié à la télé par un câble. Au micro, c'est la voix qui le lève ; au doigt, on le tire.
+  S.levier = function (tirer) {
+    var ecran = h('div.lv-ecran', {}, h('i'), h('b', {}, '')), manche = h('div.lv-manche', {}, h('i'), h('span', {}, '')), rail = h('div.lv-rail', { role: 'slider', 'aria-label': 'Levier' }, h('small', {}, 'Monte'), manche, h('small', {}, 'Descend')), titre = h('p.lv-titre', {}, '');
+    rail.addEventListener('pointerdown', function (e) { rail.setPointerCapture(e.pointerId); tirer(e); }); rail.addEventListener('pointermove', function (e) { if (e.buttons) tirer(e); });
+    return { el: h('div.levier', { 'aria-hidden': 'true' }, h('div.lv-tele', {}, ecran, h('div.lv-pied')), h('div.lv-cable', {}, h('i')), titre, rail),
+      mode: function (micro) { manche.lastChild.textContent = micro ? '🎙️' : '✊'; titre.textContent = micro ? 'Ta voix te fait monter sur la télé' : 'Ton levier te fait monter sur la télé'; rail.classList.toggle('voix', micro); },
+      poser: function (v, ok) { manche.style.bottom = v * 100 + '%'; ecran.firstChild.style.bottom = v * 100 + '%'; ecran.lastChild.textContent = ok ? '✓' : ''; rail.parentNode.classList.toggle('ok', ok); } };
+  };
   S.leve = function (texte, sous) { return h('div.sc-leve', {}, h('span', {}, '📺'), h('h2', {}, texte || 'Regarde la télé'), sous ? h('p', {}, sous) : null); };
 
   // Les six zones, dessinées pareil sur la télé et sur le téléphone : même place, même couleur, même signe.
@@ -78,11 +86,6 @@ var Social = (function () {
       el.appendChild(sc.el); horloge(s, el, function (t) {
         var ms = t * 1000 - 900, k = Math.floor(ms / 620), a = ms >= 0 && k < suite.length && ms - k * 620 < 380 ? suite[k] : -1; T.forEach(function (e, i) { e.classList.toggle('allumee', i === a); }); if (k >= suite.length) info.textContent = 'À vous : ' + suite.length + ' couleurs';
       }); return { el: el, direct: sc.direct, maj: sc.maj };
-    },
-    intrus: function (s) {
-      var p = s.defi.public, bord = function (x) { return h('b.bord', {}, x); }, l = [bord('')], i; for (i = 0; i < p.n; i++) l.push(bord('ABCDEFGHIJ'.charAt(i)));
-      p.grille.forEach(function (x, k) { if (k % p.n === 0) l.push(bord(k / p.n + 1)); l.push(h('span', {}, x)); });
-      return { el: h('div.grille-intrus.sc-reperes', { style: 'grid-template-columns:.6fr repeat(' + p.n + ',1fr);font-size:' + (46 / p.n).toFixed(2) + 'vh' }, l) };
     },
     cible: function (s) {
       var Z = S.zones('div'), T = Attention.allumages(s.defi.public.graine, s.defi.public.secondes), sc = S.scores(parmi(s), points), el = h('div', {}, Z.el, sc.el);
