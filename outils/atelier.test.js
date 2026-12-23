@@ -253,3 +253,19 @@ test('un arrêt de LAIP ne perd aucune fabrication : elle reprend à la dernièr
   for (const id of [un, deux]) await jusqua(() => { const x = b.dossierDe(id); assert.notEqual(x.etat, 'echec', x.echec); return x.etat === 'essai'; }, 'jeu prêt');
   assert.deepEqual(vus, [2, 3, 4, 0, 1, 2, 3, 4], 'le premier repart du dessin, sans refaire ses règles'); assert.equal(notes.get('atelier-jour').n, 2, 'une reprise ne compte pas');
 });
+
+test('un redémarrage de LAIP n’interrompt pas Claude : la même réponse est attendue, pas redemandée', { skip: process.platform === 'win32', timeout: 60000 }, async () => {
+  const d = mkdtempSync(join(tmpdir(), 'laip-fond-')), f = join(d, 'claude'), appels = join(d, 'appels.txt'), port = PORT + 7, u = `http://127.0.0.1:${port}`; writeFileSync(appels, '');
+  writeFileSync(f, `#!${process.execPath}\nconst fs=require('fs');fs.appendFileSync(${JSON.stringify(appels)},'x');process.stdin.resume().on('end',()=>setTimeout(()=>console.log(JSON.stringify({type:'result',is_error:false,result:JSON.stringify({refus:'',nom:'Lente',icone:'🐢',accroche:'a',regles:['Un.','Deux.'],min:1,max:4,minutes:2,plan:'p',equilibre:'e',questions:[{question:'Q ?',choix:['a','b']}]})})),4000));`); chmodSync(f, 0o755);
+  const ouvrir = async () => { const s = spawn(process.execPath, ['--disable-warning=ExperimentalWarning', 'serveur.js'], { cwd: new URL('..', import.meta.url), env: { ...process.env, PARTY_DONNEES: join(d, 'd'), PARTY_PORT: port, PARTY_CLAUDE: f, LAIP_NAVIGATEUR: '' }, stdio: 'ignore' }); await jusqua(() => fetch(u).then(() => true, () => false), 'serveur'); return s; };
+  const post = async (c, j, b) => (await fetch(u + c, { method: b ? 'POST' : 'GET', headers: { 'content-type': 'application/json', 'x-jeton': j || '' }, body: b && JSON.stringify(b) })).json();
+  let s = await ouvrir(); const { jeton } = await post('/api/joueurs', '', { pseudo: 'Zoé', emoji: '🦊', couleur: '#ff6a4d' }), { id } = await post('/api/atelier', jeton, { quoi: 'creer', demande: 'Une course très lente', style: 'arcade', ambiance: 'neon' });
+  await jusqua(() => readFileSync(appels, 'utf8').length === 1, 'Claude travaille'); s.kill('SIGTERM'); await new Promise((o) => s.on('exit', o));
+  s = await ouvrir(); try {
+    const j = await jusqua(async () => { const x = (await post('/api/atelier', jeton)).miens.find((y) => y.id === id); assert.notEqual(x.etat, 'echec', x.echec); return x.etat === 'questions' && x; }, 'questions');
+    assert.equal(j.nom, 'Lente'); assert.equal(readFileSync(appels, 'utf8').length, 1, 'un seul appel à Claude');
+    const deux = (await post('/api/atelier', jeton, { quoi: 'creer', demande: 'Une autre course très lente', style: 'arcade', ambiance: 'neon' })).id; await jusqua(() => readFileSync(appels, 'utf8').length === 2, 'second appel');
+    await dormir(300); const m = readdirSync(join(d, 'd', 'jeux', deux, 'appels')).find((x) => x.endsWith('.json')), { pid } = JSON.parse(readFileSync(join(d, 'd', 'jeux', deux, 'appels', m), 'utf8'));
+    await post('/api/atelier', jeton, { quoi: 'annuler', id: deux }); await jusqua(() => { try { process.kill(pid, 0); return false; } catch { return true; } }, 'arrêter un jeu arrête bien son Claude');
+  } finally { s.kill(); }
+});
