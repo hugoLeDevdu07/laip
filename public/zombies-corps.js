@@ -41,5 +41,14 @@
     var m = Math.sqrt(jx * jx + jy * jy); if (m < 0.12) return false; if (m > 1) { jx /= m; jy /= m; m = 1; }
     var court = m >= COURSE, v = court ? course : marche * Math.min(1, 0.45 + m / COURSE * 0.55); bouger(P, p, jx / m * v * dt, jy / m * v * dt); return court;
   }
-  racine.ZombiesCorps = { RAYON: RAYON, COURSE: COURSE, preparer: preparer, libre: libre, bouger: bouger, avancer: avancer };
+  // Le doigt sur le joystick : à d pixels du centre d'un cercle de rayon R, combien pousse-t-on (0 à 1) et court-on ?
+  // Tout le cercle est à la marche, à pleine allure dès la moitié ; on court en sortant du cercle, et on ne se remet à marcher
+  // qu'une fois bien rentré : un pouce qui tremble sur la limite ne fait pas de bruit. bord : distance du doigt au bord de
+  // l'écran ; tout au bord on court aussi, sinon un pouce posé trop près du bord ne le pourrait jamais.
+  function pousser(d, R, bord, court) {
+    if (d < 8) return { m: 0, court: false };
+    court = d >= R * (court ? 0.8 : 1) || d >= R * 0.5 && bord < (court ? 28 : 12);
+    return { m: court ? 1 : (COURSE - 0.02) * Math.min(1, Math.max(0.2, d / (R * 0.5))), court: court };
+  }
+  racine.ZombiesCorps = { pousser: pousser, RAYON: RAYON, COURSE: COURSE, preparer: preparer, libre: libre, bouger: bouger, avancer: avancer };
 })(typeof window !== 'undefined' ? window : globalThis);
