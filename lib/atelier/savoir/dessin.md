@@ -1,5 +1,8 @@
 Des emojis posés sur un fond uni font pauvre : c'est le premier reproche fait à un jeu. Le dessin fait partie du jeu, pas de la finition.
 - Un lieu, pas un fond : un décor peint une fois dans kit.calque, avec au moins trois plans (loin, milieu, sol), de la lumière d'un côté, des détails qui racontent l'endroit (public, enseignes, planches, brume).
+- Le lieu se reconnaît en une seconde, sans lire : une plage montre la mer, l'écume et du sable couleur sable, même la nuit. Le but de la course est visible dès le départ.
+- Chaque manche se voit : si sa règle change (marée, nuit, tempête), le décor change avec elle.
+- Le terrain remplit la place : pas de bande vide dessous ni de colonne vide à côté quand on est deux, et des personnages d'au moins un dixième de la hauteur.
 - Du relief : chaque objet a une ombre au sol, une face claire et une face sombre, un contour. Les personnages passent par kit.perso, ou sont dessinés en formes simples et rondes, triés de haut en bas pour que le plus proche passe devant.
 - Une palette tenue : le décor reste sourd, ce qui se joue ressort. Une couleur pour le danger, une pour le gain, toujours les mêmes. La couleur d'un joueur ne sert qu'à lui.
 - Tout bouge un peu : respiration, rebond, anticipation avant un choc, étincelles et secousse après (kit.eclat, kit.effets). Un danger prévient avant de frapper.

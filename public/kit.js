@@ -172,7 +172,7 @@ var KIT = (function () {
     // Un effet qui fait sursauter : cri, rugissement, grognement, strident, impact, explosion, rire, murmure, coeur, porte.
     cri: function (nom, cle) { unefois('c' + nom + cle, function () { if (!essai) dire({ type: 'cri', nom: String(nom) }); }); },
     vibrer: function (ms, cle) { unefois('v' + cle, function () { if (!essai && !kit.tele) dire({ type: 'vibrer', ms: Math.min(400, +ms || 60) }); }); },
-    fete: function (cle, emoji) { unefois('f' + cle, function () { var f = h('div.fete'), i; for (i = 0; i < 26; i++) f.appendChild(h('span', { style: 'left:' + Math.random() * 100 + '%;animation-delay:' + Math.random() * 0.5 + 's;font-size:' + (18 + Math.random() * 30) + 'px' }, emoji || ['🎉', '✨', '⭐', '🎊'][i % 4])); document.body.appendChild(f); setTimeout(function () { f.remove(); }, 3200); }); },
+    fete: function (cle, emoji) { if (essai) return; unefois('f' + cle, function () { var f = h('div.fete'), i; for (i = 0; i < 26; i++) f.appendChild(h('span', { style: 'left:' + Math.random() * 100 + '%;animation-delay:' + Math.random() * 0.5 + 's;font-size:' + (18 + Math.random() * 30) + 'px' }, emoji || ['🎉', '✨', '⭐', '🎊'][i % 4])); setTimeout(function () { if (document.querySelector('.bilan-kit')) f.className += ' derriere'; document.body.appendChild(f); }, 0); setTimeout(function () { f.remove(); }, 3200); }); },
     // Inclinaison du téléphone, si le joueur l'a activée (kit.capteurs) : rappelle(x, y) de -1 à 1, et secoue() à chaque secousse.
     incliner: function (rappel, secoue) { kit._incline = rappel; kit._secoue = secoue; },
     couleur: function (nom) { return getComputedStyle(document.documentElement).getPropertyValue('--' + nom).trim() || '#fff'; } };

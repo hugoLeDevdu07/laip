@@ -88,6 +88,24 @@ test('les jeux offerts sont installés, se simulent, et ne reviennent pas une fo
   assert.equal(creerAtelier(pf, d).publics().length, 0);
 });
 
+test('une réponse coupée en plusieurs messages est recollée', { skip: process.platform === 'win32' }, async () => {
+  const d = mkdtempSync(join(tmpdir(), 'laip-long-')), f = join(d, 'claude'), avant = process.env.PARTY_CLAUDE, m = (t) => JSON.stringify({ type: 'assistant', message: { content: [{ type: 'thinking', thinking: 'hum' }, { type: 'text', text: t }] } });
+  const lignes = [JSON.stringify({ type: 'system' }), m('===LOGIQUE===\nconst a = 1;\ncon'), m('st b = 2;\n===ECRAN===\ny\n===FIN==='), JSON.stringify({ type: 'result', is_error: false, result: 'st b = 2;\n===ECRAN===\ny\n===FIN===' })].join('\n');
+  writeFileSync(f, `#!${process.execPath}\nprocess.stdin.resume();process.stdin.on('end',()=>console.log(${JSON.stringify(lignes)}));`); chmodSync(f, 0o755); process.env.PARTY_CLAUDE = f;
+  try { assert.deepEqual(decouper(await creerIA({ db: { reglage: () => null } }).claude('Écris', null)), { logique: 'const a = 1;\nconst b = 2;', ecran: 'y', css: '' }); } finally { if (avant === undefined) delete process.env.PARTY_CLAUDE; else process.env.PARTY_CLAUDE = avant; }
+  assert.equal(decouper('===LOGIQUE===\nconst a\n===LOGIQUE===\nconst a = 1;\n===ECRAN===\ny\n===FIN===').logique, 'const a = 1;', 'une copie reprise du début remplace la première');
+});
+
+test('après les dernières corrections, les textes sont récrits d’après le code final', { timeout: 120000 }, async () => {
+  const notes = new Map(), vus = [], concept = { nom: 'X', regles: ['a', 'b'], min: 1, max: 4, minutes: 1.4, plan: 'p', equilibre: 'plan', questions: [] }, texte = { regles: ['Vrai un.', 'Vrai deux.'], equilibre: 'vrai', questions: [{ question: 'Vrai ?', choix: ['oui', 'non'] }] };
+  const pf = { db: { reglage: (k, v) => (v === undefined ? notes.get(k) ?? null : notes.set(k, v)) }, diffuser() {}, ia: { claudeInstalle: () => true, claude: async (c) => {
+    const qui = ['Tu es le concepteur', 'Tu relis', 'Tu écris les textes', 'ce que les essais ont trouvé', 'Tu programmes'].findIndex((x) => c.includes(x)); vus.push(qui);
+    return [concept, { regles: ['Faux un.', 'Faux deux.'], equilibre: 'faux', questions: [], problemes: ['Le coquillage domine.'] }, texte, '===FIN===', `===LOGIQUE===\n${exemple('etoiles.logique')}\n===ECRAN===\n${exemple('etoiles.ecran')}\n===FIN===`][qui]; } } };
+  const a = creerAtelier(pf, mkdtempSync(join(tmpdir(), 'laip-textes-'))), { id } = a.agir({ id: 1, pseudo: 'Zoé', emoji: '🦊' }, { quoi: 'creer', demande: 'Attraper des étoiles', style: 'arcade', ambiance: 'neon' });
+  const j = await jusqua(() => { const x = a.dossierDe(id); assert.notEqual(x.etat, 'echec', x.echec); return x.etat === 'essai' && x; }, 'jeu prêt');
+  assert.deepEqual(vus, [0, 4, 1, 3, 2]); assert.deepEqual([j.regles, j.equilibre, j.questions[0].question], [texte.regles, 'vrai', 'Vrai ?']);
+});
+
 test('un développeur trop lent recommence une seule fois, en plus simple', { timeout: 60000 }, async () => {
   const vus = [], notes = new Map(), pf = { db: { reglage: (k, v) => (v === undefined ? notes.get(k) ?? null : notes.set(k, v)) }, diffuser() {}, ia: { claudeInstalle: () => true, claude: async (consigne, schema, o) => {
     vus.push([!!schema, o.effort, o.delai, /dépassé le temps permis/.test(consigne)]); if (schema) return { nom: 'X', regles: ['a', 'b'], min: 2, max: 4, minutes: 2, plan: 'p', equilibre: 'e', questions: [] }; throw Object.assign(new Error('Claude a mis plus de 30 minutes à répondre.'), { lent: true }); } } };
