@@ -38,7 +38,7 @@ export function ajouterVersion(source, donnees, depuis, quoi) {
   const j = JSON.parse(readFileSync(f, 'utf8')); if (j.etat !== 'essai' || j.version !== depuis) throw new Error(`Le jeu a changé : version ${j.version}, état ${j.etat}, et ce code part de la version ${depuis}.`);
   const v = Math.max(...j.versions.map((x) => x.v)) + 1, d = join(dirname(f), 'v' + v); mkdirSync(d, { recursive: true }); for (const x of ['logique.js', 'ecran.js', 'style.css']) copyFileSync(join(source, x), join(d, x));
   const neuf = Object.fromEntries(['regles', 'equilibre', 'min', 'max', 'minutes', 'contrat', 'collectif', 'accroche', 'icone', 'verifie'].map((k) => [k, o[k] ?? null]));
-  Object.assign(j, neuf, { plan: o.plan, version: v, maj: Date.now() }); j.versions.push({ v, t: Date.now(), quoi, par: j.pilote ?? j.createur.id, ...neuf });
+  Object.assign(j, neuf, { plan: o.plan, rendu: o.rendu, capteurs: o.capteurs, echec: null, retouche: null, questions: [], version: v, maj: Date.now() }); j.versions.push({ v, t: Date.now(), quoi, par: j.pilote ?? j.createur.id, ...neuf });
   writeFileSync(f + '.tmp', JSON.stringify(j, null, 1)); renameSync(f + '.tmp', f); return j;
 }
 export function garderImages(dossier, nom, images = []) { mkdirSync(dossier, { recursive: true }); images.forEach((x, i) => writeFileSync(join(dossier, `${nom}-${i + 1}.jpg`), Buffer.from(x, 'base64'))); }

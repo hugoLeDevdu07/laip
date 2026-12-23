@@ -123,7 +123,7 @@ var KIT = (function () {
     // Tous les scores sur une seule ligne, quel que soit le nombre de joueurs : pour le haut de la télé.
     scores: function (points, o) {
       var n = kit.joueurs.length, max = Math.max.apply(null, kit.joueurs.map(function (j) { return points[j.id] || 0; })); o = o || {};
-      return h('div.scores-kit' + (n > 8 ? '.serres' : ''), {}, kit.joueurs.map(function (j) { var v = points[j.id] || 0; return h('div.puce' + (v === max && v ? '.meneur' : ''), { cle: 's' + j.id }, kit.pion(j.id), h('b', {}, (n > 5 ? '' : j.nom + ' ') + v + (o.unite ? ' ' + o.unite : ''))); }));
+      return h('div.scores-kit' + (n > 8 ? '.serres' : ''), {}, kit.joueurs.map(function (j) { var v = points[j.id] || 0; return h('div.puce' + (v === max && v ? '.meneur' : ''), { cle: 's' + j.id }, kit.pion(j.id), h('b', {}, (n > 5 ? '' : j.nom + ' ') + String(Math.round(v * 10) / 10).replace('.', ',') + (o.unite ? ' ' + o.unite : ''))); }));
     },
     classement: function (points, gains) {
       var l = kit.joueurs.slice().sort(function (a, b) { return (points[b.id] || 0) - (points[a.id] || 0); });
@@ -266,7 +266,8 @@ var KIT = (function () {
     return s;
   }
   function image3d(c) {
-    var s = c._s, t = performance.now(), l = c.clientWidth; if (!s || !l || !c._d3) return; var q = Math.min(window.devicePixelRatio || 1, 1.75), w = Math.round(Math.min(l * q, 1920)), ht = Math.round(w * c._h / c._l), dt = Math.min(0.1, (t - (c._t0 || t)) / 1000); c._t0 = t;
+    var s = c._s, t = performance.now(), l = c.clientWidth; if (!s || !l || !c._d3 || essai && c._t0 && t - c._t0 < 350) return; // pendant les essais, le navigateur dessine sans carte graphique : trois images par seconde suffisent
+    var q = Math.min(window.devicePixelRatio || 1, 1.75), w = Math.round(Math.min(l * q, 1920)), ht = Math.round(w * c._h / c._l), dt = Math.min(essai ? 0.5 : 0.1, (t - (c._t0 || t)) / 1000); c._t0 = t;
     if (c._w !== w || c._ht !== ht) { c._w = w; c._ht = ht; s.rendu.setPixelRatio(1); s.rendu.setSize(w, ht, false); s.camera.aspect = w / ht; s.camera.updateProjectionMatrix(); }
     try { c._d3(c._o, s, dt); s._peindre(dt); c._info = [s.rendu.info.render.calls, s.rendu.info.render.triangles]; } catch (e) { plainte('monde 3D', e); c._d3 = null; }
   }
