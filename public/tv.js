@@ -19,10 +19,11 @@ var Tele = (function () {
 
   // ---------- plateau ----------
   // `relief` : la même chose vue de trois quarts (relief.js). Tout ce qui suit ne connaît que des points à l'écran et leur échelle.
-  function plateau(s, bete, relief, abandonner) {
-    var pts = relief ? Relief.geometrie(s.nbCases) : spirale(s.nbCases), X = pts.coeur[0], Y = pts.coeur[1], veille = relief ? Relief.surveiller(abandonner) : null, r = Math.min(40, pts.pas * 0.42), generation = null, minuteries = [], etat = s, cle = null;
-    var svg = document.createElementNS(NS, 'svg'); svg.setAttribute('viewBox', '0 0 1600 880'); svg.setAttribute('class', 'plateau' + (relief ? ' relief' : ''));
-    var monde = el('g', { 'class': 'monde' }, svg);
+  function plateau(s, bete, relief) {
+    var pts = relief ? Relief.geometrie(s.nbCases) : spirale(s.nbCases), X = pts.coeur[0], Y = pts.coeur[1], veille = relief ? Relief.surveiller(function () { cadre.classList.add('leger'); }) : null, r = Math.min(40, pts.pas * 0.42), generation = null, minuteries = [], etat = s, cle = null;
+    var svg = document.createElementNS(NS, 'svg'); svg.setAttribute('viewBox', '0 0 1600 880'); svg.setAttribute('class', 'monde');
+    // La caméra déplace l'image entière, que la carte graphique garde en mémoire : rien n'est redessiné pendant le mouvement.
+    var cadre = h('div.plateau' + (relief ? '.relief' + (Relief.leger() ? '.leger' : '') : ''), {}, svg), monde = el('g', {}, svg);
     function el(n, a, p, t) { var e = document.createElementNS(NS, n); for (var k in a) e.setAttribute(k, a[k]); if (t) e.textContent = t; (p || monde).appendChild(e); return e; }
     function plus(ms, f) { minuteries.push(setTimeout(f, ms)); }
     if (!relief) el('path', { d: pts.map(function (p, i) { return (i ? 'L' : 'M') + p[0].toFixed(1) + ' ' + p[1].toFixed(1); }).join(' ') + ' L800 430', fill: 'none', stroke: '#1b3a33', 'stroke-width': r * 2.2, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' });
@@ -43,7 +44,7 @@ var Tele = (function () {
     });
     if (!coeur) poserCoeur();
     var bete1 = h('div.bete-plateau', { svg: dessinerBete(bete) }); coeur.appendChild(bete1);
-    var marques = el('g', {}), couche = el('g', {}), pions = {}, oeufs = {}, griffes = {}, vise = 0, effets = el('g', {}), rangs = '', zoomAvant = 1;
+    var marques = el('g', {}), nid = el('g', {}), couche = el('g', {}), pions = {}, oeufs = {}, griffes = {}, vise = 0, effets = el('g', {}), rangs = '', zoomAvant = 1;
 
     function place(id, pos) { // où poser ce pion, en se serrant à plusieurs sur une case
       var ici = etat.joueurs.filter(function (j) { return pions[j.id] && pions[j.id].vu === pos; }).map(function (j) { return j.id; }), k = Math.max(0, ici.indexOf(id)), n = ici.length, a = k / n * 6.28 - 1.57, e = n > 1 ? 40 + n * 5 : 0, q = pts[Math.min(pos, etat.nbCases)];
@@ -62,9 +63,11 @@ var Tele = (function () {
       var p = pions[etat.actif], zoom = (etat.phase === 'de' || (etat.phase === 'tour' && arrives())) && p && Date.now() > vise ? 1.5 : 1, x = 800, y = 440;
       if (zoom > 1) { var q = pts[Math.min(p.vu, etat.nbCases)]; x = Math.max(800 / zoom, Math.min(1600 - 800 / zoom, q[0])); y = Math.max(440 / zoom, Math.min(880 - 440 / zoom, q[1] + 40)); }
       if (veille && zoom !== zoomAvant) veille.mesurer(); zoomAvant = zoom;
-      monde.style.transform = 'translate(' + (800 - x * zoom) + 'px,' + (440 - y * zoom) + 'px) scale(' + zoom + ')';
+      var f = Math.min((cadre.clientWidth || innerWidth) / 1600, (cadre.clientHeight || innerHeight * 0.94) / 880) * zoom; // le milieu du dessin est au milieu du cadre
+      svg.style.transform = zoom > 1 ? 'translate(' + ((800 - x) * f).toFixed(1) + 'px,' + ((440 - y) * f).toFixed(1) + 'px) scale(' + zoom + ')' : 'none';
       var c = p ? pts[Math.min(p.vu, etat.nbCases)] : [X, Y], dx = c[0] - X, dy = c[1] - Y, n = Math.hypot(dx, dy) || 1; bete1.style.setProperty('--rx', dx / n * 6 + 'px'); bete1.style.setProperty('--ry', dy / n * 6 + 'px');
     }
+    addEventListener('resize', camera);
     // Les pions avancent case par case, quand le plateau est visible.
     var bouge = 0;
     var horloge = setInterval(function () {
@@ -80,7 +83,7 @@ var Tele = (function () {
     }
     function caprice(v) {
       humeur('rugit', 2200); var gueule = [X, Y + (relief ? -35 : 40)], cible = pions[v.ids[0]], ou = cible ? place(v.ids[0], cible.vu) : gueule;
-      if (v.type === 'seisme') { bouge = Date.now() + 1900; monde.parentNode.classList.add('tremble'); plus(2000, function () { monde.parentNode.classList.remove('tremble'); }); }
+      if (v.type === 'seisme') { bouge = Date.now() + 1900; cadre.classList.add('tremble'); plus(2000, function () { cadre.classList.remove('tremble'); }); }
       if (v.type === 'faim') {
         bouge = Date.now() + 1500; var l = el('path', { d: 'M' + gueule + ' Q' + [(gueule[0] + ou[0]) / 2, Math.min(gueule[1], ou[1]) - 120] + ' ' + ou, 'class': 'langue', pathLength: 100 }, effets);
         plus(60, function () { l.classList.add('sortie'); }); plus(2300, function () { l.classList.remove('sortie'); }); plus(3300, function () { l.remove(); });
@@ -100,9 +103,9 @@ var Tele = (function () {
     }
     function frapper(c) {
       var q = pts[c], g = griffer(c), l = el('path', { d: 'M' + X + ' ' + (Y + (relief ? 40 : 115)) + ' Q' + [(X + q[0]) / 2, Math.min(Y + 40, q[1]) - 110] + ' ' + q[0] + ' ' + q[1], 'class': 'langue patte', pathLength: 100 }, effets); g.style.opacity = 0; vise = Date.now() + 2100; humeur('rugit', 1500);
-      plus(250, function () { l.classList.add('sortie'); }); plus(950, function () { g.style.opacity = ''; g.classList.add('neuve'); monde.parentNode.classList.add('tremble'); if (Son.actif) Son.jouer([[90, 0, 0.25]], 'sawtooth'); }); plus(1250, function () { monde.parentNode.classList.remove('tremble'); l.classList.remove('sortie'); }); plus(2150, function () { l.remove(); camera(); });
+      plus(250, function () { l.classList.add('sortie'); }); plus(950, function () { g.style.opacity = ''; g.classList.add('neuve'); cadre.classList.add('tremble'); if (Son.actif) Son.jouer([[90, 0, 0.25]], 'sawtooth'); }); plus(1250, function () { cadre.classList.remove('tremble'); l.classList.remove('sortie'); }); plus(2150, function () { l.remove(); camera(); });
     }
-    return { el: svg, fin: function () { if (veille) veille.fin(); clearInterval(horloge); minuteries.forEach(clearTimeout); }, maj: function (s, b) {
+    return { el: cadre, fin: function () { if (veille) veille.fin(); removeEventListener('resize', camera); clearInterval(horloge); minuteries.forEach(clearTimeout); }, maj: function (s, b) {
       etat = s;
       cases.forEach(function (c, i) { var f = FAM[s.plateau[i]]; if (relief) c[0].teindre(f[1]); else c[0].setAttribute('fill', f[1]); c[1].textContent = i ? f[0] : '🏁'; });
       if (generation !== null && generation !== b.generation) { bete1.innerHTML = dessinerBete(b); humeur('rugit'); } generation = b.generation;
@@ -122,7 +125,7 @@ var Tele = (function () {
         p.g.classList.toggle('actif', j.id === s.actif); p.g.style.opacity = j.connecte ? 1 : 0.45; if (!relief && j.id === s.actif && couche.lastChild !== p.g) couche.appendChild(p.g);
       });
       Object.keys(pions).forEach(function (id) { if (!s.joueurs.some(function (j) { return String(j.id) === id; })) { pions[id].g.remove(); delete pions[id]; } });
-      s.oeufs.forEach(function (o) { if (!oeufs[o]) oeufs[o] = el('text', { x: pts[o][0], y: pts[o][1] - r * 0.7, 'text-anchor': 'middle', 'font-size': 46, 'class': 'oeuf' }, monde, '🥚'); });
+      s.oeufs.forEach(function (o) { if (!oeufs[o]) { var q = pts[o], z = k(o), n = oeufs[o] = el('g', {}, nid); if (relief) el('ellipse', { cx: q[0], cy: q[1] + 2 * z, rx: 21 * z, ry: 9 * z, fill: '#040b09', opacity: 0.5 }, n); el('text', { x: q[0], y: q[1] + (relief ? 4 * z : -r * 0.7), 'text-anchor': 'middle', 'font-size': 52 * z, 'class': 'oeuf' }, n, '🥚'); } });
       Object.keys(oeufs).forEach(function (o) { if (s.oeufs.indexOf(+o) < 0) { oeufs[o].remove(); delete oeufs[o]; } });
       var A = s.attaques || []; Object.keys(griffes).forEach(function (c) { if (A.indexOf(+c) < 0) { var g = griffes[c]; delete griffes[c]; g.classList.add('partie'); plus(700, function () { g.remove(); }); } });
       A.forEach(function (c) { if (!griffes[c]) { if (cle !== null && s.phase === 'tour') frapper(c); else griffer(c); } });
@@ -311,15 +314,16 @@ var Tele = (function () {
 
   // Un écran = { el, maj }
   function partie(s, bete) {
-    var p = monterPlateau(s, bete), rideau = h('div.rideau'), dedans = null, nb = s.nbCases, relief = s.options.relief !== false, dit = h('p.dit', {}), haut = h('header', {}, h('b.logo', {}, 'LAIP'), dit, sablier()), zone = h('div.zone'), regles = h('aside.regles-actives'), classement = h('aside.classement'), cle = null, sc = null, plat = false;
+    var p = monterPlateau(s, bete), rideau = h('div.rideau'), dedans = null, nb = s.nbCases, relief = s.options.relief !== false, dit = h('p.dit', {}), haut = h('header', {}, h('b.logo', {}, 'LAIP'), dit, sablier()), zone = h('div.zone'), regles = h('aside.regles-actives'), classement = h('aside.classement'), cle = null, sc = null;
+    function rate(e) { if (window.LAIP_erreur) LAIP_erreur('Plateau en relief redessiné : ' + e.message + ' ' + String(e.stack || '').slice(0, 300)); }
     function monterPlateau(s, bete) {
-      var x; if (!plat && Relief.possible(s)) try { x = plateau(s, bete, true, function () { p.lent = true; }); x.relief = true; return x; } catch (e) { plat = true; }
+      var x; if (Relief.possible(s)) try { x = plateau(s, bete, true); x.relief = true; return x; } catch (e) { rate(e); }
       return plateau(s, bete, false);
     }
     function refaire(s, bete) { var vieux = p; p = monterPlateau(s, bete); vieux.el.parentNode.replaceChild(p.el, vieux.el); vieux.fin(); }
     return { el: h('div.tv.partie', {}, haut, p.el, regles, classement, zone, rideau), fin: function () { p.fin(); }, direct: function (id, v) { if (sc && sc.direct) sc.direct(id, v); }, maj: function (s, live) {
-      if (s.nbCases !== nb || (s.options.relief !== false) !== relief || p.lent) { nb = s.nbCases; relief = s.options.relief !== false; refaire(s, live.bete); }
-      try { p.maj(s, live.bete); } catch (x) { if (!p.relief) throw x; p.lent = plat = true; refaire(s, live.bete); p.maj(s, live.bete); } // le relief ne doit jamais arrêter une partie
+      if (s.nbCases !== nb || (s.options.relief !== false) !== relief) { nb = s.nbCases; relief = s.options.relief !== false; refaire(s, live.bete); }
+      try { p.maj(s, live.bete); } catch (x) { if (!p.relief) throw x; rate(x); refaire(s, live.bete); try { p.maj(s, live.bete); } catch (y) { rate(y); } } // un dessin cassé se refait, toujours en relief, et n'arrête jamais une partie
       // On quitte le plateau pour le mini-jeu, puis on y revient : un rideau rond s'ouvre et se ferme.
       var jeu = ['intro', 'depart', 'defi', 'manche', 'resultat'].indexOf(s.phase) >= 0;
       if (jeu !== dedans) { if (dedans !== null) { rideau.style.setProperty('--t', (s.defi ? typeDe(s.defi) : TYPES.tous)[2]); rideau.className = 'rideau'; void rideau.offsetWidth; rideau.className = 'rideau ' + (jeu ? 'entre' : 'sort'); } dedans = jeu; this.el.classList.toggle('dans-jeu', jeu); }

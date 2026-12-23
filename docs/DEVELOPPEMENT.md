@@ -57,7 +57,8 @@ Un tour enchaîne les phases `tour`, `de`, `intro`, puis `depart` (3, 2, 1), `de
 
 - `synchro: true` dans une entrée de `DEFIS` : un 3, 2, 1 commun avant chaque manche. À mettre seulement si la vitesse compte et si le mini-jeu n'a pas déjà son propre départ. Le contenu du défi n'est pas envoyé avant la fin du décompte.
 - `salon.faits` : les performances surprenantes, par rapport à ce que chacun fait d'habitude. La Bête et l'IA ne commentent qu'à partir de là ; `choisirSujets` (lib/ia.js) choisit de qui l'on parle, en donnant moins de chances à ceux dont on vient de parler. Les alias J1, J2 sont mélangés à chaque demande.
-- `public/relief.js` : le plateau vu de trois quarts, en SVG calculé, sans WebGL. Retour automatique au plateau plat si le dessin échoue ou après trois mesures de suite sous 18 images par seconde. `/tv?plat` force le plat, et l'organisateur peut le choisir dans les réglages.
+- `public/relief.js` : le plateau vu de trois quarts, en SVG calculé, sans WebGL. Il reste en relief toute la partie. La caméra déplace l'image entière (`transform` sur le `svg`) : la carte graphique s'en charge, rien n'est redessiné. Après trois mesures de suite sous 18 images par seconde, le plateau s'allège (classe `leger` : plus de glissement ni de petits mouvements) sans jamais repasser à plat. Seuls `/tv?plat` et le réglage de l'organisateur donnent le plateau plat.
+- La ponte : quatre œufs dans les huit cases derrière le meneur (`PONTE`, `lib/salon.js`), donc surtout pour ceux qui le poursuivent. Groupe serré : les œufs manquants tombent juste devant lui.
 - `Capteurs.roulis` : l'angle du téléphone tenu comme un volant, positif à droite, sans tremblement (gyroscope et pesanteur ensemble).
 
 ## Culture générale
