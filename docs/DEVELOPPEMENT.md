@@ -115,6 +115,21 @@ Un grand jeu (Labyrinthe, Évasion, L'ascenseur) se joue en une manche, dans un 
 
 Mesures : `node outils/marathon-mesures.js [parties] [joueurs] [longueur]`, par exemple `400 4 e20`. Essais : `node --test outils/marathon.test.js`.
 
+## Social et immersif (depuis la 0.6.9)
+
+L'hôte choisit pour tous les jeux, avant ou pendant la partie : `options.ecran` vaut `social` (d'office) ou `immersif`, et le PC retient le choix.
+
+- **Social** : on regarde la télé, le téléphone est une manette. Il ne montre que ce qu'on touche, ce qui est secret (mot, proie, carte, consigne) et ce qui ne regarde que son joueur.
+- **Immersif** : tout est aussi sur le téléphone, la télé est facultative.
+- **Sans télé**, le social se comporte comme l'immersif. `pf.teles(salon)` compte les télés qui montrent la partie, l'état les donne dans `ici`. Si la télé s'éteint, chaque téléphone redevient complet après 3,5 s, sans rien recommencer (`public/social.js`).
+- **Toujours immersif** : L'ascenseur (chacun sa cabine) et les jeux de l'atelier, sauf si leur fiche porte `social: true`. Ils reçoivent alors `social` (vrai ou faux) dans chaque `vue`, sur les téléphones et sur la télé.
+
+Côté téléphone, `body.mode-social` est posé tant que le mode est actif, et `public/social.css` cache ce que la télé montre. Un nouveau jeu commence par là. `Social.pave(moi, geste)` donne une manette de déplacement toute faite, `Social.actif(s)` sert quand le CSS ne suffit pas.
+
+**Mini-jeux.** `defi.social` est fixé au départ (`creerDefi`) et ne change plus, car le barème et les moyennes en dépendent (`cleDe` range les records à part). `consigneTele` remplace la consigne, `Social.vivants[famille]` dessine la scène de la télé, `.commande` cache ce qui est en double sur la manette. Funambule, la chasse à la couleur, les dessins et les compteurs d'objectif restent sur le téléphone : on ne peut pas les jouer sans le regarder.
+
+**Équité.** La télé a du retard (0,1 à 0,2 s) et le pouce cherche sa touche sans regarder. Zone rouge, Crève les yeux et La Bête attaque passent donc à six grandes zones fixes, avec une tolérance plus longue. Le retard est le même pour tous, donc le classement reste juste. Moyennes sur 3000 parties simulées (`node outils/attention-mesures.js`), dans l'ordre attentif, moyen, pressé, au hasard : Zone rouge 121, 92, 98, 0 ; Crève les yeux 42, 37, 26, 7 ; Pas de loup 93, 99, 72, 47 ; La Bête a dit 64, 51, 37, 0. Les gains suivent le classement, comme en immersif : leur espérance ne change pas.
+
 ## Les mini-jeux d'attention, le temps et les capteurs
 
 - `chrono: true` : le mini-jeu dure `d.public.secondes`, et la barre de temps montre exactement ce temps. Le PC attend 1,5 seconde de plus (`MARGE`, `lib/salon.js`) pour recevoir les réponses. Sur le téléphone, `d.deja` dit combien de secondes sont passées si la page a été rechargée. `arrive(rep)` donne le moment où un joueur IA finit en avance.

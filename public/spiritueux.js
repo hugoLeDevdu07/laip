@@ -38,7 +38,7 @@ Modules.spiritueux = (function () {
     var titre = h('b.sp-titre'), aide = h('p.sp-aide'), souffle = h('i'), cire = h('div.sp-cire', { 'aria-hidden': 'true' }, h('i')), temps = sablier(), voile = h('div.sp-voile'), lueur = h('div.sp-lueur');
     var gros = h('div.sp-compte');
     var pencher = h('button.secondaire', { type: 'button', onclick: basculer }), secouer = h('button.principal.sp-secouer', { type: 'button' }, '📳 Tapote ou secoue');
-    var zone = h('div.sp-zone', {}, scene.el, lueur, gros), bas = h('div.sp-bas', {}, h('div.sp-souffle', { role: 'img', 'aria-label': 'Ton souffle' }, h('span', {}, 'Souffle'), h('div', {}, souffle)), aide, secouer, pencher);
+    var zone = h('div.sp-zone', {}, scene.el, Social.pave(moi, 'Glisse pour pousser le verre').el, lueur, gros), bas = h('div.sp-bas', {}, h('div.sp-souffle', { role: 'img', 'aria-label': 'Ton souffle' }, h('span', {}, 'Souffle'), h('div', {}, souffle)), aide, secouer, pencher);
     var el = h('main.sp-tel', {}, h('header.barre', {}, titre, Pause.bouton(), h('button.croix', { type: 'button', 'aria-label': 'Menu de la partie', onclick: menu }, '≡')), temps, cire, zone, bas, voile);
 
     // Une poussée part au plus toutes les 80 ms, et la dernière part toujours : relâcher ne se perd jamais.

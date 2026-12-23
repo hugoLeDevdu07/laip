@@ -291,7 +291,7 @@ var Tele = (function () {
     if (s.phase === 'depart') return { el: decompte(s) };
     if (s.phase === 'retour') return { el: h('div.bandeau.retour', {}, h('span.icone', {}, d.icone), h('div', {}, h('h2', {}, 'Retour au plateau'), h('p', {}, s.joueurs.filter(function (j) { return s.resultat.lignes[j.id] && s.resultat.lignes[j.id].total; }).map(function (j) { var t = s.resultat.lignes[j.id].total; return h('span.puce' + (t > 0 ? '.plus' : '.moins'), {}, j.emoji + ' ' + signer(t)); })))) };
     if (s.phase === 'defi') {
-      var v = Vivants[d.fam](s, live), rep = h('div.reponses', {}, participants(s).map(function (j) { return h('span.pion' + (j.repondu ? '.ok' : ''), { style: '--c:' + j.couleur, 'data-id': j.id }, j.emoji); }));
+      var v = d.social && Social.vivants[d.fam] ? Social.vivants[d.fam](s, live, Vivants[d.fam]) : Vivants[d.fam](s, live), rep = h('div.reponses', {}, participants(s).map(function (j) { return h('span.pion' + (j.repondu ? '.ok' : ''), { style: '--c:' + j.couleur, 'data-id': j.id }, j.emoji); }));
       return { el: h('div.scene.grande', { style: '--f:' + f }, entete(s), d.direct ? h('p.consigne.petite', {}, d.consigne) : null, v.el, v.direct || d.fam === 'boss' || d.fam === 'bombe' ? null : rep), direct: v.direct, maj: function (s) { if (v.maj) v.maj(s); s.joueurs.forEach(function (j) { var e = rep.querySelector('[data-id="' + j.id + '"]'); if (e) e.classList.toggle('ok', j.repondu); }); } };
     }
     if (s.phase === 'manche') return { el: h('div.scene', { style: '--f:' + f }, entete(s), h('h1', {}, s.resultat.titre), rappels(s), corrige(s) || revele(s), lignes(s)) };

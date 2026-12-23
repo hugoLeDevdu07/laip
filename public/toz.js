@@ -16,7 +16,7 @@ Modules.toz = (function () {
     var m = s.m, q = m.q, sur = m.cible ? qui(s, m.cible).nom : '', tete = null;
     if (m.mini === 'thermo') tete = sur + ', de 0 à 10'; else if (m.mini === 'toimoi') tete = noms(s, m.duo); else if (m.mini === 'av') tete = m.choix ? sur + ', ' + (m.choix === 'action' ? 'action' : 'vérité') : null; else if (m.mini === 'pipeau') tete = sur + ' raconte';
     return h('div.tz-enonce', {}, etiquette(m), tete ? h('p.tz-tete', {}, tete) : null, h('h1', {}, q ? q.texte : sur + ', action ou vérité ?'),
-      q && q.a ? h('div.tz-ab', {}, h('div.a', {}, q.a), h('span', {}, 'ou'), h('div.b', {}, q.b)) : null);
+      q && q.a ? h('div.tz-ab', {}, h('div.a', {}, h('b.lettre', {}, 'A'), q.a), h('span', {}, 'ou'), h('div.b', {}, h('b.lettre', {}, 'B'), q.b)) : null);
   }
   // Ce qu'on découvre à la fin d'une manche.
   function decouverte(s) {
@@ -44,6 +44,7 @@ Modules.toz = (function () {
     function voir() { remplir(corps, contenu()); }
     function mettre(k, v) { return function () { choix[k] = v; Effets.vibrer('touche'); var y = window.pageYOffset; voir(); window.scrollTo(0, y); }; }
     function bouton(k, v, texte, classe) { return h('button.tz-choix' + (classe || ''), { type: 'button', 'aria-pressed': String(choix[k] === v), onclick: mettre(k, v) }, texte); }
+    function lettre(k) { return [h('b.lettre', {}, k.toUpperCase()), h('span', {}, S.m.q[k])]; } // en mode social, le texte est sur la télé : il reste la lettre
     function joueurs(l) { return h('div.tz-joueurs', {}, l.map(function (id) { return bouton('qui', id, visage(S, id), '.tz-tete-a-tete'); })); }
 
     // En bas de chaque réponse : la mise, le bouton d'envoi, et la porte de sortie.
@@ -57,7 +58,7 @@ Modules.toz = (function () {
       var m = S.m, role = S.moi.role, autres = m.participants.length - 1, i, l = [];
       if (S.phase === 'verdict') return [enonce(S), h('h2', {}, 'Alors, cette action ?'), h('div.tz-paire', {}, bouton('valide', true, '👍 Validée'), bouton('valide', false, '👎 Bof')), pied(typeof choix.valide === 'boolean', true)];
       if (m.mini === 'jamais') { for (i = 0; i <= autres; i++) l.push(bouton('n', i, i, '.rond')); return [enonce(S), h('div.tz-paire', {}, bouton('moi', true, 'Déjà fait', '.chaud'), bouton('moi', false, 'Jamais')), h('button.lien', { type: 'button', 'aria-pressed': String(choix.moi === 'passe'), onclick: mettre('moi', 'passe') }, choix.moi === 'passe' ? '✓ Tu gardes ça pour toi' : 'Je garde ça pour moi'), h('h2', {}, autres > 1 ? 'Combien des ' + autres + ' autres l’ont déjà fait ?' : 'Et l’autre ? 0 pour jamais, 1 pour déjà fait'), h('div.tz-nombres', {}, l), pied(choix.moi !== undefined && choix.n !== undefined)]; }
-      if (m.mini === 'prefere') return [h('div.tz-enonce', {}, etiquette(m), h('p.tz-tete', {}, 'Toi, tu préfères ?')), h('div.tz-pile', {}, LETTRES.map(function (k) { return bouton('moi', k, m.q[k], '.' + k); })), h('button.lien', { type: 'button', onclick: mettre('moi', 'passe') }, choix.moi === 'passe' ? '✓ Tu gardes ça pour toi' : 'Je garde ça pour moi'), h('h2', {}, autres > 1 ? 'Et la majorité des autres ?' : 'Et l’autre ?'), h('div.tz-pile.tz-petit', {}, LETTRES.map(function (k) { return bouton('table', k, m.q[k], '.' + k); })), pied(choix.moi && choix.table)];
+      if (m.mini === 'prefere') return [h('div.tz-enonce', {}, etiquette(m), h('p.tz-tete', {}, 'Toi, tu préfères ?')), h('div.tz-pile', {}, LETTRES.map(function (k) { return bouton('moi', k, lettre(k), '.' + k); })), h('button.lien', { type: 'button', onclick: mettre('moi', 'passe') }, choix.moi === 'passe' ? '✓ Tu gardes ça pour toi' : 'Je garde ça pour moi'), h('h2', {}, autres > 1 ? 'Et la majorité des autres ?' : 'Et l’autre ?'), h('div.tz-pile.tz-petit', {}, LETTRES.map(function (k) { return bouton('table', k, lettre(k), '.' + k); })), pied(choix.moi && choix.table)];
       if (m.mini === 'pourrait') return [enonce(S), joueurs(m.participants), pied(choix.qui !== undefined, false, NEUTRE)];
       if (m.mini === 'toimoi') return role === 'duo' ? [enonce(S), h('p.centre', {}, 'Réponds sans te concerter. D’accord : 4 points chacun.'), joueurs(m.duo), pied(choix.qui !== undefined, false, RETIRER)] : [enonce(S), h('h2', {}, 'Vont-ils donner la même réponse ?'), h('div.tz-paire', {}, bouton('accord', true, '🤝 D’accord'), bouton('accord', false, '💥 Pas d’accord')), pied(typeof choix.accord === 'boolean', false, NEUTRE)];
       if (m.mini === 'thermo') { if (choix.note === undefined) choix.note = 5; var n = h('b.tz-note', {}, choix.note), c = h('input', { type: 'range', min: 0, max: 10, step: 1, value: choix.note, 'aria-label': 'Note de 0 à 10', oninput: function (e) { choix.note = +e.target.value; n.textContent = choix.note; } }); return [enonce(S), h('p.centre', {}, role === 'gril' ? 'Sois franc : tu gagnes la moyenne de ceux qui devinent.' : 'À ton avis, quelle note se donne ' + qui(S, m.cible).nom + ' ?'), n, c, h('div.tz-bornes', {}, h('span', {}, '0 : ' + m.q.bas), h('span', {}, '10 : ' + m.q.haut)), pied(true, role === 'gril', role === 'gril' ? RETIRER : NEUTRE)]; }

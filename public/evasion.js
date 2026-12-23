@@ -272,7 +272,7 @@ Modules.evasion = (function () {
   // ---------- téléphone ----------
   function telephone(s0, live, outils) {
     var moi = outils.moi, sc = Scene({ moi: moi.id, seul: !live.teles, renvoyer: function (x) { envoyer(x.d, x.n); } }), S = s0, n = Date.now() % 1e9, dernier = -1, cle = null, signeAction = null, incline = false, neutre = null, doigt = null;
-    var haut = h('div.ev-cles'), statut = h('b.ev-statut'), action = h('button.ev-action', { type: 'button', 'aria-label': 'Utiliser' }), voile = h('div.ev-voile'), zone = h('div.ev-zone', {}, sc.el, voile);
+    var haut = h('div.ev-cles'), statut = h('b.ev-statut'), action = h('button.ev-action', { type: 'button', 'aria-label': 'Utiliser' }), voile = h('div.ev-voile'), zone = h('div.ev-zone', {}, sc.el, Social.pave(moi, 'Glisse ton doigt pour tourner').el, voile);
     function envoyer(d, n) { var a = performance.now(); geste({ d: d, n: n }).then(function () { sc.trajet(performance.now() - a); }); }
     function tourner(d) { if (d === dernier && performance.now() - tourner.a < 250) return; dernier = d; tourner.a = performance.now(); if (S.phase !== 'jeu' || S.pause) return sc.vouloir(d); sc.vouloir(d, ++n); envoyer(d, n); }
     // On glisse n'importe où sur l'écran ; sans lever le doigt, chaque nouveau glissement tourne.
