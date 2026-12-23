@@ -35,7 +35,7 @@ Variables : `PARTY_PORT` (7777 ; le HTTPS prend le suivant), `PARTY_DONNEES` (do
 - `lanceur.js` est ce que lance l'icône : si LAIP tourne déjà, il ouvre sa page ; sinon il choisit le dossier de données, s'occupe du pare-feu (`lib/pare-feu.js`, Mac et Linux) et charge `server.js`. Un redémarrage pour mise à jour ne repasse pas par lui : aucun onglet de plus.
 - Sous Windows, l'installateur appelle `outils/pare-feu.ps1` avec la règle « LAIP (application) ».
 - `.github/workflows/application.yml` fabrique les trois, les installe et y joue (`outils/application/essai.js`) sur de vraies machines à chaque modification qui les touche. Les fichiers se récupèrent en bas de la page de l'exécution.
-- **Publier** : monter la version dans `package.json`, fusionner, puis `git tag v0.7.0 && git push origin v0.7.0` avec cette version. Les Releases se remplissent seules.
+- **Publier** : monter la version dans `package.json` et fusionner dans main. Si cette version n'est pas encore dans les Releases, GitHub fabrique, essaie et publie les trois fichiers. Si l'essai Mac est annulé faute de machine libre, relancer les tâches en échec depuis la page de l'exécution.
 - La voix Supertonic n'est pas dans l'application : elle demande les sources.
 - Tests : `node --test outils/lanceur.test.js`.
 
