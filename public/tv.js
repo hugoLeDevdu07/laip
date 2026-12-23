@@ -156,8 +156,13 @@ var Tele = (function () {
   }
   // La bonne réponse en vert, la mienne en rouge si elle était fausse.
   function corrige(s) {
-    var d = s.defi, r = s.resultat.revele; if (d.fam !== 'culture' || !r) return null;
+    var d = s.defi, r = s.resultat.revele; if (d.fam !== 'culture' || !r || (d.total > 1 && s.phase !== 'manche')) return null; // au bout de plusieurs manches, les rappels disent tout
     return h('div.corrige', {}, d.public.choix.map(function (c, i) { return h('span' + (i === r.bonne ? '.juste' : d.rep && d.rep.c === i ? '.faux' : ''), {}, (i === r.bonne ? '✓ ' : d.rep && d.rep.c === i ? '✗ ' : '') + c); }));
+  }
+  // Les questions ou les cibles du mini-jeu, une par manche, avec la bonne réponse.
+  function rappels(s) {
+    var l = s.resultat.rappels || []; if (!l.length) return null;
+    return h('ul.rappels', {}, l.map(function (x, i) { return h('li', {}, l.length > 1 ? h('span.pastille-manche', {}, i + 1) : null, h('span', {}, x.q.replace(/ ([?!»])/g, '\u00a0$1').replace(/« /g, '«\u00a0')), h('b', {}, x.r)); }));
   }
   function evenements(s) { // sur la télé, les pénalités ont déjà leur grande étiquette
     var l = s.evenements.filter(function (e) { return s.moi || !e.verre; }); if (!l.length) return null;
@@ -278,10 +283,10 @@ var Tele = (function () {
       var v = Vivants[d.fam](s, live), rep = h('div.reponses', {}, participants(s).map(function (j) { return h('span.pion' + (j.repondu ? '.ok' : ''), { style: '--c:' + j.couleur, 'data-id': j.id }, j.emoji); }));
       return { el: h('div.scene.grande', { style: '--f:' + f }, entete(s), d.direct ? h('p.consigne.petite', {}, d.consigne) : null, v.el, v.direct || d.fam === 'boss' || d.fam === 'bombe' ? null : rep), direct: v.direct, maj: function (s) { if (v.maj) v.maj(s); s.joueurs.forEach(function (j) { var e = rep.querySelector('[data-id="' + j.id + '"]'); if (e) e.classList.toggle('ok', j.repondu); }); } };
     }
-    if (s.phase === 'manche') return { el: h('div.scene', { style: '--f:' + f }, entete(s), h('h1', {}, s.resultat.titre), corrige(s) || revele(s), lignes(s)) };
+    if (s.phase === 'manche') return { el: h('div.scene', { style: '--f:' + f }, entete(s), h('h1', {}, s.resultat.titre), rappels(s), corrige(s) || revele(s), lignes(s)) };
     if (s.phase === 'resultat') {
       var haut = h('div'), vu = null;
-      return { el: h('div.scene.bilan', { style: '--f:' + f }, entete(s), h('h1', {}, s.resultat.titre), haut, corrige(s) || revele(s), lignes(s), s.verres.length > 2 ? null : evenements(s)), maj: function (s) { var k = JSON.stringify([s.verres, s.offre]); if (k !== vu) { vu = k; remplir(haut, verres(s)); } } };
+      return { el: h('div.scene.bilan', { style: '--f:' + f }, entete(s), h('h1', {}, s.resultat.titre), haut, rappels(s), corrige(s) || revele(s), lignes(s), s.verres.length > 2 ? null : evenements(s)), maj: function (s) { var k = JSON.stringify([s.verres, s.offre]); if (k !== vu) { vu = k; remplir(haut, verres(s)); } } };
     }
     if (s.phase === 'mutation') return { el: h('div.scene.mutation', {}, h('p.categorie', {}, s.mutation.ia ? 'Mutation inventée par l’IA' : 'La Bête mute'), h('h1.question', {}, s.mutation.observation), h('div.regles', {}, s.mutation.choix.map(function (r, i) { return h('div.regle', {}, h('b', {}, (i ? 'B' : 'A') + '. ' + r.nom), h('span', {}, r.texte)); })), h('p', {}, 'Votez sur vos téléphones.')) };
     if (s.phase === 'regle') return { el: h('div.scene.mutation', {}, h('div.monstre.naissance', { svg: dessinerBete(live.bete) }), h('p.categorie', {}, 'Nouvelle règle'), h('h1', {}, s.nouvelle.regle.nom), h('p.consigne', {}, s.nouvelle.regle.texte), s.nouvelle.morte ? h('p', {}, 'La règle « ' + s.nouvelle.morte.nom + ' » disparaît.') : null) };
@@ -326,5 +331,5 @@ var Tele = (function () {
   function qr(live) { return h('div.qr', {}, h('img', { src: '/qr.svg?' + Date.now(), alt: 'QR code pour rejoindre' }), h('span', {}, live.urls ? live.urls.http.replace('http://', '') : '')); }
   function fin(s, live) { return { el: h('div.tv.fin-tv', {}, h('div.monstre.danse', { svg: dessinerBete(live.bete) }), podium(s)), maj: function (s) { this.el.replaceChild(podium(s), this.el.lastChild); } }; }
 
-  return { scene: scene, verres: verres, presentation: presentation, decompte: decompte, etiquetteType: etiquetteType, typeDe: typeDe, affiche: affiche, revele: revele, partie: partie, attente: attente, fin: fin, qr: qr, podium: podium, lignes: lignes, corrige: corrige, evenements: evenements, nom: nom, format: format, equipes: equipes };
+  return { scene: scene, verres: verres, presentation: presentation, decompte: decompte, etiquetteType: etiquetteType, typeDe: typeDe, affiche: affiche, revele: revele, partie: partie, attente: attente, fin: fin, qr: qr, podium: podium, lignes: lignes, corrige: corrige, rappels: rappels, evenements: evenements, nom: nom, format: format, equipes: equipes };
 })();

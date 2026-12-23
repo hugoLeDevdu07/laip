@@ -20,3 +20,4 @@
 .ma-tv .ma-fin { max-height: 100%; } .ma-tv .ma-zone:last-of-type { pointer-events: none; } .ma-fin .podium li { padding: .7vh 1vw; text-align: left; } .ma-fin .podium ol { display: grid; grid-template-columns: 1fr 1fr; gap: 0 1.4vw; } .ma-fin .ma-prix { grid-template-columns: repeat(3, 1fr); font-size: 1.3vw; }
 @media (prefers-reduced-motion: reduce) { .ma-coureur.bouge { animation: none; } .ma-avance i, .ma-coureur > i { transition: none; } }
 .deux-rangs .ma-etape { width: 88vw; } .deux-rangs .ma-deux { grid-template-columns: 1.7fr 1fr; } .deux-rangs .ma-tableau { display: grid; grid-template-columns: 1fr 1fr; gap: 0 1vw; align-content: start; }
+.ma-tv .scene .resultats .detail { font-size: 1.3vw; } .ma-tv .scene .rappels li { font-size: 1.4vw; }
