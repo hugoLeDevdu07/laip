@@ -15,7 +15,8 @@ const dossier = mkdtempSync(join(tmpdir(), 'laip-')), PORT = 17770 + Math.floor(
 const consignes = [];
 const reponseIA = (t) => {
   consignes.push(t);
-  if (t.includes('questions de culture')) return { questions: [{ cat: 'Test', diff: 1, texte: 'Question IA ?', bonne: 'Oui', faux: ['Non', 'Bof', 'Rien'] }, { cat: 'Cassée', diff: 1, texte: 'Doublon ?', bonne: 'A', faux: ['A', 'B', 'C'] }], estimations: [] };
+  if (t.includes('questions de culture')) return { questions: [{ n: 1, texte: 'Question IA ?', bonne: 'Oui', faux: ['Non', 'Bof', 'Rien'] }, { n: 2, texte: 'Doublon ?', bonne: 'A', faux: ['A', 'B', 'C'] }], estimations: [] };
+  if (t.includes('Relis ces questions')) return { choix: [{ n: 1, c: +/\((\d)\) Oui/.exec(t)[1] }], estimations: [] };
   if (t.includes('« Qui… ? »')) return { votes: ['Qui teste ?'], gages: [{ niveau: 0, texte: 'Gage IA' }] };
   if (t.includes('deux nouvelles règles')) return { observation: /chez (J\d)/.exec(t)[1] + ' joue comme un robot.', regles: [{ nom: 'Règle IA', quand: 'gagne', filtre: 'toujours', cible: 'lui', effet: 'avance', valeur: 99 }, { nom: 'Autre IA', quand: 'perd', filtre: 'toujours', cible: 'dernier', effet: 'carte', valeur: 1 }] };
   if (t.includes('La partie est finie')) { const j = /eux seuls : (J\d)/.exec(t)[1]; return { lecons: [{ joueur: j, phrase: j + ', tu es un vrai robot.' }] }; }
@@ -124,6 +125,7 @@ test('des parties complètes, avec humains, joueurs IA, double et mutations', { 
   assert.deepEqual([...decomptes].sort(), Object.keys(DEFIS).filter((f) => DEFIS[f].synchro).sort(), 'un 3, 2, 1 avant chaque mini-jeu de vitesse, et seulement ceux-là');
   assert.ok(retours > 10, 'retours au plateau');
   assert.ok(griffes.length > 0, 'la Bête n’a attrapé personne');
+  assert.ok(/Culture : 1 nouvelles questions gardées/.test(journal), 'la question de Claude est relue puis gardée');
   assert.ok(consignes.length > 4 && !consignes.some((c) => /\bSam\b|Léa/.test(c)), 'aucun prénom n’est envoyé à l’IA');
 
   console.log('manches :', (await (await fetch(base + '/api/accueil')).json()).historique.map((h) => h.jeu + ' ' + h.manches + ' ' + h.joueurs.map((j) => j.position)).join(' | '));

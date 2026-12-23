@@ -49,6 +49,16 @@ Un tour enchaîne les phases `tour`, `de`, `intro`, puis `depart` (3, 2, 1), `de
 - `public/relief.js` : le plateau vu de trois quarts, en SVG calculé, sans WebGL. Retour automatique au plateau plat si le dessin échoue ou après trois mesures de suite sous 18 images par seconde. `/tv?plat` force le plat, et l'organisateur peut le choisir dans les réglages.
 - `Capteurs.roulis` : l'angle du téléphone tenu comme un volant, positif à droite, sans tremblement (gyroscope et pesanteur ensemble).
 
+## Culture générale
+
+`lib/questions-base.js` contient les questions livrées : une ligne par question, rangée par thème. `lib/questions.js` choisit laquelle poser et prépare la commande passée à Claude.
+
+- Une question déjà vue par quelqu'un de la table ne revient que lorsque tout le reste a été vu, la plus ancienne d'abord. Cette mémoire est gardée par joueur dans la base (`questions_vues`).
+- Le thème est tiré avant la question, et un thème ne revient pas dans les dix questions suivantes.
+- Claude ne choisit pas ses sujets : le jeu lui impose le thème, le terrain, la forme et la difficulté, et lui donne les réponses déjà prises. Il relit ensuite ses propres questions sans voir les réponses ; celles où il se contredit sont jetées. Les autres sont gardées pour toutes les soirées (`questions`). Au-delà de soixante questions inédites pour la table, le jeu ne lui en demande plus.
+- Le modèle local n'écrit pas ces questions : il invente trop souvent les faits.
+- Essais : `node --test outils/questions.test.js`. Variété sur quarante soirées : `node outils/questions-mesures.js 40 12`.
+
 ## Mesurer La Bête
 
 `node outils/bete-mesures.js 50 4 normal` joue cinquante parties entières et donne la fréquence des attaques, le gain moyen du défi spécial et les gorgées par joueur, en mode normal et corsé.
