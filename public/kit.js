@@ -69,7 +69,7 @@ var KIT = (function () {
   function valeur(a) { return typeof a === 'function' ? a() : a; }
   function cadence(ms) { var t = 0, m = null, garde = null; return function (a, force) { if (!a) return; garde = a; if (force) { clearTimeout(m); m = null; t = Date.now(); return agir(a); } if (m) return; m = setTimeout(function () { m = null; t = Date.now(); agir(garde); }, Math.max(0, ms - (Date.now() - t))); }; }
   function unefois(cle, f) { if (cle === undefined || vus[cle]) return; vus[cle] = 1; f(); }
-  var kit = { h: h, moi: null, tele: false, social: false, joueurs: [], teleVisible: false, capteurs: false, agir: agir,
+  var kit = { h: h, moi: null, tele: false, social: false, joueurs: [], teleVisible: false, capteurs: false, micOuvert: false, camOuverte: false, agir: agir,
     joueur: function (id) { return kit.joueurs.filter(function (j) { return j.id === String(id); })[0] || { id: String(id), nom: 'Parti', emoji: '👻', couleur: '#8fa39b' }; },
     nom: function (id) { return kit.joueur(id).nom; },
     pion: function (id, o) { var j = kit.joueur(id); o = o || {}; return h('span.pion-kit' + (o.nom ? '.avec-nom' : '') + (o.grand ? '.grand' : '') + (o.eteint ? '.eteint' : '') + (j.id === kit.moi ? '.moi' : ''), { cle: 'p' + j.id }, h('span.pion', { style: '--c:' + j.couleur }, j.emoji), o.nom ? h('b', {}, j.id === kit.moi ? 'Toi' : j.nom) : null); },
@@ -120,6 +120,11 @@ var KIT = (function () {
       }), e = p._fixe; e._o = o; e._i.placeholder = o.indication || ''; e._i.setAttribute('aria-label', o.indication || 'Ta réponse'); e._i.maxLength = o.max || 60; return p;
     },
     temps: function (reste, total) { var e = h('div.temps', { cle: 'temps' }, h('i')); e._temps = { fin: performance.now() + (+reste || 0), total: Math.max(1, +total || 1) }; return e; },
+    // Tous les scores sur une seule ligne, quel que soit le nombre de joueurs : pour le haut de la télé.
+    scores: function (points, o) {
+      var n = kit.joueurs.length, max = Math.max.apply(null, kit.joueurs.map(function (j) { return points[j.id] || 0; })); o = o || {};
+      return h('div.scores-kit' + (n > 8 ? '.serres' : ''), {}, kit.joueurs.map(function (j) { var v = points[j.id] || 0; return h('div.puce' + (v === max && v ? '.meneur' : ''), { cle: 's' + j.id }, kit.pion(j.id), h('b', {}, (n > 5 ? '' : j.nom + ' ') + v + (o.unite ? ' ' + o.unite : ''))); }));
+    },
     classement: function (points, gains) {
       var l = kit.joueurs.slice().sort(function (a, b) { return (points[b.id] || 0) - (points[a.id] || 0); });
       return h('ol.classement', {}, l.map(function (j) { var g = gains && gains[j.id], place = 1 + l.filter(function (x) { return (points[x.id] || 0) > (points[j.id] || 0); }).length; return h('li.or' + place + (j.id === kit.moi ? '.toi' : ''), { cle: 'l' + j.id }, h('span.place', {}, place), kit.pion(j.id, { nom: true }), g ? h('span.gain' + (g < 0 ? '.moins' : ''), {}, (g > 0 ? '+' : '') + g) : null, h('b.points', {}, points[j.id] || 0)); }));
@@ -167,6 +172,45 @@ var KIT = (function () {
     // Une carte à jouer : { valeur, signe, cachee, action, choisie }
     carte: function (o) { var rouge = o.signe === '♥' || o.signe === '♦'; return h((o.action ? 'button' : 'div') + '.carte-jeu' + (o.cachee ? '.cachee' : '') + (rouge ? '.rouge' : '') + (o.choisie ? '.choisie' : '') + (o.classe ? '.' + o.classe : ''), { cle: o.cle, type: o.action ? 'button' : null, onclick: o.action ? function () { agir(valeur(o.action)); } : null }, o.cachee ? null : [h('b', {}, o.valeur), h('span', {}, o.signe || '')]); },
     de: function (n, o) { var P = { 1: [5], 2: [1, 9], 3: [1, 5, 9], 4: [1, 3, 7, 9], 5: [1, 3, 5, 7, 9], 6: [1, 3, 4, 6, 7, 9] }[n] || []; o = o || {}; return h((o.action ? 'button' : 'div') + '.de' + (o.garde ? '.garde' : ''), { cle: o.cle, type: o.action ? 'button' : null, onclick: o.action ? function () { agir(valeur(o.action)); } : null, 'aria-label': 'Dé ' + n }, [1, 2, 3, 4, 5, 6, 7, 8, 9].map(function (i) { return h('i' + (P.indexOf(i) >= 0 ? '.point' : '')); })); },
+    // La voix du joueur : une jauge qui monte quand il crie. rappel(force) renvoie une action, force de 0 (silence) à 1 (très fort), dix fois par seconde au plus.
+    // Sans micro (refusé, page non sécurisée), la même zone devient un bouton à tenir : la force monte pendant l'appui.
+    micro: function (cle, rappel, o) {
+      o = o || {}; var p = fixe('micro' + cle, function () {
+        var n = h('i'), t = h('b'), e = h('div.micro-kit', {}, n, t), envoi = cadence(100), der = 0, tenu = false, doigt = null, v = 0;
+        function dit(x) { x = Math.round(x * 50) / 50; n.style.transform = 'scaleY(' + x + ')'; e.classList.toggle('fort', x > 0.7); if (x !== der) { der = x; if (e._r) envoi(e._r(x), x === 0); } }
+        function lache() { tenu = false; doigt = null; e.classList.remove('tenu'); }
+        e._entendre = function (x) { v = x < 0.12 ? 0 : x > v ? v + (x - v) * 0.7 : v + (x - v) * 0.35; if (x < 0.12 && v < 0.06) v = 0; dit(v); };
+        e._pas = function () { if (kit.micOuvert) return; v = tenu ? Math.min(0.85, v + 0.035) : v < 0.05 ? 0 : v * 0.8; dit(v); };
+        e.addEventListener('pointerdown', function (ev) { if (kit.micOuvert) return; ev.preventDefault(); try { e.setPointerCapture(ev.pointerId); } catch (x) { /* souris simulée */ } tenu = true; doigt = ev.pointerId; e.classList.add('tenu'); });
+        e.addEventListener('pointerup', lache); e.addEventListener('pointercancel', lache); perdu(e, function () { return tenu ? doigt : null; }, lache); sansLoupe(e);
+        e._essai = function () { agir(e._r(0.9)); agir(e._r(0.4)); agir(e._r(0)); }; e._t = t; return e;
+      }), e = p._fixe; e._r = rappel; e._t.textContent = kit.micOuvert ? o.texte || 'Crie !' : o.secours || 'Tiens appuyé pour crier'; return p;
+    },
+    // La caméra du téléphone. rappel(m) renvoie une action, cinq fois par seconde : m.teinte (0 à 360), m.saturation, m.clarte et m.mouvement, de 0 à 1, au centre de l'image.
+    // o.photo : rien n'est envoyé en continu, un bouton prend une petite photo et rappel reçoit aussi m.photo, à montrer avec kit.photo. o.avant : la caméra de devant.
+    camera: function (cle, rappel, o) {
+      o = o || {}; var p = fixe('camera' + cle, function () {
+        var c = document.createElement('canvas'), b = h('button.bouton.principal', { type: 'button' }), nu = h('div.nuancier'), e = h('div.camera-kit', {}, c, nu, b), envoi = cadence(200), avant = null, m = { teinte: 0, saturation: 0, clarte: 0.5, mouvement: 0 }; c.width = 160; c.height = 120;
+        function donner(photo) { var a = { teinte: Math.round(m.teinte), saturation: Math.round(m.saturation * 100) / 100, clarte: Math.round(m.clarte * 100) / 100, mouvement: Math.round(m.mouvement * 100) / 100 }; if (photo !== undefined) a.photo = photo; return a; }
+        e._image = function (l, ht, px) {
+          var d = new Uint8ClampedArray(px), i, x, y, r = 0, v = 0, bl = 0, n = 0, diff = 0, lum = []; if (d.length !== l * ht * 4) return; if (c.width !== l || c.height !== ht) { c.width = l; c.height = ht; } c.getContext('2d').putImageData(new ImageData(d, l, ht), 0, 0);
+          for (y = Math.floor(ht * 0.4); y < ht * 0.6; y++) for (x = Math.floor(l * 0.4); x < l * 0.6; x++) { i = (y * l + x) * 4; r += d[i]; v += d[i + 1]; bl += d[i + 2]; n++; } r /= n; v /= n; bl /= n;
+          for (i = 0; i < d.length; i += 64) lum.push(d[i] * 0.3 + d[i + 1] * 0.6 + d[i + 2] * 0.1); if (avant) for (i = 0; i < lum.length; i++) diff += Math.abs(lum[i] - avant[i]) / lum.length; m.mouvement += (Math.min(1, diff / 40) - m.mouvement) * 0.5; avant = lum;
+          var M = Math.max(r, v, bl), w = Math.min(r, v, bl), k = M - w; m.teinte = !k ? 0 : (M === r ? ((v - bl) / k + 6) % 6 : M === v ? (bl - r) / k + 2 : (r - v) / k + 4) * 60; m.saturation = M ? k / M : 0; m.clarte = M / 255; if (!e._photo && e._r) envoi(e._r(donner()));
+        };
+        b.addEventListener('click', function () { var a = document.createElement('canvas'), s = Math.min(c.width, c.height), q = 0.6, u; a.width = a.height = 112; a.getContext('2d').drawImage(c, (c.width - s) / 2, (c.height - s) / 2, s, s, 0, 0, 112, 112); do { u = a.toDataURL('image/jpeg', q); q -= 0.1; } while (u.length > 3600 && q > 0.05); if (e._r) agir(e._r(donner(kit.camOuverte && u.length <= 3600 ? u : null))); });
+        [0, 30, 55, 120, 190, 230, 285, 330].forEach(function (t) { var k = h('button', { type: 'button', style: 'background:hsl(' + t + ',85%,55%)', 'aria-label': 'Couleur' }); k.addEventListener('click', function () { m = { teinte: t, saturation: 0.85, clarte: 0.9, mouvement: 0.6 }; if (e._r) agir(e._r(donner(e._photo ? null : undefined))); }); nu.appendChild(k); }); // sans caméra : des couleurs à toucher
+        e._b = b; e._essai = function () { [0, 120, 230].forEach(function (t) { m.teinte = t; m.saturation = 0.8; m.mouvement = 0.5; agir(e._r(donner(e._photo ? null : undefined))); }); }; return e;
+      }), e = p._fixe; e._r = rappel; e._photo = !!o.photo; e._b.textContent = o.texte || '📸 Prendre la photo'; e.className = 'camera-kit' + (o.photo ? ' photo' : '') + (kit.camOuverte ? ' ouverte' : '') + (o.avant ? ' miroir' : ''); return p;
+    },
+    photo: function (image, o) { if (!/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(String(image))) return null; var e = document.createElement('img'); e.setAttribute('src', image); e.setAttribute('alt', o && o.nom || 'Photo'); e.className = 'photo-kit' + (o && o.classe ? ' ' + o.classe : ''); e._cle = String(image).slice(-40); return e; },
+    // Un monde en 3D. monter(s) le construit une fois et rend ce qu'on veut garder ; animer(o, s, dt) le met à jour à chaque image, avec la dernière vue.
+    scene3d: function (cle, l, ht, monter, animer, toucher) {
+      var p = fixe('trois' + cle, function () { var c = document.createElement('canvas'); c.className = 'toile trois'; try { c._s = monde(c); c._o = monter(c._s) || {}; } catch (e) { plainte('monde 3D', e); c._s = null; }
+        c.addEventListener('pointerdown', function (ev) { if (!c._toucher) return; ev.preventDefault(); var r = c.getBoundingClientRect(); agir(c._toucher((ev.clientX - r.left) / r.width, (ev.clientY - r.top) / r.height)); });
+        c._essai = function () { if (c._toucher) [[0.5, 0.5], [0.2, 0.7], [0.8, 0.7]].forEach(function (q) { agir(c._toucher(q[0], q[1])); }); }; return c; }), c = p._fixe;
+      c._l = l; c._h = ht; c._d3 = animer; c._toucher = toucher; c.style.aspectRatio = l + ' / ' + ht; c.style.setProperty('--ratio', l / ht); return p;
+    },
     // Une seule fois par clé : l'écran est redessiné sans cesse, un son sans clé tournerait en boucle.
     son: function (nom, cle) { unefois('s' + nom + cle, function () { if (!essai) dire({ type: 'son', nom: String(nom) }); }); },
     // Un effet qui fait sursauter : cri, rugissement, grognement, strident, impact, explosion, rire, murmure, coeur, porte.
@@ -175,8 +219,57 @@ var KIT = (function () {
     fete: function (cle, emoji) { if (essai) return; unefois('f' + cle, function () { var f = h('div.fete'), i; for (i = 0; i < 26; i++) f.appendChild(h('span', { style: 'left:' + Math.random() * 100 + '%;animation-delay:' + Math.random() * 0.5 + 's;font-size:' + (18 + Math.random() * 30) + 'px' }, emoji || ['🎉', '✨', '⭐', '🎊'][i % 4])); setTimeout(function () { if (document.querySelector('.bilan-kit')) f.className += ' derriere'; document.body.appendChild(f); }, 0); setTimeout(function () { f.remove(); }, 3200); }); },
     // Inclinaison du téléphone, si le joueur l'a activée (kit.capteurs) : rappelle(x, y) de -1 à 1, et secoue() à chaque secousse.
     incliner: function (rappel, secoue) { kit._incline = rappel; kit._secoue = secoue; },
+    // Le téléphone tenu comme un volant : rappel(angle), de -90 (à gauche) à 90 (à droite). Et le joueur qui tourne sur lui-même : rappel(degrés parcourus depuis le début, positifs vers la droite).
+    volant: function (rappel) { kit._volant = rappel; }, tourner: function (rappel) { kit._tourne = rappel; },
     couleur: function (nom) { return getComputedStyle(document.documentElement).getPropertyValue('--' + nom).trim() || '#fff'; } };
-  var envoiIncline = cadence(90), calques = {}, calqueN = 0, eclats = [], dessins = {};
+  var envoiIncline = cadence(90), envoiVolant = cadence(70), envoiTour = cadence(110), tour0 = null, calques = {}, calqueN = 0, eclats = [], dessins = {};
+  // ---------- la 3D ----------
+  function monde(c) {
+    var T = window.THREE; if (!T) throw new Error('la 3D n’est pas chargée : appelle kit.scene3d en toutes lettres dans le code de l’écran');
+    var rendu3 = new T.WebGLRenderer({ canvas: c, antialias: true, powerPreference: 'high-performance' }), s = { THREE: T, scene: new T.Scene(), camera: new T.PerspectiveCamera(55, 1, 0.1, 400), rendu: rendu3, t: 0 }, mats = {}, gerbes = [], vise = null;
+    rendu3.shadowMap.enabled = true; rendu3.shadowMap.type = T.PCFSoftShadowMap; rendu3.toneMapping = T.NoToneMapping; s.camera.position.set(0, 8, 12); s.camera.lookAt(0, 0, 0);
+    var disque = null; function rond() { if (disque) return disque; var a = document.createElement('canvas'); a.width = a.height = 32; var g = a.getContext('2d'); g.fillStyle = '#fff'; g.beginPath(); g.arc(16, 16, 15, 0, 7); g.fill(); return disque = new T.CanvasTexture(a); }
+    function ombre(m) { m.castShadow = true; m.receiveShadow = true; return m; }
+    s.mat = function (couleur, o) { o = o || {}; var k = couleur + JSON.stringify(o); return mats[k] || (mats[k] = new T.MeshStandardMaterial({ color: couleur, roughness: o.brille ? 0.25 : 0.8, metalness: o.metal ? 0.7 : 0, emissive: o.lueur ? couleur : '#000000', emissiveIntensity: o.lueur || 0, transparent: o.opacite !== undefined, opacity: o.opacite === undefined ? 1 : o.opacite, flatShading: !!o.facettes })); };
+    s.forme = function (geometrie, couleur, o) { return ombre(new T.Mesh(geometrie, couleur && couleur.isMaterial ? couleur : s.mat(couleur, o))); };
+    s.bloc = function (l, h1, p, couleur, o) { return s.forme(new T.BoxGeometry(l, h1, p), couleur, o); };
+    s.boule = function (r, couleur, o) { return s.forme(new T.SphereGeometry(r, 20, 14), couleur, o); };
+    s.cylindre = function (haut, bas, h1, couleur, o) { return s.forme(new T.CylinderGeometry(haut, bas, h1, 18), couleur, o); };
+    s.poser = function (objet, x, y, z, parent) { objet.position.set(x, y, z); (parent || s.scene).add(objet); return objet; };
+    // Le même objet en centaines d'exemplaires, pour le prix d'un : places = [[x, y, z, échelle, angle], …]
+    s.semer = function (geometrie, couleur, places, o) { var m = new T.InstancedMesh(geometrie, couleur && couleur.isMaterial ? couleur : s.mat(couleur, o), places.length), d = new T.Object3D(); places.forEach(function (q, i) { d.position.set(q[0], q[1], q[2]); d.scale.setScalar(q[3] || 1); d.rotation.y = q[4] || 0; d.updateMatrix(); m.setMatrixAt(i, d.matrix); }); s.scene.add(ombre(m)); return m; };
+    // Ciel, brume et soleil d'un coup. o : { ciel, sol, soleil, force, brume, zone }
+    s.lumiere = function (o) {
+      o = o || {}; var ciel = o.ciel || '#8fd0ff', z = o.zone || 30, soleil = new T.DirectionalLight(o.soleil || '#fff1d0', o.force === undefined ? 2.6 : o.force); s.scene.background = new T.Color(ciel); s.scene.fog = new T.Fog(ciel, (o.brume || 90) * 0.4, o.brume || 90);
+      s.scene.add(new T.HemisphereLight(ciel, o.sol || '#8a7658', 2.4)); soleil.position.set(z * 0.6, z * 1.2, z * 0.5); soleil.castShadow = true; soleil.shadow.mapSize.set(1024, 1024); var k = soleil.shadow.camera; k.left = k.bottom = -z; k.right = k.top = z; k.near = 1; k.far = z * 4; soleil.shadow.bias = -0.0008; soleil.shadow.normalBias = 0.04;
+      s.scene.add(soleil, soleil.target); s.soleil = soleil; s._zone = z; return soleil;
+    };
+    s.texte = function (t, o) { o = o || {}; var a = document.createElement('canvas'), g = a.getContext('2d'), f = '800 64px ' + (kit.couleur('police') || 'sans-serif'); g.font = f; a.width = Math.min(1024, Math.ceil(g.measureText(t).width) + 40); a.height = 96; g = a.getContext('2d'); g.font = f; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round'; g.lineWidth = 14; g.strokeStyle = 'rgba(10,8,24,.85)'; g.strokeText(t, a.width / 2, 50); g.fillStyle = o.couleur || '#ffffff'; g.fillText(t, a.width / 2, 50);
+      var x = new T.CanvasTexture(a); x.colorSpace = T.SRGBColorSpace; var m = new T.Sprite(new T.SpriteMaterial({ map: x, transparent: true, depthTest: !o.devant, fog: false })), k = o.taille || 0.8; m.scale.set(k * a.width / a.height, k, 1); return m; };
+    // Le personnage d'un joueur : corps à sa couleur, son emoji pour tête, son nom au-dessus. Il avance vers +z. perso.bouger(t, { marche, etourdi })
+    s.perso = function (id, o) {
+      o = o || {}; var j = kit.joueur(id), g = new T.Group(), corps = s.forme(new T.CapsuleGeometry(0.4, 0.3, 6, 18), j.couleur, { brille: true }), pg = s.boule(0.18, '#1a1426'), pd = s.boule(0.18, '#1a1426'), tete = s.texte(j.emoji, { taille: 1.25 });
+      corps.position.y = 0.7; pg.scale.set(1, 0.7, 1.4); pd.scale.copy(pg.scale); pg.position.x = -0.22; pd.position.x = 0.22; g.add(corps, pg, pd, tete); // l'emoji fait toujours face à la caméra : on reconnaît le joueur de partout
+      if (o.nom !== false) { var n = s.texte(id === kit.moi ? 'Toi' : j.nom, { couleur: j.couleur, taille: 0.55, devant: true }); n.position.y = 2.25; g.add(n); }
+      g.bouger = function (t, q) { q = q || {}; var p = q.marche ? Math.sin(t * 14) : 0; pg.position.z = 0.04 + p * 0.24; pd.position.z = 0.04 - p * 0.24; pg.position.y = 0.15 + Math.max(0, p) * 0.14; pd.position.y = 0.15 + Math.max(0, -p) * 0.14; corps.position.y = 0.7 + Math.abs(p) * 0.06; corps.rotation.z = q.etourdi ? Math.sin(t * 11) * 0.25 : p * 0.06; tete.position.set(q.etourdi ? Math.sin(t * 11) * -0.2 : 0, 1.45 + Math.abs(p) * 0.08 + Math.sin(t * 2.4 + (+id || 0)) * 0.02, 0); tete.material.rotation = q.etourdi ? Math.sin(t * 11) * 0.4 : p * 0.08; }; g.bouger(0);
+      if (o.taille) g.scale.setScalar(o.taille); return g;
+    };
+    // La caméra glisse derrière une cible. o : { recul, hauteur, angle, avance, vite } ; angle en radians, 0 regarde vers +z.
+    s.suivre = function (x, y, z, o, dt) {
+      o = o || {}; var a = o.angle || 0, d = o.recul === undefined ? 7 : o.recul, av = o.avance === undefined ? 3 : o.avance, p = new T.Vector3(x - Math.sin(a) * d, y + (o.hauteur === undefined ? 4 : o.hauteur), z - Math.cos(a) * d), b = new T.Vector3(x + Math.sin(a) * av, y + 0.8, z + Math.cos(a) * av), k = vise && dt ? 1 - Math.exp(-dt * (o.vite || 6)) : 1;
+      if (!vise || vise.distanceTo(b) > 25) { vise = b.clone(); s.camera.position.copy(p); } else { vise.lerp(b, k); s.camera.position.lerp(p, k); } s._secousse = (s._secousse || 0) * Math.exp(-(dt || 0) * 7); if (s._secousse > 0.01) { s.camera.position.x += Math.sin(s.t * 71) * s._secousse; s.camera.position.y += Math.sin(s.t * 83) * s._secousse; } s.camera.lookAt(vise);
+      if (s.soleil) { s.soleil.target.position.set(vise.x, 0, vise.z); s.soleil.position.set(vise.x + s._zone * 0.6, s._zone * 1.2, vise.z + s._zone * 0.5); }
+    };
+    s.secouer = function (cle, force) { unefois('3s' + cle, function () { s._secousse = force || 0.35; }); };
+    s.gerbe = function (cle, x, y, z, o) { unefois('3g' + cle, function () { o = o || {}; var n = Math.min(60, o.n || 18), g = new T.BufferGeometry(), a = new Float32Array(n * 3), v = [], i; for (i = 0; i < n; i++) { a[i * 3] = x; a[i * 3 + 1] = y; a[i * 3 + 2] = z; v.push([(Math.random() - 0.5) * 7, 2 + Math.random() * 6, (Math.random() - 0.5) * 7]); } g.setAttribute('position', new T.BufferAttribute(a, 3)); var m = new T.Points(g, new T.PointsMaterial({ color: o.couleur || '#ffd84d', size: o.taille || 0.4, transparent: true, map: rond(), depthWrite: false })); m.frustumCulled = false; s.scene.add(m); gerbes.push({ m: m, v: v, t: 0 }); }); };
+    s._peindre = function (dt) { s.t += dt; gerbes = gerbes.filter(function (e) { var a = e.m.geometry.attributes.position, i; e.t += dt; for (i = 0; i < e.v.length; i++) { e.v[i][1] -= 14 * dt; a.setXYZ(i, a.getX(i) + e.v[i][0] * dt, Math.max(0.05, a.getY(i) + e.v[i][1] * dt), a.getZ(i) + e.v[i][2] * dt); } a.needsUpdate = true; e.m.material.opacity = Math.max(0, 1 - e.t / 0.9); if (e.t < 0.9) return true; s.scene.remove(e.m); e.m.geometry.dispose(); e.m.material.dispose(); return false; }); rendu3.render(s.scene, s.camera); };
+    return s;
+  }
+  function image3d(c) {
+    var s = c._s, t = performance.now(), l = c.clientWidth; if (!s || !l || !c._d3) return; var q = Math.min(window.devicePixelRatio || 1, 1.75), w = Math.round(Math.min(l * q, 1920)), ht = Math.round(w * c._h / c._l), dt = Math.min(0.1, (t - (c._t0 || t)) / 1000); c._t0 = t;
+    if (c._w !== w || c._ht !== ht) { c._w = w; c._ht = ht; s.rendu.setPixelRatio(1); s.rendu.setSize(w, ht, false); s.camera.aspect = w / ht; s.camera.updateProjectionMatrix(); }
+    try { c._d3(c._o, s, dt); s._peindre(dt); c._info = [s.rendu.info.render.calls, s.rendu.info.render.triangles]; } catch (e) { plainte('monde 3D', e); c._d3 = null; }
+  }
   function compter(e) { var r = e._compte.fin - performance.now(), n = r > 0 ? String(Math.min(9, Math.ceil(r / 1000))) : 'GO'; if (e.textContent !== n) { e.textContent = n; return true; } }
   // Deux joueurs ne portent jamais la même couleur : les joueurs IA reçoivent une teinte libre.
   var TEINTES = ['#4fe3ff', '#ffd23f', '#7dff8a', '#ff7fd1', '#b69bff', '#ff9d4d', '#5b8cff', '#ff5c7a', '#c9f24d', '#3fd6b0', '#f4ead2', '#d06bff'];
@@ -186,7 +279,7 @@ var KIT = (function () {
   function rendre() {
     if (!vue || !rendu) return;
     if (presse && Date.now() - presse < 700) { enAttente = true; return; } // un doigt est posé sur un bouton à clic : on ne le déplace pas sous lui. Un bouton qu'on tient ne gèle rien : on joue pendant ce temps
-    enAttente = false; kit._incline = kit._secoue = null; Object.keys(fixes).forEach(function (k) { fixes[k]._ici = false; });
+    enAttente = false; kit._incline = kit._secoue = kit._volant = kit._tourne = null; Object.keys(fixes).forEach(function (k) { fixes[k]._ici = false; });
     var n; try { n = rendu(vue, kit); } catch (e) { return plainte(kit.tele ? 'écran de la télé' : 'écran du téléphone', e); }
     enfants(racine, (Array.isArray(n) ? n : [n]).filter(Boolean).map(function (x) { return x.nodeType ? x : document.createTextNode(String(x)); })); barres(); // tout de suite : un iPhone peut afficher ce rendu avant la prochaine image, et la barre clignoterait
   }
@@ -198,15 +291,16 @@ var KIT = (function () {
   }
   function image() {
     barres(); var t = document.querySelectorAll('.depart-kit'), i; for (i = 0; i < t.length; i++) if (t[i]._compte && compter(t[i]) && !essai) dire({ type: 'son', nom: t[i].textContent === 'GO' ? 'top' : 'tic' });
-    for (var k in fixes) { var c = fixes[k]; if (!c._d || !c.isConnected) continue; var l = c.clientWidth, q = Math.min(window.devicePixelRatio || 1, 2), w = Math.round(Math.min(c._l * 1.5, l * q)); if (!l) continue; var ht = Math.round(w * c._h / c._l); if (c.width !== w || c.height !== ht) { c.width = w; c.height = ht; } c._g.setTransform(w / c._l, 0, 0, w / c._l, 0, 0); c._g.globalAlpha = 1; try { var t0 = performance.now(), m; c._d(c._g); m = dessins[k] || (dessins[k] = [0, 0]); if (essai) { m[0]++; if (m[0] > 5) m[1] += performance.now() - t0; } } catch (e) { plainte('dessin', e); c._d = null; } }
+    for (var k in fixes) { var c = fixes[k]; if (c._pas && c.isConnected) c._pas(); if (c._d3 && c.isConnected) image3d(c); if (!c._d || !c.isConnected) continue; var l = c.clientWidth, q = Math.min(window.devicePixelRatio || 1, 2), w = Math.round(Math.min(c._l * 1.5, l * q)); if (!l) continue; var ht = Math.round(w * c._h / c._l); if (c.width !== w || c.height !== ht) { c.width = w; c.height = ht; } c._g.setTransform(w / c._l, 0, 0, w / c._l, 0, 0); c._g.globalAlpha = 1; try { var t0 = performance.now(), m; c._d(c._g); m = dessins[k] || (dessins[k] = [0, 0]); if (essai) { m[0]++; if (m[0] > 5) m[1] += performance.now() - t0; } } catch (e) { plainte('dessin', e); c._d = null; } }
     requestAnimationFrame(image);
   }
 
   // Contrôle automatique : l'écran est-il lisible, tient-il dans le cadre, et que font ses boutons ?
   function inspecter() {
-    var L = window.innerWidth, H = window.innerHeight, trop = [], petit = [], coupe = [], bas = [], serre = [], decor = 0, tranche = 0, scene = 0, gauche = L, droite = 0, tout = racine.querySelectorAll('*'), i;
+    var L = window.innerWidth, H = window.innerHeight, trop = [], petit = [], coupe = [], bas = [], serre = [], decor = 0, tranche = 0, scene = 0, fond = 0, H0 = 0, B0 = H, bande = racine.querySelector('.plein > .haut'), pied = racine.querySelector('.plein > .bas'), gauche = L, droite = 0, tout = racine.querySelectorAll('*'), i;
     for (i = 0; i < tout.length; i++) {
       var e = tout[i], r = e.getBoundingClientRect(), t = [].some.call(e.childNodes, function (n) { return n.nodeType === 3 && n.data.trim(); }); if (!r.width || !r.height) continue;
+      if (t || e._essai || /^(BUTTON|CANVAS|INPUT|TEXTAREA|IMG|svg)$/.test(e.nodeName)) fond = Math.max(fond, Math.min(H, r.bottom));
       if ((r.right > L + 4 || r.left < -4) && (t || /^(BUTTON|CANVAS)$/.test(e.nodeName))) trop.push((e.textContent || e.nodeName).trim().slice(0, 40));
       if (t && parseFloat(getComputedStyle(e).fontSize) < (kit.tele ? 17 : 12)) petit.push(e.textContent.trim().slice(0, 40));
       if (t && e.scrollWidth > e.clientWidth + 2 && e.clientWidth && getComputedStyle(e).textOverflow === 'ellipsis') coupe.push(e.textContent.trim().slice(0, 40));
@@ -218,13 +312,16 @@ var KIT = (function () {
       if ((tenue || clic) && r.bottom > H + 6) bas.push({ nom: (e.textContent || e.className || e.nodeName).trim().slice(0, 40), tenue: tenue && e.nodeName !== 'DIV' || e.className.indexOf('manche') >= 0 });
       if (clic && Math.min(r.width, r.height) < (e.classList.contains('case') ? 30 : 40)) serre.push(e.textContent.trim().slice(0, 40) || 'sans texte');
     }
+    if (bande) H0 = bande.getBoundingClientRect().bottom; if (pied) B0 = pied.getBoundingClientRect().top;
     sonde = []; var cl = [].slice.call(racine.querySelectorAll('*')), nb = 0; cl.forEach(function (e) { if (e._essai) { nb++; try { e._essai(); } catch (x) { plainte('geste', x); } } else if (e._on && e._on.click && !e.disabled && !e.classList.contains('tenir')) { nb++; e._on.click.call(e, { type: 'click', target: e, currentTarget: e, preventDefault: function () {}, stopPropagation: function () {} }); } });
-    return { texte: racine.textContent.trim().length, elements: tout.length, boutons: nb, actions: sonde.slice(0, 60), deborde: trop.slice(0, 5), petit: petit.slice(0, 5), coupe: coupe.slice(0, 5), bas: bas.slice(0, 8), serre: serre.slice(0, 5), decor: decor, tranche: tranche, large: scene > 0.25 ? Math.round(Math.max(0, droite - gauche) / L * 100) : 100, lent: Object.keys(dessins).reduce(function (m, k) { var d = dessins[k]; return d[0] > 12 ? Math.max(m, Math.round(d[1] / (d[0] - 5) * 10) / 10) : m; }, 0), hauteur: Math.round(document.documentElement.scrollHeight), cadre: H, toiles: racine.querySelectorAll('canvas').length, extrait: racine.innerText.replace(/\s+/g, ' ').slice(0, 300) };
+    return { texte: racine.textContent.trim().length, elements: tout.length, boutons: nb, actions: sonde.slice(0, 60), deborde: trop.slice(0, 5), petit: petit.slice(0, 5), coupe: coupe.slice(0, 5), bas: bas.slice(0, 8), serre: serre.slice(0, 5), decor: decor, tranche: tranche, vide: Math.round((1 - fond / H) * 100), bandes: [Math.round(H0 / H * 100), Math.round((H - B0) / H * 100)], large: scene > 0.25 ? Math.round(Math.max(0, droite - gauche) / L * 100) : 100, lent: Object.keys(dessins).reduce(function (m, k) { var d = dessins[k]; return d[0] > 12 ? Math.max(m, Math.round(d[1] / (d[0] - 5) * 10) / 10) : m; }, 0), hauteur: Math.round(document.documentElement.scrollHeight), cadre: H, lourd: [].slice.call(racine.querySelectorAll('canvas.trois')).reduce(function (m, c) { var i = c._info || [0, 0]; return [Math.max(m[0], i[0]), Math.max(m[1], i[1])]; }, [0, 0]), toiles: racine.querySelectorAll('canvas').length, extrait: racine.innerText.replace(/\s+/g, ' ').slice(0, 300) };
   }
   window.addEventListener('message', function (e) {
     if (e.source !== parent0) return; var m = e.data || {};
-    if (m.type === 'vue') { kit.moi = m.moi; kit.tele = !m.moi; kit.joueurs = teinter(m.joueurs); kit.teleVisible = !!m.teleVisible; kit.social = !!m.social; kit.capteurs = !!m.capteurs; essai = !!m.essai; muet = !!m.muet; document.body.className = kit.tele ? 'tele' : 'tel'; vue = m.vue; rendre(); }
-    if (m.type === 'capteurs') { if (m.secousse) { if (kit._secoue) agir(kit._secoue()); } else if (kit._incline) envoiIncline(kit._incline(m.x, m.y)); }
+    if (m.type === 'vue') { kit.moi = m.moi; kit.tele = !m.moi; kit.joueurs = teinter(m.joueurs); kit.teleVisible = !!m.teleVisible; kit.social = !!m.social; kit.capteurs = !!m.capteurs; kit.micOuvert = !!m.micro; kit.camOuverte = !!m.camera; essai = !!m.essai; muet = !!m.muet; document.body.className = kit.tele ? 'tele' : 'tel'; vue = m.vue; rendre(); }
+    if (m.type === 'capteurs') { if (m.secousse) { if (kit._secoue) agir(kit._secoue()); } else { if (kit._incline) envoiIncline(kit._incline(m.x, m.y)); if (kit._volant && typeof m.roulis === 'number') envoiVolant(kit._volant(Math.round(Math.max(-90, Math.min(90, m.roulis))))); if (kit._tourne && typeof m.tourne === 'number') { if (tour0 === null) tour0 = m.tourne; envoiTour(kit._tourne(Math.round(tour0 - m.tourne))); } } }
+    if (m.type === 'camera') for (var z in fixes) if (fixes[z]._image && fixes[z].isConnected) fixes[z]._image(m.l, m.h, m.px);
+    if (m.type === 'micro') for (var k in fixes) if (fixes[k]._entendre && fixes[k].isConnected && kit.micOuvert) fixes[k]._entendre(Math.max(0, Math.min(1, +m.v || 0)));
     if (m.type === 'inspecter') dire({ type: 'inspection', n: m.n, r: inspecter() });
   });
   requestAnimationFrame(image);

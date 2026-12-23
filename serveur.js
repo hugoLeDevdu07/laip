@@ -189,7 +189,7 @@ const API = {
     if (!surLePC(req)) moi(req, url); await corps(req);
     if (!miseAJour && !surLePC(req)) throw new Refus('Il n’y a pas de mise à jour à charger.');
     if ([...pf.salons.values()].some((s) => !['attente', 'fin'].includes(s.phase))) throw new Refus('Une partie est en cours. Redémarre quand elle sera finie.');
-    if (pf.atelier.occupe()) throw new Refus('L’atelier fabrique un jeu. Redémarre quand il aura fini.');
+    // Une fabrication en cours ne gêne pas : Claude continue à part, et l'atelier reprend la suite au démarrage.
     setTimeout(() => arreter(75), 400); return {};
   },
   // Le bouton « Arrêter LAIP » : l'application n'a pas toujours de fenêtre à fermer. Une partie en cours est enregistrée.

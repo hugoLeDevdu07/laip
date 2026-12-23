@@ -315,7 +315,8 @@ var Micro = { flux: null, analyse: null, attend: null, gain: 1, perdu: false,
   lacher: function () { if (Son.coupe) Son.rendre(); else if (Son.ctx) Son.debloquer(); } }; // rend au son son mode habituel
 var Camera = { flux: null,
   possible: Micro.possible,
-  demander: function () { if (Camera.flux && Camera.flux.active) return Promise.resolve(Camera.flux); return navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment', width: { ideal: 640 } }, audio: false }).then(function (f) { Camera.flux = f; return f; }); },
+  avant: false, // vrai : la caméra de devant, pour un jeu de l'atelier qui veut un visage
+  demander: function () { if (Camera.flux && Camera.flux.active && Camera.cote === Camera.avant) return Promise.resolve(Camera.flux); Camera.fermer(); Camera.cote = Camera.avant; return navigator.mediaDevices.getUserMedia({ video: { facingMode: Camera.avant ? 'user' : 'environment', width: { ideal: 640 } }, audio: false }).then(function (f) { Camera.flux = f; return f; }); },
   fermer: function () { if (Camera.flux) Camera.flux.getTracks().forEach(function (t) { t.stop(); }); Camera.flux = null; } };
 // Sur l'écran des explications : autoriser le micro, la caméra ou le mouvement, et vérifier que ça marche. Le jeu démarre ensuite en même temps pour tous.
 // L'accord sert pour toutes les manches ; micro et caméra se coupent dès que le mini-jeu est fini (voir suivre).
@@ -357,8 +358,8 @@ var Essai = {
   },
   // Coupe le micro et la caméra dès qu'ils ne servent plus.
   suivre: function (s) {
-    var d = s && s.defi, sert = d && d.joue && ['intro', 'depart', 'defi', 'manche'].indexOf(s.phase) >= 0 ? d.essai : null;
-    if (sert !== 'micro' && Micro.flux) Micro.fermer(); if (sert !== 'camera' && Camera.flux) Camera.fermer();
+    var d = s && s.defi, sert = d && d.joue && ['intro', 'depart', 'defi', 'manche'].indexOf(s.phase) >= 0 ? d.essai : s && s.cree && ['regles', 'cree'].indexOf(s.phase) >= 0 ? 'cree' : null, cree = sert === 'cree' ? s.cree.besoins || [] : null;
+    if (!(cree ? cree.indexOf('micro') >= 0 : sert === 'micro') && Micro.flux) Micro.fermer(); if (!(cree ? cree.indexOf('camera') >= 0 : sert === 'camera') && Camera.flux) Camera.fermer(); if (!cree) Camera.avant = false;
   } };
 function teinteDe(r, g, b) { // [teinte 0-360, saturation 0-1, clarté 0-1]
   var M = Math.max(r, g, b), m = Math.min(r, g, b), d = M - m, t = !d ? 0 : M === r ? ((g - b) / d + 6) % 6 : M === g ? (b - r) / d + 2 : (r - g) / d + 4;

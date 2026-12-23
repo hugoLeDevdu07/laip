@@ -175,15 +175,21 @@ Le résultat montre toujours la valeur : `texte` sur chaque ligne (« 7,21 s, à
 
 Quatre étages, du moins cher au plus cher :
 
-1. **Le savoir-faire** (`lib/atelier/savoir/*.md`) : le contrat technique, et une fiche par sujet (leçons des vraies soirées, équilibre, télé et téléphone, dessin, temps réel, tours, textes, secrets). `STYLES` dans `agents.js` dit quelles fiches vont à quel style. Changer ce que l'atelier sait faire, c'est changer une fiche.
+1. **Le savoir-faire** (`lib/atelier/savoir/*.md`) : le contrat technique, et une fiche par sujet (leçons des vraies soirées, équilibre, télé et téléphone, rythme, dessin, 3D, capteurs, temps réel, tours, textes, secrets). `STYLES` dans `agents.js` dit quelles fiches vont à quel style. Changer ce que l'atelier sait faire, c'est changer une fiche.
 2. **Les modèles** (`lib/atelier/exemples/`) : le développeur les imite, donc leur soin fixe le niveau.
 3. **Les contrôles** (`controles.js`, `bac.js`, `public/essai.js`), sans appel à Claude : bilan de chaque manche (vraie valeur, gains dans l'ordre du classement, le dernier à zéro, somme juste), temps affiché égal au temps réel, 3, 2, 1 avant la vitesse, un robot habile bat des maladroits, un joueur inactif perd, télé, téléphone, petit téléphone et mode social examinés.
 4. **Le relecteur** voit le code, les mesures et quatre images de la partie (`photos.js`), puis le correcteur applique ses remarques par remplacements ciblés.
 
+**Les étapes d'une création** (`fabriquer` dans `index.js`) : le concepteur (avec la liste des points demandés, le rendu 2D ou 3D et les capteurs) ; le développeur écrit la logique seule, simulée aussitôt ; le dessinateur écrit les écrans d'après cette logique et de vraies vues de parties ; le metteur en scène reprend dessin, téléphone et rythme, images à l'appui (s'il casse le jeu, la version d'avant reste) ; le relecteur vérifie chaque point demandé. Chaque appel a une heure ; un appel trop long recommence une fois avec un cran de réflexion en moins. Le travail est gardé après chaque étape (`jeux/<id>/brouillon`) : au redémarrage de LAIP, une création interrompue ou en file reprend seule, trois fois au plus. Chaque appel à Claude tourne dans son propre processus (`lib/ia-fond.js`), avec sa sortie dans `jeux/<id>/appels` : un redémarrage ne le coupe pas, et la reprise retrouve sa réponse. LAIP peut donc redémarrer pendant une fabrication. `ensemble` (3 par défaut, dans /hote) jeux se fabriquent en même temps ; les essais automatiques passent un par un.
+
+**Capteurs d'un jeu créé** : `kit.micro`, `kit.camera`, `kit.incliner`, `kit.volant`, `kit.tourner`. LAIP lit dans l'écran ceux qui servent (`besoins`) et les fait autoriser pendant les règles. Le cadre du jeu n'y accède pas lui-même : `cree.js` lui envoie la force de la voix, une image de 160 × 120 et les angles.
+
+**3D** : `kit.scene3d` charge `public/trois.js` (three.js) seulement pour les jeux qui l'appellent. Modèle : `exemples/etoiles3d.*`.
+
 Un jeu créé porte `contrat: 2` ; ceux d'avant gardent leurs anciens contrôles. `social: true` dit que ses écrans connaissent le mode social (`kit.social`).
 
 - `node outils/atelier-controle.js [dossier] [style] [images]` : les contrôles et les images, sans Claude.
-- `node outils/atelier-creer.js <style> <ambiance> "<demande>" <dossier>` : une vraie création de bout en bout, 4 à 8 appels à Claude.
+- `node outils/atelier-creer.js <style> <ambiance> "<demande>" <dossier>` : une vraie création de bout en bout, 6 à 12 appels à Claude.
 - `node outils/atelier-creer.js reprendre <dossier du jeu> "<retouche>" <dossier>` : fait évoluer un jeu déjà rendu, 3 à 6 appels.
 - `node outils/atelier-poser.js <dossier du jeu> <données> <numéro du profil>` : le met dans LAIP, à l'essai, pour son seul créateur.
 - Nouveau défaut vu en soirée : une ligne dans la fiche, et un contrôle si une machine peut le voir, avec son essai.
