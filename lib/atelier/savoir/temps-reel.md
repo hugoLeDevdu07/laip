@@ -5,3 +5,4 @@
 - Des bords francs : la logique borne chaque déplacement, personne ne traverse un mur, même quand dt vaut 500.
 - Phases : depart (3000 ms, chacun voit déjà où il est ; un court échauffement peut la précéder, pour régler un capteur), jeu (45 à 90 secondes), bilan. Si une manche peut finir avant l'heure (élimination), montre d'abord le dernier choc, puis le bilan.
 - Une montée en difficulté, puis un moment de bascule dans le dernier tiers, annoncé à la voix.
+- Un dégât continu se compte en secondes, pas en points : une base sans défense tient au moins vingt secondes, et le joueur voit d'où vient la perte. Le milieu du terrain ne coûte rien à personne ; pour que la partie se conclue, les dégâts montent peu à peu à la fin.

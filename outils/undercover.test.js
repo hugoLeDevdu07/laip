@@ -142,7 +142,7 @@ test('à voix haute, de 3 à 12, tous les tons : toutes les parties vont au bout
 });
 
 test('refus, pause, départs en pleine manche, arrivée en cours', { timeout: 120000 }, async () => {
-  const t = []; for (const n of ['Un', 'Deux', 'Trois', 'Quatre', 'Cinq', 'Six']) t.push(await telephone(n, {}, false)); const seul = await telephone('Seul'); await seul.agir({ type: 'creer', jeu: 'undercover' }); await seul.agir({ type: 'demarrer' }, 400); seul.fermer();
+  const t = []; for (const n of ['Un', 'Deux', 'Trois', 'Quatre', 'Cinq', 'Six']) t.push(await telephone(n, {}, false)); const seul = await telephone('Seul'); await seul.agir({ type: 'creer', jeu: 'undercover' }); assert.equal((await seul.jusqua((e) => e.salon, 'salon seul')).salon.table.indices, 'ecrit', 'on écrit ses indices d’office'); await seul.agir({ type: 'demarrer' }, 400); seul.fermer();
   const id = await salon(t, { indices: 'ecrit' }), [a] = t; await a.agir({ type: 'regler', theme: 'Très corsé' }); assert.equal((await a.jusqua((e) => e.salon.table, 'table')).salon.table.theme, 'tout', 'pas de thème +18 hors ambiance +18');
   await a.agir({ type: 'demarrer' }); await a.jusqua((e) => e.salon.phase === 'mots', 'mots'); for (const x of t) await x.agir({ type: 'pret' }); let s = (await a.jusqua((e) => e.salon.phase === 'indice', 'indice')).salon;
   const parleur = () => t.find((x) => x.moi.id === a.etat.salon.parleur); const premier = parleur(), autre = t.find((x) => x !== premier); await premier.jusqua((e) => e.salon.phase === 'indice', 'indice'); assert.equal(premier.etat.salon.moi.white, false, 'Mr. White ne commence jamais');
