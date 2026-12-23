@@ -36,16 +36,16 @@ test('le joker et la finale ne changent pas l’espérance d’un joueur moyen',
 });
 
 test('un joker par tranche, seulement avant une épreuve classée', () => {
-  const s = table(4, { serie: { longueur: 'e10', choix: 'perso', manches: 'une' } }); s.reglages.jeux = ['chrono', 'vote']; s.reglages.ordre = 'fixe';
-  s.demarrer(); assert.equal(s.phase, 'programme'); s.lancerEpreuve(); assert.equal(s.defi.fam, 'chrono'); s.defi.format = 'tous'; s.defi.equipes = null;
+  const s = table(4, { serie: { longueur: 'e10', choix: 'perso', manches: 'une' } }); s.reglages.jeux = ['chrono', 'bluff']; s.reglages.ordre = 'fixe';
+  s.demarrer(); assert.equal(s.phase, 'programme'); s.lancerEpreuve(); assert.equal(s.defi.fam, 'chrono'); 
   s.miser(1); s.miser(2); s.miser(2); assert.deepEqual([...s.mises], [1], 'une deuxième touche reprend le joker');
   assert.equal(s.vue(1).marathon.jokerLibre, true); s.jouerDefi(); s.miser(3); assert.equal(s.mises.size, 1, 'trop tard une fois l’épreuve lancée');
   const cible = s.defi.d.public.cible * 1000; [1, 2, 3, 4].forEach((i) => s.repondre(i, { ms: cible + i * 300 })); s.juger();
   if (s.defi.manche < s.defi.total) assert.fail('une seule manche attendue');
   assert.deepEqual(s.joueurs.map((j) => j.pos), [6, 3, 1, 0]); assert.equal(s.vue(1).marathon.jokerLibre, false);
-  s.prochainTour(); assert.equal(s.defi.fam, 'vote'); s.miser(2); assert.equal(s.mises.size, 0, 'pas de joker sur un vote');
+  s.prochainTour(); assert.equal(s.defi.fam, 'bluff'); s.miser(2); assert.equal(s.mises.size, 0, 'pas de joker sur un bluff');
   // Dernier avec son joker : on perd la mise, et le score peut passer sous zéro.
-  s.faites = 5; s.etapeA = 5; s.prochainTour(); s.defi.format = 'tous'; s.defi.equipes = null; if (s.defi.fam !== 'chrono') { s.passer(); s.defi.format = 'tous'; s.defi.equipes = null; } assert.equal(s.defi.fam, 'chrono'); s.miser(1); s.miser(4); assert.deepEqual([...s.mises], [1, 4], 'nouvelle tranche, nouveau joker');
+  s.faites = 5; s.etapeA = 5; s.prochainTour();  if (s.defi.fam !== 'chrono') { s.passer();  } assert.equal(s.defi.fam, 'chrono'); s.miser(1); s.miser(4); assert.deepEqual([...s.mises], [1, 4], 'nouvelle tranche, nouveau joker');
   s.jouerDefi(); const c2 = s.defi.d.public.cible * 1000; [2, 3, 1, 4].forEach((i, k) => s.repondre(i, { ms: c2 + k * 300 })); s.juger();
   assert.equal(s.joueur(4).pos, -2); stop(s);
 });
@@ -87,7 +87,7 @@ const joue = (o) => { const vu = { phases: new Set(), fams: [], formats: new Set
 test('des séries entières, pour chaque longueur, chaque choix et de 2 à 12 joueurs', async () => {
   const cas = [];
   for (const [i, longueur] of ['e5', 'e10', 'e20', 'e40'].entries()) for (const [k, choix] of ['surprise', 'nerveux', 'masques', 'perso'].entries()) for (const joueurs of [2, 3, 5, 12])
-    cas.push({ joueurs, serie: { longueur, choix, manches: ['une', 'jeu', 'longues'][(i + k) % 3], jeux: ['reflexe', 'dessin', 'boss', 'bombe', 'bluff'], ordre: k % 2 ? 'fixe' : 'hasard' }, options: { alcool: k % 2 === 0, corse: i % 2 === 0, rythme: 'vif' } });
+    cas.push({ joueurs, serie: { longueur, choix, manches: ['une', 'jeu', 'longues'][(i + k) % 3], jeux: ['reflexe', 'dessin', 'clic', 'bombe', 'bluff'], ordre: k % 2 ? 'fixe' : 'hasard' }, options: { alcool: k % 2 === 0, corse: i % 2 === 0, rythme: 'vif' } });
   const R = []; for (let i = 0; i < cas.length; i += 16) R.push(...await Promise.all(cas.slice(i, i + 16).map(async (c) => ({ c, ...(await joue(c)) }))));
   for (const { c, s, vu } of R) {
     const b = LONGUEURS[c.serie.longueur].epreuves, F = Math.round(b * MARATHON.finale), nom = JSON.stringify(c.serie) + c.joueurs;
@@ -96,7 +96,7 @@ test('des séries entières, pour chaque longueur, chaque choix et de 2 à 12 jo
     for (let i = 1; i < vu.etapes.length; i++) assert.ok(vu.etapes[i] - vu.etapes[i - 1] >= 3, 'étapes trop proches : ' + vu.etapes);
     for (const p of vu.phases) assert.ok(['programme', 'intro', 'depart', 'defi', 'manche', 'resultat', 'etape', 'fin'].includes(p), 'phase de plateau : ' + p);
     for (const [f, n] of vu.manches) if (c.serie.manches === 'une' || !DEFIS[f].perf) assert.equal(n, 1); else assert.equal(n, c.serie.manches === 'jeu' ? DEFIS[f].manches || 1 : Math.min(5, (DEFIS[f].manches || 1) * 2));
-    for (const f of vu.formats) assert.ok(['tous', 'equipes', 'collectif'].includes(f), 'personne ne regarde : ' + f);
+    for (const f of vu.formats) assert.equal(f, 'tous', 'chacun pour soi, et personne ne regarde');
     for (const j of s.joueurs) assert.ok(j.gorgees <= s.plafond() && (c.options.alcool || !j.gorgees));
     const v = s.joueurs.map((j) => j.vedette); assert.ok(Math.max(...v) - Math.min(...v) <= 2, 'la vedette ne tourne pas : ' + v);
     assert.ok(s.humains().every((j) => j.profil.parties === 1), 'une seule partie dans les profils');
@@ -144,7 +144,61 @@ test('en durée : les pauses ne comptent pas, et la finale est toujours jouée',
 });
 
 test('arriver ou partir en route', () => {
-  const s = table(3, { serie: { choix: 'perso' } }); s.reglages.jeux = ['bluff', 'gage']; s.demarrer(); s.lancerEpreuve(); s.joueurs.forEach((j, i) => { j.pos = 5 + i; });
+  const s = table(3, { serie: { choix: 'perso' } }); s.reglages.jeux = ['bluff', 'imposteur']; s.demarrer(); s.lancerEpreuve(); s.joueurs.forEach((j, i) => { j.pos = 5 + i; });
   s.entrer(s.neuf(7)); assert.equal(s.joueur(7).pos, 5, 'part avec le score du dernier'); assert.ok(s.vue(7).marathon.jokerLibre); s.jouerDefi(); s.vue(7);
-  const v = s.defi.d.public.menteur ?? s.defi.d.public.victime; s.sortir(v); assert.equal(s.faites, 0, 'l’épreuve de l’absent ne compte pas'); assert.equal(s.phase, 'intro'); stop(s);
+  const v = s.defi.d.public.menteur ?? s.defi.d.secret.imp; s.sortir(v); assert.equal(s.faites, 0, 'l’épreuve de l’absent ne compte pas'); assert.equal(s.phase, 'intro'); stop(s);
+  // Arrivé pendant l'épreuve : il regarde, et le gagnant est bien compté.
+  const r = table(3, { serie: { choix: 'perso', manches: 'une' } }); r.reglages.jeux = ['clic']; r.demarrer(); r.lancerEpreuve(); r.jouerDefi(); r.entrer(r.neuf(8)); [1, 2, 3].forEach((i) => r.repondre(i, { n: i * 10 })); r.juger();
+  assert.equal(r.resultat.lignes[8].gain, 0); assert.equal(r.joueur(3).victoires, 1); assert.deepEqual(r.palmares[0].gagnants, [3]); stop(r);
+});
+
+// ---------- que des combats, et un classement qui suit la performance ----------
+const seuls = (s, fam) => { s.reglages.jeux = [fam]; s.demarrer(); s.lancerEpreuve(); s.jouerDefi(); clearTimeout(s.minuteur); return s.defi; };
+const gains = (s) => s.joueurs.map((j) => s.resultat.lignes[j.id].gain);
+test('aucune épreuve ne fait gagner toute la table', async () => {
+  for (const f of ['jamais', 'prefere', 'dilemme', 'vote', 'lecture', 'boss', 'gage', 'destin']) assert.ok(!minijeux().includes(f), f);
+  assert.ok(minijeux().length >= 18);
+  const R = await Promise.all([2, 3, 4, 5, 8, 12].flatMap((joueurs) => [0, 1].map(() => { let n = 0; return serie({ joueurs, serie: { longueur: 'e40', choix: 'surprise', manches: 'une' }, surCree(s) {
+    const noter = s.noterEpreuve; s.noterEpreuve = function (...a) { noter.apply(this, a); n++; const g = this.joueurs.map((j) => this.resultat.lignes[j.id].gain); assert.ok(Math.min(...g) <= 0 || new Set(g).size > 1, `${this.defi.fam} : ${g}`); assert.ok(g.filter((x) => x > 0).length < g.length, `${this.defi.fam} donne des points à tout le monde : ${g}`); };
+  } }).then(() => n); })));
+  assert.ok(R.every((n) => n === 40));
+});
+test('bombe, menteur, imposteur et égalités : quand tous réussissent, personne ne marque', () => {
+  let s = table(4, { serie: { choix: 'perso', manches: 'une' } }), f = seuls(s, 'bombe'); const p = f.d.public.porteur; s.juger(); assert.deepEqual(gains(s), s.joueurs.map((j) => (j.id === p ? -4 : 0))); stop(s);
+  s = table(4, { serie: { choix: 'perso', manches: 'une' } }); f = seuls(s, 'bluff'); const m = f.d.public.menteur, vrai = f.d.secret.carte > 5; s.repondre(m, { annonce: 'haute' }); for (const j of s.joueurs) if (j.id !== m) s.repondre(j.id, { cru: vrai }); s.juger();
+  assert.deepEqual(gains(s), s.joueurs.map((j) => (j.id === m ? -4 : 0))); stop(s);
+  for (const [bons, attendu] of [[3, [0, -4]], [1, [4, 0]], [0, [0, 4]]]) {
+    s = table(4, { serie: { choix: 'perso', manches: 'une' } }); f = seuls(s, 'imposteur'); const imp = f.d.secret.imp, autres = s.joueurs.filter((j) => j.id !== imp).map((j) => j.id); f.etape = 2; f.d.public.etape = 'vote';
+    autres.forEach((i, k) => s.repondre(i, { v: k < bons ? imp : autres[(k + 1) % 3] })); s.juger(); const L = s.resultat.lignes;
+    if (bons) { assert.equal(L[autres[0]].gain, attendu[0]); assert.equal(L[imp].gain, bons === 1 ? L[imp].gain : attendu[1]); } else { assert.equal(L[imp].gain, 4); assert.ok(autres.every((i) => L[i].gain === 0)); } stop(s);
+  }
+  s = table(3, { serie: { choix: 'perso', manches: 'une' } }); seuls(s, 'clic'); s.mises.add(1); for (const j of s.joueurs) s.repondre(j.id, { n: 40 }); s.juger(); assert.deepEqual(gains(s), [0, 0, 0]); assert.ok(s.jokerLibre(s.joueur(1)), 'le joker revient'); stop(s);
+});
+// Du meilleur au moins bon : ce que le joueur voit à l'écran, sans rien d'autre.
+const ECHELLES = {
+  reflexe: () => [{ ms: 200 }, { ms: 201 }, { ms: 400 }, { faux: true }],
+  culture: (d) => [[d.secret.bonne, 1000], [d.secret.bonne, 1200], [d.secret.bonne, 9000], [(d.secret.bonne + 1) % 4, 500]].map(([c, t]) => ({ c, t })),
+  estimation: (d) => { const { min, max } = d.public, v = d.secret.valeur, sens = max - v > v - min ? 1 : -1, pas = Math.max(1, Math.floor(Math.max(max - v, v - min) / 6)); return [0, 1, 2, 3].map((k) => ({ v: v + sens * pas * k })); },
+  secoue: (d, id) => { const c = d.prive[id].cible.doigt; return [{ n: c, ms: 5000, mode: 'doigt' }, { n: c, ms: 5100, mode: 'doigt' }, { n: c - 1, ms: 8000, mode: 'doigt' }, { n: c - 5, ms: 8000, mode: 'doigt' }]; },
+  seisme: () => [{ n: 50, mode: 'capteur' }, { n: 60, mode: 'doigt' }, { n: 59, mode: 'doigt' }, { n: 40, mode: 'capteur' }], clic: () => [70, 69, 50, 10].map((n) => ({ n })),
+  equilibre: () => [91, 90, 40, 2].map((p) => ({ p })), voix: () => [91, 90, 40, 2].map((p) => ({ p })),
+  chrono: (d) => [20, -30, 600, -2500].map((e) => ({ ms: d.public.cible * 1000 + e })), boussole: (d) => [1, -2, 40, -80].map((e) => ({ deg: d.public.cible + e })),
+  memoire: (d, id) => { const x = d.prive[id].suite, faux = (k) => x.slice(0, k + 1).map((c, i) => (i === k ? (c + 1) % 4 : c)); return [{ suite: x, t: 6000 }, { suite: x, t: 6500 }, { suite: faux(2), t: 3000 }, { suite: faux(1), t: 1000 }]; },
+  intrus: (d) => [[d.secret.i, 900], [d.secret.i, 1500], [d.secret.i, 8000], [(d.secret.i + 1) % 25, 300]].map(([i, t]) => ({ i, t })),
+  couleur: () => [{ ok: true, ms: 2000 }, { ok: true, ms: 2100 }, { ok: true, ms: 20000 }, { ok: false, ms: 500 }], coffre: () => [{ n: 3, ms: 9000 }, { n: 3, ms: 9100 }, { n: 2, ms: 34000 }, { n: 1, ms: 34000 }],
+};
+test('le classement suit la performance de chaque mini-jeu, quel que soit le passé des joueurs', () => {
+  const classees = minijeux().filter((f) => DEFIS[f].perf); assert.deepEqual(Object.keys(ECHELLES).sort(), classees.sort(), 'un mini-jeu classé n’a pas son essai');
+  for (const fam of classees) for (let tour = 0; tour < 12; tour++) {
+    const s = table(4, { serie: { choix: 'perso', manches: tour % 2 ? 'longues' : 'une' } }), ordre = [1, 2, 3, 4].sort(() => Math.random() - 0.5);
+    // Des profils très différents : un champion, un débutant. Le classement ne doit pas en tenir compte.
+    s.joueurs.forEach((j, i) => { for (const t in j.profil.traits) j.profil.traits[t].v = (i + tour) % 4 / 3; const k = [0.4, 0.8, 1.3, 2][(i + tour) % 4]; for (const [c, v] of Object.entries({ secoue_capteur: 26, secoue_doigt: 34, seisme: 135, clic: 55, equilibre: 50, chrono: 700, memoire: 5, voix: 40, boussole: 35, coffre: 24, reflexe: 430 })) j.profil.records[c] = { v: v * k, n: 9 }; });
+    seuls(s, fam);
+    for (;;) {
+      const f = s.defi; ordre.forEach((id, k) => { const { t, ...r } = ECHELLES[fam](f.d, id)[k]; assert.ok(s.repondre(id, r), fam); if (t) f.reps[id].t = t; }); s.juger(); clearTimeout(s.minuteur);
+      const L = s.resultat.lignes; ordre.forEach((id, k) => { const dernier = L[id].place === null; assert.equal(dernier ? 4 : L[id].place, k + 1, `${fam} : ${JSON.stringify(ordre.map((i) => [L[i].place, L[i].texte]))}`); assert.ok(!/objectif|undefined|NaN/.test(L[id].texte), L[id].texte); });
+      if (s.phase === 'resultat') { assert.deepEqual(ordre.map((id) => L[id].base), [4, 3, 1, 0], fam); break; } s.mancheSuivante(); s.jouerDefi(); clearTimeout(s.minuteur);
+    }
+    stop(s);
+  }
 });

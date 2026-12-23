@@ -91,7 +91,7 @@ Essais : `node --test outils/pause.test.js`.
 
 ## Marathon : des mini-jeux à la suite, sans plateau
 
-`lib/marathon.js` et `public/marathon.js`. L'hôte choisit les jeux (Surprise, Nerveux, Bluff et culture, ou un par un, au hasard ou dans son ordre), la longueur (5 à 40 épreuves, ou 30 minutes à 2 heures) et les manches. Aucun mini-jeu n'est recopié : un défi ajouté à `DEFIS` arrive tout seul dans le Marathon. Seul le Destin en est absent, car ses cartes n'ont de sens que sur le plateau.
+`lib/marathon.js` et `public/marathon.js`. L'hôte choisit les jeux (Surprise, Nerveux, Bluff et culture, ou un par un, au hasard ou dans son ordre), la longueur (5 à 40 épreuves, ou 30 minutes à 2 heures) et les manches. Aucun mini-jeu n'est recopié. C'est un combat, chacun pour soi : un défi ajouté à `DEFIS` y arrive tout seul s'il a une `perf` (donc un classement) et n'est pas collectif. Quatre autres y sont aussi, avec leur propre barème (`COMBATS`, `CONSIGNES` et `combattre()` dans `lib/marathon.js`) : Menteur, La bombe, Gribouille et L'imposteur. Aucune épreuve ne peut donner des points à toute la table.
 
 Un grand jeu (Labyrinthe, Évasion, L'ascenseur) se joue en une manche, dans un salon caché à l'intérieur de la partie. Pour qu'un nouveau jeu puisse servir d'épreuve, il suffit de donner ses réglages : `JEUX[jeu].epreuve = { tours: 1 }` et, si on veut, `JEUX[jeu].icone`. Il doit finir par `finir()` et remplir `classement` avec des places.
 
@@ -99,6 +99,11 @@ Un grand jeu (Labyrinthe, Évasion, L'ascenseur) se joue en une manche, dans un 
 - Le barème est celui de La Bête : 4 points au premier, 0 au dernier, 2 en moyenne.
 - Joker : résultat × 2, moins 2 points. Pour un joueur moyen, 2 × 2 − 2 = 2, donc aucun gain au hasard : il récompense celui qui connaît ses points forts. Un par tranche de 5 épreuves, non cumulable, et seulement là où l'on est classé.
 - Finale : le dernier cinquième compte double. Un grand jeu aussi, sans se cumuler avec la finale. Les ex æquo d'un grand jeu se partagent les points de leurs places.
+- Le dernier ne marque jamais, même à plusieurs. Une égalité générale ne rapporte rien et rend les jokers. Si toute la table bat un seul joueur (bombe, menteur, imposteur), lui perd 4 points et les autres n'en marquent aucun : l'écart est le même qu'entre un premier et un dernier.
 - Tout le monde joue à chaque épreuve. Les rôles à part (menteur, gage, première bombe) tournent.
 
 Mesures : `node outils/marathon-mesures.js [parties] [joueurs] [longueur]`, par exemple `400 4 e20`. Essais : `node --test outils/marathon.test.js`.
+
+## Le classement d'un mini-jeu
+
+`perf` donne une note à la réponse, et cette note seule fait la place. Elle suit ce que le joueur voit : millisecondes, pourcentage, nombre de clics, écart à la cible, bonne réponse puis temps. Le passé du joueur n'y entre pas : la difficulté se règle sur le niveau moyen de la table (`niveau` dans `lib/defis.js`), et tout le monde joue la même épreuve. À plusieurs manches, on additionne les places, puis la performance départage. Les ex æquo se partagent les gains de leurs places. Un nouveau mini-jeu classé doit avoir son échelle dans `ECHELLES` (`outils/marathon.test.js`), sinon l'essai échoue.

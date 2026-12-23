@@ -4,7 +4,7 @@ var Modules = window.Modules || {};
 Modules.marathon = (function () {
   var LONGUEURS = [['e5', '5 épreuves'], ['e10', '10'], ['e20', '20'], ['e40', '40'], ['t30', '30 min'], ['t60', '1 heure'], ['t120', '2 heures']];
   var CHOIX = [['surprise', '🎲 Surprise'], ['nerveux', '⚡ Nerveux'], ['masques', '🎭 Bluff et culture'], ['perso', '✋ Je choisis']];
-  var DITS = { surprise: 'Tous les mini-jeux, tirés au sort. Aucun ne revient avant que les autres soient passés.', nerveux: 'Réflexe, adresse, capteurs du téléphone et combats contre la Bête.', masques: 'Bluff, votes, dessins, confidences et questions.', perso: '' };
+  var DITS = { surprise: 'Tous les combats, tirés au sort. Aucun ne revient avant que les autres soient passés.', nerveux: 'Réflexe, adresse, mémoire, capteurs du téléphone et bombe.', masques: 'Mensonge, imposteur, dessins et questions.', perso: '' };
   function pts(n) { return n + ' point' + (Math.abs(n) > 1 ? 's' : ''); }
   function moiDans(s, id) { return s.joueurs.filter(function (j) { return j.id === id; })[0]; }
   function signer(n) { return n > 0 ? '+' + n : String(n).replace('-', '−'); }
