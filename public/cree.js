@@ -10,12 +10,14 @@ var Cree = (function () {
   };
   function lire(u) { return fetch(u).then(function (r) { if (!r.ok) throw new Error('fichier absent : ' + u); return r.text(); }); }
   function fournitures() { return textes || (textes = Promise.all([lire('/kit.js'), lire('/kit.css')]).catch(function (e) { textes = null; throw e; })); }
+  // La 3D pèse 670 Ko : elle n'est chargée que pour un jeu qui s'en sert.
+  var trois = null; function moteur3d(c) { return !/kit\.scene3d\b/.test(c.ecran) ? Promise.resolve('') : trois || (trois = lire('/trois.js').catch(function (e) { trois = null; throw e; })); }
   function code(jeu) { var k = jeu.id + ' ' + jeu.version; return codes[k] || (codes[k] = api('/api/atelier/ecran?id=' + encodeURIComponent(jeu.id) + '&v=' + jeu.version).catch(function (e) { delete codes[k]; throw e; })); }
   function sans(t, balise) { return String(t).replace(new RegExp('</(' + balise + ')', 'gi'), '<\\/$1'); }
-  function page(kit, css, c) {
+  function page(kit, css, c, trois) {
     var o = location.origin, a = (AMBIANCES[c.ambiance] || AMBIANCES.nuit)[1];
     return '<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src \'none\'; script-src \'unsafe-inline\'; style-src \'unsafe-inline\'; img-src data:; font-src ' + o + '"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">' +
-      '<style>@font-face{font-family:Bricolage;src:url(' + o + '/polices/bricolage.woff2) format("woff2");font-weight:200 800;font-stretch:75% 100%;font-display:swap}:root{' + a + '}' + css + sans(c.css || '', 'style') + '</style></head><body><div id="jeu"></div><script>' + sans(kit, 'script') + '</scr' + 'ipt>' +
+      '<style>@font-face{font-family:Bricolage;src:url(' + o + '/polices/bricolage.woff2) format("woff2");font-weight:200 800;font-stretch:75% 100%;font-display:swap}:root{' + a + '}' + css + sans(c.css || '', 'style') + '</style></head><body><div id="jeu"></div>' + (trois ? '<script>' + sans(trois, 'script') + '</scr' + 'ipt>' : '') + '<script>' + sans(kit, 'script') + '</scr' + 'ipt>' +
       // Le code du jeu ne voit que kit : les noms qui mènent ailleurs sont masqués.
       '<script>try{KIT.brancher((function(window,self,top,parent,frames,document,location,history,navigator,fetch,XMLHttpRequest,WebSocket,EventSource,localStorage,sessionStorage,indexedDB,open,postMessage,KIT){"use strict";\n' + sans(c.ecran, 'script') + '\n;return typeof ecran==="function"?ecran:null})())}catch(e){KIT.plainte("écran",e)}</scr' + 'ipt></body></html>';
   }
@@ -35,7 +37,7 @@ var Cree = (function () {
     window.addEventListener('message', recevoir);
     // Une fois prêt, un cadre ne se charge qu'une fois (avant, il peut charger une page vide). S'il tente d'aller ailleurs, on le ferme.
     f.addEventListener('load', function () { if (pret && ++charge > 1 && !mort) { mort = true; f.remove(); if (o.surErreur) o.surErreur('le jeu a tenté de quitter son cadre'); } });
-    Promise.all([fournitures(), o.code ? Promise.resolve(o.code) : code(jeu)]).then(function (r) { f.srcdoc = page(r[0][0], r[0][1], r[1]); }).catch(function (e) { if (o.surErreur) o.surErreur(e.message); });
+    Promise.all([fournitures(), o.code ? Promise.resolve(o.code) : code(jeu)]).then(function (r) { return moteur3d(r[1]).then(function (t) { f.srcdoc = page(r[0][0], r[0][1], r[1], t); }); }).catch(function (e) { if (o.surErreur) o.surErreur(e.message); });
     return { el: f, voir: function (m) { m.type = 'vue'; dernier = m; if (pret && f.contentWindow) f.contentWindow.postMessage(m, '*'); }, envoyer: function (m) { if (pret && f.contentWindow) f.contentWindow.postMessage(m, '*'); }, fin: function () { mort = true; window.removeEventListener('message', recevoir); } };
   }
   function sonner(n) {
@@ -51,11 +53,14 @@ var ModuleCree = (function () {
     var plaint = false, annonce = '', sonore = function () { return tele || live.salon && live.salon.hote === (live.salon.moi || {}).id && !Direct.tele; };
     var c = Cree.cadre(s.cree, { sonore: function () { return Son.actif && sonore(); }, crier: function () { return !tele || Son.actif; }, surAction: function (a) { api('/api/action', { type: 'jeu', v: a }).catch(function (e) { if (e.code) dire(e.message); }); },
       surErreur: function (t) { if (!plaint) { plaint = true; console.log(t); if (!tele) { api('/api/atelier/plainte', { id: s.cree.id, texte: t }).catch(function () {}); dire('Ce jeu a un défaut d’affichage. Son créateur pourra le réparer dans l’atelier.', 5000); } } } });
-    var pente = setInterval(function () { if (!tele && Capteurs.incline) c.envoyer({ type: 'capteurs', x: Math.max(-1, Math.min(1, Capteurs.gamma / 35)), y: Math.max(-1, Math.min(1, (Capteurs.beta - 35) / 35)) }); }, 60);
+    var pente = setInterval(function () { if (!tele && Capteurs.incline) c.envoyer({ type: 'capteurs', x: Math.max(-1, Math.min(1, Capteurs.gamma / 35)), y: Math.max(-1, Math.min(1, (Capteurs.beta - 35) / 35)), roulis: Capteurs.roulis === null ? null : penche(Capteurs.roulis), tourne: Capteurs.tourne }); }, 60);
+    var voix = !tele && /micro/.test((s.cree.besoins || []).join()) ? setInterval(function () { if (Micro.analyse) c.envoyer({ type: 'micro', v: Micro.perdu ? 0 : Micro.niveau() }); }, 50) : 0;
+    // L'image de la caméra passe en petit du téléphone au cadre du jeu, sans sortir du téléphone. Seule une photo prise au bouton part vers le PC, et elle y reste.
+    var oeil = null; if (!tele && /camera/.test((s.cree.besoins || []).join()) && Camera.flux) { var film = h('video', { playsinline: true, muted: true, autoplay: true }), petit = h('canvas', { width: 160, height: 120 }); film.muted = true; film.srcObject = Camera.flux; film.play().catch(function () {}); oeil = setInterval(function () { if (!film.videoWidth) return; var g = petit.getContext('2d', { willReadFrequently: true }), k = Math.max(160 / film.videoWidth, 120 / film.videoHeight), l = film.videoWidth * k, t = film.videoHeight * k; g.drawImage(film, (160 - l) / 2, (120 - t) / 2, l, t); c.envoyer({ type: 'camera', l: 160, h: 120, px: g.getImageData(0, 0, 160, 120).data.buffer }); }, 110); }
     if (!tele) Capteurs.secousse = function () { c.envoyer({ type: 'capteurs', secousse: true }); };
-    return { el: c.el, fin: function () { clearInterval(pente); Capteurs.secousse = null; c.fin(); }, voir: function (t, S) {
+    return { el: c.el, fin: function () { clearInterval(pente); clearInterval(voix); clearInterval(oeil); Capteurs.secousse = null; c.fin(); }, voir: function (t, S) {
       if (!t || !t.vue) return; var vue; try { vue = JSON.parse(t.vue); } catch (e) { return; } if (!vue) return;
-      c.voir({ vue: vue, moi: tele ? null : t.moi, joueurs: S.joueurs.map(function (j) { return { id: String(j.id), nom: j.nom, emoji: j.emoji, couleur: j.couleur }; }), teleVisible: Direct.tele, social: Social.actif(S), capteurs: !!Capteurs.incline, muet: S.pause });
+      c.voir({ vue: vue, moi: tele ? null : t.moi, joueurs: S.joueurs.map(function (j) { return { id: String(j.id), nom: j.nom, emoji: j.emoji, couleur: j.couleur }; }), teleVisible: Direct.tele, social: Social.actif(S), capteurs: !!Capteurs.incline, micro: !tele && !!Micro.analyse, camera: !!oeil, muet: S.pause });
       if (typeof vue.annonce === 'string' && vue.annonce !== annonce) { annonce = vue.annonce; if (S.options.voix && sonore()) Voix.dire(annonce.slice(0, 300)); }
     } };
   }
@@ -83,7 +88,7 @@ var ModuleCree = (function () {
         S = s; L = live; titre.textContent = s.cree.icone + ' ' + s.nomJeu + (s.pause ? ' · pause' : '');
         if (cle !== s.phase + s.cle) {
           cle = s.phase + s.cle; if (sc) { sc.fin(); sc = null; }
-          if (s.phase === 'regles') remplir(corps, h('div.accueil-cree', {}, h('span.enorme-icone', {}, s.cree.icone), h('h1', {}, s.nomJeu), regles(s.cree), sablier(), s.moi ? h('button.principal', { type: 'button', onclick: function (e) { e.currentTarget.disabled = true; e.currentTarget.textContent = 'On attend les autres'; agir({ type: 'pret' }); } }, 'J’ai compris') : null));
+          if (s.phase === 'regles') remplir(corps, h('div.accueil-cree', {}, h('span.enorme-icone', {}, s.cree.icone), h('h1', {}, s.nomJeu), regles(s.cree), s.moi ? (Camera.avant = (s.cree.besoins || []).indexOf('selfie') >= 0, (s.cree.besoins || []).filter(function (b) { return b !== 'selfie'; }).map(function (b) { return Essai.monter(b); })) : null, sablier(), s.moi ? h('button.principal', { type: 'button', onclick: function (e) { e.currentTarget.disabled = true; e.currentTarget.textContent = 'On attend les autres'; agir({ type: 'pret' }); } }, 'J’ai compris') : null));
           if (s.phase === 'cree') { sc = scene(s, live, false); remplir(corps, sc.el); }
           if (s.phase === 'fin') remplir(corps, h('div.accueil-cree', {}, podium(s), s.hote === (moi || {}).id ? h('button.principal', { type: 'button', onclick: function () { agir({ type: 'rejouer' }); } }, 'Rejouer') : h('p.attente', {}, 'L’hôte peut relancer une partie.'), Atelier.bouton(s.cree, moi, outils), h('button.lien', { type: 'button', onclick: function () { agir({ type: 'quitter' }); } }, 'Retour au hall')));
         }

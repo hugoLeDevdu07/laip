@@ -1,0 +1,2 @@
+.score { margin-left: auto; font-size: 26px; font-weight: 800; color: var(--accent2); }
+.vue3d { flex: 0 1 auto; min-height: 0; } .vue3d .toile { max-height: 46vh; } .zone { flex: 1; min-height: 170px; display: flex; } .zone > * { flex: 1; }
