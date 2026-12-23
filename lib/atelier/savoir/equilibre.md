@@ -1,6 +1,8 @@
 C'est une règle du projet. Chaque dé, carte, mise, bonus et récompense se justifie par son espérance (le gain moyen sur un grand nombre de coups).
 - Calcule l'espérance de chaque option proposée à un joueur, et écris-la en commentaire à côté du chiffre dans le code.
 - Une option risquée ne rapporte pas plus en moyenne qu'une option prudente : elle a la même espérance ou un peu moins, avec une plus grande dispersion. Elle est un bon choix quand on est mené, un mauvais quand on mène. Aucune option n'est toujours la meilleure, aucune n'est toujours inutile.
+- Le gain d'un bonus se compare à la même situation sans lui, pas à une situation sans danger. Un turbo posé juste devant un piège ordinaire ne coûte rien : le piège aurait frappé de toute façon. Son risque doit s'ajouter aux autres.
+- Deux rôles tirés au sort rapportent la même chose en moyenne, que la table devine mal ou bien, du plus petit au plus grand nombre de joueurs.
 - Un bonus a un revers (plus fort mais plus lent, plus rapide mais plus dur à doser). Un gain sans risque n'est pas un choix.
 - On se bat : les gains suivent le classement affiché. Le premier d'une manche gagne strictement plus que le deuxième, le dernier gagne zéro ou perd. Barème de référence : 4 points au premier, 0 au dernier, répartis entre les deux, 2 en moyenne. Une égalité générale ne rapporte rien. Jamais de manche où toute la table marque (sauf dans un jeu collectif, où l'on gagne ou perd ensemble contre le jeu).
 - La même épreuve pour tous : même question, même cible, même difficulté, mêmes objets à portée. La difficulté peut suivre le niveau de la table, jamais celui d'un seul joueur, sinon le classement est faux.
