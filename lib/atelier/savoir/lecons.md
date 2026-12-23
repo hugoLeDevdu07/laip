@@ -1,5 +1,6 @@
 Ces règles viennent de vraies soirées. Chacune corrige un défaut qui a déjà gâché une partie.
 - Trois secondes pour comprendre : une consigne courte et active en haut du téléphone, une seule action principale, des zones d'au moins 56 pixels. Rien d'utile sous le bas de l'écran : les commandes se voient sans défiler, même sur un petit téléphone (360 × 560).
+- Les règles tiennent en 500 caractères : la voix les lit avant la partie, et personne n'écoute une minute de règles.
 - L'image ne se fige jamais : le jeu continue de bouger pendant qu'on appuie, qu'on charge ou qu'on attend. L'écran montre tout de suite l'effet du doigt, sans attendre le serveur.
 - Jamais d'écran vide ni de joueur bloqué : après avoir répondu, on voit ce qu'on a choisi et qui l'on attend ; qui est éliminé garde quelque chose à faire ou revient vite.
 - Le temps affiché est le vrai temps : on peut jouer jusqu'à la dernière seconde, et la phase se termine quand la barre arrive à zéro. Seule exception : tout le monde a répondu.

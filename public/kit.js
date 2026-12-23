@@ -59,6 +59,13 @@ var KIT = (function () {
   function agir(a) { if (!a || typeof a !== 'object') return; if (essai) sonde.push(a); else if (!muet) dire({ type: 'action', a: a }); }
   // Sur iPhone, un appui long ouvre une loupe ou une sélection qui interrompt le geste : on l'empêche sur les commandes qu'on tient.
   function sansLoupe(e) { e.addEventListener('touchstart', function (ev) { if (ev.cancelable) ev.preventDefault(); }, { passive: false }); }
+  // Un doigt peut disparaître sans prévenir : notification, changement d'écran, élément retiré pendant le geste. La commande se relâche alors toute seule.
+  function perdu(e, tenu, lacher) {
+    function verifier() { var d = tenu(); if (d === null) return; if (e.isConnected) try { e.setPointerCapture(d); return; } catch (x) { /* ce doigt n'existe plus */ } lacher(); }
+    e.addEventListener('lostpointercapture', verifier); document.addEventListener('lostpointercapture', function (ev) { if (ev.target === document) verifier(); }); // la page le reçoit quand l'élément a été retiré
+    window.addEventListener('blur', function () { if (tenu() !== null) lacher(); }); document.addEventListener('visibilitychange', function () { if (document.hidden && tenu() !== null) lacher(); });
+    ['pointerup', 'pointercancel'].forEach(function (t) { document.addEventListener(t, function (ev) { if (ev.pointerId === tenu()) lacher(); }); });
+  }
   function valeur(a) { return typeof a === 'function' ? a() : a; }
   function cadence(ms) { var t = 0, m = null, garde = null; return function (a, force) { if (!a) return; garde = a; if (force) { clearTimeout(m); m = null; t = Date.now(); return agir(a); } if (m) return; m = setTimeout(function () { m = null; t = Date.now(); agir(garde); }, Math.max(0, ms - (Date.now() - t))); }; }
   function unefois(cle, f) { if (cle === undefined || vus[cle]) return; vus[cle] = 1; f(); }
@@ -70,8 +77,8 @@ var KIT = (function () {
     choix: function (liste, o) { return h('div.choix' + (o && o.colonnes ? '.col' + o.colonnes : ''), {}, liste.map(function (c) { return kit.bouton(c.texte, c.action, { classe: (c.classe || '') + (c.choisi ? ' choisi' : ''), icone: c.icone, desactive: c.desactive, cle: 'c' + c.texte }); })); },
     tenir: function (texte, debut, fin, o) {
       var cle = 'tenir' + (o && o.cle || texte), p = fixe(cle, function () {
-        var b = h('button.bouton.tenir', { type: 'button' }), bas = false; function lacher(e) { if (!bas) return; bas = false; b.classList.remove('bas'); if (b._fin) agir(valeur(b._fin)); if (e) e.preventDefault(); }
-        b.addEventListener('pointerdown', function (e) { e.preventDefault(); try { b.setPointerCapture(e.pointerId); } catch (x) { /* souris simulée */ } bas = true; b.classList.add('bas'); agir(valeur(b._debut)); }); b.addEventListener('pointerup', lacher); b.addEventListener('pointercancel', lacher); sansLoupe(b); b._essai = function () { agir(valeur(b._debut)); if (b._fin) agir(valeur(b._fin)); }; return b;
+        var b = h('button.bouton.tenir', { type: 'button' }), bas = false, doigt = null; function lacher(e) { if (!bas) return; bas = false; b.classList.remove('bas'); if (b._fin) agir(valeur(b._fin)); if (e) e.preventDefault(); }
+        b.addEventListener('pointerdown', function (e) { e.preventDefault(); try { b.setPointerCapture(e.pointerId); } catch (x) { /* souris simulée */ } bas = true; doigt = e.pointerId; b.classList.add('bas'); agir(valeur(b._debut)); }); b.addEventListener('pointerup', lacher); b.addEventListener('pointercancel', lacher); perdu(b, function () { return bas ? doigt : null; }, lacher); sansLoupe(b); b._essai = function () { agir(valeur(b._debut)); if (b._fin) agir(valeur(b._fin)); }; return b;
       }), b = p._fixe; b._debut = debut; b._fin = fin; b.textContent = texte; b.className = 'bouton tenir ' + (o && o.classe || '') + (b.classList.contains('bas') ? ' bas' : ''); return p;
     },
     // Une manche à balai : rappelle(x, y) de -1 à 1 pendant le geste, puis (0, 0) quand on lâche.
@@ -86,11 +93,12 @@ var KIT = (function () {
           x = Math.round(x * 100) / 100; y = Math.round(y * 100) / 100; if (der === x + ' ' + y) return; der = x + ' ' + y; envoi(e._r(x, y));
         }
         function placer() { e.style.setProperty('--mx', cx - boite.left + 'px'); e.style.setProperty('--my', cy - boite.top + 'px'); }
-        function lache(ev) { if (!actif || ev.pointerId !== doigt) return; actif = false; der = ''; e.firstChild.style.transform = ''; e.classList.remove('tenu'); envoi(e._r(0, 0), true); }
+        // L'arrêt est dit deux fois : si le premier message se perd ou se fait doubler par un geste, le second remet tout à zéro.
+        function lache(ev) { if (!actif || ev && ev.pointerId !== doigt) return; actif = false; der = ''; e.firstChild.style.transform = ''; e.classList.remove('tenu'); envoi(e._r(0, 0), true); if (!essai) setTimeout(function () { if (!actif && e.isConnected) envoi(e._r(0, 0), true); }, 180); }
         e.addEventListener('pointerdown', function (ev) {
           if (actif) return; actif = true; doigt = ev.pointerId; boite = e.getBoundingClientRect(); try { e.setPointerCapture(ev.pointerId); } catch (x) { /* souris simulée */ }
           if (flot) { ray = 52; cx = ev.clientX; cy = ev.clientY; placer(); } else { ray = boite.width / 2; cx = boite.left + ray; cy = boite.top + boite.height / 2; } e.classList.add('tenu'); bouge(ev);
-        }); e.addEventListener('pointermove', bouge); e.addEventListener('pointerup', lache); e.addEventListener('pointercancel', lache); sansLoupe(e);
+        }); e.addEventListener('pointermove', bouge); e.addEventListener('pointerup', lache); e.addEventListener('pointercancel', lache); perdu(e, function () { return actif ? doigt : null; }, lache); sansLoupe(e);
         e._essai = function () { agir(e._r(1, 0)); agir(e._r(-0.5, 0.8)); }; return e;
       }); p._fixe._r = rappel; return p;
     },
@@ -180,14 +188,16 @@ var KIT = (function () {
     if (presse && Date.now() - presse < 700) { enAttente = true; return; } // un doigt est posé sur un bouton à clic : on ne le déplace pas sous lui. Un bouton qu'on tient ne gèle rien : on joue pendant ce temps
     enAttente = false; kit._incline = kit._secoue = null; Object.keys(fixes).forEach(function (k) { fixes[k]._ici = false; });
     var n; try { n = rendu(vue, kit); } catch (e) { return plainte(kit.tele ? 'écran de la télé' : 'écran du téléphone', e); }
-    enfants(racine, (Array.isArray(n) ? n : [n]).filter(Boolean).map(function (x) { return x.nodeType ? x : document.createTextNode(String(x)); }));
+    enfants(racine, (Array.isArray(n) ? n : [n]).filter(Boolean).map(function (x) { return x.nodeType ? x : document.createTextNode(String(x)); })); barres(); // tout de suite : un iPhone peut afficher ce rendu avant la prochaine image, et la barre clignoterait
   }
   document.addEventListener('pointerdown', function (e) { if (e.target.closest && e.target.closest('button') && !e.target.closest('.tenir')) presse = Date.now(); }, true);
   ['pointerup', 'pointercancel'].forEach(function (t) { document.addEventListener(t, function () { if (presse) setTimeout(function () { presse = 0; if (enAttente) rendre(); }, 30); }, true); });
   document.addEventListener('contextmenu', function (e) { e.preventDefault(); });
-  function image() {
+  function barres() {
     var t = document.querySelectorAll('.temps'), i; for (i = 0; i < t.length; i++) if (t[i]._temps) { var r = Math.max(0, t[i]._temps.fin - performance.now()); t[i].firstChild.style.transform = 'scaleX(' + Math.min(1, r / t[i]._temps.total) + ')'; t[i].classList.toggle('presse', r < 5000 && r > 0); }
-    t = document.querySelectorAll('.depart-kit'); for (i = 0; i < t.length; i++) if (t[i]._compte && compter(t[i]) && !essai) dire({ type: 'son', nom: t[i].textContent === 'GO' ? 'top' : 'tic' });
+  }
+  function image() {
+    barres(); var t = document.querySelectorAll('.depart-kit'), i; for (i = 0; i < t.length; i++) if (t[i]._compte && compter(t[i]) && !essai) dire({ type: 'son', nom: t[i].textContent === 'GO' ? 'top' : 'tic' });
     for (var k in fixes) { var c = fixes[k]; if (!c._d || !c.isConnected) continue; var l = c.clientWidth, q = Math.min(window.devicePixelRatio || 1, 2), w = Math.round(Math.min(c._l * 1.5, l * q)); if (!l) continue; var ht = Math.round(w * c._h / c._l); if (c.width !== w || c.height !== ht) { c.width = w; c.height = ht; } c._g.setTransform(w / c._l, 0, 0, w / c._l, 0, 0); c._g.globalAlpha = 1; try { var t0 = performance.now(), m; c._d(c._g); m = dessins[k] || (dessins[k] = [0, 0]); if (essai) { m[0]++; if (m[0] > 5) m[1] += performance.now() - t0; } } catch (e) { plainte('dessin', e); c._d = null; } }
     requestAnimationFrame(image);
   }
