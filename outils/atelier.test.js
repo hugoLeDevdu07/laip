@@ -6,7 +6,7 @@ import { chmodSync, cpSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, r
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { STYLES, concepteur, correcteur, decouper, developpeur, relecteur, retoucheur } from '../lib/atelier/agents.js';
+import { STYLES, concepteur, correcteur, decouper, developpeur, metteurEnScene, peintre, relecteur, retoucheur } from '../lib/atelier/agents.js';
 import { jugerBilan, jugerPartie, jugerRoles, mesurerRoles } from '../lib/atelier/controles.js';
 import { creerAtelier } from '../lib/atelier/index.js';
 import { ajouterVersion, poserJeu } from './atelier-banc.js';
@@ -27,8 +27,8 @@ test('chaque agent reçoit les leçons, et chaque style son savoir-faire', () =>
   const c = { logique: 'L', ecran: 'E', css: '' };
   for (const style of Object.keys(STYLES)) {
     const j = { nom: 'X', accroche: '', style, ambiance: 'nuit', min: 2, max: 4, minutes: 2, regles: ['a'], reponses: [], plan: 'p', demande: 'd', contrat: 2 };
-    for (const a of [concepteur(j), developpeur(j), retoucheur(j, c, 'plus vite'), relecteur(j, c, '')]) for (const m of [/vraies soirées/, /réagit à la fin de chaque manche/, /Mode social/, /Un lieu, pas un fond/, /espérance/]) assert.match(a.consigne, m, style);
-    for (const a of [concepteur(j), developpeur(j), correcteur(j, c, ['x']), retoucheur(j, c, 'x')]) { assert.match(a.consigne, /### Le bilan d'une manche/); assert.doesNotMatch(a.consigne, /: undefined|^undefined|\$\{/m); assert.ok(!/\[object Object\]/.test(a.consigne)); }
+    for (const a of [concepteur(j), developpeur(j), peintre(j, c, []), metteurEnScene(j, c, ''), retoucheur(j, c, 'plus vite'), relecteur(j, c, '')]) for (const m of [/vraies soirées/, /réagit à la fin de chaque manche/, /Mode social/, /Un lieu, pas un fond/, /espérance/]) assert.match(a.consigne, m, style);
+    for (const a of [concepteur(j), developpeur(j), peintre(j, c, [{ phase: 'jeu', tele: '{}', joueur: '{}' }]), metteurEnScene(j, c, '', ['i']), correcteur(j, c, ['x']), retoucheur(j, c, 'x')]) { assert.match(a.consigne, /### Le bilan d'une manche/); assert.doesNotMatch(a.consigne, /: undefined|^undefined|\$\{/m); assert.ok(!/\[object Object\]/.test(a.consigne)); }
   }
   assert.match(correcteur({ style: 'quiz', ambiance: 'nuit', regles: [], reponses: [] }, c, ['x']).consigne, /date d’une version précédente/, 'un ancien jeu garde son contrat');
 });
@@ -107,18 +107,18 @@ test('une réponse coupée en plusieurs messages est recollée', { skip: process
 test('après les dernières corrections, les textes sont récrits d’après le code final', { timeout: 120000 }, async () => {
   const notes = new Map(), vus = [], concept = { nom: 'X', regles: ['a', 'b'], min: 1, max: 4, minutes: 1.4, plan: 'p', equilibre: 'plan', questions: [] }, texte = { regles: ['Vrai un.', 'Vrai deux.'], equilibre: 'vrai', questions: [{ question: 'Vrai ?', choix: ['oui', 'non'] }] };
   const pf = { db: { reglage: (k, v) => (v === undefined ? notes.get(k) ?? null : notes.set(k, v)) }, diffuser() {}, ia: { claudeInstalle: () => true, claude: async (c) => {
-    const qui = ['Tu es le concepteur', 'Tu relis', 'Tu écris les textes', 'ce que les essais ont trouvé', 'Tu programmes'].findIndex((x) => c.includes(x)); vus.push(qui);
-    return [concept, { regles: ['Faux un.', 'Faux deux.'], equilibre: 'faux', questions: [], problemes: ['Le coquillage domine.'] }, texte, '===FIN===', `===LOGIQUE===\n${exemple('etoiles.logique')}\n===ECRAN===\n${exemple('etoiles.ecran')}\n===FIN===`][qui]; } } };
+    const qui = ['Tu es le concepteur', 'Tu relis', 'Tu écris les textes', 'ce que les essais ont trouvé', 'Tu programmes les règles', 'le dessinateur et le programmeur', 'le metteur en scène des'].findIndex((x) => c.includes(x)); vus.push(qui);
+    return [concept, { regles: ['Faux un.', 'Faux deux.'], equilibre: 'faux', questions: [], problemes: ['Le coquillage domine.'] }, texte, '===FIN===', `===LOGIQUE===\n${exemple('etoiles.logique')}\n===FIN===`, `===ECRAN===\n${exemple('etoiles.ecran')}\n===FIN===`, '===FIN==='][qui]; } } };
   const a = creerAtelier(pf, mkdtempSync(join(tmpdir(), 'laip-textes-'))), { id } = a.agir({ id: 1, pseudo: 'Zoé', emoji: '🦊' }, { quoi: 'creer', demande: 'Attraper des étoiles', style: 'arcade', ambiance: 'neon' });
   const j = await jusqua(() => { const x = a.dossierDe(id); assert.notEqual(x.etat, 'echec', x.echec); return x.etat === 'essai' && x; }, 'jeu prêt');
-  assert.deepEqual(vus, [0, 4, 1, 3, 2]); assert.deepEqual([j.regles, j.equilibre, j.questions[0].question], [texte.regles, 'vrai', 'Vrai ?']);
+  assert.deepEqual(vus, [0, 4, 5, 6, 1, 3, 2]); assert.deepEqual([j.regles, j.equilibre, j.questions[0].question], [texte.regles, 'vrai', 'Vrai ?']);
 });
 
 test('un développeur trop lent recommence une seule fois, en plus simple', { timeout: 60000 }, async () => {
   const vus = [], notes = new Map(), pf = { db: { reglage: (k, v) => (v === undefined ? notes.get(k) ?? null : notes.set(k, v)) }, diffuser() {}, ia: { claudeInstalle: () => true, claude: async (consigne, schema, o) => {
     vus.push([!!schema, o.effort, o.delai, /dépassé le temps permis/.test(consigne)]); if (schema) return { nom: 'X', regles: ['a', 'b'], min: 2, max: 4, minutes: 2, plan: 'p', equilibre: 'e', questions: [] }; throw Object.assign(new Error('Claude a mis plus de 30 minutes à répondre.'), { lent: true }); } } };
   const a = creerAtelier(pf, mkdtempSync(join(tmpdir(), 'laip-lent-'))), { id } = a.agir({ id: 1, pseudo: 'Zoé', emoji: '🦊' }, { quoi: 'creer', demande: 'Une course de tortues', style: 'arcade', ambiance: 'neon' });
-  await jusqua(() => a.dossierDe(id).etat === 'echec', 'échec'); assert.deepEqual(vus, [[true, 'high', 900, false], [false, 'medium', 1800, false], [false, 'low', 1800, true]]); assert.match(a.dossierDe(id).echec, /30 minutes/); assert.equal(a.dossierDe(id).durees.length, 3);
+  await jusqua(() => a.dossierDe(id).etat === 'echec', 'échec'); assert.deepEqual(vus, [[true, 'high', 1500, false], [false, 'high', 3600, false], [false, 'medium', 3600, true]]); assert.match(a.dossierDe(id).echec, /30 minutes/); assert.equal(a.dossierDe(id).durees.length, 3);
 });
 
 test('une réponse coupée est refusée, un bloc absent garde l’ancien', () => {
@@ -239,4 +239,17 @@ test('plusieurs jeux se fabriquent ensemble, une limite d’abonnement fait pati
   await jusqua(() => attente.length === 2, 'reprise après la limite'); assert.equal(limites, 3); assert.ok(a.dossierDe(ids[0]).etapes.some((e) => /limite de l’abonnement/.test(e.texte)));
   a.agir(moi, { quoi: 'annuler', id: ids[1] }); await jusqua(() => a.dossierDe(ids[2]).etat === 'travail' && attente.length === 3, 'le troisième prend la place');
   assert.deepEqual(etats(), ['travail', 'echec', 'travail']); attente.forEach((f) => f()); await jusqua(() => !a.occupe(), 'fin'); assert.deepEqual(etats(), ['questions', 'echec', 'questions']);
+});
+
+test('un arrêt de LAIP ne perd aucune fabrication : elle reprend à la dernière étape gardée', { timeout: 120000 }, async () => {
+  const d = mkdtempSync(join(tmpdir(), 'laip-reprise-')), notes = new Map([['atelier', { ensemble: 1 }]]), vus = []; let bloque = true;
+  const dire = (c) => { const qui = ['Tu es le concepteur', 'Tu programmes les règles', 'le dessinateur et le programmeur', 'le metteur en scène des', 'Tu relis'].findIndex((x) => c.includes(x)); vus.push(qui); return qui; };
+  const pf = { db: { reglage: (k, v) => (v === undefined ? notes.get(k) ?? null : notes.set(k, v)) }, diffuser() {}, ia: { claudeInstalle: () => true, claude: async (c) => {
+    const qui = dire(c); if (qui === 2 && bloque) return new Promise(() => {}); // LAIP s'arrête pendant le dessin
+    return [{ nom: 'X', regles: ['a', 'b'], min: 1, max: 4, minutes: 1.4, plan: 'p', equilibre: 'e', questions: [] }, `===LOGIQUE===\n${exemple('etoiles.logique')}\n===FIN===`, `===ECRAN===\n${exemple('etoiles.ecran')}\n===FIN===`, '===FIN===', { regles: ['Un.', 'Deux.'], equilibre: 'e', questions: [], problemes: [] }][qui]; } } };
+  const qui = { id: 1, pseudo: 'Zoé', emoji: '🦊' }, creer = (demande) => a.agir(qui, { quoi: 'creer', demande, style: 'arcade', ambiance: 'neon' }).id, a = creerAtelier(pf, d), un = creer('Attraper des étoiles'), deux = creer('Un autre jeu en file');
+  await jusqua(() => vus.includes(2), 'le dessinateur travaille'); bloque = false; vus.length = 0;
+  const b = creerAtelier(pf, d); assert.equal(b.vue(1).miens.length, 2, 'les deux restent dans l’atelier'); for (const id of [un, deux]) assert.equal(b.dossierDe(id).etat, 'file');
+  for (const id of [un, deux]) await jusqua(() => { const x = b.dossierDe(id); assert.notEqual(x.etat, 'echec', x.echec); return x.etat === 'essai'; }, 'jeu prêt');
+  assert.deepEqual(vus, [2, 3, 4, 0, 1, 2, 3, 4], 'le premier repart du dessin, sans refaire ses règles'); assert.equal(notes.get('atelier-jour').n, 2, 'une reprise ne compte pas');
 });

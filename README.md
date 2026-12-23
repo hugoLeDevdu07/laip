@@ -68,7 +68,7 @@ L'architecture, les tests (`npm test`) et la façon d'ajouter un mini-jeu ou un 
 
 ## Éléments tiers
 
-La police Bricolage Grotesque est sous licence SIL Open Font License (`public/polices/LICENCE.txt`). Les dépendances npm gardent leurs propres licences.
+La police Bricolage Grotesque est sous licence SIL Open Font License (`public/polices/LICENCE.txt`). La 3D utilise three.js, licence MIT (`public/trois.js`). Les dépendances npm gardent leurs propres licences.
 
 ## Licence
 
