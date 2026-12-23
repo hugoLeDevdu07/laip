@@ -227,3 +227,16 @@ test('Un jeu fabriqué à part se pose dans LAIP, à l’essai, pour son seul cr
     const b = creerAtelier({ db: { reglage: () => null, joueur: () => null }, diffuser() {}, ia: { claudeInstalle: () => false } }, donnees); assert.equal(b.fiche('cree:abc123', 7).version, 2); assert.equal(b.fiche('cree:abc123', 8), null);
   } finally { rmSync(tmp, { recursive: true, force: true }); }
 });
+
+test('plusieurs jeux se fabriquent ensemble, une limite d’abonnement fait patienter, un arrêt n’en touche qu’un', { timeout: 60000 }, async () => {
+  process.env.LAIP_PATIENCE = '40'; const notes = new Map([['atelier', { ensemble: 2 }]]), attente = []; let limites = 0;
+  const pf = { db: { reglage: (k, v) => (v === undefined ? notes.get(k) ?? null : notes.set(k, v)) }, diffuser() {}, ia: { claudeInstalle: () => true, claude: (c, s, o) => {
+    if (/Premier jeu/.test(c) && limites++ < 2) return Promise.reject(Object.assign(new Error('You have hit your limit'), { limite: true }));
+    return new Promise((oui, non) => { o.suivi({ kill: () => non(new Error('tué')) }); attente.push(() => oui({ nom: 'X', regles: ['a', 'b'], min: 1, max: 4, minutes: 1.4, plan: 'p', equilibre: 'e', questions: [{ question: 'Ça va ?', choix: ['oui', 'non'] }] })); }); } } };
+  const a = creerAtelier(pf, mkdtempSync(join(tmpdir(), 'laip-ensemble-'))), moi = { id: 1, pseudo: 'Zoé', emoji: '🦊' }; delete process.env.LAIP_PATIENCE;
+  const ids = ['Premier jeu de course', 'Deuxième jeu de course', 'Troisième jeu de course'].map((demande) => a.agir(moi, { quoi: 'creer', demande, style: 'arcade', ambiance: 'neon' }).id), etats = () => ids.map((i) => a.dossierDe(i).etat);
+  assert.deepEqual(etats(), ['travail', 'travail', 'file']); assert.equal(a.resume(1).travail.nombre, 2);
+  await jusqua(() => attente.length === 2, 'reprise après la limite'); assert.equal(limites, 3); assert.ok(a.dossierDe(ids[0]).etapes.some((e) => /limite de l’abonnement/.test(e.texte)));
+  a.agir(moi, { quoi: 'annuler', id: ids[1] }); await jusqua(() => a.dossierDe(ids[2]).etat === 'travail' && attente.length === 3, 'le troisième prend la place');
+  assert.deepEqual(etats(), ['travail', 'echec', 'travail']); attente.forEach((f) => f()); await jusqua(() => !a.occupe(), 'fin'); assert.deepEqual(etats(), ['questions', 'echec', 'questions']);
+});
