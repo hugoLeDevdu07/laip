@@ -89,8 +89,22 @@ var Son = { ctx: null, actif: false,
   // Prépare le son de cet écran sans le rendre bavard. « playback » : un iPhone en mode silencieux joue quand même (iOS 17 et plus).
   debloquer: function () {
     var C = window.AudioContext || window.webkitAudioContext; if (!C) return false;
-    if (navigator.audioSession && navigator.audioSession.type !== 'playback' && !(window.Micro && Micro.flux)) try { navigator.audioSession.type = 'playback'; } catch (e) { /* ancien iOS */ }
-    Son.ctx = Son.ctx || new C(); if (Son.ctx.state !== 'running') Son.ctx.resume(); return true;
+    Son.session('playback'); Son.dernier = Date.now();
+    Son.ctx = Son.ctx || new C(); if (Son.ctx.state !== 'running') { var p = Son.ctx.resume(); if (p && p.then) p.then(function () { Son.dort = 0; }, function () { /* pas de geste */ }); } return true;
+  },
+  // Tant que la session est « playback », un iPhone coupe tout micro ouvert (norme Audio Session). Le micro passe donc avant tout, dès la demande.
+  session: function (type) { var a = navigator.audioSession; if (a && a.type !== type && !Micro.flux && !Micro.attend) try { a.type = type; } catch (e) { /* ancien iOS */ } },
+  dernier: 0, dort: 0,
+  // À appeler avant chaque son. Faux si cet écran n'a pas encore le droit de jouer. Un réveil sans réponse ne laisse pas les sons s'empiler.
+  reveiller: function () {
+    var c = Son.ctx; if (!c) return false; if (c.state === 'running') { Son.dernier = Date.now(); return true; }
+    if (!Son.dort || c.state !== 'suspended') return false; var t = Date.now(); if (Son.dort > 1) return t - Son.dort < 400;
+    Son.dort = t; Son.session('playback'); Son.dernier = t; c.resume().then(function () { Son.dort = 0; Son.dernier = Date.now(); }, function () { Son.dort = 1; }); return true;
+  },
+  // Sans rien à jouer depuis 6 secondes, le son s'endort : le téléphone ne se croit plus en lecture, et rend la main à la musique des autres applications.
+  veiller: function () {
+    var c = Son.ctx; if (!c || c.state !== 'running' || location.pathname === '/tv' || Micro.attend || Micro.flux || Voix.source || Musique.joue() || Date.now() - Son.dernier < 6000) return;
+    Son.dort = 1; c.suspend().then(function () { if (Son.dort !== 1) return; if (Date.now() - Son.dernier < 2000) Son.reveiller(); else Son.session('auto'); });
   },
   ouvrir: function (muet) {
     if (!Son.debloquer()) return; Son.actif = true;
@@ -103,9 +117,9 @@ var Son = { ctx: null, actif: false,
     g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(volume, t + 0.012); g.gain.exponentialRampToValueAtTime(0.0008, t + duree);
     o.connect(g); g.connect(vers || Son.sortie); o.start(t); o.stop(t + duree + 0.02); return o;
   },
-  jouer: function (notes, forme) { if (Son.actif) notes.forEach(function (n) { Son.note(n[0], Son.ctx.currentTime + n[1], n[2] || 0.28, 0.16, forme); }); },
+  jouer: function (notes, forme) { if (Son.actif && Son.reveiller()) notes.forEach(function (n) { Son.note(n[0], Son.ctx.currentTime + n[1], n[2] || 0.28, 0.16, forme); }); },
   souffle: function (duree, grave, volume) { // bruit filtré : grondements, vent, explosion
-    if (!Son.actif) return;
+    if (!Son.actif || !Son.reveiller()) return;
     var c = Son.ctx, n = Math.floor(c.sampleRate * duree), b = c.createBuffer(1, n, c.sampleRate), d = b.getChannelData(0), i, x = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain();
     for (i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / n, 2);
     x.buffer = b; f.type = 'lowpass'; f.frequency.value = grave; g.gain.value = volume || 0.6; x.connect(f); f.connect(g); g.connect(Son.sortie); x.start();
@@ -132,7 +146,7 @@ var Voix = { pc: false, n: 0, source: null, stop: null, reglage: { timbre: 1, de
       if (n !== Voix.n) return; if (i >= phrases.length) { Voix.source = null; Musique.baisser(false); if (fini) fini(true); return; }
       charger(i).then(function (son) {
         if (n !== Voix.n) return; charger(i + 1); // on est peut-être déjà passé à la suite de la partie
-        var s = Son.ctx.createBufferSource(), g = Son.ctx.createGain(); g.gain.value = 1.5; s.buffer = son; s.connect(g); g.connect(Son.sortie); Voix.source = s; Musique.baisser(true);
+        Son.reveiller(); var s = Son.ctx.createBufferSource(), g = Son.ctx.createGain(); g.gain.value = 1.5; s.buffer = son; s.connect(g); g.connect(Son.sortie); Voix.source = s; Musique.baisser(true);
         s.onended = function () { suite(i + 1); }; s.start();
       }).catch(function () { if (n === Voix.n) Voix.navigateur(phrases.slice(i).join(' '), grave, fini); });
     })(0);
@@ -193,6 +207,8 @@ var Ambiance = { cle: null,
     if (s.phase === 'fin') Son.jouer([[523, 0], [659, 0.15], [784, 0.3], [1047, 0.45, 0.9], [1319, 0.6, 1.2]]);
   } };
 
+setInterval(function () { Son.veiller(); }, 1500);
+
 // Capteurs de mouvement : seulement en HTTPS, et sur iPhone après un accord explicite.
 var Capteurs = { actif: false, beta: 0, gamma: 0, secousse: null, tourne: 0, volant: null, roulis: null,
   possible: function () { return window.isSecureContext && 'DeviceMotionEvent' in window; },
@@ -235,19 +251,28 @@ var Capteurs = { actif: false, beta: 0, gamma: 0, secousse: null, tourne: 0, vol
   } };
 
 // Micro et caméra : tout est analysé sur le téléphone. Aucun son, aucune image ne part vers le PC.
-var Micro = { flux: null, analyse: null,
+// Sur iPhone, une page en mode « playback » (celui du son) coupe le micro sans prévenir : tant que le micro sert, la page reste en « play-and-record ».
+var Micro = { flux: null, analyse: null, attend: null, gain: 1, perdu: false,
   possible: function () { return !!(window.isSecureContext && navigator.mediaDevices && navigator.mediaDevices.getUserMedia); },
+  regler: function () { if (navigator.audioSession) try { navigator.audioSession.type = 'play-and-record'; } catch (e) { /* ancien iOS */ } },
   demander: function () {
-    if (Micro.analyse) return Promise.resolve();
-    if (navigator.audioSession) try { navigator.audioSession.type = 'play-and-record'; } catch (e) { /* ancien iOS */ }
-    return navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } }).then(function (f) {
-      Son.ouvrir(true); Micro.flux = f; Micro.source = Son.ctx.createMediaStreamSource(f); Micro.analyse = Son.ctx.createAnalyser(); Micro.analyse.fftSize = 1024; Micro.source.connect(Micro.analyse); Micro.tampon = new Uint8Array(1024);
+    if (Micro.analyse && !Micro.perdu) return Promise.resolve(); if (Micro.attend) return Micro.attend;
+    if (Micro.flux) Micro.fermer();
+    var fini = function () { Micro.attend = null; };
+    Micro.attend = navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } }).then(function (f) {
+      Micro.flux = f; Micro.perdu = false; Micro.gain = 1; Micro.regler(); Son.ouvrir(true); // le flux d'abord : Son.ouvrir ne touche plus au mode de l'iPhone
+      var c = Son.ctx, muet = c.createGain(); muet.gain.value = 0;
+      Micro.source = c.createMediaStreamSource(f); Micro.analyse = c.createAnalyser(); Micro.analyse.fftSize = 1024; Micro.tampon = new Uint8Array(1024);
+      Micro.source.connect(Micro.analyse); Micro.analyse.connect(muet); muet.connect(c.destination); // relié à la sortie, à volume nul : sinon certains Safari n'analysent rien
+      f.getTracks().forEach(function (t) { t.onended = function () { if (Micro.flux === f) Micro.perdu = true; }; });
     });
+    Micro.regler(); Micro.attend.then(fini, fini); return Micro.attend;
   },
   niveau: function () { // 0 (silence) à 1 (très fort), sur une échelle proche de l'oreille
     if (!Micro.analyse) return 0;
+    if (Son.ctx.state !== 'running' && Date.now() - (Micro.relance || 0) > 500) { Micro.relance = Date.now(); Son.ctx.resume(); }
     Micro.analyse.getByteTimeDomainData(Micro.tampon); var t = 0, i; for (i = 0; i < 1024; i++) { var x = (Micro.tampon[i] - 128) / 128; t += x * x; }
-    var db = 20 * Math.log(Math.sqrt(t / 1024) + 1e-5) / Math.LN10; return Math.max(0, Math.min(1, (db + 48) / 40));
+    var db = 20 * Math.log(Math.sqrt(t / 1024) + 1e-5) / Math.LN10; return Math.max(0, Math.min(1, (db + 48) / 40 * Micro.gain));
   },
   fermer: function () { if (Micro.flux) Micro.flux.getTracks().forEach(function (t) { t.stop(); }); Micro.flux = Micro.analyse = null; if (Son.ctx) Son.debloquer(); } };
 var Camera = { flux: null,

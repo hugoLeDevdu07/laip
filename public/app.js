@@ -1,6 +1,12 @@
 // Chef d'orchestre de l'interface : accueil, hall, partie sur téléphone, télé et réglages du PC.
 (function () {
   var racine = document.getElementById('app'), page = location.pathname, live = null, accueil = null, moi = null, local = null, ecran = null, flux = null;
+  // La télé vit dans un cadre : quand LAIP redémarre ou se met à jour, seul le cadre se recharge, et la page reste en plein écran.
+  if (page === '/tv' && window.top === window) {
+    var cadre = h('iframe.cadre-tele', { src: '/tv' + location.search, title: 'LAIP', allow: 'autoplay; fullscreen; screen-wake-lock' }), absent = 0; remplir(racine, cadre); cadre.addEventListener('load', function () { cadre.contentWindow.focus(); });
+    setInterval(function () { var la = false; try { la = !!cadre.contentWindow.LAIP_version; } catch (e) { /* page d'erreur du navigateur */ } absent = la ? 0 : absent + 1; if (absent > 1) { absent = 0; cadre.src = '/tv'; } }, 5000);
+    return;
+  }
   if (location.hash.slice(0, 3) === '#t=') { Jeton.ecrire(decodeURIComponent(location.hash.slice(3))); history.replaceState(null, '', page); }
 
   function monter(cle, fabriquer) {
@@ -271,7 +277,7 @@
   function formRythme(o, regler) { return h('div', {}, h('label', {}, 'Temps de lecture et de réponse'), rang([{ v: 'pose', t: 'Posé' }, { v: 'normal', t: 'Normal' }, { v: 'vif', t: 'Vif' }], o.rythme, regler('rythme')), live.salon && ['bete', 'blitz', 'masques'].indexOf(live.salon.jeu) >= 0 ? [h('label', {}, 'Plateau sur la télé'), rang([{ v: true, t: 'En relief' }, { v: false, t: 'À plat' }], o.relief !== false, regler('relief'))] : null, Musique.reglage(o, rang, regler)); }
   function formCris(o, regler) {
     return h('div', {}, h('p', {}, 'Des cris, des grognements et des apparitions soudaines, en plus de la musique et de la voix.'), rang([{ v: 0, t: 'Coupés' }, { v: 1, t: 'Normaux' }, { v: 2, t: 'À fond' }], o.cris, function (v) { regler('cris')(v); Effets.niveau = v; if (v) Effets.essayer('cri'); }),
-      h('div.rang.essais', {}, [['cri', 'Cri'], ['rugissement', 'Rugissement'], ['strident', 'Violons'], ['rire', 'Rire']].map(function (x) { return h('button.secondaire', { type: 'button', onclick: function () { if (!Effets.niveau) return dire('Les cris sont coupés.'); Effets.essayer(x[0]); } }, '▶ ' + x[1]); })),
+      h('div.rang.essais', {}, [['cri', 'Cri'], ['sursaut', 'Sursaut'], ['rire', 'Rire'], ['ricanement', 'Ricanement'], ['rugissement', 'Rugissement'], ['grognement', 'Grognement'], ['hurlement', 'Loup'], ['rale', 'Zombie'], ['murmure', 'Murmure'], ['sifflement', 'Serpent'], ['craquement', 'Os'], ['porte', 'Porte'], ['strident', 'Violons'], ['explosion', 'Explosion']].map(function (x) { return h('button.secondaire', { type: 'button', onclick: function () { if (!Effets.niveau) return dire('Les cris sont coupés.'); Effets.essayer(x[0]); } }, '▶ ' + x[1]); })),
       h('p.note', {}, 'Chacun peut refuser les apparitions sur son propre écran, dans son profil.'));
   }
   function ambianceForm(o, regler) { return h('div', {}, formRythme(o, regler), h('label', {}, 'Cris et frissons'), formCris(o, regler), h('label', {}, 'Voix'), formVoix(regler)); }
@@ -438,7 +444,7 @@
     if (Son.actif || !live || !live.salon || !moi || live.salon.hote !== moi.id || live.teles) return;
     Son.ouvrir(true); if (Voix.possible()) speechSynthesis.speak(new SpeechSynthesisUtterance(' ')); Ambiance.suivre(live.salon);
   });
-  if (page === '/tv') { var reveiller = function () { if (!Son.actif) { Son.ouvrir(); document.body.classList.remove('muet'); if (live) { Ambiance.cle = null; Ambiance.suivre(live.salon); } } if (document.documentElement.requestFullscreen && !document.fullscreenElement) document.documentElement.requestFullscreen().catch(function () {}); }; document.addEventListener('click', reveiller); document.addEventListener('keydown', reveiller); document.body.classList.add('muet');
+  if (page === '/tv') { var reveiller = function () { if (!Son.actif) { Son.ouvrir(); document.body.classList.remove('muet'); if (live) { Ambiance.cle = null; Ambiance.suivre(live.salon); } } var d = document; try { d = window.top.document; } catch (e) { /* ailleurs */ } if (d.documentElement.requestFullscreen && !d.fullscreenElement) d.documentElement.requestFullscreen().catch(function () {}); }; document.addEventListener('click', reveiller); document.addEventListener('keydown', reveiller); document.body.classList.add('muet');
     // Certains navigateurs autorisent le son d'emblée sur un site déjà utilisé : autant en profiter.
     Son.ouvrir(true); setTimeout(function () { if (Son.ctx && Son.ctx.state === 'running') { Son.actif = true; document.body.classList.remove('muet'); Ambiance.cle = null; if (live) Ambiance.suivre(live.salon); } }, 700); Son.actif = false; if (Son.ctx) Son.ctx.onstatechange = function () { Son.actif = Son.ctx.state === 'running'; document.body.classList.toggle('muet', !Son.actif); }; }
   charger().then(function () { return Jeton.lire() && page !== '/tv' ? api('/api/moi').then(function (m) { moi = m; veiller(); }).catch(function (e) { if (e.code === 401) Jeton.ecrire(null); }) : null; }).then(connecter).catch(function () { remplir(racine, h('main.simple', {}, h('h1', {}, 'Le PC ne répond pas'), h('p', {}, 'Vérifie que LAIP est lancé et que tu es sur le même Wi-Fi, puis recharge la page.'))); });
