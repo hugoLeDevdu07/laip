@@ -37,7 +37,7 @@ test('chaque caprice touche les joueurs qu’il nomme, et eux seuls', () => {
       if (type === 'tournee') assert.equal(s.verres.filter((v) => v.id === j.id).length, 1);
     });
     if (type === 'tempete') { const [a, b] = ids.map((i) => s.joueur(i)), [x, y] = ids.map((i) => avant.find((q) => q.id === i)); assert.deepEqual([a.pos, b.pos], [y.pos, x.pos]); }
-    if (type === 'oeufs') { assert.equal(s.oeufs.length, 4); const j = s.joueur(avant.find((x) => x.pos === der).id); j.cartes = []; j.bouclier = false; s.bouger(j, Math.min(...s.oeufs) - j.pos); assert.ok(j.cartes.length || j.bouclier); assert.equal(s.oeufs.length, 3); }
+    if (type === 'oeufs') { assert.equal(s.oeufs.length, 4); for (const o of s.oeufs) { assert.ok(o > der && o > tete - 9 && o !== tete, `œuf en ${o}, meneur en ${tete}`); if (o > tete) assert.ok(tete - der < 5 && o <= tete + 4, `œuf devant : ${o}, ${tete}, ${der}`); } const j = s.joueur(avant.find((x) => x.pos === der).id); j.cartes = []; j.bouclier = false; s.bouger(j, Math.min(...s.oeufs) - j.pos); assert.ok(j.cartes.length || j.bouclier); assert.equal(s.oeufs.length, 3); }
   }
   assert.deepEqual(Object.keys(vus).sort(), ['cadeau', 'faim', 'oeufs', 'seisme', 'tempete', 'tournee']);
 });
