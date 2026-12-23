@@ -22,6 +22,7 @@ const flux = await fetch(`${L}/api/flux?t=${jeton}&version=essai`); let salon = 
 (async () => { let s = ''; for await (const m of flux.body.pipeThrough(new TextDecoderStream())) { const l = (s + m).split('\n\n'); s = l.pop(); for (const x of l) if (x.startsWith('data: ')) { const d = JSON.parse(x.slice(6)); if (d.type === 'etat') salon = d.salon; else if (d.type !== 'pouls') trames++; } } })().catch(() => {});
 const cree = accueil.crees[0]; assert.ok(cree, 'aucun jeu créé livré');
 await json('/api/action', { type: 'creer', jeu: cree.id }, jeton); await json('/api/action', { type: 'bot' }, jeton); await json('/api/action', { type: 'demarrer' }, jeton);
+await attendre('les règles', () => salon && salon.phase === 'regles', 20); await json('/api/action', { type: 'pret' }, jeton); // le temps de lecture peut dépasser une minute : on touche « Prêt », comme un joueur
 await attendre('un jeu créé qui tourne', () => salon && salon.phase === 'cree' && trames > 20, 40);
 console.log('Jeu créé :', cree.nom, 'tourne,', trames, 'images');
 
