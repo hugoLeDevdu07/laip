@@ -1,0 +1,6 @@
+- Cadence 20. La logique calcule tout dans tic, avec dt : positions, chocs, points. L'écran ne décide de rien, il dessine et lisse avec kit.doux.
+- La vue ne contient que ce qui bouge, en nombres arrondis et noms courts : elle part vingt fois par seconde à chaque téléphone.
+- Commandes à un pouce : kit.manche flottante, ou un grand kit.tenir, ou kit.toile avec toucher. Deux pouces au plus. Peu d'inertie : le personnage s'arrête en moins d'un quart de seconde quand on lâche, sauf si glisser est le sujet du jeu.
+- Des bords francs : la logique borne chaque déplacement, personne ne traverse un mur, même quand dt vaut 500.
+- Phases : depart (3000 ms, chacun voit déjà où il est), jeu (45 à 90 secondes), bilan. Si une manche peut finir avant l'heure (élimination), montre d'abord le dernier choc, puis le bilan.
+- Une montée en difficulté, puis un moment de bascule dans le dernier tiers, annoncé à la voix.

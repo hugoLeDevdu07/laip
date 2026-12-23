@@ -1,0 +1,7 @@
+Le même jeu se joue de deux façons, avec les mêmes règles et les mêmes points. L'écran relit kit.social à chaque appel : la valeur peut changer en pleine partie.
+- Mode social (kit.social vaut true, une télé est allumée) : on regarde la télé ensemble, le téléphone est une manette. La télé montre tout ce qui est public : question, terrain, scores, temps. Le téléphone ne montre que les commandes, en grand, l'état bref du joueur, et ce qui est secret. Les commandes se retrouvent sans regarder : gros boutons, même couleur, même ordre et même mot que sur la télé. Pas de terrain recopié sur le téléphone.
+- Mode immersif (kit.social vaut false) : le téléphone se suffit à lui-même, avec le terrain ou la question. La télé, si elle est là, raconte la partie. Sans télé, tout reste jouable.
+- Un secret (rôle, carte, réponse en cours) n'est jamais sur la télé, ni dans vue(etat, null), ni dans la vue d'un autre joueur, dans aucun des deux modes.
+- La télé se lit à 3 mètres : textes de 26 pixels au moins, tout tient dans 1280 × 720 sans défiler, même avec 12 joueurs. Elle dit qui mène, ce qui se passe et combien de temps il reste. Son plus grand élément occupe au moins la moitié de l'écran.
+- La télé a un léger retard sur les téléphones : pas de duel de réflexe au centième entre les deux.
+Dans le code : une fonction pour la télé, une pour le téléphone, et dans celle du téléphone, `kit.social ? null : terrain`.
