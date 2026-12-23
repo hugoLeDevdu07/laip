@@ -2,12 +2,14 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync, spawn } from 'node:child_process';
-import { chmodSync, cpSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { chmodSync, cpSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { STYLES, concepteur, correcteur, decouper, developpeur, relecteur, retoucheur } from '../lib/atelier/agents.js';
 import { jugerBilan, jugerPartie, jugerRoles, mesurerRoles } from '../lib/atelier/controles.js';
 import { creerAtelier } from '../lib/atelier/index.js';
+import { poserJeu } from './atelier-banc.js';
 import { creerIA } from '../lib/ia.js';
 import { Moteur } from '../lib/atelier/moteur.js';
 
@@ -209,4 +211,17 @@ test('une mise à jour de LAIP n’écrase pas les évolutions, et une ancienne 
     assert.deepEqual([v, y.versionPublique, y.questions.length, y.regles], [6, 6, 1, ['Pousse.', 'Reste dedans.']]); assert.deepEqual(y.versions.find((x) => x.v === 4).regles, ['bananes']); assert.equal(readFileSync(join(e, 'jeux', 'sumo-neon', 'v6', 'logique.js'), 'utf8'), '// retouche c1c1'); }
   a.agir(qui, { quoi: 'revenir', id: 'sumo-neon', v: 5 }); assert.equal(a.fiche('cree:sumo-neon', 99).version, 4); a.agir(qui, { quoi: 'publier', id: 'sumo-neon' }); assert.equal(trouver(a).proposee, null); assert.notEqual(a.fiche('cree:sumo-neon', 99).code.logique, '// copie');
   assert.throws(() => a.agir(qui, { quoi: 'modifier', id: 'sumo-neon', demande: 'Plus rapide' }), /Claude Code/); assert.equal(trouver(a).retouche, lire().retouche ?? undefined, 'une demande refusée ne change rien');
+});
+
+test('Un jeu fabriqué à part se pose dans LAIP, à l’essai, pour son seul créateur', () => {
+  const tmp = mkdtempSync(join(tmpdir(), 'laip-poser-')), src = join(tmp, 'src'), donnees = join(tmp, 'donnees');
+  try {
+    cpSync(fileURLToPath(new URL('../lib/atelier/offerts/sumo-neon', import.meta.url)), src, { recursive: true });
+    const o = JSON.parse(readFileSync(join(src, 'jeu.json'), 'utf8')); writeFileSync(join(src, 'jeu.json'), JSON.stringify({ ...o, id: 'abc123' }));
+    poserJeu(src, donnees, { id: 7, pseudo: 'Zoé', emoji: '🦊' });
+    const a = creerAtelier({ db: { reglage: () => null, joueur: () => null }, diffuser() {}, ia: { claudeInstalle: () => false } }, donnees);
+    assert.equal(a.fiche('cree:abc123', 7).version, 1); assert.ok(a.code('abc123').logique.length > 100);
+    assert.equal(a.fiche('cree:abc123', 8), null); assert.ok(!a.publics().some((x) => x.id === 'cree:abc123'));
+    assert.throws(() => poserJeu(src, donnees, { id: 7 }), /déjà là/);
+  } finally { rmSync(tmp, { recursive: true, force: true }); }
 });
