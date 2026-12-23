@@ -31,7 +31,7 @@ LAIP est prévu pour un réseau de confiance, chez toi. Ne l'expose pas sur Inte
 
 ## L'IA, en option
 
-Tous les jeux marchent sans IA, sauf la création dans l'atelier. Les réglages sont sur <http://localhost:7777/hote>.
+Tous les jeux marchent sans IA, sauf la création dans l'atelier. Les réglages sont sur <http://localhost:7777/hote>, où l'on peut aussi supprimer un joueur.
 
 - **Claude Code**, installé et connecté à ton propre compte : règles inventées, questions, commentaires et atelier.
 - **Un modèle local** compatible avec l'API d'OpenAI (Ollama, LM Studio, llama.cpp…) : votes, gages et dessins.

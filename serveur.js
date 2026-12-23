@@ -60,7 +60,7 @@ function salonDe(f) {
 }
 function envoyer(f) {
   const s = salonDe(f);
-  const m = { type: 'etat', version: VERSION, voix: voix.prete, timbres: voix.naturelle, maj: miseAJour, atelier: f.vue === 'tv' ? null : pf.atelier.resume(f.joueur), bete: { ...pf.bete.genes, generation: pf.bete.generation, parties: pf.bete.parties, regles: pf.bete.regles },
+  const m = { type: 'etat', version: VERSION, profils: db.nombreJoueurs(), voix: voix.prete, timbres: voix.naturelle, maj: miseAJour, atelier: f.vue === 'tv' ? null : pf.atelier.resume(f.joueur), bete: { ...pf.bete.genes, generation: pf.bete.generation, parties: pf.bete.parties, regles: pf.bete.regles },
     connectes: connectes().map((id) => { const j = db.joueur(id); return j && { id, pseudo: j.pseudo, emoji: j.emoji, couleur: j.couleur }; }).filter(Boolean),
     teles: [...pf.flux].filter((x) => x.vue === 'tv').length, salons: [...pf.salons.values()].map((x) => x.resume()), salon: s ? { ...s.vue(f.joueur), ...s.etatPause() } : null };
   f.rep.write(`data: ${JSON.stringify(m)}\n\n`);
@@ -179,7 +179,7 @@ const API = {
     if (pf.atelier.occupe()) throw new Refus('L’atelier fabrique un jeu. Redémarre quand il aura fini.');
     setTimeout(() => arreter(75), 400); return {};
   },
-  'GET /api/hote': (req) => { if (!surLePC(req)) throw new Refus('Réglages accessibles seulement depuis le PC qui héberge le jeu.', 403); return { reseau, ip: ip(), ports, ia: pf.ia.etat(), atelier: pf.atelier.etatPC(), maj: miseAJour }; },
+  'GET /api/hote': (req) => { if (!surLePC(req)) throw new Refus('Réglages accessibles seulement depuis le PC qui héberge le jeu.', 403); return vueHote(); },
   'POST /api/hote': async (req) => {
     if (!surLePC(req)) throw new Refus('Réglages accessibles seulement depuis le PC qui héberge le jeu.', 403);
     const b = await corps(req);
@@ -188,10 +188,21 @@ const API = {
     if (b.atelier) pf.atelier.regler(b.atelier);
     if (b.tester) await pf.ia.tester(b.tester);
     if (b.actualiser) reseau = await adresses();
+    if ('supprimer' in b) supprimerJoueur(b.supprimer);
     pf.diffuser();
-    return { reseau, ip: ip(), ports, ia: pf.ia.etat(), atelier: pf.atelier.etatPC(), maj: miseAJour };
+    return vueHote();
   },
 };
+
+const vueHote = () => ({ reseau, ip: ip(), ports, ia: pf.ia.etat(), atelier: pf.atelier.etatPC(), maj: miseAJour, joueurs: db.joueurs().map(fiche) });
+function supprimerJoueur(id) {
+  const j = Number.isInteger(id) && db.joueur(id); if (!j) throw new Refus('Joueur introuvable.', 404);
+  const salons = [...pf.salons.values()].filter((s) => s.joueur(id));
+  if (salons.some((s) => !['attente', 'fin'].includes(s.phase))) throw new Refus(`${j.pseudo} joue en ce moment. Attends la fin de la partie.`);
+  for (const s of salons) s.sortir(id);
+  db.supprimerJoueur(id); essais.delete(id);
+  for (const f of pf.flux) if (f.joueur === id) { f.joueur = null; f.rep.write('data: {"type":"dehors"}\n\n'); } // ses écrans reviennent à l'entrée
+}
 
 function agir(id, a) {
   const j = db.joueur(id); let s = [...pf.salons.values()].find((x) => x.joueur(id));
