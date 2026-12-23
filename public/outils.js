@@ -276,6 +276,11 @@ var Capteurs = { actif: false, beta: 0, gamma: 0, secousse: null, tourne: 0, vol
     });
   } };
 
+// Le coffre-fort au poignet. penche : l'écart avec un téléphone bien droit, en degrés, positif à droite (iPhone et Android comptent la pesanteur à l'envers l'un de l'autre, d'où les demi-tours).
+function penche(roulis) { return roulis - Math.round(roulis / 180) * 180; }
+// La vitesse de la molette, en degrés par seconde : rien jusqu'à 5° (une main n'est jamais parfaitement droite), 30 à 11°, 80 à 20°, 190 au plus. Sur le cran, elle accroche.
+function allure(p, cran) { var u = Math.abs(p) - 5; return u <= 0 ? 0 : (p > 0 ? 1 : -1) * Math.min(190, 4.2 * u + 0.09 * u * u) * (cran ? 0.45 : 1); }
+
 // Micro et caméra : tout est analysé sur le téléphone. Aucun son, aucune image ne part vers le PC.
 // Sur iPhone, une page en mode « playback » (celui du son) n'a pas droit au micro : la demande échoue tout de suite, et un micro déjà ouvert se tait.
 // La page passe donc en « play-and-record » avant de demander, et y reste tant que le micro sert.
@@ -319,7 +324,7 @@ var Essai = {
     var el = h('div.essai'), dit = h('p', {}, ''), vivant = true, boutons = h('div');
     function pas(f) { var pose = false; (function un() { var la = document.documentElement.contains(el); pose = pose || la; if (!vivant || pose && !la) return; f(); setTimeout(un, 50); })(); }
     function bouton(texte, faire) { remplir(boutons, h('button.principal', { type: 'button', onclick: function (e) { e.currentTarget.disabled = true; faire(); } }, texte)); }
-    function refus(quoi) { return function (e) { dit.textContent = quoi + ' refusé' + (e && e.message && e.name !== 'NotAllowedError' ? ' (' + e.message + ')' : '') + '. Tu joueras au doigt.'; bouton('Réessayer', lancer); }; }
+    function refus(quoi) { return function (e) { if (e && e.name !== 'NotAllowedError' && window.LAIP_erreur) LAIP_erreur(quoi + ' : ' + e.name + ' ' + e.message + ', mode ' + ((navigator.audioSession || {}).type || 'inconnu')); dit.textContent = quoi + ' refusé' + (e && e.message && e.name !== 'NotAllowedError' ? ' (' + e.message + ')' : '') + '. Tu joueras au doigt.'; bouton('Réessayer', lancer); }; }
     function micro() {
       var n = h('i.niveau'), sommet = 0, entendu = 0, debut = Date.now(); remplir(boutons); remplir(el, h('div.tube.petit', {}, n), dit); dit.textContent = 'Fais « aaah » : la jauge doit monter.';
       pas(function () {

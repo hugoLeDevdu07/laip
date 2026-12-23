@@ -211,7 +211,7 @@ var Tele = (function () {
     ordres: function (s) { return couloirs(s, function () { return barre(function (v) { return v[1]; }); }); },
     // La Bête dort au-dessus des coureurs. Son sommeil vient de la même graine que sur les téléphones, et son horloge du temps restant.
     sommeil: function (s) {
-      var c = couloirs(s, function () { return barre(function (v) { return v[1] + ' m'; }); }), oeil = OeilBete(), T = s.defi.public.secondes, phases = Attention.sommeil(s.defi.public.graine, T);
+      var c = couloirs(s, function () { return barre(function (v) { return v[1] + ' m'; }); }), oeil = OeilBete(), T = s.defi.public.secondes, phases = Attention.sommeil(s.defi.public.graine, T, s.defi.public.palier);
       c.el = h('div.sommeil-tv', {}, oeil.el, c.el); oeil.poser('dort');
       var m = setInterval(function () { if (!document.documentElement.contains(oeil.el)) return clearInterval(m); var r = Temps.pause ? Temps.reste : Math.max(0, Temps.fin - Date.now()); oeil.poser(Attention.etatA(phases, T - r / 1000).etat); }, 60);
       return c;
@@ -277,7 +277,7 @@ var Tele = (function () {
   function cotes(s) { var l = s.joueurs.filter(function (j) { return j.cote === 3; }); return l.length ? h('span', {}, '🃏 La Bête ne croit pas en ' + l.map(function (j) { return j.nom; }).join(', ') + ' : une carte à qui la fait mentir') : null; }
   // Trois, deux, un : le chiffre suit le temps du PC, le même pour tous les écrans.
   function decompte(s) {
-    var d = s.defi, n = h('b.compte', {}, '3'), e = h('div.scene.depart', { style: '--f:' + FAM[d.fam][1] }, h('div.titre-mini', {}, h('span.icone', {}, d.icone), h('h1', {}, d.nom)), n, h('p', {}, d.total > 1 ? 'Manche ' + d.manche + ' sur ' + d.total : 'Prépare-toi'));
+    var d = s.defi, n = h('b.compte', {}, '3'), e = h('div.scene.depart', { style: '--f:' + FAM[d.fam][1] }, h('div.titre-mini', {}, h('span.icone', {}, d.icone), h('h1', {}, d.nom)), n, h('p', {}, d.total > 1 ? 'Manche ' + d.manche + ' sur ' + d.total + (d.monte ? '. 🔥 ' + d.monte : '') : 'Prépare-toi'));
     Decompte.suivre(n); return e;
   }
 
@@ -294,7 +294,7 @@ var Tele = (function () {
       var v = d.social && Social.vivants[d.fam] ? Social.vivants[d.fam](s, live, Vivants[d.fam]) : Vivants[d.fam](s, live), rep = h('div.reponses', {}, participants(s).map(function (j) { return h('span.pion' + (j.repondu ? '.ok' : ''), { style: '--c:' + j.couleur, 'data-id': j.id }, j.emoji); }));
       return { el: h('div.scene.grande', { style: '--f:' + f }, entete(s), d.direct ? h('p.consigne.petite', {}, d.consigne) : null, v.el, v.direct || d.fam === 'boss' || d.fam === 'bombe' ? null : rep), direct: v.direct, maj: function (s) { if (v.maj) v.maj(s); s.joueurs.forEach(function (j) { var e = rep.querySelector('[data-id="' + j.id + '"]'); if (e) e.classList.toggle('ok', j.repondu); }); } };
     }
-    if (s.phase === 'manche') return { el: h('div.scene', { style: '--f:' + f }, entete(s), h('h1', {}, s.resultat.titre), rappels(s), corrige(s) || revele(s), lignes(s)) };
+    if (s.phase === 'manche') return { el: h('div.scene', { style: '--f:' + f }, entete(s), h('h1', {}, s.resultat.titre), rappels(s), corrige(s) || revele(s), lignes(s), d.monte ? h('p.monte', {}, '🔥 Manche ' + (d.manche + 1) + ', plus dure. ' + d.monte) : null) };
     if (s.phase === 'resultat') {
       var haut = h('div'), vu = null;
       return { el: h('div.scene.bilan', { style: '--f:' + f }, entete(s), h('h1', {}, s.resultat.titre), haut, rappels(s), corrige(s) || revele(s), lignes(s), s.verres.length > 2 ? null : evenements(s)), maj: function (s) { var k = JSON.stringify([s.verres, s.offre]); if (k !== vu) { vu = k; remplir(haut, verres(s)); } } };

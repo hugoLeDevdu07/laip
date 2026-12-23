@@ -42,18 +42,19 @@ var Manettes = (function () {
     return { el: pad, fin: function () { Capteurs.secousse = null; terminer(); } };
   }
 
-  // Les yeux, les cœurs et les crânes qui s'ouvrent dans le noir. o.change(r) à chaque touche, o.dit(r) pour le score affiché.
+  // Les yeux, les flammes et les crânes qui s'ouvrent dans le noir. o.change(r) à chaque touche, o.dit(r) pour le score affiché.
   function regards(d, envoyer, o) {
     if (d.social) return guetter(d, envoyer, o);
-    var T = d.public.secondes, R = Attention.regards(d.public.graine, T).filter(function (x) { return x.t >= d.deja; }), r = { n: 0, c: 0, mort: false }, somme = 0, fini = false, m = [], VU = { oeil: 'Œil', coeur: 'Cœur', crane: 'Crâne' };
-    var terrain = h('div.terrain'), info = h('p.centre', {}, 'Crève les yeux. Évite 💚 et 💀');
+    var T = d.public.secondes, R = Attention.regards(d.public.graine, T, d.public.palier).filter(function (x) { return x.t >= d.deja; }), r = { n: 0, c: 0, mort: false }, somme = 0, fini = false, m = [], VU = { oeil: 'Œil', flamme: 'Flamme', crane: 'Crâne', masque: 'Œil' };
+    var terrain = h('div.terrain'), info = h('p.centre', {}, 'Crève les yeux. 🔥 brûle, 💀 tue');
     function terminer(texte) { if (fini) return; fini = true; m.forEach(clearTimeout); remplir(terrain, h('p.centre.fin-terrain', {}, texte || 'Terminé !')); envoyer({ n: r.n, c: r.c, mort: r.mort, ms: r.n ? somme / r.n : 0 }); }
     function ouvrir(x) {
       var ouvertA = performance.now();
-      var b = h('button.oeil.' + x.quoi, { type: 'button', 'aria-label': VU[x.quoi], style: 'left:calc(' + x.x + ' * (100% - 78px));top:calc(' + x.y + ' * (100% - 78px));animation-duration:' + x.vie + 's' }, x.quoi === 'oeil' ? h('i') : h('span', {}, x.quoi === 'coeur' ? '💚' : '💀'));
+      var b = h('button.oeil.' + x.quoi, { type: 'button', 'aria-label': VU[x.quoi], style: 'left:calc(' + x.x + ' * (100% - 78px));top:calc(' + x.y + ' * (100% - 78px));animation-duration:' + x.vie + 's' }, x.quoi === 'oeil' || x.quoi === 'masque' ? h('i') : h('span', {}, x.quoi === 'flamme' ? '🔥' : '💀'));
+      if (x.quoi === 'masque') m.push(setTimeout(function () { if (b.mort || fini) return; b.classList.add('crane', 'demasque'); remplir(b, h('span', {}, '💀')); }, x.tourne * 1000));
       b.addEventListener('pointerdown', function (e) {
-        e.preventDefault(); if (fini || b.mort) return; b.mort = true; b.classList.add('touche-oeil');
-        if (x.quoi === 'oeil') { r.n++; somme += performance.now() - ouvertA; } else { if (x.quoi === 'coeur') r.c++; else r.mort = true; Effets.vibrer(r.mort ? [300, 80, 300] : [90, 40, 90]); }
+        e.preventDefault(); if (fini || b.mort) return; var q = Attention.visage(x, x.t + (performance.now() - ouvertA) / 1000); if (q === 'tourne') return; b.mort = true; b.classList.add('touche-oeil');
+        if (q === 'oeil') { r.n++; somme += performance.now() - ouvertA; } else { if (q === 'flamme') r.c++; else r.mort = true; Effets.vibrer(r.mort ? [300, 80, 300] : [90, 40, 90]); }
         info.textContent = o.dit(r); o.change({ n: r.n, c: r.c, mort: r.mort }); if (r.mort) { terrain.classList.add('mort'); Effets.cri('impact', 0.7); return terminer('💀 Un crâne t’a tué'); }
         m.push(setTimeout(function () { b.remove(); }, 180));
       });
@@ -67,19 +68,19 @@ var Manettes = (function () {
   // Mode social : les mêmes yeux, mais chacun dans une des six zones de la télé. On touche la zone, sans viser.
   // Sans télé, les six touches montrent elles-mêmes ce qui s'ouvre (la feuille de style le cache quand la télé est là).
   function guetter(d, envoyer, o) {
-    var T = d.public.secondes, G = Attention.guet(d.public.graine, T), debut = performance.now() - (d.ecoule || 0), pris = {}, r = { n: 0, c: 0, mort: false }, somme = 0, fini = false, info = h('p.centre.sc-dit', {}, o.dit(r)), stop;
+    var A = Attention, T = d.public.secondes, G = Attention.guet(d.public.graine, T, d.public.palier), debut = performance.now() - (d.ecoule || 0), pris = {}, r = { n: 0, c: 0, mort: false }, somme = 0, fini = false, info = h('p.centre.sc-dit', {}, o.dit(r)), stop;
     function s() { return (performance.now() - debut) / 1000; }
     function terminer(texte) { if (fini) return; fini = true; stop(); Z.el.classList.add('clos'); info.textContent = texte || 'Terminé !'; envoyer({ n: r.n, c: r.c, mort: r.mort, ms: r.n ? somme / r.n : 0 }); }
     var Z = Social.zones('button', function (z) {
-      if (fini) return; var t = s(), i = Attention.ouvertDans(G, z, t); if (i < 0 || pris[i]) return; pris[i] = true; var x = G[i];
-      if (x.quoi === 'oeil') { r.n++; somme += (t - x.t) * 1000; Effets.vibrer(25); } else { if (x.quoi === 'coeur') r.c++; else r.mort = true; Effets.vibrer(r.mort ? [300, 80, 300] : [90, 40, 90]); }
-      Z.eclat(z, x.quoi === 'oeil'); info.textContent = o.dit(r); o.change({ n: r.n, c: r.c, mort: r.mort }); if (r.mort) { Effets.cri('impact', 0.7); terminer('💀 Un crâne t’a tué'); }
+      if (fini) return; var t = s(), i = Attention.ouvertDans(G, z, t); if (i < 0 || pris[i]) return; var x = G[i], q = A.visage(x, t); if (q === 'tourne') return; pris[i] = true;
+      if (q === 'oeil') { r.n++; somme += (t - x.t) * 1000; Effets.vibrer(25); } else { if (q === 'flamme') r.c++; else r.mort = true; Effets.vibrer(r.mort ? [300, 80, 300] : [90, 40, 90]); }
+      Z.eclat(z, q === 'oeil'); info.textContent = o.dit(r); o.change({ n: r.n, c: r.c, mort: r.mort }); if (r.mort) { Effets.cri('impact', 0.7); terminer('💀 Un crâne t’a tué'); }
     });
     stop = boucle(function () { var t = s(); Social.montrerYeux(Z, G, t, pris); if (t >= T) terminer(); });
     return { el: h('div', {}, Z.el, info), arreter: terminer, fin: function () { terminer(); } };
   }
   function tapoter(d, envoyer) {
-    var A = Attention, P = A.POINTS, T = d.public.secondes, L = A.allumages(d.public.graine, T), debut = performance.now() - (d.ecoule || 0), n = 0, f = 0, ms = 0, fini = false, info = h('p.centre.sc-dit', {}, '0 point'), stop;
+    var A = Attention, P = A.POINTS, T = d.public.secondes, L = A.allumages(d.public.graine, T, d.public.palier), debut = performance.now() - (d.ecoule || 0), n = 0, f = 0, ms = 0, fini = false, info = h('p.centre.sc-dit', {}, '0 point'), stop;
     function s() { return (performance.now() - debut) / 1000; }
     function points() { return Math.max(0, P.bon * n + P.faute * f); }
     var Z = Social.zones('button', function (z) {
@@ -187,7 +188,7 @@ var Manettes = (function () {
         e.preventDefault(); if (fini) return; var t = performance.now();
         if (!parti) {
           parti = t; Direct.envoyer([1]); info.textContent = 'Continue dans ta tête…';
-          stop = boucle(function () { var s = (performance.now() - parti) / 1000; if (s > 1.8) { cadran.textContent = '?'; stop(); } else cadran.textContent = s.toFixed(2).replace('.', ',') + ' s'; });
+          stop = boucle(function () { var s = (performance.now() - parti) / 1000; if (s > (d.public.visible || 1.8)) { cadran.textContent = '?'; stop(); } else cadran.textContent = s.toFixed(2).replace('.', ',') + ' s'; });
         } else if (t - parti > 400) { fini = true; var ms = t - parti; if (stop) stop(); cadran.textContent = (ms / 1000).toFixed(2).replace('.', ',') + ' s'; info.textContent = 'C’est noté.'; envoyer({ ms: ms }); }
       });
       return { el: pad, fin: function () { if (stop) stop(); } };
@@ -279,7 +280,7 @@ var Manettes = (function () {
     boussole: function (d, envoyer) {
       var but = d.public.cible, gyro = Capteurs.gyro || Capteurs.boussole, angle = 0, depart = 0, etat = 0, stop = null, fini = false, dernier = null, avant = 0, bougeA = -1e9;
       var aiguille = h('i.aiguille'), but1 = h('i.aiguille.but'), voyant = h('div.voyant', {}, h('i'), h('b', {}, '')), cadran = h('div.cadran', {}, but1, aiguille, voyant), bouton = h('button.principal', { type: 'button' }, gyro ? 'Je suis prêt, je tourne' : 'Je commence à tourner');
-      var info = h('p.centre', {}, (gyro ? 'Pivote sur tes pieds, téléphone devant toi.' : 'Tourne le cadran avec le doigt, en plusieurs fois si tu veux.') + ' À gauche ou à droite, comme tu veux.'), PART = { 90: 'un quart de tour', 135: 'un quart de tour et demi', 180: 'un demi-tour', 225: 'un peu plus d’un demi-tour', 270: 'trois quarts de tour', 360: 'un tour complet' };
+      var info = h('p.centre', {}, (gyro ? 'Pivote sur tes pieds, téléphone devant toi.' : 'Tourne le cadran avec le doigt, en plusieurs fois si tu veux.') + ' À gauche ou à droite, comme tu veux.'), PART = { 90: 'un quart de tour', 135: 'un quart de tour et demi', 180: 'un demi-tour', 225: 'un peu plus d’un demi-tour', 270: 'trois quarts de tour', 315: 'presque un tour complet', 360: 'un tour complet', 405: 'un tour complet et un peu plus', 450: 'un tour et quart' };
       but1.style.opacity = 0;
       function voir() {
         var cache = etat === 1 && Math.abs(angle) > 45, t = performance.now(); if (Math.abs(angle - avant) > 1.5) { avant = angle; bougeA = t; }
@@ -302,36 +303,44 @@ var Manettes = (function () {
       return { el: h('div', {}, h('h2.question', {}, 'Tourne de ' + but + '°, ' + PART[but]), cadran, info, bouton), fin: function () { if (etat === 1) finir(); if (stop) stop(); } };
     },
 
-    // La molette va de −150° à 150°. Au doigt, elle suit le doigt. En volant, 45° de poignet suffisent pour aller au bout :
-    // le téléphone n'est jamais à l'envers et la page ne bascule pas en paysage. On passe de l'un à l'autre quand on veut.
+    // La molette va de −150° à 150°. Au doigt, elle suit le doigt.
+    // En penchant, c'est la vitesse qui suit la main, sans aucun élan : penché à droite, elle tourne à droite, d'autant plus vite que l'on penche ; redressé, elle s'arrête net.
+    // On lit donc l'écran bien droit au moment où il faut être précis, et le poignet ne va jamais au bout de sa course. « Droit » est donné par la pesanteur, pas par la position de départ.
     coffre: function (d, envoyer) {
-      var angles = d.prive.angles, n = 0, debut = 0, avant = 0, tenu = 0, angle = 0, fini = false, volant = !!Capteurs.incline && Capteurs.roulis !== null, zero = null, doigt = null, BORD = 150, GAIN = 3.3;
-      var molette = h('div.molette', {}, h('i')), chaleur = h('div.chaleur', {}, h('i')), verrous = h('div.verrous', {}, angles.map(function () { return h('span', {}, '🔒'); })), info = h('p.centre.chaud', {}), aide = h('p.centre.aide', {}), mode = h('button.lien', { type: 'button', onclick: function () { volant = !volant; zero = null; doigt = null; dire(); } });
+      var angles = d.prive.angles, CRAN = d.public.cran, BORD = 150, n = 0, debut = 0, avant = 0, tenu = 0, angle = 0, fini = false, volant = !!Capteurs.incline && Capteurs.roulis !== null, doigt = null, dizaine = 0, tic = 0;
+      var molette = h('div.molette', {}, h('i')), bulle = h('i'), niveau = h('div.niveau-coffre', { 'aria-hidden': 'true' }, bulle), chaleur = h('div.chaleur', {}, h('i')), verrous = h('div.verrous', {}, angles.map(function () { return h('span', {}, '🔒'); }));
+      var sens = h('p.centre.sens', {}), info = h('p.centre.chaud', {}), aide = h('p.centre.aide', {}), mode = h('button.lien', { type: 'button', onclick: function () { volant = !volant; doigt = null; dire(); } });
       function a(e) { var r = molette.getBoundingClientRect(); return Math.atan2(e.clientY - r.top - r.height / 2, e.clientX - r.left - r.width / 2) * 180 / Math.PI; }
       function borner(x) { return Math.max(-BORD, Math.min(BORD, x)); }
-      function dire() { aide.textContent = volant ? 'Penche le téléphone à droite ou à gauche, comme un volant.' : 'Tourne la molette avec le doigt.'; mode.textContent = volant ? 'Je préfère au doigt' : 'Je préfère pencher le téléphone'; mode.style.display = Capteurs.roulis === null ? 'none' : ''; }
+      function dire() {
+        aide.textContent = volant ? 'Penche pour tourner, redresse pour arrêter.' : 'Tourne la molette avec le doigt.'; mode.textContent = volant ? 'Je préfère au doigt' : 'Je préfère pencher le téléphone';
+        mode.style.display = Capteurs.roulis === null ? 'none' : ''; niveau.style.display = volant ? '' : 'none';
+      }
       molette.addEventListener('pointerdown', function (e) { e.preventDefault(); if (volant) { volant = false; dire(); } molette.setPointerCapture(e.pointerId); doigt = a(e); });
       molette.addEventListener('pointermove', function (e) { if (doigt === null) return; var x = a(e), pas = x - doigt; if (pas > 180) pas -= 360; if (pas < -180) pas += 360; doigt = x; angle = borner(angle + pas); });
       ['pointerup', 'pointercancel'].forEach(function (x) { molette.addEventListener(x, function () { doigt = null; }); });
       dire();
       var stop = boucle(function (t) {
         if (fini) return; if (!debut) { avant = t; debut = t - d.deja * 1000; } var dt = Math.min(0.1, (t - avant) / 1000); avant = t;
+        var ecart = angles[n] - angle, vite = 0;
         if (volant && Capteurs.roulis !== null) {
-          if (zero === null) zero = Capteurs.roulis - angle / GAIN; // la position du moment devient celle de la molette : rien ne saute
-          var veut = (Capteurs.roulis - zero) * GAIN; if (veut > BORD) zero = Capteurs.roulis - BORD / GAIN; if (veut < -BORD) zero = Capteurs.roulis + BORD / GAIN;
-          angle += (borner(veut) - angle) * Math.min(1, dt * 14);
+          var p = penche(Capteurs.roulis); vite = allure(p, Math.abs(ecart) < CRAN); angle = borner(angle + vite * dt);
+          bulle.style.left = 50 + Math.max(-46, Math.min(46, p * 1.1)) + '%'; niveau.classList.toggle('droit', !vite);
         }
-        var e = Math.abs(angle - angles[n]), chaud = Math.max(0, 1 - e / 180), la = e < 14; molette.firstChild.style.transform = 'rotate(' + angle + 'deg)'; chaleur.firstChild.style.transform = 'scaleX(' + chaud * chaud + ')'; chaleur.classList.toggle('ok', la);
-        tenu = la ? tenu + dt : Math.max(0, tenu - dt * 2); info.textContent = la ? 'Tiens bon…' : e < 40 ? 'Brûlant' : e < 90 ? 'Tiède' : 'Froid';
-        if (tenu > 0.7) { verrous.children[n].textContent = '🔓'; n++; tenu = 0; Son.jouer([[700 + n * 200, 0]]); Effets.vibrer(90); }
+        var e = Math.abs(angles[n] - angle), chaud = Math.max(0, 1 - e / 180), la = e < CRAN; molette.firstChild.style.transform = 'rotate(' + angle + 'deg)'; chaleur.firstChild.style.transform = 'scaleX(' + chaud * chaud + ')'; chaleur.classList.toggle('ok', la);
+        // La molette cliquette tous les 10°, de plus en plus aigu en approchant du cran.
+        if (Math.round(angle / 10) !== dizaine) { dizaine = Math.round(angle / 10); if (t - tic > 55) { tic = t; Son.jouer([[la ? 1500 : 260 + 700 * chaud * chaud, 0, 0.03]], 'square'); Effets.vibrer(la ? 30 : 8); } }
+        tenu = la ? tenu + dt : Math.max(0, tenu - dt * 2); info.textContent = la ? (vite ? 'C’est là, arrête-toi !' : 'Tiens bon…') : e < 40 ? 'Brûlant' : e < 90 ? 'Tiède' : 'Froid';
+        if (tenu > 0.6) { verrous.children[n].textContent = '🔓'; n++; tenu = 0; Son.jouer([[700 + n * 200, 0]]); Effets.vibrer(90); }
+        if (n < 3) { var s = angles[n] - angle > 0 ? 1 : -1; if (Math.abs(angles[n] - angle) < CRAN) s = 0; if (sens.vu !== n * 3 + s) { sens.vu = n * 3 + s; sens.textContent = 'Verrou ' + (n + 1) + (s ? ' : tourne à ' + (s > 0 ? 'droite ↻' : 'gauche ↺') : ' : stop !'); } }
         Direct.envoyer([n / 3, chaud]);
         if (n === 3 || (t - debut) / 1000 > d.public.secondes) terminer(t);
       });
-      function terminer(t) { if (fini) return; fini = true; info.textContent = n === 3 ? 'Coffre ouvert !' : 'Trop tard'; envoyer({ n: n, ms: (t || avant) - debut }); }
-      return { el: h('div', {}, verrous, molette, chaleur, info, aide, h('div.centre', {}, mode)), fin: function () { if (debut) terminer(); stop(); } };
+      function terminer(t) { if (fini) return; fini = true; sens.textContent = ''; info.textContent = n === 3 ? 'Coffre ouvert !' : 'Trop tard'; envoyer({ n: n, ms: (t || avant) - debut }); }
+      return { el: h('div', {}, verrous, sens, molette, niveau, chaleur, info, aide, h('div.centre', {}, mode)), fin: function () { if (debut) terminer(); stop(); } };
     },
 
-    // La Bête ouvre les yeux : contre elle tous ensemble (boss), ou chacun pour soi (yeux). On crève les yeux, on évite les cœurs et les crânes.
+    // La Bête ouvre les yeux : contre elle tous ensemble (boss), ou chacun pour soi (yeux). On crève les yeux, on évite les flammes et les crânes.
     boss: function (d, envoyer) {
       var vie = h('i'), jeu = regards(d, envoyer, { change: function (r) { agir({ type: 'geste', v: r }); }, dit: function (r) { var k = r.n - 2 * r.c; return k + ' coup' + (Math.abs(k) > 1 ? 's' : ''); } });
       function maj(d2) { vie.style.transform = 'scaleX(' + d2.public.pv / d2.public.max + ')'; if (!d2.public.pv) jeu.arreter('Elle est à terre !'); } maj(d);
@@ -343,12 +352,12 @@ var Manettes = (function () {
     },
     cible: function (d, envoyer) {
       if (d.social) return tapoter(d, envoyer);
-      var P = Attention.POINTS, S = Attention.sauts(d.public.graine), T = d.public.secondes, i = -1, reste = 0, n = 0, f = 0, fini = false, debut = performance.now() - d.deja * 1000, sauteA = -1e9, ms = 0, stop, saut = null;
-      var score = h('b.grandnombre', {}, '0'), info = h('p.centre', {}, 'Ta moyenne : ' + d.prive.cible), bouton = h('button.mobile', { type: 'button', 'aria-label': 'Le bouton' }), terrain = h('div.terrain.rouge', {}, bouton);
+      var P = Attention.POINTS, S = Attention.sauts(d.public.graine, d.public.palier), T = d.public.secondes, i = -1, reste = 0, n = 0, f = 0, fini = false, debut = performance.now() - d.deja * 1000, sauteA = -1e9, ms = 0, stop, saut = null;
+      var score = h('b.grandnombre', {}, '0'), info = h('p.centre', {}, (d.public.palier ? 'Objectif : ' : 'Ta moyenne : ') + d.prive.cible), bouton = h('button.mobile', { type: 'button', 'aria-label': 'Le bouton' }), terrain = h('div.terrain.rouge', {}, bouton);
       function points() { return Math.max(0, P.bon * n + P.faute * f); }
       function poser(p, duree) { bouton.style.transition = duree ? 'left ' + duree + 's linear, top ' + duree + 's linear' : 'none'; bouton.style.left = 'calc(' + p.x + ' * (100% - ' + saut.taille + 'px))'; bouton.style.top = 'calc(' + p.y + ' * (100% - ' + saut.taille + 'px))'; }
       function sauter() {
-        i++; saut = S[i % S.length]; reste = saut.n; sauteA = performance.now(); bouton.style.width = bouton.style.height = saut.taille + 'px'; poser(saut);
+        i++; saut = S[i % S.length]; reste = saut.n; sauteA = performance.now(); bouton.style.width = bouton.style.height = saut.taille + 'px'; poser(saut); bouton.classList.toggle('crane', !!saut.piege); bouton.textContent = saut.piege ? '💀' : '';
         if (saut.vers) { void bouton.offsetWidth; poser(saut.vers, 1.8); }
       }
       function noter(x, y, texte) {
@@ -357,16 +366,17 @@ var Manettes = (function () {
       }
       terrain.addEventListener('pointerdown', function (e) {
         e.preventDefault(); if (fini) return;
+        if (e.target === bouton && saut.piege) { if (performance.now() - sauteA < 250) return; f += 2; noter(e.clientX, e.clientY, '−' + -2 * P.faute); Effets.vibrer([200, 60, 200]); return sauter(); }
         if (e.target === bouton) { n++; ms = performance.now() - debut; noter(e.clientX, e.clientY, '+' + P.bon); if (--reste < 1) sauter(); return; }
         if (performance.now() - sauteA < 200) return; // le bouton vient de partir : ce doigt était déjà lancé
         f++; noter(e.clientX, e.clientY, '−' + -P.faute); Effets.vibrer([90, 40, 90]); terrain.classList.remove('aie'); void terrain.offsetWidth; terrain.classList.add('aie');
       });
       function terminer() { if (fini) return; fini = true; stop(); bouton.remove(); info.textContent = 'Terminé ! ' + n + ' touches, ' + f + ' faute' + (f > 1 ? 's' : ''); Effets.vibrer([60, 40, 160]); envoyer({ n: n, f: f, ms: Math.min(T * 1000, ms) }); }
-      sauter(); stop = boucle(function (t) { if (t - sauteA > 2200) sauter(); if ((t - debut) / 1000 >= T) terminer(); });
+      sauter(); stop = boucle(function (t) { if (t - sauteA > (saut.piege ? saut.piege * 1000 : 2200)) sauter(); if ((t - debut) / 1000 >= T) terminer(); });
       return { el: h('div', {}, h('div.score-vif', {}, score, info), terrain), fin: terminer };
     },
     sommeil: function (d, envoyer) {
-      var A = Attention, T = d.public.secondes, phases = A.sommeil(d.public.graine, T), debut = performance.now() - d.deja * 1000, avant = 0, m = 0, f = 0, court = false, tenu = 0, puni = null, fini = false, stop;
+      var A = Attention, T = d.public.secondes, phases = A.sommeil(d.public.graine, T, d.public.palier), debut = performance.now() - d.deja * 1000, avant = 0, m = 0, f = 0, court = false, tenu = 0, puni = null, fini = false, stop;
       var oeil = OeilBete(), jauge = h('i'), dit = h('b.grandnombre', {}, '0 m'), aide = h('p', {}, 'Garde le doigt posé pour courir'), pad = h('button.pad.course', { type: 'button' }, dit, aide);
       function lacher() { court = false; tenu = 0; }
       pad.addEventListener('pointerdown', function (e) { e.preventDefault(); if (pad.setPointerCapture) pad.setPointerCapture(e.pointerId); if (!fini) { court = true; tenu = 0; } });
@@ -386,8 +396,8 @@ var Manettes = (function () {
       return { el: h('div', {}, oeil.el, h('div.vie.piste-loup', {}, jauge), pad), fin: function () { terminer(); } };
     },
     ordres: function (d, envoyer) {
-      var A = Attention, P = A.POINTS, T = d.public.secondes, O = A.ordres(d.public.graine), debut = performance.now() - d.deja * 1000, k = -1, joue = false, n = 0, f = 0, ms = 0, fini = false, stop;
-      var score = h('b.grandnombre', {}, '0'), tete = h('p.categorie', {}, ''), mot = h('h1.ordre-bete', {}, 'Écoute bien…'), jauge = h('i'), boutons = h('div.choix.deux.couleurs-ordres'), avis = h('p.centre', {}, 'Ta moyenne : ' + d.prive.cible);
+      var A = Attention, P = A.POINTS, T = d.public.secondes, O = A.ordres(d.public.graine, d.public.palier), debut = performance.now() - d.deja * 1000, k = -1, joue = false, n = 0, f = 0, ms = 0, fini = false, stop;
+      var score = h('b.grandnombre', {}, '0'), tete = h('p.categorie', {}, ''), mot = h('h1.ordre-bete', {}, 'Écoute bien…'), jauge = h('i'), boutons = h('div.choix.deux.couleurs-ordres'), avis = h('p.centre', {}, (d.public.palier ? 'Objectif : ' : 'Ta moyenne : ') + d.prive.cible);
       function points() { return Math.max(0, P.ordre * (n - f)); }
       function montrer(o) {
         joue = false; tete.textContent = o.quoi === 'muet' ? '…' : 'La Bête dit :'; avis.textContent = '';

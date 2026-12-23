@@ -40,10 +40,10 @@ var Social = (function () {
       poser: function (i, x) { var c = cases[i]; if (c.vu === x) return; c.vu = x; c.classList.toggle('feu', x === 'feu'); c.classList.toggle('plein-signe', !!x && x !== 'feu'); c.lastChild.textContent = x && x !== 'feu' ? x : ''; },
       eclat: function (i, bien) { var c = cases[i]; c.classList.remove('bien', 'mal'); void c.offsetWidth; c.classList.add(bien ? 'bien' : 'mal'); } };
   };
-  var SIGNES = { oeil: '👁️', coeur: '💚', crane: '💀' };
+  var SIGNES = { oeil: '👁️', flamme: '🔥', crane: '💀', tourne: '💀' };
   // Ce que montrent les six zones à l'instant t (en secondes), pour Zone rouge, puis pour les yeux.
   S.montrerCible = function (Z, T, t) { var x = null; T.forEach(function (o) { if (t >= o.t && t < o.fin) x = o; }); for (var i = 0; i < 6; i++) Z.poser(i, x && x.z === i ? x.piege ? '💀' : 'feu' : null); };
-  S.montrerYeux = function (Z, G, t, pris) { var v = {}; G.forEach(function (o, i) { if (t >= o.t && t < o.t + o.vie && !(pris && pris[i])) v[o.z] = SIGNES[o.quoi]; }); for (var i = 0; i < 6; i++) Z.poser(i, v[i] || null); };
+  S.montrerYeux = function (Z, G, t, pris) { var v = {}; G.forEach(function (o, i) { if (t >= o.t && t < o.t + o.vie && !(pris && pris[i])) v[o.z] = SIGNES[Attention.visage(o, t)]; }); for (var i = 0; i < 6; i++) Z.poser(i, v[i] || null); };
 
   // Le réglage, dans la salle d'attente et dans le menu de la partie.
   S.reglage = function (s, rang, regler, tv) {
@@ -88,19 +88,19 @@ var Social = (function () {
       }); return { el: el, direct: sc.direct, maj: sc.maj };
     },
     cible: function (s) {
-      var Z = S.zones('div'), T = Attention.allumages(s.defi.public.graine, s.defi.public.secondes), sc = S.scores(parmi(s), points), el = h('div', {}, Z.el, sc.el);
+      var Z = S.zones('div'), T = Attention.allumages(s.defi.public.graine, s.defi.public.secondes, s.defi.public.palier), sc = S.scores(parmi(s), points), el = h('div', {}, Z.el, sc.el);
       horloge(s, el, function (t) { S.montrerCible(Z, T, t); }); return { el: el, direct: sc.direct, maj: sc.maj };
     },
     yeux: function (s) {
-      var Z = S.zones('div'), G = Attention.guet(s.defi.public.graine, s.defi.public.secondes), sc = S.scores(parmi(s), function (v) { return (v[2] ? '💀 ' : '') + points(v); }), el = h('div', {}, Z.el, sc.el);
+      var Z = S.zones('div'), G = Attention.guet(s.defi.public.graine, s.defi.public.secondes, s.defi.public.palier), sc = S.scores(parmi(s), function (v) { return (v[2] ? '💀 ' : '') + points(v); }), el = h('div', {}, Z.el, sc.el);
       horloge(s, el, function (t) { S.montrerYeux(Z, G, t); }); return { el: el, direct: sc.direct, maj: sc.maj };
     },
     boss: function (s, live, base) {
-      var Z = S.zones('div'), G = Attention.guet(s.defi.public.graine, s.defi.public.secondes), v = base(s, live), el = h('div.sc-boss', {}, v.el, Z.el);
+      var Z = S.zones('div'), G = Attention.guet(s.defi.public.graine, s.defi.public.secondes, s.defi.public.palier), v = base(s, live), el = h('div.sc-boss', {}, v.el, Z.el);
       horloge(s, el, function (t) { S.montrerYeux(Z, G, t); }); return { el: el, maj: v.maj };
     },
     ordres: function (s) {
-      var A = Attention, O = A.ordres(s.defi.public.graine), tete = h('p.categorie', {}, ''), mot = h('h1.ordre-bete', {}, 'Écoutez bien…'), jauge = h('i'), sc = S.scores(parmi(s), points), el = h('div.sc-ordres', {}, tete, mot, h('div.vie', {}, jauge), sc.el), k = -1;
+      var A = Attention, O = A.ordres(s.defi.public.graine, s.defi.public.palier), tete = h('p.categorie', {}, ''), mot = h('h1.ordre-bete', {}, 'Écoutez bien…'), jauge = h('i'), sc = S.scores(parmi(s), points), el = h('div.sc-ordres', {}, tete, mot, h('div.vie', {}, jauge), sc.el), k = -1;
       horloge(s, el, function (t) {
         var i = -1; O.forEach(function (o, x) { if (t >= o.t) i = x; }); if (i < 0) return; var o = O[i];
         if (i !== k) { k = i; tete.textContent = o.quoi === 'muet' ? '…' : 'La Bête dit :'; mot.textContent = o.quoi === 'rien' ? 'Ne touche à rien' : (o.quoi === 'sauf' ? 'Tout sauf ' : '') + A.COULEURS[o.couleur][0].toLowerCase(); mot.style.color = o.quoi === 'rien' ? '' : A.COULEURS[o.encre][1]; }

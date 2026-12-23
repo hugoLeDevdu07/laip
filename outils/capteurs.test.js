@@ -35,6 +35,23 @@ test('tenu immobile, le volant tremble moins que la tolérance du coffre', async
     assert.ok(e(net) * 3.3 / 2 < 14, `${e(net)}`);
   }
 });
+// Une main qui voit avec un quart de seconde de retard, penche de 30° loin du cran, de 13° quand ça brûle, et redresse dessus.
+function ouvrir(allure, penche, cran, retour = () => 0) {
+  const angles = combinaison(), vu = []; let angle = 0, main = 0, tenu = 0, n = 0, t = 0, depasse = 0; const dt = 1 / 60;
+  while (n < 3 && t < 60) {
+    vu.push([angles[n] - angle, n]); const [e] = vu[Math.max(0, vu.length - 15)], veut = Math.abs(e) < cran ? 0 : (e > 0 ? 1 : -1) * (Math.abs(e) > 45 ? 30 : 13);
+    main += (veut - main) * Math.min(1, dt / 0.09); const p = penche(main + cloche() * 1.2 + retour()), la = Math.abs(angles[n] - angle) < cran, avant = Math.sign(angles[n] - angle);
+    angle = Math.max(-150, Math.min(150, angle + allure(p, la) * dt)); if (Math.sign(angles[n] - angle) !== avant && Math.abs(angles[n] - angle) > cran) depasse++;
+    tenu = Math.abs(angles[n] - angle) < cran ? tenu + dt : Math.max(0, tenu - dt * 2); if (tenu > 0.6) { n++; tenu = 0; } t += dt;
+  } return { t, depasse };
+}
+test('le coffre s’ouvre au poignet : arrêt net une fois droit, aucun élan, même sens sur iPhone et Android', async () => {
+  const c = vm.createContext({ window: {}, location: { search: '', pathname: '/', hash: '' }, navigator: {}, document: { querySelectorAll: () => [] }, setInterval() {}, setTimeout() {}, console, Math, Date, Promise, performance }); vm.runInContext(source, c);
+  const penche = vm.runInContext('penche', c), allure = vm.runInContext('allure', c);
+  for (const x of [-4.9, -2, 0, 3, 4.9]) assert.equal(allure(x), 0, 'une main presque droite n’avance pas'); for (let x = 6; x < 45; x++) assert.ok(allure(x) > 0 && allure(x) >= allure(x - 1) && allure(-x) === -allure(x) && allure(x, true) < allure(x));
+  for (const ios of [true, false]) for (const vers of [25, -25]) { const T = await telephone(); jouer(T, () => 0, 50, { ios, duree: 1 }); assert.ok(Math.abs(penche(T.C.roulis)) < 4, 'droit'); jouer(T, (t) => vers * Math.min(1, t), 50, { ios }); assert.ok(Math.abs(penche(T.C.roulis) - vers) < 5, `${ios} ${vers} ${penche(T.C.roulis)}`); }
+  for (const cran of [9, 7.5, 6]) { const R = Array.from({ length: 400 }, () => ouvrir(allure, penche, cran)), t = R.map((x) => x.t).sort((a, b) => a - b); console.log(`cran de ${cran}° : ouvert en ${t[200].toFixed(1)} s (médiane), ${t[380].toFixed(1)} s au plus pour 95 %, ${(R.reduce((a, x) => a + x.depasse, 0) / 400).toFixed(2)} dépassement`); assert.ok(t[380] < 25); }
+});
 test('les crans du coffre restent à portée de poignet et bien séparés', () => {
   for (let i = 0; i < 2000; i++) { const t = combinaison(); assert.equal(t.length, 3); assert.ok(t.every((a, k) => Math.abs(a) <= 140 && Math.abs(a - (k ? t[k - 1] : 0)) >= 45)); }
 });

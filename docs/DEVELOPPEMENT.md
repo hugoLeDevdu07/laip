@@ -141,11 +141,28 @@ Côté téléphone, `body.mode-social` est posé tant que le mode est actif, et 
 ## Les mini-jeux d'attention, le temps et les capteurs
 
 - `chrono: true` : le mini-jeu dure `d.public.secondes`, et la barre de temps montre exactement ce temps. Le PC attend 1,5 seconde de plus (`MARGE`, `lib/salon.js`) pour recevoir les réponses. Sur le téléphone, `d.deja` dit combien de secondes sont passées si la page a été rechargée. `arrive(rep)` donne le moment où un joueur IA finit en avance.
-- `public/attention.js` tire les épreuves (sauts du bouton, yeux et pièges, sommeil de la Bête, ordres) à partir d'une graine envoyée par le PC : tous les écrans jouent la même. `outils/attention-mesures.js` y fait jouer des mains attentives, pressées ou aveugles : l'attentif doit gagner, celui qui tape sans regarder doit finir dernier.
+- `public/attention.js` tire les épreuves (sauts du bouton, yeux, flammes et crânes, sommeil de la Bête, ordres) à partir d'une graine envoyée par le PC : tous les écrans jouent la même. `outils/attention-mesures.js` y fait jouer des mains attentives, pressées ou aveugles : l'attentif doit gagner, celui qui tape sans regarder doit finir dernier.
 - Barème : une faute coûte deux bonnes touches, donc taper au hasard ne paie qu'au-dessus de deux chances sur trois. Dans Crève les yeux, mourir divise par deux : c'est toujours au moins la moitié du total, même à la dernière seconde. Dans Pas de loup, rester une demi-seconde de trop rapporte 4 mètres et en coûte 15 trois fois sur quatre.
 - `objectif({ … })` (`lib/defis.js`) fabrique un « atteins ce nombre sans le dépasser » : sans marge au doigt, 8 % en secouant.
 - `mouvement: true` réserve un mini-jeu aux tables dont tous les téléphones connectés ont activé leurs capteurs (`permet()` dans `lib/salon.js`).
 - `essai: 'micro' | 'camera' | 'mouvement'` ajoute à l'écran des explications de quoi l'autoriser et l'essayer (`Essai`, `public/outils.js`). Pour le micro et la caméra, cet écran attend jusqu'à 35 secondes, ou que tout le monde soit prêt. Le flux est coupé dès la fin du mini-jeu.
+
+## Des manches de plus en plus dures
+
+`palier(s)` (`lib/defis.js`) va de 0, pour la première manche ou une manche unique, à 2 pour la dernière. Il est le même pour toute la table. Une famille qui se complique le lit dans `creer`, le range dans `d.public.palier`, et déclare `monte` : la phrase annoncée avant la manche suivante, sur la télé et les téléphones. Un piège nouveau doit y être dit : on ne perd jamais sur une règle qu'on ignorait.
+
+- Durcissent : Réflexe, Culture, Horloge interne, Écho, Funambule, Boussole, Coffre-fort, Zone rouge, Crève les yeux, Pas de loup, La Bête a dit. Culture va d'une question facile à une dure, avec la même difficulté moyenne.
+- Ne changent pas : les séismes et les clics (seul le corps limite), Au pif, la chasse à la couleur, L'intrus, Dompteur, et tous les jeux de bluff et de vote.
+- Le record d'un joueur ne se note qu'au palier 0 (`noterPropre`), et l'objectif des manches dures baisse de ce qu'une main moyenne y perd, mesuré par `node outils/attention-mesures.js`. À la dernière manche, une main moyenne garde entre la moitié et neuf dixièmes de ses points, et l'attentif bat toujours le pressé.
+- À partir de `VICIEUX` (`public/attention.js`), les crânes trichent : le bouton de Zone rouge en devient un, et un œil se change en crâne 0,65 s après s'être ouvert (1,1 s en mode social). `visage(x, t)` dit ce qu'il faut voir, et rien ne compte pendant le changement.
+
+**Coffre-fort.** L'inclinaison donne la vitesse de la molette (`allure`, `public/outils.js`), pas sa position : droit, elle s'arrête net. « Droit » vient de la pesanteur (`penche`). Les crans vont à droite, à gauche, puis à droite.
+
+## Gribouille : dessins et votes des joueurs IA
+
+`lib/gribouille.js` reconnaît dans le sujet un personnage ou un objet (`QUI`) et ce qui lui arrive (`AVEC`), puis les trace avec les limites d'un doigt. Ajouter un sujet, c'est ajouter une ligne ; `outils/gribouille.test.js` vérifie que chaque sujet de `DESSINS` est reconnu. Une table avec un joueur IA écarte les sujets inventés qu'il ne reconnaît pas.
+
+Pour voter, le PC montre les dessins à Claude en images, sans aucun nom (`jury`, `lib/ia.js`), un appel par vote. Les joueurs IA l'attendent 16 secondes au plus (`bot` rend `ATTENDS`), puis choisissent d'après ces notes, avec un peu de goût personnel. Sans Claude, `noter` juge le soin : longueur de trait, détails, couleurs, place occupée. Il ne sait pas ce que le dessin représente.
 
 ## Le classement d'un mini-jeu
 
