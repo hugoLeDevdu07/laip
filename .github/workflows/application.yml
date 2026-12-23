@@ -1,9 +1,9 @@
 # Fabrique LAIP-Windows.exe, LAIP-Mac.dmg et LAIP-Linux.AppImage, les installe et les lance pour de vrai sur chaque système.
-# Une étiquette « v0.7.0 » (la version de package.json) les publie dans les Releases.
+# Quand main reçoit une nouvelle version (package.json), ils sont publiés dans les Releases.
 name: Application
 on:
   push:
-    tags: ['v*']
+    branches: [main]
   pull_request:
     paths: ['lanceur.js', 'server.js', 'serveur.js', 'package*.json', 'lib/navigateur.js', 'lib/pare-feu.js', 'lib/reseau.js', 'outils/pare-feu.ps1', 'outils/application/**', '.github/workflows/application.yml']
   workflow_dispatch:
@@ -15,9 +15,25 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
+  version:
+    runs-on: ubuntu-latest
+    outputs:
+      numero: ${{ steps.lire.outputs.numero }}
+      publier: ${{ steps.lire.outputs.publier }}
+    steps:
+      - uses: actions/checkout@v7
+      - id: lire
+        env: { GH_TOKEN: '${{ github.token }}' }
+        run: |
+          v="v$(node -p 'require("./package.json").version')"; deja=$(gh release list --limit 200 --json tagName --jq '.[].tagName')
+          publier=non; if [ "$GITHUB_REF" = refs/heads/main ] && ! grep -qxF "$v" <<<"$deja"; then publier=oui; fi
+          echo "numero=$v" >>"$GITHUB_OUTPUT"; echo "publier=$publier" >>"$GITHUB_OUTPUT"; echo "$v, à publier : $publier"
+
   windows:
     runs-on: windows-latest
     timeout-minutes: 20
+    needs: version
+    if: github.event_name != 'push' || needs.version.outputs.publier == 'oui'
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -59,6 +75,8 @@ jobs:
   mac:
     runs-on: macos-latest
     timeout-minutes: 20
+    needs: version
+    if: github.event_name != 'push' || needs.version.outputs.publier == 'oui'
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -83,6 +101,8 @@ jobs:
   linux:
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    needs: version
+    if: github.event_name != 'push' || needs.version.outputs.publier == 'oui'
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -97,8 +117,8 @@ jobs:
         with: { name: LAIP-Linux, path: dist/LAIP-Linux.AppImage, if-no-files-found: error }
 
   publier:
-    if: startsWith(github.ref, 'refs/tags/v')
-    needs: [windows, mac, linux]
+    if: needs.version.outputs.publier == 'oui'
+    needs: [version, windows, mac, linux]
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -106,8 +126,7 @@ jobs:
       - uses: actions/checkout@v7
       - uses: actions/download-artifact@v8
         with: { path: fichiers, merge-multiple: true }
-      - env: { GH_TOKEN: '${{ github.token }}' }
+      - env: { GH_TOKEN: '${{ github.token }}', V: '${{ needs.version.outputs.numero }}' }
         run: |
-          test "$GITHUB_REF_NAME" = "v$(node -p 'require("./package.json").version')" || { echo "L'étiquette et package.json ne donnent pas la même version."; exit 1; }
           (cd fichiers && sha256sum LAIP-* > SHA256SUMS.txt)
-          gh release create "$GITHUB_REF_NAME" fichiers/* --title "LAIP ${GITHUB_REF_NAME#v}" --notes-file outils/application/notes.md
+          gh release create "$V" fichiers/* --target "$GITHUB_SHA" --title "LAIP ${V#v}" --notes-file outils/application/notes.md
