@@ -167,7 +167,7 @@ test('la Bête apprend les habitudes et refuse les règles invalides', () => {
 
 test('les cases gagnées suivent toujours le classement du mini-jeu', () => {
   const pf = { bete: beteVierge(), diffuser() {}, evenement() {}, fermerSalon() {}, ia: { preparer() {}, inventer() {}, bilan() {} }, db: { memoriser() {}, reglage() {}, enregistrerPartie: () => 1 } };
-  const DEPART = { reflexe: [250, 600], secousses: [20, 50], cible: [40, 160], yeux: [20, 70], sommeil: [40, 100], ordres: [10, 60], clic: [30, 90], equilibre: [20, 85], chrono: [200, 1500], memoire: [3, 9], voix: [20, 80], boussole: [12, 80], coffre: [10, 34] };
+  const DEPART = { reflexe: [250, 600], secousses: [20, 50], cible: [40, 160], yeux: [20, 70], sommeil: [40, 100], ordres: [10, 60], clic: [30, 90], equilibre: [20, 85], chrono: [200, 1500], memoire: [3, 9], voix: [20, 80], boussole: [12, 80], cadenas: [6, 24] };
   for (const fam in DEFIS) for (let k = 0; DEFIS[fam].perf && k < 120; k++) {
     const D = DEFIS[fam], s = new Salon('x', pf, { id: 1, pseudo: 'A', emoji: 'a', couleur: '#fff', memoire: profilVierge(), limite: 0 }), n = 2 + (k % 4), total = 1 + (k % 3), format = ['tous', 'duel'][n > 2 ? H(2) : 0];
     s.joueurs = []; for (let i = 0; i < n; i++) s.ajouterBot(null);
@@ -176,7 +176,7 @@ test('les cases gagnées suivent toujours le classement du mini-jeu', () => {
     const P = s.joueurs.slice(0, format === 'duel' ? 2 : n).map((j) => j.id), pts = {};
     s.defi = { fam, format, participants: P, total, cumul: {}, paris: {}, plaisir: {}, cotes: Object.fromEntries(P.map((i) => [i, 3])) };
     for (let m = 1; m <= total; m++) {
-      const d = s.defi.d = D.creer(s.arene(), s.joueurs[0]), reps = s.defi.reps = {}; s.defi.manche = m;
+      s.defi.manche = m; const d = s.defi.d = D.creer(s.arene(), s.joueurs[0]), reps = s.defi.reps = {};
       for (const j of s.joueursDuDefi()) reps[j.id] = { ...D.lire(D.bot(j, d, s.arene()), d, j.id, s.arene()), t: 1000 + Math.random() * 9000 };
       const note = Object.fromEntries(P.map((i) => [i, D.perf(reps[i], d, i)]));
       for (const i of P) pts[i] = (pts[i] || 0) + (note[i] > 0 ? P.filter((x) => note[x] <= note[i] + 1e-9).length : 0) * 1000 + note[i];

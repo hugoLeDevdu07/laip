@@ -4,4 +4,5 @@ Le même jeu se joue de deux façons, avec les mêmes règles et les mêmes poin
 - Un secret (rôle, carte, réponse en cours) n'est jamais sur la télé, ni dans vue(etat, null), ni dans la vue d'un autre joueur, dans aucun des deux modes.
 - La télé se lit à 3 mètres : textes de 26 pixels au moins, tout tient dans 1280 × 720 sans défiler, même avec 12 joueurs. Elle dit qui mène, ce qui se passe et combien de temps il reste. Son plus grand élément occupe au moins la moitié de l'écran.
 - La télé a un léger retard sur les téléphones : pas de duel de réflexe au centième entre les deux.
+- Le téléphone social n'est jamais à moitié vide ni réduit à « Regarde la télé » : les commandes occupent la place sous le pouce, et quand il n'y a rien à faire il montre en grand ce qui concerne ce joueur (son choix, son verre, sa place).
 Dans le code : une fonction pour la télé, une pour le téléphone, et dans celle du téléphone, `kit.social ? null : terrain`.

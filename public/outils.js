@@ -276,23 +276,34 @@ var Capteurs = { actif: false, beta: 0, gamma: 0, secousse: null, tourne: 0, vol
     });
   } };
 
+// Le coffre-fort au poignet. penche : l'écart avec un téléphone bien droit, en degrés, positif à droite (iPhone et Android comptent la pesanteur à l'envers l'un de l'autre, d'où les demi-tours).
+function penche(roulis) { return roulis - Math.round(roulis / 180) * 180; }
+// La vitesse de la molette, en degrés par seconde : rien jusqu'à 5° (une main n'est jamais parfaitement droite), 30 à 11°, 80 à 20°, 190 au plus. Sur le cran, elle accroche.
+function allure(p, cran) { var u = Math.abs(p) - 5; return u <= 0 ? 0 : (p > 0 ? 1 : -1) * Math.min(190, 4.2 * u + 0.09 * u * u) * (cran ? 0.45 : 1); }
+
 // Micro et caméra : tout est analysé sur le téléphone. Aucun son, aucune image ne part vers le PC.
-// Sur iPhone, une page en mode « playback » (celui du son) coupe le micro sans prévenir : tant que le micro sert, la page reste en « play-and-record ».
+// Sur iPhone, une page en mode « playback » (celui du son) n'a pas droit au micro : la demande échoue tout de suite, et un micro déjà ouvert se tait.
+// La page passe donc en « play-and-record » avant de demander, et y reste tant que le micro sert.
 var Micro = { flux: null, analyse: null, attend: null, gain: 1, perdu: false,
   possible: function () { return !!(window.isSecureContext && navigator.mediaDevices && navigator.mediaDevices.getUserMedia); },
-  regler: function () { if (navigator.audioSession) try { navigator.audioSession.type = 'play-and-record'; } catch (e) { /* ancien iOS */ } },
+  regler: function (type) { if (navigator.audioSession) try { navigator.audioSession.type = type || 'play-and-record'; } catch (e) { /* ancien iOS */ } },
+  ouvrir: function () { return navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } }); },
   demander: function () {
     if (Micro.analyse && !Micro.perdu) return Promise.resolve(); if (Micro.attend) return Micro.attend;
     if (Micro.flux) Micro.fermer();
-    var fini = function () { Micro.attend = null; };
-    Micro.attend = navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } }).then(function (f) {
+    var fini = function () { Micro.attend = null; }, rate = function () { fini(); Micro.lacher(); };
+    Micro.regler(); // avant la demande, jamais après
+    Micro.attend = Micro.ouvrir().catch(function (e) {
+      if (!navigator.audioSession || e && e.name === 'NotAllowedError') throw e; // un vrai refus : on n'insiste pas
+      Micro.regler('auto'); return Micro.ouvrir(); // dernier recours : laisser l'iPhone choisir son mode
+    }).then(function (f) {
       Micro.flux = f; Micro.perdu = false; Micro.gain = 1; Micro.regler(); Son.ouvrir(true); // le flux d'abord : Son.ouvrir ne touche plus au mode de l'iPhone
       var c = Son.ctx, muet = c.createGain(); muet.gain.value = 0;
       Micro.source = c.createMediaStreamSource(f); Micro.analyse = c.createAnalyser(); Micro.analyse.fftSize = 1024; Micro.tampon = new Uint8Array(1024);
       Micro.source.connect(Micro.analyse); Micro.analyse.connect(muet); muet.connect(c.destination); // relié à la sortie, à volume nul : sinon certains Safari n'analysent rien
       f.getTracks().forEach(function (t) { t.onended = function () { if (Micro.flux === f) Micro.perdu = true; }; });
     });
-    Micro.regler(); Micro.attend.then(fini, fini); return Micro.attend;
+    Micro.attend.then(fini, rate); return Micro.attend;
   },
   niveau: function () { // 0 (silence) à 1 (très fort), sur une échelle proche de l'oreille
     if (!Micro.analyse) return 0;
@@ -300,7 +311,8 @@ var Micro = { flux: null, analyse: null, attend: null, gain: 1, perdu: false,
     Micro.analyse.getByteTimeDomainData(Micro.tampon); var t = 0, i; for (i = 0; i < 1024; i++) { var x = (Micro.tampon[i] - 128) / 128; t += x * x; }
     var db = 20 * Math.log(Math.sqrt(t / 1024) + 1e-5) / Math.LN10; return Math.max(0, Math.min(1, (db + 48) / 40 * Micro.gain));
   },
-  fermer: function () { if (Micro.flux) Micro.flux.getTracks().forEach(function (t) { t.stop(); }); Micro.flux = Micro.analyse = null; if (Son.coupe) Son.rendre(); else if (Son.ctx) Son.debloquer(); } };
+  fermer: function () { if (Micro.flux) Micro.flux.getTracks().forEach(function (t) { t.stop(); }); Micro.flux = Micro.analyse = null; Micro.lacher(); },
+  lacher: function () { if (Son.coupe) Son.rendre(); else if (Son.ctx) Son.debloquer(); } }; // rend au son son mode habituel
 var Camera = { flux: null,
   possible: Micro.possible,
   demander: function () { if (Camera.flux && Camera.flux.active) return Promise.resolve(Camera.flux); return navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment', width: { ideal: 640 } }, audio: false }).then(function (f) { Camera.flux = f; return f; }); },
@@ -312,7 +324,7 @@ var Essai = {
     var el = h('div.essai'), dit = h('p', {}, ''), vivant = true, boutons = h('div');
     function pas(f) { var pose = false; (function un() { var la = document.documentElement.contains(el); pose = pose || la; if (!vivant || pose && !la) return; f(); setTimeout(un, 50); })(); }
     function bouton(texte, faire) { remplir(boutons, h('button.principal', { type: 'button', onclick: function (e) { e.currentTarget.disabled = true; faire(); } }, texte)); }
-    function refus(quoi) { return function (e) { dit.textContent = quoi + ' refusé' + (e && e.message && e.name !== 'NotAllowedError' ? ' (' + e.message + ')' : '') + '. Tu joueras au doigt.'; bouton('Réessayer', lancer); }; }
+    function refus(quoi) { return function (e) { if (e && e.name !== 'NotAllowedError' && window.LAIP_erreur) LAIP_erreur(quoi + ' : ' + e.name + ' ' + e.message + ', mode ' + ((navigator.audioSession || {}).type || 'inconnu')); dit.textContent = quoi + ' refusé' + (e && e.message && e.name !== 'NotAllowedError' ? ' (' + e.message + ')' : '') + '. Tu joueras au doigt.'; bouton('Réessayer', lancer); }; }
     function micro() {
       var n = h('i.niveau'), sommet = 0, entendu = 0, debut = Date.now(); remplir(boutons); remplir(el, h('div.tube.petit', {}, n), dit); dit.textContent = 'Fais « aaah » : la jauge doit monter.';
       pas(function () {

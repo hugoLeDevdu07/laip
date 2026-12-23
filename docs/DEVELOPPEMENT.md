@@ -32,7 +32,7 @@ Variables : `PARTY_PORT` (7777 ; le HTTPS prend le suivant), `PARTY_DONNEES` (do
 
 `npm run application` fabrique dans `dist/` celle du système où l'on est : installateur Inno Setup sous Windows, image disque sur Mac, AppImage sous Linux. Elle contient les sources telles quelles et le Node officiel, dont la signature est conservée : c'est elle que les pare-feu reconnaissent.
 
-- `lanceur.js` est ce que lance l'icône : si LAIP tourne déjà, il ouvre sa page ; sinon il choisit le dossier de données, s'occupe du pare-feu (`lib/pare-feu.js`, Mac et Linux) et charge `server.js`. Un redémarrage pour mise à jour ne repasse pas par lui : aucun onglet de plus.
+- `lanceur.js` est ce que lance l'icône : si LAIP tourne déjà, il ouvre l'écran télé ; sinon il choisit le dossier de données, s'occupe du pare-feu (`lib/pare-feu.js`, Mac et Linux) et charge `server.js`. Un redémarrage pour mise à jour ne repasse pas par lui : aucun onglet de plus.
 - Sous Windows, l'installateur appelle `outils/pare-feu.ps1` avec la règle « LAIP (application) ».
 - `.github/workflows/application.yml` fabrique les trois, les installe et y joue (`outils/application/essai.js`) sur de vraies machines à chaque modification qui les touche. Les fichiers se récupèrent en bas de la page de l'exécution.
 - **Publier** : monter la version dans `package.json` et fusionner dans main. Si cette version n'est pas encore dans les Releases, GitHub fabrique, essaie et publie les trois fichiers. Si l'essai Mac est annulé faute de machine libre, relancer les tâches en échec depuis la page de l'exécution.
@@ -88,6 +88,8 @@ Tout est dans `public/effets.js` (téléphone et télé) et `lib/salon.js` (PC).
 
 **Depuis le PC.** `salon.effet({ cri, vibre, surgit, texte, pour: [id] })`. Sans `pour`, l'effet est pour tout le monde et le cri sort de tous les téléphones ; avec `pour`, seuls ces téléphones réagissent, et l'écran sonore joue le cri.
 
+**Réactions.** À la fin d'un défi, d'une manche et de la partie, chaque téléphone montre la même barre (`Reactions`, `public/reactions.js`), et les émojis s'envolent sur tous les écrans. Un jeu ne dessine rien : le PC dit quand la montrer (`Salon.peutReagir`), et un jeu dont les étapes ont d'autres noms redéfinit `momentsReaction()`. La barre prend 64 px en bas : `body.reagit` rétrécit les écrans fixes, un écran qui défile gagne une marge. Pour un jeu de l'atelier, c'est automatique quand sa vue porte un `bilan` ou la phase « resultat ». Les cinq smileys de la barre sont les mêmes partout : chaque joueur peut les changer depuis le hall, « + » ouvre les autres, et le PC accepte tout vrai smiley (`lib/reactions.js`, qui dit aussi lesquels comptent dans les goûts de la Bête). Aucun point, aucune pénalité ; six réactions au plus par personne toutes les trois secondes.
+
 **3, 2, 1.** `var annuler = Effets.decompte(fin, { de: 3, pas: 800, titre, go: 'GO', dans: element })`. `fin()` est appelée au « GO ». S'arrête avec la pause. Le PC doit compter la durée du décompte dans celle du défi.
 
 **Pause.** N'importe quel joueur touche l'icône ; n'importe qui reprend. Le voile, le nom, le bouton et le 3, 2, 1 de reprise sont communs : un jeu ne dessine rien.
@@ -128,18 +130,39 @@ L'hôte choisit pour tous les jeux, avant ou pendant la partie : `options.ecran`
 
 Côté téléphone, `body.mode-social` est posé tant que le mode est actif, et `public/social.css` cache ce que la télé montre. Un nouveau jeu commence par là. `Social.pave(moi, geste)` donne une manette de déplacement toute faite, `Social.actif(s)` sert quand le CSS ne suffit pas.
 
-**Mini-jeux.** `defi.social` est fixé au départ (`creerDefi`) et ne change plus, car le barème et les moyennes en dépendent (`cleDe` range les records à part). `consigneTele` remplace la consigne, `Social.vivants[famille]` dessine la scène de la télé, `.commande` cache ce qui est en double sur la manette. Funambule, la chasse à la couleur, les dessins et les compteurs d'objectif restent sur le téléphone : on ne peut pas les jouer sans le regarder.
+**Mini-jeux.** `defi.social` est fixé au départ (`creerDefi`) et ne change plus, car le barème et les moyennes en dépendent (`cleDe` range les records à part). `consigneTele` remplace la consigne, `Social.vivants[famille]` dessine la scène de la télé, `.commande` cache ce qui est en double sur la manette. `surTelephone: true` garde un mini-jeu entier sur le téléphone, même en social : c'est le cas de L'intrus. Funambule, la chasse à la couleur, les dessins et les compteurs d'objectif restent sur le téléphone : on ne peut pas les jouer sans le regarder.
+
+**Joueurs IA à la télé.** `lib/gestes.js` fait jouer les joueurs IA en direct, au même format que `Direct.envoyer`. Leur réponse est tirée au départ et leurs gestes en découlent, donc ce qu'on voit finit sur le résultat affiché. Un mini-jeu dont la télé montre les gestes (`Vivants[famille].direct`) ajoute sa ligne dans `GESTES`. Au Réflexe et à l'Écho, ils attendent le vert ou la fin de la suite, comme tout le monde.
+
+**Images à comparer.** Les emojis changent d'un téléphone à l'autre. Dès qu'il faut repérer une différence, on dessine en SVG, comme `public/intrus.js`.
 
 **Équité.** La télé a du retard (0,1 à 0,2 s) et le pouce cherche sa touche sans regarder. Zone rouge, Crève les yeux et La Bête attaque passent donc à six grandes zones fixes, avec une tolérance plus longue. Le retard est le même pour tous, donc le classement reste juste. Moyennes sur 3000 parties simulées (`node outils/attention-mesures.js`), dans l'ordre attentif, moyen, pressé, au hasard : Zone rouge 121, 92, 98, 0 ; Crève les yeux 42, 37, 26, 7 ; Pas de loup 93, 99, 72, 47 ; La Bête a dit 64, 51, 37, 0. Les gains suivent le classement, comme en immersif : leur espérance ne change pas.
 
 ## Les mini-jeux d'attention, le temps et les capteurs
 
 - `chrono: true` : le mini-jeu dure `d.public.secondes`, et la barre de temps montre exactement ce temps. Le PC attend 1,5 seconde de plus (`MARGE`, `lib/salon.js`) pour recevoir les réponses. Sur le téléphone, `d.deja` dit combien de secondes sont passées si la page a été rechargée. `arrive(rep)` donne le moment où un joueur IA finit en avance.
-- `public/attention.js` tire les épreuves (sauts du bouton, yeux et pièges, sommeil de la Bête, ordres) à partir d'une graine envoyée par le PC : tous les écrans jouent la même. `outils/attention-mesures.js` y fait jouer des mains attentives, pressées ou aveugles : l'attentif doit gagner, celui qui tape sans regarder doit finir dernier.
+- `public/attention.js` tire les épreuves (sauts du bouton, yeux, flammes et crânes, sommeil de la Bête, ordres) à partir d'une graine envoyée par le PC : tous les écrans jouent la même. `outils/attention-mesures.js` y fait jouer des mains attentives, pressées ou aveugles : l'attentif doit gagner, celui qui tape sans regarder doit finir dernier.
 - Barème : une faute coûte deux bonnes touches, donc taper au hasard ne paie qu'au-dessus de deux chances sur trois. Dans Crève les yeux, mourir divise par deux : c'est toujours au moins la moitié du total, même à la dernière seconde. Dans Pas de loup, rester une demi-seconde de trop rapporte 4 mètres et en coûte 15 trois fois sur quatre.
 - `objectif({ … })` (`lib/defis.js`) fabrique un « atteins ce nombre sans le dépasser » : sans marge au doigt, 8 % en secouant.
 - `mouvement: true` réserve un mini-jeu aux tables dont tous les téléphones connectés ont activé leurs capteurs (`permet()` dans `lib/salon.js`).
 - `essai: 'micro' | 'camera' | 'mouvement'` ajoute à l'écran des explications de quoi l'autoriser et l'essayer (`Essai`, `public/outils.js`). Pour le micro et la caméra, cet écran attend jusqu'à 35 secondes, ou que tout le monde soit prêt. Le flux est coupé dès la fin du mini-jeu.
+
+## Des manches de plus en plus dures
+
+`palier(s)` (`lib/defis.js`) va de 0, pour la première manche ou une manche unique, à 2 pour la dernière. Il est le même pour toute la table. Une famille qui se complique le lit dans `creer`, le range dans `d.public.palier`, et déclare `monte` : la phrase annoncée avant la manche suivante, sur la télé et les téléphones. Un piège nouveau doit y être dit : on ne perd jamais sur une règle qu'on ignorait.
+
+- Durcissent : Réflexe, Culture, Horloge interne, Écho, Funambule, Boussole, Coffre-fort, Zone rouge, Crève les yeux, Pas de loup, La Bête a dit. Culture va d'une question facile à une dure, avec la même difficulté moyenne.
+- Ne changent pas : les séismes et les clics (seul le corps limite), Au pif, la chasse à la couleur, L'intrus, Dompteur, et tous les jeux de bluff et de vote.
+- Le record d'un joueur ne se note qu'au palier 0 (`noterPropre`), et l'objectif des manches dures baisse de ce qu'une main moyenne y perd, mesuré par `node outils/attention-mesures.js`. À la dernière manche, une main moyenne garde entre la moitié et neuf dixièmes de ses points, et l'attentif bat toujours le pressé.
+- À partir de `VICIEUX` (`public/attention.js`), les crânes trichent : le bouton de Zone rouge en devient un, et un œil se change en crâne 0,65 s après s'être ouvert (1,1 s en mode social). `visage(x, t)` dit ce qu'il faut voir, et rien ne compte pendant le changement.
+
+**Coffre-fort.** L'inclinaison donne la vitesse de la molette (`allure`, `public/outils.js`), pas sa position : droit, elle s'arrête net. « Droit » vient de la pesanteur (`penche`). Les crans vont à droite, à gauche, puis à droite.
+
+## Gribouille : dessins et votes des joueurs IA
+
+`lib/gribouille.js` reconnaît dans le sujet un personnage ou un objet (`QUI`) et ce qui lui arrive (`AVEC`), puis les trace avec les limites d'un doigt. Ajouter un sujet, c'est ajouter une ligne ; `outils/gribouille.test.js` vérifie que chaque sujet de `DESSINS` est reconnu. Une table avec un joueur IA écarte les sujets inventés qu'il ne reconnaît pas.
+
+Pour voter, le PC montre les dessins à Claude en images, sans aucun nom (`jury`, `lib/ia.js`), un appel par vote. Les joueurs IA l'attendent 16 secondes au plus (`bot` rend `ATTENDS`), puis choisissent d'après ces notes, avec un peu de goût personnel. Sans Claude, `noter` juge le soin : longueur de trait, détails, couleurs, place occupée. Il ne sait pas ce que le dessin représente.
 
 ## Le classement d'un mini-jeu
 
@@ -160,4 +183,6 @@ Un jeu créé porte `contrat: 2` ; ceux d'avant gardent leurs anciens contrôles
 
 - `node outils/atelier-controle.js [dossier] [style] [images]` : les contrôles et les images, sans Claude.
 - `node outils/atelier-creer.js <style> <ambiance> "<demande>" <dossier>` : une vraie création de bout en bout, 4 à 8 appels à Claude.
+- `node outils/atelier-creer.js reprendre <dossier du jeu> "<retouche>" <dossier>` : fait évoluer un jeu déjà rendu, 3 à 6 appels.
+- `node outils/atelier-poser.js <dossier du jeu> <données> <numéro du profil>` : le met dans LAIP, à l'essai, pour son seul créateur.
 - Nouveau défaut vu en soirée : une ligne dans la fiche, et un contrôle si une machine peut le voir, avec son essai.

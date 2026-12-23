@@ -20,6 +20,14 @@ var Social = (function () {
     var mot = h('p', {}, geste), el = h('div.sc-pave', { 'aria-hidden': 'true' }, h('div.sc-croix', {}, ['▲', '▶', '▼', '◀'].map(function (x) { return h('i', {}, x); }), h('span.pion', { style: '--c:' + moi.couleur }, moi.emoji)), mot);
     return { el: el, dire: function (t) { if (mot.vu !== t) { mot.vu = t; mot.textContent = t; } } };
   };
+  // Dompteur : un levier relié à la télé par un câble. Au micro, c'est la voix qui le lève ; au doigt, on le tire.
+  S.levier = function (tirer) {
+    var ecran = h('div.lv-ecran', {}, h('i'), h('b', {}, '')), manche = h('div.lv-manche', {}, h('i'), h('span', {}, '')), rail = h('div.lv-rail', { role: 'slider', 'aria-label': 'Levier' }, h('small', {}, 'Monte'), manche, h('small', {}, 'Descend')), titre = h('p.lv-titre', {}, '');
+    rail.addEventListener('pointerdown', function (e) { rail.setPointerCapture(e.pointerId); tirer(e); }); rail.addEventListener('pointermove', function (e) { if (e.buttons) tirer(e); });
+    return { el: h('div.levier', { 'aria-hidden': 'true' }, h('div.lv-tele', {}, ecran, h('div.lv-pied')), h('div.lv-cable', {}, h('i')), titre, rail),
+      mode: function (micro) { manche.lastChild.textContent = micro ? '🎙️' : '✊'; titre.textContent = micro ? 'Ta voix te fait monter sur la télé' : 'Ton levier te fait monter sur la télé'; rail.classList.toggle('voix', micro); },
+      poser: function (v, ok) { manche.style.bottom = v * 100 + '%'; ecran.firstChild.style.bottom = v * 100 + '%'; ecran.lastChild.textContent = ok ? '✓' : ''; rail.parentNode.classList.toggle('ok', ok); } };
+  };
   S.leve = function (texte, sous) { return h('div.sc-leve', {}, h('span', {}, '📺'), h('h2', {}, texte || 'Regarde la télé'), sous ? h('p', {}, sous) : null); };
 
   // Les six zones, dessinées pareil sur la télé et sur le téléphone : même place, même couleur, même signe.
@@ -32,10 +40,10 @@ var Social = (function () {
       poser: function (i, x) { var c = cases[i]; if (c.vu === x) return; c.vu = x; c.classList.toggle('feu', x === 'feu'); c.classList.toggle('plein-signe', !!x && x !== 'feu'); c.lastChild.textContent = x && x !== 'feu' ? x : ''; },
       eclat: function (i, bien) { var c = cases[i]; c.classList.remove('bien', 'mal'); void c.offsetWidth; c.classList.add(bien ? 'bien' : 'mal'); } };
   };
-  var SIGNES = { oeil: '👁️', coeur: '💚', crane: '💀' };
+  var SIGNES = { oeil: '👁️', flamme: '🔥', crane: '💀', tourne: '💀' };
   // Ce que montrent les six zones à l'instant t (en secondes), pour Zone rouge, puis pour les yeux.
   S.montrerCible = function (Z, T, t) { var x = null; T.forEach(function (o) { if (t >= o.t && t < o.fin) x = o; }); for (var i = 0; i < 6; i++) Z.poser(i, x && x.z === i ? x.piege ? '💀' : 'feu' : null); };
-  S.montrerYeux = function (Z, G, t, pris) { var v = {}; G.forEach(function (o, i) { if (t >= o.t && t < o.t + o.vie && !(pris && pris[i])) v[o.z] = SIGNES[o.quoi]; }); for (var i = 0; i < 6; i++) Z.poser(i, v[i] || null); };
+  S.montrerYeux = function (Z, G, t, pris) { var v = {}; G.forEach(function (o, i) { if (t >= o.t && t < o.t + o.vie && !(pris && pris[i])) v[o.z] = SIGNES[Attention.visage(o, t)]; }); for (var i = 0; i < 6; i++) Z.poser(i, v[i] || null); };
 
   // Le réglage, dans la salle d'attente et dans le menu de la partie.
   S.reglage = function (s, rang, regler, tv) {
@@ -79,25 +87,20 @@ var Social = (function () {
         var ms = t * 1000 - 900, k = Math.floor(ms / 620), a = ms >= 0 && k < suite.length && ms - k * 620 < 380 ? suite[k] : -1; T.forEach(function (e, i) { e.classList.toggle('allumee', i === a); }); if (k >= suite.length) info.textContent = 'À vous : ' + suite.length + ' couleurs';
       }); return { el: el, direct: sc.direct, maj: sc.maj };
     },
-    intrus: function (s) {
-      var p = s.defi.public, bord = function (x) { return h('b.bord', {}, x); }, l = [bord('')], i; for (i = 0; i < p.n; i++) l.push(bord('ABCDEFGHIJ'.charAt(i)));
-      p.grille.forEach(function (x, k) { if (k % p.n === 0) l.push(bord(k / p.n + 1)); l.push(h('span', {}, x)); });
-      return { el: h('div.grille-intrus.sc-reperes', { style: 'grid-template-columns:.6fr repeat(' + p.n + ',1fr);font-size:' + (46 / p.n).toFixed(2) + 'vh' }, l) };
-    },
     cible: function (s) {
-      var Z = S.zones('div'), T = Attention.allumages(s.defi.public.graine, s.defi.public.secondes), sc = S.scores(parmi(s), points), el = h('div', {}, Z.el, sc.el);
+      var Z = S.zones('div'), T = Attention.allumages(s.defi.public.graine, s.defi.public.secondes, s.defi.public.palier), sc = S.scores(parmi(s), points), el = h('div', {}, Z.el, sc.el);
       horloge(s, el, function (t) { S.montrerCible(Z, T, t); }); return { el: el, direct: sc.direct, maj: sc.maj };
     },
     yeux: function (s) {
-      var Z = S.zones('div'), G = Attention.guet(s.defi.public.graine, s.defi.public.secondes), sc = S.scores(parmi(s), function (v) { return (v[2] ? '💀 ' : '') + points(v); }), el = h('div', {}, Z.el, sc.el);
+      var Z = S.zones('div'), G = Attention.guet(s.defi.public.graine, s.defi.public.secondes, s.defi.public.palier), sc = S.scores(parmi(s), function (v) { return (v[2] ? '💀 ' : '') + points(v); }), el = h('div', {}, Z.el, sc.el);
       horloge(s, el, function (t) { S.montrerYeux(Z, G, t); }); return { el: el, direct: sc.direct, maj: sc.maj };
     },
     boss: function (s, live, base) {
-      var Z = S.zones('div'), G = Attention.guet(s.defi.public.graine, s.defi.public.secondes), v = base(s, live), el = h('div.sc-boss', {}, v.el, Z.el);
+      var Z = S.zones('div'), G = Attention.guet(s.defi.public.graine, s.defi.public.secondes, s.defi.public.palier), v = base(s, live), el = h('div.sc-boss', {}, v.el, Z.el);
       horloge(s, el, function (t) { S.montrerYeux(Z, G, t); }); return { el: el, maj: v.maj };
     },
     ordres: function (s) {
-      var A = Attention, O = A.ordres(s.defi.public.graine), tete = h('p.categorie', {}, ''), mot = h('h1.ordre-bete', {}, 'Écoutez bien…'), jauge = h('i'), sc = S.scores(parmi(s), points), el = h('div.sc-ordres', {}, tete, mot, h('div.vie', {}, jauge), sc.el), k = -1;
+      var A = Attention, O = A.ordres(s.defi.public.graine, s.defi.public.palier), tete = h('p.categorie', {}, ''), mot = h('h1.ordre-bete', {}, 'Écoutez bien…'), jauge = h('i'), sc = S.scores(parmi(s), points), el = h('div.sc-ordres', {}, tete, mot, h('div.vie', {}, jauge), sc.el), k = -1;
       horloge(s, el, function (t) {
         var i = -1; O.forEach(function (o, x) { if (t >= o.t) i = x; }); if (i < 0) return; var o = O[i];
         if (i !== k) { k = i; tete.textContent = o.quoi === 'muet' ? '…' : 'La Bête dit :'; mot.textContent = o.quoi === 'rien' ? 'Ne touche à rien' : (o.quoi === 'sauf' ? 'Tout sauf ' : '') + A.COULEURS[o.couleur][0].toLowerCase(); mot.style.color = o.quoi === 'rien' ? '' : A.COULEURS[o.encre][1]; }

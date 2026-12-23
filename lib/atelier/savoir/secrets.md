@@ -1,6 +1,7 @@
 - Un secret ne passe que par la vue de son propriétaire. Relis vue(etat, id) phase par phase : ni la télé, ni l'annonce lue à voix haute, ni la vue des autres ne le contiennent, même sous un autre nom (un nombre de cartes, une couleur, un ordre dans une liste).
 - Le téléphone cache le secret par défaut : on maintient un bouton pour le voir, car le voisin regarde.
 - Le temps de parole dans la pièce fait partie du jeu, avec un compte à rebours et un sujet précis : que doit-on se dire ?
-- Chaque rôle a une vraie chance de gagner : calcule la part de victoires de chaque camp selon le nombre de joueurs, et règle les points en sens inverse.
+- Chaque rôle gagne autant en moyenne, au plus petit comme au plus grand nombre de joueurs. Pars d'une table qui se trompe souvent (un tiers d'accusations justes à cinq, un sixième à douze), pas d'une table parfaite, et règle les points en sens inverse. Premier vrai essai raté : l'humain chez les vampires gagnait 2,7 par manche, les vampires rien.
+- Dans ces moments, montre à l'écran l'objet dont tout le monde parle (le verre plein, la carte, la clé) au lieu de l'évoquer dans un texte.
 - Les rôles tournent, ou sont tirés sans mémoire : personne ne subit deux fois de suite le pire.
 - Les robots ne trichent pas : ils ne lisent que leur vue. Ils n'entendent pas la table : le jeu reste jouable avec eux.

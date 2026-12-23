@@ -13,6 +13,7 @@ import { adresses, certificat } from './lib/reseau.js';
 import { ouvrirPage } from './lib/navigateur.js';
 import { portrait, TRAITS } from './lib/memoire.js';
 import { CARTES, JEUX, Salon } from './lib/salon.js';
+import { changerReactions, lireReactions, smiley } from './lib/reactions.js';
 import './lib/evasion.js';
 import './lib/zombies.js';
 import './lib/ascenseur.js';
@@ -64,7 +65,7 @@ function envoyer(f) {
   const s = salonDe(f);
   const m = { type: 'etat', version: VERSION, profils: db.nombreJoueurs(), voix: voix.prete, timbres: voix.naturelle, maj: miseAJour, atelier: f.vue === 'tv' ? null : pf.atelier.resume(f.joueur), bete: { ...pf.bete.genes, generation: pf.bete.generation, parties: pf.bete.parties, regles: pf.bete.regles },
     connectes: connectes().map((id) => { const j = db.joueur(id); return j && { id, pseudo: j.pseudo, emoji: j.emoji, couleur: j.couleur }; }).filter(Boolean),
-    teles: [...pf.flux].filter((x) => x.vue === 'tv').length, ici: s ? pf.teles(s) : 0, salons: [...pf.salons.values()].map((x) => x.resume()), salon: s ? { ...s.vue(f.joueur), ...s.etatPause() } : null };
+    reactions: lireReactions(db), pc: f.ici, teles: [...pf.flux].filter((x) => x.vue === 'tv').length, ici: s ? pf.teles(s) : 0, salons: [...pf.salons.values()].map((x) => x.resume()), salon: s ? { ...s.vue(f.joueur), ...s.etatPause(), reagir: s.peutReagir(f.joueur) } : null };
   f.rep.write(`data: ${JSON.stringify(m)}\n\n`);
 }
 pf.evenement = (s, m, teleSeule) => { for (const f of pf.flux) if ((!teleSeule || f.vue === 'tv') && salonDe(f) === s) f.rep.write(`data: ${JSON.stringify(m)}\n\n`); };
@@ -166,6 +167,7 @@ const API = {
   },
   'POST /api/erreur': async (req) => { const b = await corps(req); noter(req, 'ERREUR ' + String(b.texte).replace(/\s+/g, ' ').slice(0, 500)); return {}; },
   'POST /api/action': async (req, url) => { const id = moi(req, url); agir(id, await corps(req)); return {}; },
+  'POST /api/reactions': async (req, url) => { moi(req, url); const b = await corps(req); try { changerReactions(db, b.liste); } catch (e) { throw new Refus(e.message); } pf.diffuser(); return {}; },
   // ---------- atelier ----------
   'GET /api/atelier': (req, url) => pf.atelier.vue(moi(req, url)),
   'POST /api/atelier': async (req, url) => { const id = moi(req, url), j = db.joueur(id); return pf.atelier.agir({ id, pseudo: j.pseudo, emoji: j.emoji }, await corps(req), surLePC(req)) || {}; },
@@ -247,7 +249,7 @@ function agir(id, a) {
     case 'pret': return s.pret(id);
     case 'offrir': return s.offrir(id, a.cible);
     case 'echanger': return s.echanger(id, a.n | 0);
-    case 'reaction': if (['🔥', '😂', '😴'].includes(a.emoji)) s.reagir(id, a.emoji); return;
+    case 'reaction': { const e = smiley(a.emoji); if (e) s.reagir(id, e); return; }
     default: throw new Refus('Action inconnue.');
   }
 }
@@ -258,7 +260,8 @@ function flux(req, rep, url) {
   rep.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-store', 'x-accel-buffering': 'no' });
   rep.write('retry: 1000\n\n');
   if (!tv && url.searchParams.get('t') && !joueur) { rep.write('data: {"type":"dehors"}\n\n'); }
-  const f = { rep, ici: [...reseau.map((r) => r.ip), '127.0.0.1', '::1'].includes(String(req.socket.remoteAddress).replace('::ffff:', '')), vue: tv ? 'tv' : 'tel', joueur, salon: url.searchParams.get('salon'), version: String(url.searchParams.get('version') || 'ancienne').slice(0, 20) };
+  // Tailscale Serve passe par 127.0.0.1 : un appareil à distance n'est pas ce PC.
+  const f = { rep, ici: !req.headers['x-forwarded-for'] && [...reseau.map((r) => r.ip), '127.0.0.1', '::1'].includes(String(req.socket.remoteAddress).replace('::ffff:', '')), vue: tv ? 'tv' : 'tel', joueur, salon: url.searchParams.get('salon'), version: String(url.searchParams.get('version') || 'ancienne').slice(0, 20) };
   if (f.version !== VERSION) noter(req, `PAGE PÉRIMÉE ${f.version}`);
   pf.flux.add(f);
   const s = joueur && salonDe(f); if (s) s.presence(joueur, true);
@@ -324,7 +327,7 @@ try {
 const u = urls();
 console.log(`\n  LAIP est lancé\n\n  Téléphones : ${u.http}   (ou scanne le QR code)\n  Télé       : ${u.http}/tv\n  Réglages   : http://localhost:${ports.http}/hote\n\n  Garde cette fenêtre ouverte pendant la soirée. Ctrl+C pour arrêter.\n`);
 console.log(await QRCode.toString(u.http + '/', { type: 'terminal', small: true }));
-// Une page de LAIP déjà ouverte sur ce PC se rebranche toute seule en une seconde ou deux : on n'ouvre un onglet que s'il n'y en a pas.
-if (process.argv.includes('--ouvrir')) setTimeout(() => { if (![...pf.flux].some((f) => f.ici)) ouvrirPage(`http://localhost:${ports.http}/`); }, 4000);
+// Au lancement, le PC montre l'écran télé. S'il est déjà ouvert ici, il se rebranche tout seul en une seconde ou deux : pas d'onglet de plus.
+if (process.argv.includes('--ouvrir')) setTimeout(() => { if (![...pf.flux].some((f) => f.ici && f.vue === 'tv')) ouvrirPage(`http://localhost:${ports.http}/tv`); }, 4000);
 const arreter = (code = 0) => { pf.atelier.arreter(); for (const s of pf.salons.values()) if (s.debut) s.sauver(); voix.fermer(); db.fermer(); process.exit(code); };
 for (const x of ['SIGINT', 'SIGTERM', 'SIGHUP', 'disconnect']) process.on(x, () => arreter());

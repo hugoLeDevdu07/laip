@@ -25,12 +25,16 @@ var Effets = (function () {
     var t = 0, total = l.reduce(function (a, b) { return a + b; }, 0), fort = Math.max.apply(null, l.filter(function (x, i) { return i % 2 === 0; })) > 70;
     if (total < 45) return; // un simple toucher : le bouton réagit déjà
     trembler(Math.min(800, total + 80), fort ? 13 : 7);
-    var b = h('div.secousse-bord'); document.body.appendChild(b); setTimeout(function () { b.remove(); }, Math.min(900, total + 150));
+    if (!document.querySelector('.secousse-bord')) { var b = h('div.secousse-bord' + (fort ? '' : '.legere')); document.body.appendChild(b); setTimeout(function () { b.remove(); }, Math.min(900, total + 150)); }
     var c = contexte(); if (c) l.forEach(function (d, i) { if (i % 2 === 0) bourdon(c, sortie(c), c.currentTime + t / 1000, Math.min(0.45, d / 1000 + 0.05), fort ? 0.9 : 0.55); t += d; });
   }
+  // Ne jamais transformer #app lui-même : les jeux en plein écran (position: fixed) se mesureraient alors sur lui, qui n'a aucune
+  // hauteur, et disparaîtraient le temps de la secousse. On fait trembler les éléments affichés dedans, qui gardent leur taille.
+  function aTrembler(e) { var l = []; [].slice.call(e.children).forEach(function (x) { if (x.offsetHeight) l.push(x); else l = l.concat(aTrembler(x)); }); return l; }
   function trembler(ms, force) {
-    if (calme()) return; var a = document.getElementById('app'), fin = performance.now() + ms; if (!a || a.tremble) return; a.tremble = true;
-    (function pas() { var r = fin - performance.now(); if (r <= 0) { a.style.transform = ''; a.tremble = false; return; } var k = force * Math.min(1, r / 200); a.style.transform = 'translate(' + (Math.random() * 2 - 1) * k + 'px,' + (Math.random() * 2 - 1) * k + 'px)'; requestAnimationFrame(pas); })();
+    if (calme()) return; var a = document.getElementById('app'), fin = performance.now() + ms; if (!a || a.tremble) return; var l = aTrembler(a); a.tremble = true;
+    if (a.querySelector('.cadre-jeu')) force = Math.min(force, 4); // sous un pouce qui dirige, une forte secousse fausserait le geste
+    (function pas() { var r = fin - performance.now(), k = force * Math.min(1, r / 200), t = r <= 0 ? '' : 'translate(' + (Math.random() * 2 - 1) * k + 'px,' + (Math.random() * 2 - 1) * k + 'px)'; l.forEach(function (x) { x.style.transform = t; }); if (r <= 0) a.tremble = false; else requestAnimationFrame(pas); })();
   }
 
   // ---------- les cris, fabriqués à la volée ----------

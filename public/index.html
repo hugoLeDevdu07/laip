@@ -29,6 +29,8 @@ window.LAIP_erreur = function (texte) {
   try { fetch('/api/erreur', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ texte: String(texte).slice(0, 500) }) }).catch(function () {}); } catch (x) { /* très vieux navigateur */ }
 };
 window.addEventListener('error', function (e) { LAIP_erreur((e.message || 'fichier non chargé ' + (e.target && (e.target.src || e.target.href))) + (e.lineno ? ' (' + e.filename + ':' + e.lineno + ')' : '')); }, true);
+// Un script perdu en route (Wi-Fi ou VPN hésitant) laisse une page à moitié vivante : on la recharge, une fois par minute au plus.
+window.addEventListener('error', function (e) { if (!e.target || e.target.tagName !== 'SCRIPT') return; try { if (Date.now() - (+sessionStorage.getItem('laip-script') || 0) < 60000) return; sessionStorage.setItem('laip-script', Date.now()); } catch (x) { return; } setTimeout(function () { location.reload(); }, 1200); }, true);
 window.addEventListener('unhandledrejection', function (e) { LAIP_erreur(e.reason && e.reason.message || e.reason); });
 setTimeout(function () { if (document.getElementById('demarrage')) LAIP_erreur('aucune nouvelle du PC après 8 secondes. Recharge la page.'); }, 8000);
 </script>
@@ -37,7 +39,9 @@ setTimeout(function () { if (document.getElementById('demarrage')) LAIP_erreur('
 <script src="/outils.js?v=__VERSION__"></script>
 <script src="/musique.js?v=__VERSION__"></script>
 <script src="/effets.js?v=__VERSION__"></script>
+<script src="/reactions.js?v=__VERSION__"></script>
 <script src="/attention.js?v=__VERSION__"></script>
+<script src="/intrus.js?v=__VERSION__"></script>
 <script src="/social.js?v=__VERSION__"></script>
 <script src="/defis.js?v=__VERSION__"></script>
 <script src="/affiches.js?v=__VERSION__"></script>

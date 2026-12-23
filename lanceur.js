@@ -1,4 +1,4 @@
-// Ce que lance l'icône LAIP (Windows, Mac, Linux). Si LAIP tourne déjà, on ouvre juste sa page.
+// Ce que lance l'icône LAIP (Windows, Mac, Linux). Si LAIP tourne déjà, on ouvre juste l'écran télé.
 // Sinon : le dossier de données habituel du système, le pare-feu si besoin, puis server.js.
 import { mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
@@ -36,7 +36,7 @@ async function lancer() {
   mkdirSync(donnees, { recursive: true });
   let url = await dejaLance(port);
   for (let i = 0; !url && i < 40 && enCours(verrou); i++) { await new Promise((o) => setTimeout(o, 500)); url = await dejaLance(port); }
-  if (url) { console.log('LAIP est déjà lancé : ' + url); return ouvrirPage(url + '/'); }
+  if (url) { console.log('LAIP est déjà lancé : ' + url); return ouvrirPage(url + '/tv'); }
   writeFileSync(verrou, String(process.pid));
   process.env.PARTY_DONNEES = donnees;
   // Une application ouverte depuis le bureau ne reçoit pas les dossiers du terminal, où se trouve la commande « claude ».

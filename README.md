@@ -26,7 +26,7 @@ Télécharge l'application, ouvre-la, et la page de LAIP s'affiche. Rien d'autre
 
 Ces avertissements viennent de l'absence de signature payante. Le code est ici, et GitHub fabrique les fichiers à partir de lui. Si Windows ou un Mac d'entreprise refuse sans proposer de continuer, passe par les sources, plus bas.
 
-Les téléphones scannent le QR code, la télé ouvre la même adresse suivie de `/tv`. Pour arrêter : ferme la fenêtre noire sous Windows, quitte l'application sur Mac, ou utilise **Arrêter LAIP** en bas de <http://localhost:7777/hote>, la seule façon sous Linux.
+Au lancement, l'ordinateur ouvre l'écran télé, avec le QR code à scanner et deux boutons, **Accueil** et **Réglages**. Une autre télé ouvre la même adresse suivie de `/tv`. Pour arrêter : ferme la fenêtre noire sous Windows, quitte l'application sur Mac, ou utilise **Arrêter LAIP** en bas de <http://localhost:7777/hote>, la seule façon sous Linux.
 
 **Pare-feu.** L'application n'accepte que le réseau local (et Tailscale), jamais Internet. Windows est réglé par l'installateur. Mac et Linux ne bloquent en général rien ; si un pare-feu actif risque de gêner, LAIP demande ton mot de passe une fois. Si un téléphone ne se connecte toujours pas, vérifie qu'il est sur le même Wi-Fi, et pas sur un réseau « invité ».
 
@@ -39,7 +39,7 @@ npm install
 npm start
 ```
 
-Ouvre ensuite <http://localhost:7777>. Sous Windows, `Lancer LAIP.bat` fait la même chose, et `Autoriser le Wi-Fi.bat` ouvre les ports 7777 et 7778 au réseau local.
+L'écran télé s'ouvre avec `npm start -- --ouvrir`, sinon va sur <http://localhost:7777>. Sous Windows, `Lancer LAIP.bat` fait la même chose, et `Autoriser le Wi-Fi.bat` ouvre les ports 7777 et 7778 au réseau local.
 
 LAIP est prévu pour un réseau de confiance, chez toi. Ne l'expose pas sur Internet : les profils n'ont pas de mot de passe.
 

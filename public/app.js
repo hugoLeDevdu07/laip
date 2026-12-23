@@ -48,12 +48,12 @@
       nouvelles = Date.now(); var m = JSON.parse(e.data); if (m.type === 'pouls') return;
       if (m.type === 'dehors') { Jeton.ecrire(null); moi = null; return rafraichir(); }
       if (m.type === 'direct') { if (ecran && ecran.direct) ecran.direct(m.id, m.v); return; }
-      if (m.type === 'trame') { if (ecran && ecran.trame) ecran.trame(m); return; }
+      if (m.type === 'trame') { Reactions.montrer(page === '/' && m.reagir); if (ecran && ecran.trame) ecran.trame(m); return; }
       if (m.type === 'reaction') return flotter(m.emoji);
       if (m.type === 'annonce') return dire(m.texte);
       if (m.type === 'effet') return Effets.recevoir(m, moi && moi.id, sonore());
       if (m.type === 'carte') { Son.jouer([[880, 0], [1175, 0.08]]); return dire(m.icone + ' ' + m.nom + ' joue ' + m.carte + (m.cible ? ' sur ' + m.cible : '') + (m.detail ? ' : ' + m.detail : ''), 4200); }
-      if (m.type !== 'etat') return;
+      if (m.type !== 'etat') return; Reactions.regler(m.reactions);
       if (m.version !== window.LAIP_version && Fraicheur.recharger(m.version)) return; // LAIP a été mis à jour
       var avant = live; live = m; Voix.pc = !!m.voix; suivreSalon(m.salon); if (moi) Atelier.prevenir(m.atelier, local && local.type === 'atelier' && local.id); live.urls = accueil && accueil.urls; if (live.salon) { reglerTemps(live.salon); direMouvement(live.salon); } Essai.suivre(live.salon); Direct.tele = m.teles > 0; Social.suivre(m.ici);
       // Le son sort de la télé. Sans télé, c'est le téléphone de l'hôte qui joue la musique et lit les textes.
@@ -71,14 +71,18 @@
   function sonore() { return page === '/tv' || !!(moi && live && live.salon && live.salon.hote === moi.id && !live.teles); }
   function flotter(emoji) { var e = h('div.flottant', { style: 'left:' + (10 + Math.random() * 80) + '%' }, emoji); document.body.appendChild(e); setTimeout(function () { e.remove(); }, 2400); }
 
+  Reactions.brancher({ envoyer: function (e) { agir({ type: 'reaction', emoji: e }); }, feuille: feuille, fermer: fermerFeuille, enregistrer: function (l) { return api('/api/reactions', { liste: l }); } });
+
   // La télé vient de s'éteindre : chaque téléphone redevient complet, sans rien perdre de la partie.
   Social.change = function () { var s = live && live.salon; if (s && page === '/' && s.options.ecran === 'social' && ['attente', 'fin'].indexOf(s.phase) < 0 && Social.permis(s)) dire('La télé ne répond plus : tout est maintenant sur ton téléphone.', 5000); rafraichir(); };
   function rafraichir() {
     if (!live || !accueil) return;
     document.body.classList.toggle('mode-social', page === '/' && !!live.salon && live.salon.phase !== 'attente' && Social.actif(live.salon));
+    Reactions.montrer(page === '/' && !!moi && !!live.salon && live.salon.reagir);
     var s = live.salon; document.body.className = document.body.className.replace(/\bvue-\w+/g, '') + ' vue-' + (page === '/tv' ? 'tv' : 'tel');
     if (page === '/hote') return monter('hote', ecranHote);
     if (page === '/tv') {
+      coinDuPC(!s || s.phase === 'attente');
       if (!s || s.phase === 'attente') return monter('tv-attente' + (s ? s.id : ''), function () { return Tele.attente(live); });
       if (moduleDe(s)) return monter('tv-' + s.jeu + s.id, function () { return moduleDe(s).tele(s, live); });
       if (s.phase === 'fin') return monter('tv-fin' + s.id + s.cle, function () { return Tele.fin(s, live); });
@@ -96,6 +100,19 @@
     if (s.phase === 'attente') return monter('attente' + s.id, ecranAttente);
     if (moduleDe(s)) return monter(s.jeu + s.id, function () { return moduleDe(s).telephone(s, live, { moi: moi, feuille: feuille, fermer: fermerFeuille, rang: rang, ambiance: ambianceForm, partie: ecranPartie }); });
     monter('partie' + s.id + s.nbCases, ecranPartie);
+  }
+
+  // Sur le PC qui héberge LAIP, l'écran télé est la première page : deux boutons mènent au reste, dans un autre onglet pour que la télé continue.
+  // En partie, ils n'apparaissent que si la souris bouge.
+  var coin = null;
+  function coinDuPC(attente) {
+    if (!live.pc) { if (coin) { coin.remove(); coin = null; } return; }
+    if (!coin) {
+      var sur = accueil.urls.http.replace(/^http:\/\/[^:/]+/, 'http://localhost'); // les réglages ne s'ouvrent que par localhost
+      coin = h('nav.coin-pc', { onclick: function (e) { e.stopPropagation(); } }, h('a', { href: sur + '/', target: 'laip-accueil' }, 'Accueil'), h('a', { href: sur + '/hote', target: 'laip-reglages' }, 'Réglages'));
+      document.body.appendChild(coin);
+    }
+    coin.classList.toggle('discret', !attente);
   }
 
   // ---------- avant connexion ----------
@@ -159,7 +176,7 @@
     var ouvertes = h('div'), enligne = h('div'), hist = h('div'), crees = h('div'), maj = h('div'), signe = null, jeux = h('div.vitrine', {}, accueil.jeux.map(function (j) { return carteJeu(j, j.duree + (j.min > 1 ? '' : ', seul ou à plusieurs')); })),
       atelier = h('button.creer-jeu', { type: 'button', onclick: function () { aller({ type: 'atelier' }); } }, h('span.gros', {}, '✨'), h('span', {}, h('b', {}, 'Créer un nouveau jeu'), h('small')));
     return { el: h('main.hall', {}, h('header.barre', {}, h('b.logo', {}, 'LAIP'), Son.bouton(), h('button.moi', { type: 'button', onclick: function () { aller({ type: 'profil', id: moi.id }); } }, jetonJoueur(moi), h('span', {}, moi.pseudo))),
-      maj, ouvertes, h('h2', {}, 'Choisis un jeu'), jeux, crees, atelier, boutonCapteurs(), enligne, hist, h('div.qr-invite', {}, h('p', {}, 'Fais scanner ce code pour inviter quelqu’un.'), Tele.qr(live)),
+      maj, ouvertes, h('h2', {}, 'Choisis un jeu'), jeux, crees, atelier, boutonCapteurs(), Reactions.entree(), enligne, hist, h('div.qr-invite', {}, h('p', {}, 'Fais scanner ce code pour inviter quelqu’un.'), Tele.qr(live)),
       h('p.note.centre', {}, 'LAIP ' + String(window.LAIP_version).split('-')[0] + ' · ', h('button.lien', { type: 'button', onclick: function () { Fraicheur.essai = ''; Fraicheur.recharger('main' + Date.now()); } }, 'Recharger l’application'))),
       maj: function () {
         remplir(maj, live.maj ? h('div.bandeau-maj', {}, 'LAIP ' + live.maj + ' est prête.', h('button', { type: 'button', onclick: redemarrer }, 'Redémarrer')) : null);
@@ -303,7 +320,7 @@
 
   // ---------- partie, côté téléphone ----------
   function ecranPartie() {
-    var piste = h('div.piste'), dit = h('p.dit'), corps = h('div.corps'), main = h('div.main'), reac = h('div.reactions'), cle = null, manette = null, deChoisi = 'normal';
+    var piste = h('div.piste'), dit = h('p.dit'), corps = h('div.corps'), main = h('div.main'), cle = null, manette = null, deChoisi = 'normal';
     // La pénalité prend tout l'écran : impossible de la rater. Une gorgée peut toujours devenir un gage.
     var vues = {}, plein = null, attente = null, etat = h('p.etat-jeu');
     function trinquer(s) {
@@ -402,9 +419,9 @@
         // Page rechargée en plein mini-jeu : on reprend là où en est la table, sans temps en plus.
         var ecoule = d.chrono && s.reste !== null ? d.public.secondes - s.reste / 1000 : 0; d.deja = ecoule > 0.7 ? ecoule : 0;
         manette = Manettes[d.fam](d, function (rep) { agir({ type: 'reponse', rep: rep }); }, s);
-        return h('div.manette' + (Social.manette(s) ? '.commande' : '') + (s.moi.brouillard ? '.brouillard' : ''), {}, d.total > 1 ? h('p.manche', {}, 'Manche ' + d.manche + ' sur ' + d.total) : null, d.direct ? h('div.regle-directe', { style: '--f:' + FAM[d.fam][1] }, h('b', {}, d.icone + ' ' + d.nom), h('span', {}, d.consigne)) : null, manette.el);
+        return h('div.manette' + (Social.manette(s) ? '.commande' : '') + (s.moi.brouillard ? '.brouillard' : ''), {}, d.total > 1 ? h('p.manche', {}, 'Manche ' + d.manche + ' sur ' + d.total + (d.monte ? ' 🔥' : '')) : null, d.direct ? h('div.regle-directe', { style: '--f:' + FAM[d.fam][1] }, h('b', {}, d.icone + ' ' + d.nom), h('span', {}, d.consigne)) : null, manette.el);
       }
-      if (s.phase === 'manche') return [h('p.categorie', {}, 'Manche ' + d.manche + ' sur ' + d.total), h('h2.question', {}, s.resultat.titre), Tele.rappels(s), Tele.corrige(s), Tele.lignes(s), pret('Manche suivante')];
+      if (s.phase === 'manche') return [h('p.categorie', {}, 'Manche ' + d.manche + ' sur ' + d.total), h('h2.question', {}, s.resultat.titre), d.monte ? h('p.monte', {}, '🔥 Manche ' + (d.manche + 1) + ', plus dure. ' + d.monte) : null, Tele.rappels(s), Tele.corrige(s), Tele.lignes(s), pret('Manche suivante')];
       if (s.phase === 'evenement') return [h('div.centre.icone-geante', {}, s.evt.icone), h('h1', {}, s.evt.nom), h('p.centre', {}, s.evt.texte), Tele.evenements(s), pret()];
       if (s.phase === 'resultat') return [h('h2.question', {}, s.resultat.titre), offrir(s), Tele.rappels(s), Tele.corrige(s) || (d.fam === 'bluff' ? Tele.revele(s) : null), Tele.lignes(s), Tele.evenements(s), pret()];
       if (s.phase === 'mutation') return [h('p.categorie', {}, s.mutation.ia ? 'Mutation inventée par l’IA' : 'La Bête mute'), h('h2.question', {}, s.mutation.observation), h('div.regles', {}, s.mutation.choix.map(function (r, i) { return h('button.regle', { type: 'button', onclick: function (e) { [].forEach.call(e.currentTarget.parentNode.children, function (x) { x.classList.remove('pris'); }); e.currentTarget.classList.add('pris'); agir({ type: 'vote', c: i }); } }, h('b', {}, r.nom), h('span', {}, r.texte)); }))];
@@ -413,7 +430,7 @@
       return null;
     }
     function nettoyer() { if (manette && manette.fin) manette.fin(); manette = null; Capteurs.secousse = null; }
-    return { el: h('main.jeu-tel', {}, h('header.barre', {}, piste, Pause.bouton(), h('button.croix', { type: 'button', 'aria-label': 'Menu de la partie', onclick: menu }, '≡')), sablier(), etat, dit, corps, reac, main), fin: function () { nettoyer(); fermerFeuille(); if (attente) clearTimeout(attente.m); if (plein) plein.remove(); document.body.removeAttribute('data-etat'); },
+    return { el: h('main.jeu-tel', {}, h('header.barre', {}, piste, Pause.bouton(), h('button.croix', { type: 'button', 'aria-label': 'Menu de la partie', onclick: menu }, '≡')), sablier(), etat, dit, corps, main), fin: function () { nettoyer(); fermerFeuille(); if (attente) clearTimeout(attente.m); if (plein) plein.remove(); document.body.removeAttribute('data-etat'); },
       maj: function (s) {
         remplir(piste, s.joueurs.slice().sort(function (a, b) { return b.pos - a.pos; }).map(function (j) { return h('span.coureur' + (j.id === moi.id ? '.moi' : '') + (j.connecte ? '' : '.absent') + (j.repondu && s.phase === 'defi' ? '.ok' : ''), {}, jetonJoueur(j), h('b', {}, j.pos), j.bouclier ? '🛡️' : null, s.options.alcool && j.gorgees ? h('small.compte-verres', {}, '🍺' + j.gorgees) : null, j.fois > 1 ? h('small.fois', {}, '×' + j.fois) : null); }), h('small', {}, 'sur ' + s.nbCases));
         dit.textContent = s.pause ? 'Pause' : ['tour', 'de', 'resultat'].indexOf(s.phase) >= 0 ? s.parole : ''; dit.style.display = dit.textContent ? '' : 'none';
@@ -425,7 +442,6 @@
         situer(s); if (s.moi) trinquer(s);
         document.body.classList.toggle('en-defi', s.phase === 'defi');
         remplir(main, s.moi && s.phase !== 'fin' ? s.moi.cartes.map(function (c, i) { var C = accueil.cartes[c]; return h('button.carte', { type: 'button', onclick: function () { jouerCarte(s, i, c); } }, h('span.gros', {}, C.icone), h('small', {}, C.nom)); }) : null);
-        remplir(reac, s.moi && (s.phase === 'resultat' || s.phase === 'manche') ? ['🔥', '😂', '😴'].map(function (e) { return h('button', { type: 'button', 'aria-label': 'Réagir ' + e, onclick: function () { agir({ type: 'reaction', emoji: e }); } }, e); }) : null);
       } };
   }
 

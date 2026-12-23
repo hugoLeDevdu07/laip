@@ -52,7 +52,7 @@ test('double-clic deux fois : un seul serveur, une page de plus ; un téléphone
   try {
     assert.equal(await b.fin, 0); assert.equal(await dejaLance(port), `http://localhost:${port}`);
     for (let i = 0; i < 60 && !(existsSync(traces) && readFileSync(traces, 'utf8').trim().split('\n').length > 1); i++) await pause(100);
-    assert.deepEqual(readFileSync(traces, 'utf8').trim().split('\n'), Array(2).fill(`http://localhost:${port}/`));
+    assert.deepEqual(readFileSync(traces, 'utf8').trim().split('\n'), Array(2).fill(`http://localhost:${port}/tv`));
     await assert.rejects(fetch(`http://localhost:${port + 10}`));
     const code = await new Promise((oui) => { const r = http.request(`http://127.0.0.1:${port}/api/arreter`, { method: 'POST', headers: { host: `192.0.2.7:${port}`, 'content-type': 'application/json' } }, (x) => { x.resume(); oui(x.statusCode); }); r.end('{}'); });
     assert.equal(code, 403);

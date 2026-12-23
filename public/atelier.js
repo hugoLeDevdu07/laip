@@ -15,7 +15,7 @@ var Atelier = (function () {
       h('button.principal', { type: 'button', onclick: function (e) {
         var b = e.currentTarget; if (t.value.trim().length < 4) return dire('Dis ce que tu veux changer.'); b.disabled = true;
         poster({ quoi: 'modifier', id: j.id.replace('cree:', ''), demande: t.value }).then(function (r) { dire('C’est parti. Claude y travaille, tu seras prévenu ici quand ce sera prêt à essayer.', 6000); if (fini) fini(r.id || j.id.replace('cree:', '')); }).catch(function (x) { b.disabled = false; dire(x.message, 5000); });
-      } }, 'Demander ce changement'), h('p.note', {}, 'Compte 10 à 20 minutes. Tu peux jouer pendant ce temps.'));
+      } }, 'Demander ce changement'), h('p.note', {}, 'Compte 10 à 30 minutes. Tu peux jouer pendant ce temps.'));
   }
   function bouton(j, moi, o) { return moi ? h('button.secondaire', { type: 'button', onclick: function () { o.feuille('Modifier « ' + j.nom + ' »', formModifier(j, o.fermer)); } }, '✏️ Modifier ce jeu') : null; }
   // o : { aller, retour }. Un seul écran, qui montre la liste ou la fiche d'un jeu.
@@ -41,7 +41,7 @@ var Atelier = (function () {
         D.miens.length ? [h('h2', {}, 'Mes jeux'), h('div.mes-jeux', {}, D.miens.map(function (j) { var e = etat(j); return h('button', { type: 'button', onclick: function () { o.aller(j.id); } }, h('span.gros', {}, j.icone || '✨'), h('span', {}, h('b', {}, j.nom || 'Nouveau jeu'), h('small', {}, e[0] + ' ' + e[1] + (j.etat === 'essai' ? ' · touche pour jouer ou modifier' : '')))); }))] : null,
         D.autres.length ? [h('h2', {}, 'Modifier un jeu existant'), h('div.mes-jeux', {}, D.autres.map(function (j) { return h('button', { type: 'button', onclick: function () { if (j.livre) return o.aller(j.id); o.feuille('Modifier « ' + j.nom + ' »', formModifier(j, function (n) { o.fermer(); o.aller(n); })); } }, h('span.gros', {}, j.icone), h('span', {}, h('b', {}, j.nom), h('small', {}, 'Par ' + j.createur.pseudo + ' · ✏️ le faire évoluer'))); }))] : null,
         h('h2', {}, 'Ton idée'), texte, h('label', {}, 'Style'), styles, h('label', {}, 'Ambiance'), ambiances, go,
-        h('p.note', {}, !D.ouvert ? 'L’atelier est fermé : vérifie dans les réglages du PC qu’il est activé et que Claude Code est installé.' : !D.reste ? 'L’atelier a assez travaillé pour aujourd’hui. La limite se change dans les réglages du PC.' : 'Compte 10 à 20 minutes. Tu peux jouer pendant ce temps. Encore ' + pluriel(D.reste, 'fabrication') + ' aujourd’hui.'));
+        h('p.note', {}, !D.ouvert ? 'L’atelier est fermé : vérifie dans les réglages du PC qu’il est activé et que Claude Code est installé.' : !D.reste ? 'L’atelier a assez travaillé pour aujourd’hui. La limite se change dans les réglages du PC.' : 'Compte 30 à 60 minutes. Tu peux jouer pendant ce temps. Encore ' + pluriel(D.reste, 'fabrication') + ' aujourd’hui.'));
     }
     function questions(j) {
       var apres = j.moment === 'apres'; j.questions.forEach(function (q, i) { if (reponses[i] === undefined) reponses[i] = q.choix[0]; });
