@@ -12,29 +12,38 @@ const dors = (ms) => new Promise((o) => setTimeout(o, ms));
 const suite = (g) => () => ((g = (g * 16807) % 2147483647) - 1) / 2147483646;
 
 test('moteur : on paie ce qu’on commande, on récupère ce qu’on annule, et rien ne passe en dessous de zéro', () => {
-  const m = new Monde({ duree: 210, hasard: suite(7) }), c = m.camps[0], or = c.or; m.former(0, 'fetarde'); assert.equal(c.or, or - 50); m.annuler(0); assert.equal(c.or, or); assert.equal(c.file.length, 0);
+  const m = new Monde({ hasard: suite(7) }), c = m.camps[0], or = c.or; m.former(0, 'fetarde'); assert.equal(c.or, or - 50); m.annuler(0); assert.equal(c.or, or); assert.equal(c.file.length, 0);
   c.or = 49; m.former(0, 'fetarde'); assert.equal(c.file.length, 0, 'pas de crédit'); c.or = 1e4; for (let i = 0; i < 20; i++) m.former(0, 'videur'); assert.equal(c.file.length, MAX_FILE);
   c.renom = EPOQUES[0].suivante - 1; m.evoluer(0); assert.equal(c.epoque, 0); c.renom += 1; m.evoluer(0); assert.equal(c.epoque, 1); assert.equal(Math.floor(c.renom), 0, 'l’époque se paie en renommée');
-  for (let i = 0; i < 4200 && !m.fini; i++) m.pas(0.05); assert.ok(m.fini); assert.equal(m.vainqueur, 0, 'un bar que personne ne défend ferme'); assert.ok(m.camps[1].vie >= 0);
+  for (let i = 0; i < 4900 && !m.fini; i++) m.pas(0.05); assert.ok(m.fini); assert.equal(m.vainqueur, 0, 'un bar que personne ne défend ferme'); assert.ok(m.camps[1].vie >= 0);
 });
 
 test('zone neutre : au milieu de la rue personne ne perd rien, et entrer chez l’autre fait fuir ses clients de plus en plus vite', () => {
-  const perte = (p, t = 0, camp = 0) => { const m = new Monde({ duree: 210, hasard: () => 0.5 }); m.t = t; m.prochainVote = 1e9; m.camps[camp].troupes.push({ n: 1, role: 'fetarde', epoque: 0, p, pv: 50, max: 50, force: 0, attend: 9, coups: 0, touche: -9 }); m.pas(0.05); assert.equal(m.camps[camp].vie, 1, 'celui qui avance ne perd rien'); return 1 - m.camps[1 - camp].vie; };
+  const perte = (p, t = 0, camp = 0) => { const m = new Monde({ hasard: () => 0.5 }); m.t = t; m.prochainVote = 1e9; m.camps[camp].troupes.push({ n: 1, role: 'fetarde', epoque: 0, p, pv: 50, max: 50, force: 0, attend: 9, coups: 0, touche: -9 }); m.pas(0.05); assert.equal(m.camps[camp].vie, 1, 'celui qui avance ne perd rien'); return 1 - m.camps[1 - camp].vie; };
   for (const p of [0, LONGUEUR * 0.3, LONGUEUR * 0.5, LONGUEUR * (0.5 + TERRASSE.neutre / 2) - 1]) assert.equal(perte(p), 0, 'place ' + p);
-  const pres = perte(LONGUEUR * 0.7), porte = perte(LONGUEUR - 2); assert.ok(pres > 0 && porte > pres * 2); assert.ok(porte < 0.0021); assert.equal(perte(LONGUEUR * 0.7, 0, 1), pres, 'pareil des deux côtés');
-  assert.ok(perte(LONGUEUR * 0.55, 200) > 0, 'à la dernière commande, la zone neutre disparaît');
+  const pres = perte(LONGUEUR * 0.8), porte = perte(LONGUEUR - 2); assert.ok(pres > 0 && porte > pres * 2); assert.ok(porte < 0.00091); assert.equal(perte(LONGUEUR * 0.8, 0, 1), pres, 'pareil des deux côtés');
+  assert.ok(perte(LONGUEUR * 0.55, 230) > 0, 'à la dernière commande, la zone neutre disparaît');
+});
+
+test('solidité : un bar sans défense tient plus de vingt secondes, et trois fêtardes à la porte en mettent plus de dix', () => {
+  for (let k = 0; k < 10; k++) { const m = new Monde({}), P = new Patron(m, 0, { niveau: 1 }); while (!m.fini) { P.pas(0.1); m.pas(0.1); } assert.ok(m.t > 20, 'fermé en ' + m.t); }
+  const m = new Monde({ hasard: () => 0.5 }); for (let q = 0; q < 3; q++) m.camps[0].troupes.push({ n: q, role: 'fetarde', epoque: 0, p: LONGUEUR - 1.2 - q * 1.7, pv: 95, max: 95, force: 30, attend: 0, coups: 0, touche: -9 }); while (!m.fini) m.pas(0.05); assert.ok(m.t > 10 && m.t < 25, 'trois fêtardes : ' + m.t);
+});
+
+test('époques : six, de plus en plus chères, et la puissance monte un peu plus vite que les prix', () => {
+  assert.equal(EPOQUES.length, 6); for (let i = 1; i < 6; i++) { const [a, b] = [EPOQUES[i - 1], EPOQUES[i]]; assert.ok(b.prix > a.prix && b.coup > a.coup); assert.equal(b.prix, b.revenu); const g = b.puissance / b.prix / (a.puissance / a.prix); assert.ok(g > 1.02 && g < 1.12, b.nom + ' ' + g); }
 });
 
 test('durée : un duel se conclut, sans nul à répétition, et la position ne décide pas de tout avant la fin', () => {
   let nuls = 0, fermes = 0, avant = 0; const N = 80;
-  for (let i = 0; i < N; i++) { const m = new Monde({ duree: 210 }), P = [new Patron(m, 0, { niveau: 0.6 }), new Patron(m, 1, { niveau: 0.6 })]; let v = 0; while (!m.fini) { P.reverse(); for (const p of P) p.pas(0.1); m.pas(0.1); m.ev = []; if (!m.tardif) v = m.camps[0].bilan.fuite + m.camps[1].bilan.fuite; } nuls += m.vainqueur === null; fermes += m.fini === 'bar'; avant += v / N; }
-  console.log('nuls', nuls, ' bars fermés', fermes, '/', N, ' clients perdus par la position avant la dernière commande', avant.toFixed(2)); assert.ok(nuls <= 6); assert.ok(fermes / N > 0.28); assert.ok(avant > 0.15 && avant < 0.75);
+  for (let i = 0; i < N; i++) { const m = new Monde({}), P = [new Patron(m, 0, { niveau: 0.6 }), new Patron(m, 1, { niveau: 0.6 })]; let v = 0; while (!m.fini) { P.reverse(); for (const p of P) p.pas(0.1); m.pas(0.1); m.ev = []; if (!m.tardif) v = m.camps[0].bilan.fuite + m.camps[1].bilan.fuite; } nuls += m.vainqueur === null; fermes += m.fini === 'bar'; avant += v / N; }
+  console.log('nuls', nuls, ' bars fermés', fermes, '/', N, ' clients perdus par la position avant la dernière commande', avant.toFixed(2)); assert.ok(nuls <= 6); assert.ok(fermes / N > 0.28); assert.ok(avant > 0.08 && avant < 0.45);
 });
 
 test('moteur : des ordres au hasard ne cassent jamais rien', () => {
   for (let g = 1; g < 25; g++) {
-    const h = suite(g * 7919), m = new Monde({ duree: 140, hasard: h });
-    for (let i = 0; i < 3200 && !m.fini; i++) { const c = Math.floor(h() * 2); switch (Math.floor(h() * 9)) { case 0: m.evoluer(c); break; case 1: m.renforcer(c); break; case 2: m.frapper(c, h() * 3 - 1); break; case 3: m.annuler(c); break; case 4: m.voter(Math.floor(h() * 3), 1); break; default: m.former(c, ['fetarde', 'videur', 'lanceur', 'fut', 'rien', '__proto__'][Math.floor(h() * 6)]); } m.pas(0.05);
+    const h = suite(g * 7919), m = new Monde({ duree: 160, hasard: h });
+    for (let i = 0; i < 3700 && !m.fini; i++) { const c = Math.floor(h() * 2); switch (Math.floor(h() * 9)) { case 0: m.evoluer(c); break; case 1: m.renforcer(c); break; case 2: m.frapper(c, h() * 3 - 1); break; case 3: m.annuler(c); break; case 4: m.voter(Math.floor(h() * 3), 1); break; default: m.former(c, ['fetarde', 'videur', 'lanceur', 'fut', 'rien', '__proto__'][Math.floor(h() * 6)]); } m.pas(0.05);
       for (const k of m.camps) { assert.ok(k.or >= 0 && k.renom >= 0 && k.vie >= 0 && k.vie <= 1 && Number.isFinite(k.or + k.renom + k.vie)); assert.ok(k.troupes.every((u) => Number.isFinite(u.p) && u.pv > 0)); } }
     assert.ok(m.fini, 'le duel finit toujours');
   }
@@ -42,8 +51,8 @@ test('moteur : des ordres au hasard ne cassent jamais rien', () => {
 
 test('équilibre : les deux côtés de la rue se valent, et le meilleur gagne plus souvent', () => {
   let gauche = 0, joues = 0, fort = 0; const N = 60;
-  for (let i = 0; i < N; i++) { const m = new Monde({ duree: 140 }); simuler(m, [new Patron(m, 0, { niveau: 0.5 }), new Patron(m, 1, { niveau: 0.5 })]); if (m.vainqueur !== null) { joues++; gauche += m.vainqueur === 0; } }
-  for (let i = 0; i < N; i++) { const m = new Monde({ duree: 140 }), k = i % 2, p = [0, 1].map((c) => new Patron(m, c, { niveau: c === k ? 1 : 0 })); simuler(m, p); fort += m.vainqueur === k; }
+  for (let i = 0; i < N; i++) { const m = new Monde({ duree: 160 }); simuler(m, [new Patron(m, 0, { niveau: 0.5 }), new Patron(m, 1, { niveau: 0.5 })]); if (m.vainqueur !== null) { joues++; gauche += m.vainqueur === 0; } }
+  for (let i = 0; i < N; i++) { const m = new Monde({ duree: 160 }), k = i % 2, p = [0, 1].map((c) => new Patron(m, c, { niveau: c === k ? 1 : 0 })); simuler(m, p); fort += m.vainqueur === k; }
   console.log('gauche', gauche, '/', joues, ' féroce contre débutant', fort, '/', N); assert.ok(Math.abs(gauche / joues - 0.5) < 0.24); assert.ok(fort / N > 0.7);
 });
 
