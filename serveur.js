@@ -13,6 +13,7 @@ import { adresses, certificat } from './lib/reseau.js';
 import { ouvrirPage } from './lib/navigateur.js';
 import { portrait, TRAITS } from './lib/memoire.js';
 import { CARTES, JEUX, Salon } from './lib/salon.js';
+import { changerReactions, lireReactions, smiley } from './lib/reactions.js';
 import './lib/evasion.js';
 import './lib/zombies.js';
 import './lib/ascenseur.js';
@@ -64,7 +65,7 @@ function envoyer(f) {
   const s = salonDe(f);
   const m = { type: 'etat', version: VERSION, profils: db.nombreJoueurs(), voix: voix.prete, timbres: voix.naturelle, maj: miseAJour, atelier: f.vue === 'tv' ? null : pf.atelier.resume(f.joueur), bete: { ...pf.bete.genes, generation: pf.bete.generation, parties: pf.bete.parties, regles: pf.bete.regles },
     connectes: connectes().map((id) => { const j = db.joueur(id); return j && { id, pseudo: j.pseudo, emoji: j.emoji, couleur: j.couleur }; }).filter(Boolean),
-    teles: [...pf.flux].filter((x) => x.vue === 'tv').length, ici: s ? pf.teles(s) : 0, salons: [...pf.salons.values()].map((x) => x.resume()), salon: s ? { ...s.vue(f.joueur), ...s.etatPause(), reagir: s.peutReagir(f.joueur) } : null };
+    reactions: lireReactions(db), teles: [...pf.flux].filter((x) => x.vue === 'tv').length, ici: s ? pf.teles(s) : 0, salons: [...pf.salons.values()].map((x) => x.resume()), salon: s ? { ...s.vue(f.joueur), ...s.etatPause(), reagir: s.peutReagir(f.joueur) } : null };
   f.rep.write(`data: ${JSON.stringify(m)}\n\n`);
 }
 pf.evenement = (s, m, teleSeule) => { for (const f of pf.flux) if ((!teleSeule || f.vue === 'tv') && salonDe(f) === s) f.rep.write(`data: ${JSON.stringify(m)}\n\n`); };
@@ -166,6 +167,7 @@ const API = {
   },
   'POST /api/erreur': async (req) => { const b = await corps(req); noter(req, 'ERREUR ' + String(b.texte).replace(/\s+/g, ' ').slice(0, 500)); return {}; },
   'POST /api/action': async (req, url) => { const id = moi(req, url); agir(id, await corps(req)); return {}; },
+  'POST /api/reactions': async (req, url) => { moi(req, url); const b = await corps(req); try { changerReactions(db, b.liste); } catch (e) { throw new Refus(e.message); } pf.diffuser(); return {}; },
   // ---------- atelier ----------
   'GET /api/atelier': (req, url) => pf.atelier.vue(moi(req, url)),
   'POST /api/atelier': async (req, url) => { const id = moi(req, url), j = db.joueur(id); return pf.atelier.agir({ id, pseudo: j.pseudo, emoji: j.emoji }, await corps(req), surLePC(req)) || {}; },
@@ -247,7 +249,7 @@ function agir(id, a) {
     case 'pret': return s.pret(id);
     case 'offrir': return s.offrir(id, a.cible);
     case 'echanger': return s.echanger(id, a.n | 0);
-    case 'reaction': if (['🔥', '😂', '😴'].includes(a.emoji)) s.reagir(id, a.emoji); return;
+    case 'reaction': { const e = smiley(a.emoji); if (e) s.reagir(id, e); return; }
     default: throw new Refus('Action inconnue.');
   }
 }

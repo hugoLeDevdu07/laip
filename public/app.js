@@ -53,7 +53,7 @@
       if (m.type === 'annonce') return dire(m.texte);
       if (m.type === 'effet') return Effets.recevoir(m, moi && moi.id, sonore());
       if (m.type === 'carte') { Son.jouer([[880, 0], [1175, 0.08]]); return dire(m.icone + ' ' + m.nom + ' joue ' + m.carte + (m.cible ? ' sur ' + m.cible : '') + (m.detail ? ' : ' + m.detail : ''), 4200); }
-      if (m.type !== 'etat') return;
+      if (m.type !== 'etat') return; Reactions.regler(m.reactions);
       if (m.version !== window.LAIP_version && Fraicheur.recharger(m.version)) return; // LAIP a été mis à jour
       var avant = live; live = m; Voix.pc = !!m.voix; suivreSalon(m.salon); if (moi) Atelier.prevenir(m.atelier, local && local.type === 'atelier' && local.id); live.urls = accueil && accueil.urls; if (live.salon) { reglerTemps(live.salon); direMouvement(live.salon); } Essai.suivre(live.salon); Direct.tele = m.teles > 0; Social.suivre(m.ici);
       // Le son sort de la télé. Sans télé, c'est le téléphone de l'hôte qui joue la musique et lit les textes.
@@ -71,7 +71,7 @@
   function sonore() { return page === '/tv' || !!(moi && live && live.salon && live.salon.hote === moi.id && !live.teles); }
   function flotter(emoji) { var e = h('div.flottant', { style: 'left:' + (10 + Math.random() * 80) + '%' }, emoji); document.body.appendChild(e); setTimeout(function () { e.remove(); }, 2400); }
 
-  Reactions.envoyer = function (e) { agir({ type: 'reaction', emoji: e }); };
+  Reactions.brancher({ envoyer: function (e) { agir({ type: 'reaction', emoji: e }); }, feuille: feuille, fermer: fermerFeuille, enregistrer: function (l) { return api('/api/reactions', { liste: l }); } });
 
   // La télé vient de s'éteindre : chaque téléphone redevient complet, sans rien perdre de la partie.
   Social.change = function () { var s = live && live.salon; if (s && page === '/' && s.options.ecran === 'social' && ['attente', 'fin'].indexOf(s.phase) < 0 && Social.permis(s)) dire('La télé ne répond plus : tout est maintenant sur ton téléphone.', 5000); rafraichir(); };
@@ -162,7 +162,7 @@
     var ouvertes = h('div'), enligne = h('div'), hist = h('div'), crees = h('div'), maj = h('div'), signe = null, jeux = h('div.vitrine', {}, accueil.jeux.map(function (j) { return carteJeu(j, j.duree + (j.min > 1 ? '' : ', seul ou à plusieurs')); })),
       atelier = h('button.creer-jeu', { type: 'button', onclick: function () { aller({ type: 'atelier' }); } }, h('span.gros', {}, '✨'), h('span', {}, h('b', {}, 'Créer un nouveau jeu'), h('small')));
     return { el: h('main.hall', {}, h('header.barre', {}, h('b.logo', {}, 'LAIP'), Son.bouton(), h('button.moi', { type: 'button', onclick: function () { aller({ type: 'profil', id: moi.id }); } }, jetonJoueur(moi), h('span', {}, moi.pseudo))),
-      maj, ouvertes, h('h2', {}, 'Choisis un jeu'), jeux, crees, atelier, boutonCapteurs(), enligne, hist, h('div.qr-invite', {}, h('p', {}, 'Fais scanner ce code pour inviter quelqu’un.'), Tele.qr(live)),
+      maj, ouvertes, h('h2', {}, 'Choisis un jeu'), jeux, crees, atelier, boutonCapteurs(), Reactions.entree(), enligne, hist, h('div.qr-invite', {}, h('p', {}, 'Fais scanner ce code pour inviter quelqu’un.'), Tele.qr(live)),
       h('p.note.centre', {}, 'LAIP ' + String(window.LAIP_version).split('-')[0] + ' · ', h('button.lien', { type: 'button', onclick: function () { Fraicheur.essai = ''; Fraicheur.recharger('main' + Date.now()); } }, 'Recharger l’application'))),
       maj: function () {
         remplir(maj, live.maj ? h('div.bandeau-maj', {}, 'LAIP ' + live.maj + ' est prête.', h('button', { type: 'button', onclick: redemarrer }, 'Redémarrer')) : null);

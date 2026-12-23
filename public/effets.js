@@ -195,16 +195,3 @@ var Pause = (function () {
   }
   return { suivre: suivre, bouton: creer, demander: demander, actif: function () { return actif; }, geler: geler, degeler: degeler, performance: { now: temps }, setTimeout: function (f, ms) { return poser(f, ms); }, clearTimeout: oter, setInterval: function (f, ms) { return poser(f, ms, true); }, clearInterval: oter, requestAnimationFrame: image };
 })();
-
-// ---------- réactions à la fin d'un défi ----------
-// Une seule barre pour tous les jeux, en bas du téléphone, posée par app.js quand le PC dit que c'est le moment (Salon.peutReagir). Les écrans rétrécissent de sa hauteur (style.css, body.reagit).
-var Reactions = (function () {
-  var barre = null;
-  function bouton(e) { return h('button', { type: 'button', 'aria-label': 'Réagir ' + e[0] + ' ' + e[1], onclick: function (x) { var b = x.currentTarget; b.classList.remove('saute'); void b.offsetWidth; b.classList.add('saute'); Effets.vibrer('touche'); R.envoyer(e[0]); } }, e[0]); }
-  var R = { envoyer: function () {}, CHOIX: [['🔥', 'bravo'], ['😂', 'drôle'], ['😴', 'bof']],
-    montrer: function (oui) {
-      oui = !!oui; if (oui === !!barre) return; document.body.classList.toggle('reagit', oui);
-      if (oui) { barre = h('div.barre-reactions', { role: 'group', 'aria-label': 'Réagir' }, R.CHOIX.map(bouton)); document.body.appendChild(barre); } else { barre.remove(); barre = null; }
-    } };
-  return R;
-})();

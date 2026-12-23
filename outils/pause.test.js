@@ -74,3 +74,15 @@ test('la barre de réactions s’ouvre à la fin des défis, dans chaque jeu, et
   assert.equal(cree({ phase: 'voir', bilan: { lignes: [] } }), true); assert.equal(cree({ phase: 'resultat' }), true); assert.equal(cree({ phase: 'jeu', bilan: null }), false); assert.equal(cree({ phase: 'jeu', texte: '"bilan":{' }), false);
   let n = 0; const s = faux(Salon.prototype, 'resultat', { pf: { evenement() { n++; } } }); for (let i = 0; i < 30; i++) s.reagir(1, '🔥'); assert.equal(n, 6);
 });
+
+test('les smileys de la barre se choisissent pour toute la plateforme', async () => {
+  const { REACTIONS, gout } = await import('../lib/reactions.js'), a = await telephone('Cleo'), b = await telephone('Dan'), vu = async (t, l) => { for (let i = 0; i < 200 && t.etat.reactions.join() !== l.join(); i++) await dors(15); assert.deepEqual(t.etat.reactions, l); };
+  for (let i = 0; i < 100 && !(a.etat && b.etat); i++) await dors(15);
+  await vu(a, REACTIONS); const l = ['🔥', '🤣', '🇫🇷', '❤️', '👎'];
+  await poster('/api/reactions', { liste: ['🔥', '🤣', '🇫🇷', '❤', '👎'] }, b.jeton); await vu(a, l); await vu(b, l);
+  for (const liste of [['🔥'], ['🔥', '🔥', '😂', '😱', '👏'], ['<b>', '🤣', '😂', '😱', '👏'], ['🔥🔥', '🤣', '😂', '😱', '👏'], null]) await poster('/api/reactions', { liste }, a.jeton, 400);
+  await poster('/api/reactions', { liste: REACTIONS }, null, 401); await vu(a, l);
+  await a.agir({ type: 'creer', jeu: 'bete' }); await a.jusqua((s) => s, 'le salon'); await a.agir({ type: 'reaction', emoji: '🦄' }); await a.agir({ type: 'reaction', emoji: 'coucou' }); await dors(150);
+  assert.deepEqual(a.messages.filter((m) => m.type === 'reaction').map((m) => m.emoji), ['🦄']);
+  assert.equal(REACTIONS.reduce((s, e) => s + gout(e), 0), 0.5, 'la barre d’origine pèse autant que l’ancienne'); a.fermer(); b.fermer();
+});
