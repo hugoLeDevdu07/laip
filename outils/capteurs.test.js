@@ -38,3 +38,14 @@ test('tenu immobile, le volant tremble moins que la tolérance du coffre', async
 test('les crans du coffre restent à portée de poignet et bien séparés', () => {
   for (let i = 0; i < 2000; i++) { const t = combinaison(); assert.equal(t.length, 3); assert.ok(t.every((a, k) => Math.abs(a) <= 140 && Math.abs(a - (k ? t[k - 1] : 0)) >= 45)); }
 });
+// La boussole humaine : un joueur qui pivote sur ses pieds, téléphone plus ou moins penché, jusqu'à plus d'un tour.
+test('un tour complet est mesuré jusqu’au bout, à gauche comme à droite', async () => {
+  for (const ios of [true, false]) for (const pente of [0, 35, 60, 90]) for (const vise of [90, 270, 360, 540, -225, -360]) {
+    const { C, bouger } = await telephone(), s = ios ? -1 : 1, duree = 6, depart = C.tourne;
+    for (let t = 0; t <= duree; t += 1 / 60) {
+      const y = s * Math.sin(pente * rad), z = s * Math.cos(pente * rad), v = vise / duree; // rotation autour de la verticale, vue par le téléphone
+      bouger({ accelerationIncludingGravity: { x: cloche(), y: y * 9.81 + cloche(), z: z * 9.81 + cloche() }, rotationRate: { alpha: cloche() * 2, beta: v * Math.sin(pente * rad) + cloche() * 2, gamma: v * Math.cos(pente * rad) + cloche() * 2 }, timeStamp: 1000 + t * 1000 });
+    }
+    const e = Math.abs(Math.abs(C.tourne - depart) - Math.abs(vise)); assert.ok(e < 8, `${ios ? 'iPhone' : 'Android'} pente ${pente}, ${vise}° : ${(C.tourne - depart).toFixed(1)}°`);
+  }
+});
