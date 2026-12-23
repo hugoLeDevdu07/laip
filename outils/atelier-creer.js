@@ -12,14 +12,14 @@ const { id } = a.agir(moi, { quoi: 'creer', demande, style, ambiance }), fiche =
 let vu = 0, reste = !!retouche;
 for (;;) {
   const j = fiche(); for (const e of (j.etapes || []).filter((x) => x.t > vu)) { vu = e.t; console.log(min() + e.texte); }
-  if (j.etat === 'echec') { console.log(min() + 'ÉCHEC : ' + j.echec); break; }
+  if (j.etat === 'echec') { console.log(min() + 'ÉCHEC : ' + j.echec); console.log('Appels : ' + (a.dossierDe(id).durees || []).map((x) => x.s + ' s ' + x.effort).join(', ')); break; }
   if (j.etat === 'questions') { console.log(min() + 'Questions : ' + j.questions.map((q) => q.question + ' → ' + q.choix[0]).join(' | ')); a.agir(moi, { quoi: 'repondre', id, reponses: [] }); }
   if (j.etat === 'essai') { if (!reste) break; reste = false; console.log(min() + 'Retouche : ' + retouche); a.agir(moi, { quoi: 'modifier', id, demande: retouche }); }
   await new Promise((o) => setTimeout(o, 500));
 }
 const j = fiche(); mkdirSync(sortie, { recursive: true });
 if (j.version) {
-  const c = a.code(id), d = a.dossierDe(id), r = await a.simuler(d, c); console.log(`\n${j.icone} ${j.nom} : ${j.accroche}\n${j.regles.map((x) => '- ' + x).join('\n')}\n${j.equilibre}\n${r.mesures}\nAppels à Claude : ${d.appels}`);
+  const c = a.code(id), d = a.dossierDe(id), r = await a.simuler(d, c); console.log(`\n${j.icone} ${j.nom} : ${j.accroche}\n${j.regles.map((x) => '- ' + x).join('\n')}\n${j.equilibre}\n${r.mesures}\nAppels à Claude : ${d.appels}, ${(d.durees || []).map((x) => x.s + ' s ' + x.effort).join(', ')}`);
   console.log('Défauts trouvés et corrigés en route :\n' + ((d.journal || []).map((x) => '- ' + x).join('\n') || 'aucun')); console.log('Défauts restants : ' + (r.erreurs.join(' | ') || 'aucun')); if ((d.refus || []).length) console.log('Copies refusées : ' + d.refus.map((x) => x.raison).join(' | '));
   for (const [f, x] of [['logique.js', c.logique], ['ecran.js', c.ecran], ['style.css', c.css], ['jeu.json', JSON.stringify(d, null, 1)]]) writeFileSync(join(sortie, f), x || ''); garderImages(sortie, 'image', r.images);
 }
