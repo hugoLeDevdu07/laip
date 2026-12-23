@@ -1,13 +1,14 @@
 .neon { color: #f0d9ff; text-shadow: 0 0 6px var(--accent), 0 0 16px var(--accent); }
 
-/* ---------- TÉLÉ : tout tient dans 1280 × 720, sans défilement ---------- */
-.tv { display: flex; flex-direction: row; align-items: stretch; gap: 20px; width: 100%; height: 720px; max-height: 100vh; padding: 16px; box-sizing: border-box; overflow: hidden; font-size: 26px; }
+/* ---------- TÉLÉ : l'arène remplit la hauteur */
+.tele #jeu { padding: 24px 28px; }
+/* tout tient dans 1280 × 720, sans défilement ---------- */
+.tv { display: flex; flex-direction: row; align-items: stretch; gap: 20px; width: 100%; height: calc(100vh - 48px); padding: 0; box-sizing: border-box; overflow: hidden; font-size: 26px; }
 .tv * { box-sizing: border-box; }
 .tv p { margin: 0; }
-.tv-gauche { flex: 0 0 680px; width: 680px; height: 100%; min-height: 0; overflow: hidden; }
+.tv-gauche { flex: 0 0 760px; width: 760px; height: 100%; min-height: 0; overflow: hidden; }
 .tv-anneau { display: flex; align-items: center; justify-content: center; }
-.tv-anneau > * { width: 680px; height: 680px; max-width: 100%; max-height: 100%; }
-.tv-anneau canvas { display: block; width: 100%; height: 100%; max-width: 100%; max-height: 100%; object-fit: contain; }
+.tele .tv-anneau canvas { display: block; flex: none; width: 744px !important; height: 670px; max-height: none; border-radius: 22px; }
 
 .tv-podium { display: flex; flex-direction: column; justify-content: center; gap: 14px; }
 .tv-pod-titre { font-size: 38px; font-weight: 900; text-align: center; }
@@ -33,22 +34,30 @@
 .tv-pts { flex: 0 0 auto; font-size: 28px; }
 .tv-gain { flex: 0 0 auto; color: var(--bien); font-weight: bold; }
 
-/* ---------- TÉLÉPHONE ---------- */
-.tel { height: 100%; min-height: 0; gap: 8px; }
-.tel p { margin: 0; }
-.consigne { font-size: 30px; font-weight: 900; text-align: center; line-height: 1.15; }
+/* ---------- TÉLÉPHONE : l'arène va d'un bord à l'autre, les pouces ont le bas de l'écran ---------- */
+#jeu > .tel { height: calc(100vh - 34px - env(safe-area-inset-bottom)); min-height: 0; gap: 8px; }
+#jeu > .tel p { margin: 0; }
+.tel #jeu { padding-top: 10px; }
+.consigne { font-size: 23px; font-weight: 900; text-align: center; line-height: 28px; height: 28px; white-space: nowrap; overflow: hidden; flex: none; }
 .consigne.lache { color: #ffffff; text-shadow: 0 0 10px #ffffff, 0 0 22px var(--accent); }
 .consigne.glisse { color: var(--mal); text-shadow: 0 0 10px var(--mal); }
 .aide { text-align: center; text-wrap: balance; color: var(--doux); font-size: 16px; min-height: 20px; }
-.infos { justify-content: center; flex-wrap: wrap; gap: 6px; }
+.infos { justify-content: center; flex-wrap: nowrap; gap: 6px; flex: none; height: 30px; }
+.infos .puce { padding: 2px 12px; white-space: nowrap; font-size: 15px; font-weight: 700; }
 .puce.double { background: var(--accent2); color: var(--fond); font-weight: 900; }
 .puce.glacee { background: #8ff6ff; color: #10203a; }
-.ring-tel { flex: 1 1 auto; min-height: 0; display: flex; align-items: center; justify-content: center; overflow: hidden; }
+.puce.effet { color: #14102a; font-weight: 900; }
+.ring-tel { flex: 0 1 auto; min-height: 0; margin: 0 -16px; display: flex; align-items: center; justify-content: center; overflow: hidden; }
 /* Sur un petit téléphone, c'est le ring qui rapetisse, jamais les commandes qui sortent de l'écran. */
-.ring-tel canvas { display: block; width: min(100%, max(150px, calc(100vh - 370px))); max-width: 360px; height: auto; margin: 0 auto; }
-.commandes { display: flex; gap: 12px; flex: 0 0 auto; min-height: 140px; }
-.cmd { flex: 1 1 0; min-width: 120px; min-height: 130px; display: flex; align-items: stretch; justify-content: center; }
-.cmd > * { width: 100%; min-height: 130px; }
+.ring-tel canvas { display: block; width: min(100%, calc((100vh - 262px) / 0.9)); height: auto; border-radius: 0; margin: 0 auto; }
+.commandes { display: flex; gap: 12px; flex: 1 0 128px; min-height: 128px; max-height: 260px; }
+.cmd { flex: 1 1 0; min-width: 0; display: flex; align-items: stretch; justify-content: center; }
+.cmd > * { width: 100%; }
+.cmd .bouton.tenir { min-height: 0; font-size: 25px; font-weight: 900; box-shadow: inset 0 -8px 0 rgba(0, 0, 0, 0.25), 0 0 22px rgba(255, 63, 164, 0.45); }
+.cmd .bouton.blanc { background: #ffffff; color: #2a0f55; box-shadow: 0 0 34px #ffffff; }
+.cmd .bouton.trop { background: var(--mal); }
+.cmd .bouton.attente { opacity: 0.45; }
 .resultat { align-items: center; text-align: center; gap: 4px; }
 .raison { font-size: 20px; font-weight: bold; }
 .top3 { gap: 10px; padding: 6px 10px; border-left: 6px solid var(--accent); border-radius: var(--rond); background: var(--surface); }
+.cmd .manche.flottant { min-height: 0; }

@@ -6,6 +6,8 @@ Modules.ascenseur = (function () {
   function moiDans(s, id) { return s.joueurs.filter(function (j) { return j.id === id; })[0]; }
   function gens(n) { return n + ' personne' + (n > 1 ? 's' : ''); }
   function planche(types, cote, noms) { return h('ul.as-planche', {}, types.map(function (t) { return h('li', {}, D.vignette(t, cote), noms ? h('b', {}, A.MONSTRES[t].nom) : null, noms === 2 ? h('small', {}, A.MONSTRES[t].texte) : null); })); }
+  // La nouveauté à savoir avant de jouer : un vrai humain, et un faux.
+  function indice(cote) { return h('div.as-indice', {}, D.vignette('livreur', cote, true), h('p', {}, h('b', {}, 'Méfie-toi de ceux-là.'), ' À chaque descente, ' + A.MUES + ' humains se changent en monstres juste devant la porte. Avant ça, leur ombre a des griffes et leurs yeux rougissent.')); }
   function verres(s) { return s.verres.length ? h('div.verres', {}, s.verres.map(function (v) { var j = moiDans(s, v.id); return j ? h('div.verre' + (v.boit ? '' : '.gage'), {}, h('span.icone', {}, v.boit ? '🍺' : '🎭'), jetonJoueur(j), h('div', {}, h('b', {}, v.boit ? j.nom + ' boit' : j.nom), h('span', {}, v.boit ? v.motif : v.texte))) : null; })) : null; }
   function podium(s) {
     var g = s.classement.filter(function (c) { return c.place === 1; });
@@ -53,12 +55,12 @@ Modules.ascenseur = (function () {
     function finSolo() { return S.seul && S.hote === moi.id ? h('button.lien', { type: 'button', onclick: function () { agir({ type: 'terminer' }); } }, 'Arrêter là') : null; }
     function contenu() {
       if (S.pause) return h('div.as-carte', {}, h('h1', {}, 'Pause'));
-      if (S.phase === 'annonce') return h('div.as-carte.regles', {}, h('h1', {}, 'Dixième étage. Tu tiens la porte.'), h('p', {}, 'Ces gens-là, laisse-les monter.'), planche(['joggeuse', 'cadre', 'mamie', 'livreur'], 58), h('p', {}, 'Ferme avant ceux-là. Un seul à bord, et tu repars du 10e sans personne.'), planche(Object.keys(A.MONSTRES), 62, 1),
+      if (S.phase === 'annonce') return h('div.as-carte.regles', {}, h('h1', {}, 'Dixième étage. Tu tiens la porte.'), h('p', {}, 'Ces gens-là, laisse-les monter.'), planche(['joggeuse', 'cadre', 'mamie', 'livreur'], 58), indice(76), h('p', {}, 'Ferme avant ceux-là. Un seul à bord, et tu repars du 10e sans personne.'), planche(Object.keys(A.MONSTRES), 62, 1),
         h('p', {}, h('b', {}, S.seul ? 'Il y a un monstre à chaque étage. Prends ton temps, mais pas trop.' : 'Tu as ' + minutes(S.duree) + ' pour enchaîner les descentes. Seuls les gens arrivés au rez-de-chaussée comptent.')), pret());
       if (S.phase === 'arret') return h('div.as-carte', {}, h('h1', {}, 'Terminus !'));
       if (S.phase === 'fin') return h('div.as-carte', {}, podium(S), record(), S.hote === moi.id ? h('button.principal', { type: 'button', onclick: function () { agir({ type: 'rejouer' }); } }, 'Rejouer') : h('p.attente', {}, 'L’hôte peut relancer une partie.'), h('button.lien', { type: 'button', onclick: function () { agir({ type: 'quitter' }); } }, 'Retour au hall'));
       var P = sc.etat(), j = moiDans(S, moi.id), e = j && j.asc;
-      if (carte === 'mort' && P) { var t = P.tueur || e && e.dernier && e.dernier.mort || 'sourire', M = A.MONSTRES[t]; return h('div.as-carte.perdu', {}, D.vignette(t, 104), h('h1', {}, M.nom + ' est entré' + (/^La /.test(M.nom) ? 'e' : '')), h('p', {}, 'Étage ' + P.etage + '. ' + (perdus ? gens(perdus) + (perdus > 1 ? ' étaient à bord. Elles ne le sont plus.' : ' était à bord. Elle ne l’est plus.') : 'Au moins, tu étais seul à bord.')), h('button.principal', { type: 'button', onclick: repartir }, 'Repartir du 10e'), finSolo()); }
+      if (carte === 'mort' && P) { var t = P.tueur || e && e.dernier && e.dernier.mort || 'sourire', M = A.MONSTRES[t]; return h('div.as-carte.perdu', {}, D.vignette(t, 104), h('h1', {}, M.nom + ' est entré' + (/^La /.test(M.nom) ? 'e' : '')), P.E && A.bilan(P.E, 1e9).faux ? h('p', {}, h('b', {}, 'Tu l’avais pris pour un humain : ' + A.HUMAINS[A.bilan(P.E, 1e9).faux].nom + '.')) : null, h('p', {}, 'Étage ' + P.etage + '. ' + (perdus ? gens(perdus) + (perdus > 1 ? ' étaient à bord. Elles ne le sont plus.' : ' était à bord. Elle ne l’est plus.') : 'Au moins, tu étais seul à bord.')), h('button.principal', { type: 'button', onclick: repartir }, 'Repartir du 10e'), finSolo()); }
       if (carte === 'rdc' && P) { var neuf = e && e.etat === 'rdc' && e.nouveau; return h('div.as-carte.gagne', {}, h('p.as-geant', {}, P.bord), h('h1', {}, P.bord > 1 ? 'personnes sauvées' : P.bord ? 'personne sauvée' : 'personne. Mais tu es vivant.'), neuf ? h('p.as-record', {}, 'Ton nouveau record') : e && j.record ? h('p', {}, 'Ton record : ' + j.record) : null, h('button.principal', { type: 'button', onclick: repartir }, S.seul ? 'Remonter et recommencer' : 'Remonter en chercher d’autres'), finSolo()); }
       return null;
     }
@@ -69,7 +71,7 @@ Modules.ascenseur = (function () {
     function menu() {
       var hote = S.hote === moi.id;
       outils.feuille('La partie', h('div', {}, h('button.secondaire', { type: 'button', onclick: function () { outils.fermer(); if (Son.actif) { Son.actif = false; dire('Son coupé sur ce téléphone.'); } else { Son.ouvrir(); dire('Les bruits de l’ascenseur sortent de ce téléphone.'); } } }, Son.actif ? '🔇 Couper le son ici' : '🔊 Mettre le son sur ce téléphone'),
-        h('b', {}, 'Ceux qu’il ne faut pas laisser entrer'), planche(Object.keys(A.MONSTRES), 70, 2), hote ? outils.ambiance(S.options, function (k) { return function (v) { var a = { type: 'regler' }; a[k] = v; agir(a); }; }) : null,
+        h('b', {}, 'Ceux qu’il ne faut pas laisser entrer'), planche(Object.keys(A.MONSTRES), 70, 2), indice(76), hote ? outils.ambiance(S.options, function (k) { return function (v) { var a = { type: 'regler' }; a[k] = v; agir(a); }; }) : null,
         h('div.rang', {}, hote && S.phase !== 'fin' ? h('button.secondaire', { type: 'button', onclick: function () { outils.fermer(); agir({ type: 'terminer' }); } }, 'Finir maintenant') : null, h('button.lien', { type: 'button', onclick: function () { outils.fermer(); agir({ type: 'quitter' }); } }, 'Quitter la partie'))));
     }
     // La pénalité prend tout l'écran. Une gorgée peut toujours devenir un gage.
@@ -127,7 +129,7 @@ Modules.ascenseur = (function () {
         var m = e.a + '/' + e.morts + '/' + e.finies; if (morts[j.id] && morts[j.id] !== m && S.phase === 'jeu' && e.dernier) { if (e.etat === 'mort') crier(A.MONSTRES[e.dernier.mort].nom + ' est monté chez ' + j.nom + '.' + (e.dernier.perdus ? ' ' + gens(e.dernier.perdus) + ' en moins.' : ''), e.dernier.perdus > 7); if (e.etat === 'rdc') crier(j.nom + ' sauve ' + gens(e.bord) + ' !', true); } morts[j.id] = m; });
     }
     function carte() {
-      if (S.phase === 'annonce') return h('div.scene.as-annonce', { style: '--f:' + BEURRE }, h('h1', {}, 'Laissez monter les humains, fermez aux monstres'), h('p.consigne', {}, S.seul ? 'Un monstre à bord, et on repart du 10e.' : 'Un monstre à bord, et on repart du 10e. ' + Math.floor(S.duree / 60) + (S.duree % 60 ? ' minutes et demie' : ' minutes') + ' pour ramener le plus de monde au rez-de-chaussée.'), planche(Object.keys(A.MONSTRES), 130, 1), h('p', {}, S.joueurs.map(function (j) { return h('span.as-pret' + (j.pret || j.bot ? '.oui' : ''), {}, jetonJoueur(j)); })));
+      if (S.phase === 'annonce') return h('div.scene.as-annonce', { style: '--f:' + BEURRE }, h('h1', {}, 'Laissez monter les humains, fermez aux monstres'), h('p.consigne', {}, S.seul ? 'Un monstre à bord, et on repart du 10e.' : 'Un monstre à bord, et on repart du 10e. ' + Math.floor(S.duree / 60) + (S.duree % 60 ? ' minutes et demie' : ' minutes') + ' pour ramener le plus de monde au rez-de-chaussée.'), planche(Object.keys(A.MONSTRES), 130, 1), indice(130), h('p', {}, S.joueurs.map(function (j) { return h('span.as-pret' + (j.pret || j.bot ? '.oui' : ''), {}, jetonJoueur(j)); })));
       if (S.phase === 'fin') return h('div.scene', { style: '--f:' + BEURRE }, verres(S), podium(S)); return null;
     }
     var garde = setInterval(function () { choisir(); legender(); }, 250);

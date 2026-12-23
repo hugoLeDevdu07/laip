@@ -295,6 +295,7 @@ var Musique = (function () {
       if (h && s !== 'surprise' && !Object.prototype.hasOwnProperty.call(STYLES, s || '')) s = 'maison';
       if (h === humeur && (!h || s === choix)) return;
       if (!Son.actif) { humeur = null; return; }
+      if (h) Son.reveiller();
       if (!volume) { volume = Son.ctx.createGain(); volume.gain.value = niveau(); volume.connect(Son.sortie); setInterval(coup, 90); }
       humeur = h; if (!h) { if (table) table.taire(Son.ctx.currentTime); table = null; return; }
       if (s !== choix || !style) { choix = s; style = s === 'surprise' ? autre() : s; debut = Son.ctx.currentTime; }
@@ -302,6 +303,7 @@ var Musique = (function () {
       lancer();
     },
     volume: function (n) { n = FORCES[n] ? n : 2; if (n === force) return; force = n; Musique.baisser(bas); },
+    joue: function () { return !!table; },
     baisser: function (oui) { bas = oui; if (volume) volume.gain.setTargetAtTime(niveau(), Son.ctx.currentTime, 0.15); },
     // Le réglage montré à l'hôte. rang et regler viennent de app.js.
     reglage: function (o, rang, regler) {

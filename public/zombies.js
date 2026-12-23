@@ -17,7 +17,7 @@ Modules.zombies = (function () {
     function sprite(e, taille) { var t = Math.ceil(taille), c = sprites[e + t]; if (c) return c; c = document.createElement('canvas'); c.width = c.height = Math.ceil(t * 1.4); var x = c.getContext('2d'); x.font = t + 'px system-ui, "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillStyle = OS; x.fillText(e, c.width / 2, c.height / 2 + t * 0.06); return (sprites[e + t] = c); }
     function emoji(e, x, y, t) { var c = sprite(e, t); g.drawImage(c, x - c.width / 2, y - c.height / 2); }
     function preparer() {
-      var r = toile.getBoundingClientRect(); if (!r.width || !M) return;
+      var r = toile.getBoundingClientRect(); if (r.width < 40 || r.height < 40 || !M) return;
       dpr = Math.min(2, window.devicePixelRatio || 1); larg = toile.width = Math.round(r.width * dpr); haut = toile.height = Math.round(r.height * dpr); nuit.width = Math.ceil(larg / 4); nuit.height = Math.ceil(haut / 4);
       var plein = Math.min(larg / M.L, haut / M.H), neuf = Math.floor(options.tele ? plein : Math.max(plein, Math.min(larg, haut) / 8.6)); if (neuf !== k || !fond) { k = neuf; fond = D.fond(M, k); sprites = {}; } cam = null;
       if (mini) { var q = Math.max(2, Math.floor(260 / M.L)); mini.width = M.L * q; mini.height = M.H * q; mini.k = q; mini.fond = document.createElement('canvas'); mini.fond.width = mini.width; mini.fond.height = mini.height; var x = mini.fond.getContext('2d'); x.fillStyle = 'rgba(11,13,24,.82)'; x.fillRect(0, 0, mini.width, mini.height); x.fillStyle = '#8f86a8'; M.plan.murs.forEach(function (m) { x.fillRect(m[0] * q, m[1] * q, Math.max(2, m[2] * q), Math.max(2, m[3] * q)); }); }
@@ -78,7 +78,7 @@ Modules.zombies = (function () {
       if (type === 'mal') bulle('Hic !', p[0], p[1], CORAIL, 0.42);
       if (type === 'bond' && son) Son.souffle(0.4, 900, 0.5);
       if (type === 'pare') { bulle('Antidote !', p[0], p[1], '#8ec5ff', 0.55); if (Son.actif) Son.jouer([[300, 0, 0.1], [1200, 0.04, 0.2]], 'square'); if (mien) vibrer(80); }
-      if (type === 'mordu') { bulle(P.nom + ' est mordu', p[0], p[1], CORAIL, 0.6); secoue = performance.now() + 420; if (Son.actif) { Son.souffle(0.7, 300, 0.9); Son.jouer([[330, 0, 0.2], [247, 0.15, 0.2], [165, 0.3, 0.5]], 'sawtooth'); Effets.cri('cri', 0.8); } vibrer(mien ? [200, 80, 200] : 60); }
+      if (type === 'mordu') { bulle(P.nom + ' est mordu', p[0], p[1], CORAIL, 0.6); secoue = performance.now() + 420; if (Son.actif) { Son.souffle(0.7, 300, 0.9); Son.jouer([[330, 0, 0.2], [247, 0.15, 0.2], [165, 0.3, 0.5]], 'sawtooth'); } if (Son.actif || !options.tele) Effets.cri('cri', mien ? 1 : 0.6); vibrer(mien ? [200, 80, 200] : 60); }
       if (type === 'releve') { bulle(P.nom + ' se relève !', p[0], p[1], MENTHE, 0.6); if (Son.actif) Son.jouer([[523, 0], [784, 0.1], [1047, 0.2, 0.4]]); if (mien) vibrer([50, 40, 50, 40, 120]); }
       if (type === 'change') { bulle(P.nom + ' est des leurs', p[0], p[1], ABSINTHE, 0.6); if (Son.actif) Son.jouer([[220, 0, 0.3], [208, 0.2, 0.3], [147, 0.4, 0.7]], 'sawtooth'); if (mien) vibrer([100, 60, 100, 60, 300]); }
       if (type === 'branche') { bulle('⚡ ' + v[2] + ' sur ' + M.fusibles, p[0], p[1], BEURRE, 0.6); secoue = performance.now() + 200; if (Son.actif) { Son.souffle(0.3, 5000, 0.5); Son.jouer([[110, 0, 0.5], [220, 0.05, 0.4], [440 + 110 * v[2], 0.15, 0.4]], 'square'); } if (mien) vibrer([60, 40, 60]); }

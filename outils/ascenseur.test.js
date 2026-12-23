@@ -14,11 +14,19 @@ test('étages : un monstre partout, visible à temps, et les mêmes étages pour
     const r = { graine: g * 7919, marge: g % 2 ? 0.8 : 1.35 }, E = A.creerEtage(r, 1 + g % 5, e); assert.deepEqual(E, A.creerEtage(r, 1 + g % 5, e));
     const m = E.gens.find((x) => x.monstre), avant = E.gens.filter((x) => !x.monstre && x.t < E.fin); assert.equal(m.t, E.fin);
     // Équité : entre le moment où le monstre apparaît et le dernier moment pour fermer, au moins 1,8 seconde.
+    // Un faux humain laisse au moins 0,55 seconde après sa transformation, et son ombre le trahit bien avant.
+    if (m.faux) { assert.ok(e <= 8); assert.ok(A.HUMAINS[m.faux] && m.mue - A.PASSE >= 550, `mue ${m.mue}`); assert.ok(m.mue < 1450); }
     assert.ok(E.fin - A.PASSE - Math.max(0, m.t - m.d) > 1800, `étage ${e} : ${E.fin - A.PASSE - Math.max(0, m.t - m.d)}`);
     // Le retardataire est toujours prenable : il reste une fenêtre d'au moins 0,3 seconde.
     if (avant.length) assert.ok(E.fin - avant[avant.length - 1].t >= 300);
     assert.ok(E.fin < 14000); if (e === 10) assert.ok(avant.length >= 2, 'le premier étage n’est jamais un piège');
   }
+});
+
+test('moins de hasard : chaque descente contient autant d’humains et de faux humains', () => {
+  const total = A.PAQUET.reduce((a, b) => a + b, 0), ordres = new Set();
+  for (let g = 0; g < 300; g++) { let n = 0, faux = 0, o = ''; for (let e = 10; e > 0; e--) { const E = A.creerEtage({ graine: g * 104729, marge: 1 }, 1 + g % 4, e), k = E.gens.filter((x) => !x.monstre && x.t < E.fin).length; n += k; o += k; faux += +!!E.gens.find((x) => x.monstre).faux; } assert.equal(n, total); assert.equal(faux, A.MUES); ordres.add(o); }
+  assert.ok(ordres.size > 250, 'l’ordre, lui, change à chaque fois');
 });
 
 test('règles : l’humain entre, le monstre finit la partie, à la milliseconde près', () => {
@@ -33,6 +41,7 @@ test('équilibre : le risque d’attendre compense son gain, et réfléchir paie
   assert.ok(l.presse < l.prudent * 0.7, 'fermer au premier venu ne paie pas');
   assert.ok(Math.abs(l.gourmand / l.prudent - 1) < 0.15, 'toujours prendre le retardataire ne vaut ni beaucoup plus ni beaucoup moins que jamais');
   assert.ok(l.malin > l.prudent && l.malin > l.gourmand, 'le bon choix dépend de ce qu’on a dans la cabine');
+  const o = { sigma: 170, marge: 0.8 }, aveugle = mesurer('prudent', { ...o, oeil: 0 }, 6000).reussite, attentif = mesurer('prudent', { ...o, oeil: 1 }, 6000).reussite; console.log('descentes finies sans et avec l’œil sur les ombres', aveugle, attentif); assert.ok(attentif > aveugle + 0.03, 'repérer les ombres protège vraiment');
   assert.ok(parMinute('gourmand', 0.8) < l.gourmand && parMinute('gourmand', 1.35) > l.gourmand, 'le niveau se sent'); assert.ok(descente('prudent').temps > 40);
 });
 

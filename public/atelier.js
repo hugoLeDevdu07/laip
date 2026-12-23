@@ -8,6 +8,16 @@ var Atelier = (function () {
   function choix(options, valeur, choisir) {
     var el = h('div.reponses', { role: 'group' }); options.forEach(function (o) { el.appendChild(h('button', { type: 'button', 'aria-pressed': String(o === valeur), onclick: function (e) { [].forEach.call(el.children, function (x) { x.setAttribute('aria-pressed', 'false'); }); e.currentTarget.setAttribute('aria-pressed', 'true'); choisir(o); } }, o)); }); return el;
   }
+  // Demander un changement sur un jeu créé, le sien ou celui d'un autre, sans quitter la partie. fini() est appelée quand c'est parti.
+  function formModifier(j, moi, fini) {
+    var sien = !!moi && j.createur.id === moi.id, t = h('textarea', { rows: 4, maxlength: 3000, placeholder: 'Par exemple : plus rapide, avec un bonus surprise à mi-partie.', 'aria-label': 'Ce que tu veux changer' });
+    return h('div.modifier-jeu', {}, h('p', {}, sien ? 'Dis ce que tu veux changer. La version actuelle reste jouable pendant que Claude travaille.' : 'Claude fait ta version de « ' + j.nom + ' », à ton nom. L’original ne change pas.'), t,
+      h('button.principal', { type: 'button', onclick: function (e) {
+        var b = e.currentTarget; if (t.value.trim().length < 4) return dire('Dis ce que tu veux changer.'); b.disabled = true;
+        poster({ quoi: sien ? 'modifier' : 'adapter', id: j.id.replace('cree:', ''), demande: t.value }).then(function (r) { dire('C’est parti. Claude y travaille, tu seras prévenu ici quand ce sera prêt à essayer.', 6000); if (fini) fini(r.id || j.id.replace('cree:', '')); }).catch(function (x) { b.disabled = false; dire(x.message, 5000); });
+      } }, 'Demander ce changement'), h('p.note', {}, 'Compte 10 à 20 minutes. Tu peux jouer pendant ce temps.'));
+  }
+  function bouton(j, moi, o) { return moi ? h('button.secondaire', { type: 'button', onclick: function () { o.feuille('Modifier « ' + j.nom + ' »', formModifier(j, moi, o.fermer)); } }, '✏️ Modifier ce jeu') : null; }
   // o : { aller, retour }. Un seul écran, qui montre la liste ou la fiche d'un jeu.
   function ecran(id, o) {
     var el = h('main.simple.atelier', {}, h('p', {}, 'Chargement…')), n = null, D = null, signature = null, horloge = null, reponses = {}, remarque = '', demande = '';
@@ -17,7 +27,7 @@ var Atelier = (function () {
     function retour() { return h('button.lien', { type: 'button', onclick: o.retour }, id ? 'Tous mes jeux' : 'Retour au hall'); }
     function voir() {
       var j = id && D.miens.filter(function (x) { return x.id === id; })[0]; if (id && !j) return o.retour();
-      var s = JSON.stringify(id ? j : [D.miens.map(function (x) { return [x.id, x.etat, x.nom, x.publie]; }), D.reste, D.ouvert]); if (s === signature) return; signature = s; clearInterval(horloge);
+      var s = JSON.stringify(id ? j : [D.miens.map(function (x) { return [x.id, x.etat, x.nom, x.publie]; }), D.autres.map(function (x) { return [x.id, x.version, x.nom]; }), D.reste, D.ouvert]); if (s === signature) return; signature = s; clearInterval(horloge);
       if (id) fiche(j); else liste();
     }
     function liste() {
@@ -28,7 +38,8 @@ var Atelier = (function () {
         remplir(ambiances, D.ambiances.map(function (a) { return h('button', { type: 'button', style: Cree.AMBIANCES[a][1], 'aria-pressed': String(a === brouillon.ambiance), onclick: function () { brouillon.ambiance = a; peindre(); } }, h('i'), h('i'), h('b', {}, Cree.AMBIANCES[a][0])); }));
       } peindre();
       remplir(el, retour(), h('h1', {}, 'Invente un jeu'), h('p', {}, 'Décris-le comme à un ami. Claude le programme sur ce PC, LAIP l’essaie tout seul, puis tu confirmes les règles.'),
-        D.miens.length ? [h('h2', {}, 'Mes jeux'), h('div.mes-jeux', {}, D.miens.map(function (j) { var e = etat(j); return h('button', { type: 'button', onclick: function () { o.aller(j.id); } }, h('span.gros', {}, j.icone || '✨'), h('span', {}, h('b', {}, j.nom || 'Nouveau jeu'), h('small', {}, e[0] + ' ' + e[1]))); }))] : null,
+        D.miens.length ? [h('h2', {}, 'Mes jeux'), h('div.mes-jeux', {}, D.miens.map(function (j) { var e = etat(j); return h('button', { type: 'button', onclick: function () { o.aller(j.id); } }, h('span.gros', {}, j.icone || '✨'), h('span', {}, h('b', {}, j.nom || 'Nouveau jeu'), h('small', {}, e[0] + ' ' + e[1] + (j.etat === 'essai' ? ' · touche pour jouer ou modifier' : '')))); }))] : null,
+        D.autres.length ? [h('h2', {}, 'Modifier un jeu existant'), h('div.mes-jeux', {}, D.autres.map(function (j) { return h('button', { type: 'button', onclick: function () { o.feuille('Modifier « ' + j.nom + ' »', formModifier(j, { id: D.moi }, function (n) { o.fermer(); o.aller(n); })); } }, h('span.gros', {}, j.icone), h('span', {}, h('b', {}, j.nom), h('small', {}, 'Par ' + j.createur.pseudo + ' · ✏️ faire ma version'))); }))] : null,
         h('h2', {}, 'Ton idée'), texte, h('label', {}, 'Style'), styles, h('label', {}, 'Ambiance'), ambiances, go,
         h('p.note', {}, !D.ouvert ? 'L’atelier est fermé : vérifie dans les réglages du PC qu’il est activé et que Claude Code est installé.' : !D.reste ? 'L’atelier a assez travaillé pour aujourd’hui. La limite se change dans les réglages du PC.' : 'Compte 10 à 20 minutes. Tu peux jouer pendant ce temps. Encore ' + pluriel(D.reste, 'fabrication') + ' aujourd’hui.'));
     }
@@ -47,6 +58,7 @@ var Atelier = (function () {
       var change = h('textarea', { rows: 3, maxlength: 3000, placeholder: 'Par exemple : plus rapide, avec un bonus surprise à mi-partie.', 'aria-label': 'Ce que tu veux changer', oninput: function () { demande = change.value; } }); change.value = demande;
       remplir(el, retour(), h('div.identite', {}, h('span.enorme-icone', {}, j.icone || '✨'), h('div', {}, h('h1', {}, j.nom || 'Nouveau jeu'), h('p', {}, j.accroche || j.demande), h('small', {}, e[0] + ' ' + e[1]))),
         auTravail ? h('div.travail', {}, j.etat === 'file' ? h('p', {}, 'Un autre jeu est en fabrication. Le tien est numéro ' + j.rang + ' dans la file.') : [h('ul', {}, (j.etapes || []).map(function (x, i, t) { return h('li' + (i === t.length - 1 ? '.en-cours' : ''), {}, x.texte); })), temps], h('p.note', {}, 'Tu peux quitter cette page et jouer. LAIP te préviendra.'), h('button.lien', { type: 'button', onclick: tenter({ quoi: 'annuler', id: j.id }) }, 'Arrêter')) : null,
+        j.inspire ? h('p.note', {}, 'D’après « ' + j.inspire.nom + ' » de ' + j.inspire.pseudo + '.') : null,
         j.echec ? h('p.alerte', {}, j.echec) : null,
         j.etat === 'echec' ? h('div.rang', {}, j.refuse ? null : h('button.secondaire', { type: 'button', onclick: tenter({ quoi: 'reprendre', id: j.id }) }, 'Reprendre'), h('button.lien', { type: 'button', onclick: tenter({ quoi: 'supprimer', id: j.id }) }, 'Supprimer')) : null,
         j.etat === 'essai' && j.version ? h('button.principal', { type: 'button', onclick: function () { agir({ type: 'creer', jeu: 'cree:' + j.id }).then(o.quitter); } }, '▶ Essayer le jeu') : null,
@@ -71,5 +83,5 @@ var Atelier = (function () {
     if (avant) a.miens.forEach(function (j) { var v = avant[j.id]; if (!v || v.etat === j.etat || ici === j.id) return; var t = { questions: 'a des questions pour toi', essai: 'est prêt à essayer', echec: 'a rencontré un problème' }[j.etat]; if (t) { dire('✨ ' + (j.nom || 'Ton jeu') + ' ' + t + '. Ouvre l’atelier.', 9000); Effets.vibrer([60, 60, 60]); } });
     avant = m;
   }
-  return { ecran: ecran, prevenir: prevenir };
+  return { ecran: ecran, prevenir: prevenir, bouton: bouton };
 })();

@@ -250,7 +250,7 @@ function flux(req, rep, url) {
   rep.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-store', 'x-accel-buffering': 'no' });
   rep.write('retry: 1000\n\n');
   if (!tv && url.searchParams.get('t') && !joueur) { rep.write('data: {"type":"dehors"}\n\n'); }
-  const f = { rep, vue: tv ? 'tv' : 'tel', joueur, salon: url.searchParams.get('salon'), version: String(url.searchParams.get('version') || 'ancienne').slice(0, 20) };
+  const f = { rep, ici: [...reseau.map((r) => r.ip), '127.0.0.1', '::1'].includes(String(req.socket.remoteAddress).replace('::ffff:', '')), vue: tv ? 'tv' : 'tel', joueur, salon: url.searchParams.get('salon'), version: String(url.searchParams.get('version') || 'ancienne').slice(0, 20) };
   if (f.version !== VERSION) noter(req, `PAGE PÉRIMÉE ${f.version}`);
   pf.flux.add(f);
   const s = joueur && salonDe(f); if (s) s.presence(joueur, true);
@@ -316,6 +316,7 @@ try {
 const u = urls();
 console.log(`\n  LAIP est lancé\n\n  Téléphones : ${u.http}   (ou scanne le QR code)\n  Télé       : ${u.http}/tv\n  Réglages   : http://localhost:${ports.http}/hote\n\n  Garde cette fenêtre ouverte pendant la soirée. Ctrl+C pour arrêter.\n`);
 console.log(await QRCode.toString(u.http + '/', { type: 'terminal', small: true }));
-if (process.argv.includes('--ouvrir') && process.platform === 'win32') spawn('cmd', ['/c', 'start', '', `http://localhost:${ports.http}/`], { detached: true, stdio: 'ignore', windowsHide: true }).unref();
+// Une page de LAIP déjà ouverte sur ce PC se rebranche toute seule en une seconde ou deux : on n'ouvre un onglet que s'il n'y en a pas.
+if (process.argv.includes('--ouvrir') && process.platform === 'win32') setTimeout(() => { if (![...pf.flux].some((f) => f.ici)) spawn('cmd', ['/c', 'start', '', `http://localhost:${ports.http}/`], { detached: true, stdio: 'ignore', windowsHide: true }).unref(); }, 4000);
 const arreter = (code = 0) => { pf.atelier.arreter(); for (const s of pf.salons.values()) if (s.debut) s.sauver(); voix.fermer(); db.fermer(); process.exit(code); };
 for (const x of ['SIGINT', 'SIGTERM', 'disconnect']) process.on(x, () => arreter());

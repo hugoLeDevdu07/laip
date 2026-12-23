@@ -69,13 +69,13 @@ Un tour enchaîne les phases `tour`, `de`, `intro`, puis `depart` (3, 2, 1), `de
 
 Tout est dans `public/effets.js` (téléphone et télé) et `lib/salon.js` (PC). Un jeu n'appelle jamais `navigator.vibrate` lui-même.
 
-**Vibrations.** `Effets.vibrer(nom)` avec `touche`, `bien`, `rate`, `choc`, `alerte`, `peine`, `coeur`, `peur`, `fin`, ou une durée, ou un motif `[200, 80, 200]`. Le joueur peut les couper. Sur iPhone, une page web ne peut pas faire vibrer : l'écran tremble et un coup sourd le remplace, sans rien faire de plus.
+**Vibrations.** `Effets.vibrer(nom)` avec `touche`, `bien`, `rate`, `choc`, `alerte`, `peine`, `coeur`, `peur`, `fin`, ou une durée, ou un motif `[200, 80, 200]`. Le joueur peut les couper. Sur iPhone, `navigator.vibrate` n'existe pas : l'écran tremble et le haut-parleur bourdonne, sans rien faire de plus. D'iOS 17.4 à 26.4, un interrupteur caché ajoute une vraie petite secousse ; Apple l'a fermé en 26.5. Les résultats (`resultat.lignes`), la fin de partie et le tour d'un défi vibrent déjà pour tous les jeux (`Effets.ressentir`).
 
-**Cris** (ni musique, ni parole). `Effets.cri(nom, force)` avec `cri`, `rugissement`, `grognement`, `strident`, `impact`, `explosion`, `rire`, `murmure`, `coeur`, `porte`. L'option commune `cris` (0 coupés, 1 normaux, 2 à fond) est déjà appliquée. À jouer sur l'écran sonore : dans le code qui teste déjà `Son.actif`.
+**Cris** (ni musique, ni parole). `Effets.cri(nom, force)` avec `cri`, `rugissement`, `grognement`, `strident`, `impact`, `explosion`, `sursaut`, `rire`, `ricanement`, `hurlement` (loup), `rale` (mort-vivant), `murmure`, `sifflement`, `craquement`, `coeur`, `porte`. Chacun varie à chaque appel. Aucun ne doit dépasser 1 en crête : `tordre` et le limiteur ne servent qu'à arrondir. Les étapes communes (annonce, résultat, pénalité, fin) ont déjà les leurs, dans `Effets.ressentir`. Le son s'endort après 6 secondes de silence : appeler `Son.reveiller()` avant de jouer soi-même sur `Son.ctx`. L'option commune `cris` (0 coupés, 1 normaux, 2 à fond) est déjà appliquée. À jouer sur chaque téléphone et sur la télé sonore : `if (Son.actif || !tele) Effets.cri(…)`, donc hors du code réservé à `Son.actif`. Chacun peut les couper sur son téléphone (« Cris sur ce téléphone »). Le son d'un téléphone s'ouvre à son premier toucher.
 
 **Apparition plein écran.** `Effets.surgir({ visage: 'bete' | 'zombie' | 'spectre', svg, cri, texte, muet })`. Une seconde, au plus une toutes les 2,5 s, jamais de clignotement ; chacun peut la refuser. À garder pour les moments rares, sinon elle ne surprend plus.
 
-**Depuis le PC.** `salon.effet({ cri, vibre, surgit, texte, pour: [id] })`. Sans `pour`, l'effet est pour tout le monde ; avec `pour`, seuls ces téléphones réagissent, et l'écran sonore joue le cri.
+**Depuis le PC.** `salon.effet({ cri, vibre, surgit, texte, pour: [id] })`. Sans `pour`, l'effet est pour tout le monde et le cri sort de tous les téléphones ; avec `pour`, seuls ces téléphones réagissent, et l'écran sonore joue le cri.
 
 **3, 2, 1.** `var annuler = Effets.decompte(fin, { de: 3, pas: 800, titre, go: 'GO', dans: element })`. `fin()` est appelée au « GO ». S'arrête avec la pause. Le PC doit compter la durée du décompte dans celle du défi.
 
@@ -85,13 +85,13 @@ Tout est dans `public/effets.js` (téléphone et télé) et `lib/salon.js` (PC).
 - PC : pour un délai pendant le jeu, `this.plusTard(ms, f)` au lieu de `setTimeout`. Refuser les actions quand `this.pause` est posé.
 - Téléphone : `Pause.performance.now()`, `Pause.setTimeout`, `Pause.setInterval`, `Pause.requestAnimationFrame` s'arrêtent avec la pause. Dans `defis.js`, les noms habituels y sont déjà reliés. `Date.now()` ne s'arrête pas.
 
-**Jeux de l'atelier.** `kit.vibrer(ms, cle)` et `kit.cri(nom, cle)`. La pause y est automatique.
+**Jeux de l'atelier.** `kit.vibrer(ms, cle)` et `kit.cri(nom, cle)`. La pause y est automatique. En temps réel : `cadence: 20`, `kit.manche(cle, rappel, { flottant: true })`, et un canevas d'au moins 500 unités de large. `offerts/sumo-neon/ecran.js` montre comment glisser d'une vue à l'autre sans à-coups.
 
 Essais : `node --test outils/pause.test.js`.
 
 ## Marathon : des mini-jeux à la suite, sans plateau
 
-`lib/marathon.js` et `public/marathon.js`. L'hôte choisit les jeux (Surprise, Nerveux, Bluff et culture, ou un par un, au hasard ou dans son ordre), la longueur (5 à 40 épreuves, ou 30 minutes à 2 heures) et les manches. Aucun mini-jeu n'est recopié : un défi ajouté à `DEFIS` arrive tout seul dans le Marathon. Seul le Destin en est absent, car ses cartes n'ont de sens que sur le plateau.
+`lib/marathon.js` et `public/marathon.js`. L'hôte choisit les jeux (Surprise, Nerveux, Bluff et culture, ou un par un, au hasard ou dans son ordre), la longueur (5 à 40 épreuves, ou 30 minutes à 2 heures) et les manches. Aucun mini-jeu n'est recopié. C'est un combat, chacun pour soi : un défi ajouté à `DEFIS` y arrive tout seul s'il a une `perf` (donc un classement) et n'est pas collectif. Quatre autres y sont aussi, avec leur propre barème (`COMBATS`, `CONSIGNES` et `combattre()` dans `lib/marathon.js`) : Menteur, La bombe, Gribouille et L'imposteur. Aucune épreuve ne peut donner des points à toute la table.
 
 Un grand jeu (Labyrinthe, Évasion, L'ascenseur) se joue en une manche, dans un salon caché à l'intérieur de la partie. Pour qu'un nouveau jeu puisse servir d'épreuve, il suffit de donner ses réglages : `JEUX[jeu].epreuve = { tours: 1 }` et, si on veut, `JEUX[jeu].icone`. Il doit finir par `finir()` et remplir `classement` avec des places.
 
@@ -99,6 +99,13 @@ Un grand jeu (Labyrinthe, Évasion, L'ascenseur) se joue en une manche, dans un 
 - Le barème est celui de La Bête : 4 points au premier, 0 au dernier, 2 en moyenne.
 - Joker : résultat × 2, moins 2 points. Pour un joueur moyen, 2 × 2 − 2 = 2, donc aucun gain au hasard : il récompense celui qui connaît ses points forts. Un par tranche de 5 épreuves, non cumulable, et seulement là où l'on est classé.
 - Finale : le dernier cinquième compte double. Un grand jeu aussi, sans se cumuler avec la finale. Les ex æquo d'un grand jeu se partagent les points de leurs places.
+- Le dernier ne marque jamais, même à plusieurs. Une égalité générale ne rapporte rien et rend les jokers. Si toute la table bat un seul joueur (bombe, menteur, imposteur), lui perd 4 points et les autres n'en marquent aucun : l'écart est le même qu'entre un premier et un dernier.
 - Tout le monde joue à chaque épreuve. Les rôles à part (menteur, gage, première bombe) tournent.
 
 Mesures : `node outils/marathon-mesures.js [parties] [joueurs] [longueur]`, par exemple `400 4 e20`. Essais : `node --test outils/marathon.test.js`.
+
+## Le classement d'un mini-jeu
+
+`perf` donne une note à la réponse, et cette note seule fait la place. Elle suit ce que le joueur voit : millisecondes, pourcentage, nombre de clics, écart à la cible, bonne réponse puis temps. Le passé du joueur n'y entre pas : la difficulté se règle sur le niveau moyen de la table (`niveau` dans `lib/defis.js`), et tout le monde joue la même épreuve. À plusieurs manches, on additionne les places, puis la performance départage. Les ex æquo se partagent les gains de leurs places.
+
+Le résultat montre toujours la valeur : `texte` sur chaque ligne (« 7,21 s, à 0,21 s près »), `bref` dès qu'il y a plusieurs manches (« 7,21 s (écart 0,21 s) »), et `rappel: { q, r }` pour la question ou la cible et sa réponse, affiché manche par manche. Un nouveau mini-jeu classé doit avoir son échelle dans `ECHELLES` (`outils/marathon.test.js`), sinon l'essai échoue.

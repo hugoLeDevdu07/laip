@@ -1,13 +1,13 @@
 {
   "name": "laip",
-  "version": "0.6.4",
+  "version": "0.6.7",
   "private": true,
   "license": "MIT",
   "type": "module",
   "description": "LAIP, Local AI Platform : plateforme de jeux de soirée en Wi-Fi local",
   "scripts": {
     "start": "node --disable-warning=ExperimentalWarning server.js",
-    "test": "node --disable-warning=ExperimentalWarning --test outils/equilibre.test.js outils/partie.test.js outils/joueurs.test.js outils/pause.test.js outils/bete.test.js outils/questions.test.js outils/capteurs.test.js outils/evasion.test.js outils/ascenseur.test.js outils/zombies.test.js outils/spiritueux.test.js outils/toz.test.js outils/undercover.test.js outils/comptoirs.test.js outils/marathon.test.js outils/atelier.test.js outils/musique.test.js"
+    "test": "node --disable-warning=ExperimentalWarning --test outils/equilibre.test.js outils/partie.test.js outils/joueurs.test.js outils/pause.test.js outils/bete.test.js outils/questions.test.js outils/capteurs.test.js outils/evasion.test.js outils/ascenseur.test.js outils/zombies.test.js outils/spiritueux.test.js outils/toz.test.js outils/undercover.test.js outils/comptoirs.test.js outils/marathon.test.js outils/atelier.test.js outils/musique.test.js outils/sumo.test.js"
   },
   "engines": {
     "node": ">=22.13"

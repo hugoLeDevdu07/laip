@@ -1,6 +1,6 @@
 {
  "id": "sumo-neon",
- "demande": "Des sumos qui se poussent hors d'un ring qui rétrécit. On charge sa poussée en gardant le doigt appuyé, mais trop charger fait glisser.",
+ "demande": "Des sumos qui se poussent hors d'un ring qui rétrécit. On charge sa poussée en gardant le doigt appuyé, mais trop charger fait glisser. Des tambours, un taureau et des bonus à double tranchant s'invitent dans l'arène.",
  "style": "arcade",
  "ambiance": "neon",
  "createur": {
@@ -11,15 +11,15 @@
  "nom": "Sumo Néon",
  "regles": [
   "On joue 3 manches de 65 s au plus. Une manche s'arrête dès qu'il ne reste qu'un sumo debout. La 3e compte double.",
-  "Le pouce gauche dirige. Garde POUSSE appuyé, puis lâche : plus tu tiens, plus tu pousses fort. L'idéal est entre 1,0 et 1,3 s, quand l'anneau devient blanc.",
-  "Au-delà, tes pieds glissent : la poussée part de travers et tu dérapes une seconde sans rien contrôler. À 2 s, elle part toute seule.",
-  "Le ring rétrécit sans arrêt. À 40 s, le néon devient glacé : tout glisse davantage et le bord se referme vite. Si le centre de ton sumo dépasse le bord, tu es sorti.",
-  "Une fois sorti, tu deviens un esprit au bord du ring. Toutes les 4 s, tu peux souffler une onde qui bouscule ceux qui restent.",
-  "Points : 0 pour le premier sorti, puis 1 de plus par place. Chaque sumo que tu éjectes vaut 2 points, ou 1 si c'est ton souffle qui le sort.",
-  "Sortir tout seul, sans que personne t'ait touché depuis 2 s, vaut une pénalité, une fois par manche au plus."
+  "Pose le pouce gauche n'importe où à gauche pour marcher. Garde POUSSE appuyé, puis lâche : l'idéal est entre 1,0 et 1,3 s, quand l'anneau devient blanc. Au-delà, tu dérapes.",
+  "Le ring rétrécit. À 40 s, le néon devient glacé : tout glisse et le bord se referme vite. Si le centre de ton sumo dépasse le bord, tu es sorti.",
+  "Manche 1, des tambours tournent et te renvoient. Manche 2, un couloir rouge s'allume : un taureau y passe 1,6 s plus tard. Manche 3, les deux.",
+  "Bonus à ramasser, chacun a un revers : 🗿 Colosse, lourd mais lent. ⚡ Éclair, charge plus vite mais le blanc dure moins. 🌀 Tournis, poussée énorme mais la visée tangue.",
+  "Une fois sorti, tu deviens un esprit au bord du ring : toutes les 4 s, tu peux souffler une onde qui bouscule ceux qui restent.",
+  "Points : 0 pour le premier sorti, puis 1 de plus par place. Chaque sumo éjecté vaut 2 points, ou 1 au souffle. Sortir tout seul vaut une pénalité, une fois par manche au plus."
  ],
  "reponses": [],
- "version": 1,
+ "version": 2,
  "cree": 1797980653371,
  "etat": "essai",
  "quoi": "fabriquer",
@@ -29,8 +29,8 @@
  "accroche": "Charge ta poussée, éjecte les autres, et ne glisse pas hors du ring.",
  "min": 2,
  "max": 12,
- "minutes": 3,
- "equilibre": "Mesuré sur 150 parties simulées par réglage. Lâcher au blanc rapporte environ 15 % de plus qu'une petite poussée à quatre joueurs, et 35 % de plus en duel. Trop charger est une faute et rapporte bien moins. Une place vaut 1 point, donc en moyenne la moitié du nombre d'adversaires par manche ; une éjection en vaut 2 car on risque sa place en attaquant, un souffle 1 car un esprit ne risque plus rien. La dernière manche vaut autant que les deux premières réunies : celui qui est mené garde une chance.",
+ "minutes": 2,
+ "equilibre": "Mesuré sur 220 parties simulées par réglage. Lâcher au blanc rapporte environ 16 % de plus qu'une petite poussée à quatre joueurs, 32 % de plus en duel, et bien plus que trop charger. Une place vaut 1 point et une éjection 2, car on risque sa place en attaquant ; un souffle vaut 1, car un esprit ne risque plus rien. Les bonus ne donnent aucun point : chacun se paie par un défaut, et même gardé toute la partie il change le score de 1,5 point au plus en moyenne. Le taureau passe au hasard, sans viser personne. La dernière manche vaut autant que les deux premières réunies.",
  "adultes": false,
  "plan": "",
  "questions": [],
@@ -48,15 +48,29 @@
     "Points : 0 pour le premier sorti, puis 1 de plus par place. Chaque sumo que tu éjectes vaut 2 points, ou 1 si c'est ton souffle qui le sort.",
     "Sortir tout seul, sans que personne t'ait touché depuis 2 s, vaut une pénalité, une fois par manche au plus."
    ]
+  },
+  {
+   "v": 2,
+   "t": 1798024800000,
+   "quoi": "Nouveau dessin, commandes fluides, tambours, taureau et bonus",
+   "regles": [
+    "On joue 3 manches de 65 s au plus. Une manche s'arrête dès qu'il ne reste qu'un sumo debout. La 3e compte double.",
+    "Pose le pouce gauche n'importe où à gauche pour marcher. Garde POUSSE appuyé, puis lâche : l'idéal est entre 1,0 et 1,3 s, quand l'anneau devient blanc. Au-delà, tu dérapes.",
+    "Le ring rétrécit. À 40 s, le néon devient glacé : tout glisse et le bord se referme vite. Si le centre de ton sumo dépasse le bord, tu es sorti.",
+    "Manche 1, des tambours tournent et te renvoient. Manche 2, un couloir rouge s'allume : un taureau y passe 1,6 s plus tard. Manche 3, les deux.",
+    "Bonus à ramasser, chacun a un revers : 🗿 Colosse, lourd mais lent. ⚡ Éclair, charge plus vite mais le blanc dure moins. 🌀 Tournis, poussée énorme mais la visée tangue.",
+    "Une fois sorti, tu deviens un esprit au bord du ring : toutes les 4 s, tu peux souffler une onde qui bouscule ceux qui restent.",
+    "Points : 0 pour le premier sorti, puis 1 de plus par place. Chaque sumo éjecté vaut 2 points, ou 1 au souffle. Sortir tout seul vaut une pénalité, une fois par manche au plus."
+   ]
   }
  ],
  "verifie": {
   "parties": 26,
   "ecran": true,
   "reste": 0,
-  "minutes": 3
+  "minutes": 2
  },
  "publie": 1797989000000,
- "versionPublique": 1,
+ "versionPublique": 2,
  "plaintes": []
 }

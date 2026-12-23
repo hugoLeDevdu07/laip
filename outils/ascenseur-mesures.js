@@ -17,10 +17,15 @@ export const STRATEGIES = {
   // Le malin compare : +1 si ça passe, tout perdre si ça rate. Il ose tant que la cabine est assez vide.
   malin: (E, bord, sigma) => { const h = E.gens.filter((g) => !g.monstre && g.t < E.fin), der = h[h.length - 1]; if (!der) return true; const p = 1 / (1 + Math.exp(1.7 * (E.fin - der.t) / 2 / sigma)); return p * (bord + 8) < 1 - 2 * p; },
 };
-export function descente(strategie, { sigma = 170, marge = 1, essai = 1, graine = Math.floor(Math.random() * 2 ** 31) } = {}) {
+// Un faux humain : soit on l'a reconnu à son ombre (part « oeil »), soit on réagit à la mue, en 480 ms environ.
+export function instant(E, but, sigma, oeil) {
+  const m = E.gens.find((g) => g.monstre); if (!m.faux || Math.random() < oeil) return but + gauss() * sigma;
+  return Math.max(but + gauss() * sigma, E.fin - m.mue + 480 + gauss() * 120);
+}
+export function descente(strategie, { sigma = 170, oeil = 0.4, marge = 1, essai = 1, graine = Math.floor(Math.random() * 2 ** 31) } = {}) {
   let bord = 0, temps = 0;
   for (let e = A.HAUT; e > 0; e--) {
-    const E = A.creerEtage({ graine, marge }, essai, e), premier = E.gens[0].t, t = Math.max(0, (strategie === 'presse' && !E.gens[0].monstre ? Math.min(premier, viser(E, false)) : viser(E, STRATEGIES[strategie](E, bord, sigma))) + gauss() * sigma), b = A.bilan(E, t);
+    const E = A.creerEtage({ graine, marge }, essai, e), premier = E.gens[0].t, t = Math.max(0, instant(E, strategie === 'presse' && !E.gens[0].monstre ? Math.min(premier, viser(E, false)) : viser(E, STRATEGIES[strategie](E, bord, sigma)), sigma, oeil)), b = A.bilan(E, t);
     temps += (b.mort ? E.fin + 3000 : t + A.FERMETURE + A.DESCENTE) / 1000;
     if (b.mort) return { ok: false, bord: 0, etage: e, temps };
     bord += b.bord;

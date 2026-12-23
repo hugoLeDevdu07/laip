@@ -29,7 +29,7 @@ var Cree = (function () {
       if (m.type === 'erreur' && o.surErreur) o.surErreur(String(m.texte).slice(0, 500));
       if (m.type === 'inspection' && o.surInspection) o.surInspection(m.n, m.r);
       if (m.type === 'son' && o.sonore && o.sonore()) sonner(m.nom);
-      if (m.type === 'cri' && o.sonore && o.sonore()) Effets.cri(String(m.nom));
+      if (m.type === 'cri' && o.crier && o.crier()) Effets.cri(String(m.nom));
       if (m.type === 'vibrer') Effets.vibrer(Math.min(400, +m.ms || 60));
     }
     window.addEventListener('message', recevoir);
@@ -49,7 +49,7 @@ var ModuleCree = (function () {
   function regles(c) { return h('div', {}, h('p.format', {}, 'Imaginé par ' + c.createur.emoji + ' ' + c.createur.pseudo), h('ol.regles-cree', {}, c.regles.map(function (r) { return h('li', {}, r); }))); }
   function scene(s, live, tele) { // le cadre du jeu, et ce qu'on lui envoie
     var plaint = false, annonce = '', sonore = function () { return tele || live.salon && live.salon.hote === (live.salon.moi || {}).id && !Direct.tele; };
-    var c = Cree.cadre(s.cree, { sonore: function () { return Son.actif && sonore(); }, surAction: function (a) { api('/api/action', { type: 'jeu', v: a }).catch(function (e) { if (e.code) dire(e.message); }); },
+    var c = Cree.cadre(s.cree, { sonore: function () { return Son.actif && sonore(); }, crier: function () { return !tele || Son.actif; }, surAction: function (a) { api('/api/action', { type: 'jeu', v: a }).catch(function (e) { if (e.code) dire(e.message); }); },
       surErreur: function (t) { if (!plaint) { plaint = true; console.log(t); if (!tele) { api('/api/atelier/plainte', { id: s.cree.id, texte: t }).catch(function () {}); dire('Ce jeu a un défaut d’affichage. Son créateur pourra le réparer dans l’atelier.', 5000); } } } });
     var pente = setInterval(function () { if (!tele && Capteurs.incline) c.envoyer({ type: 'capteurs', x: Math.max(-1, Math.min(1, Capteurs.gamma / 35)), y: Math.max(-1, Math.min(1, (Capteurs.beta - 35) / 35)) }); }, 60);
     if (!tele) Capteurs.secousse = function () { c.envoyer({ type: 'capteurs', secousse: true }); };
@@ -65,7 +65,7 @@ var ModuleCree = (function () {
     function menu() {
       var hote = S.hote === moi.id;
       outils.feuille(S.nomJeu, h('div', {}, regles(S.cree), hote ? outils.ambiance(S.options, function (k) { return function (v) { var a = { type: 'regler' }; a[k] = v; agir(a); }; }) : null,
-        h('div.rang', {}, hote ? h('button.secondaire', { type: 'button', onclick: function () { outils.fermer(); agir({ type: 'terminer' }); } }, 'Finir maintenant') : null, h('button.lien', { type: 'button', onclick: function () { outils.fermer(); agir({ type: 'quitter' }); } }, 'Quitter la partie'))));
+        h('div.rang', {}, hote ? h('button.secondaire', { type: 'button', onclick: function () { outils.fermer(); agir({ type: 'terminer' }); } }, 'Finir maintenant') : null, h('button.lien', { type: 'button', onclick: function () { outils.fermer(); agir({ type: 'quitter' }); } }, 'Quitter la partie')), Atelier.bouton(S.cree, moi, outils)));
     }
     // En temps réel, la pénalité attend en haut de l'écran la fin de la partie ; sinon elle prend toute la place.
     function trinquer() {
@@ -85,7 +85,7 @@ var ModuleCree = (function () {
           cle = s.phase + s.cle; if (sc) { sc.fin(); sc = null; }
           if (s.phase === 'regles') remplir(corps, h('div.accueil-cree', {}, h('span.enorme-icone', {}, s.cree.icone), h('h1', {}, s.nomJeu), regles(s.cree), sablier(), s.moi ? h('button.principal', { type: 'button', onclick: function (e) { e.currentTarget.disabled = true; e.currentTarget.textContent = 'On attend les autres'; agir({ type: 'pret' }); } }, 'J’ai compris') : null));
           if (s.phase === 'cree') { sc = scene(s, live, false); remplir(corps, sc.el); }
-          if (s.phase === 'fin') remplir(corps, h('div.accueil-cree', {}, podium(s), s.hote === (moi || {}).id ? h('button.principal', { type: 'button', onclick: function () { agir({ type: 'rejouer' }); } }, 'Rejouer') : h('p.attente', {}, 'L’hôte peut relancer une partie.'), h('button.lien', { type: 'button', onclick: function () { agir({ type: 'quitter' }); } }, 'Retour au hall')));
+          if (s.phase === 'fin') remplir(corps, h('div.accueil-cree', {}, podium(s), s.hote === (moi || {}).id ? h('button.principal', { type: 'button', onclick: function () { agir({ type: 'rejouer' }); } }, 'Rejouer') : h('p.attente', {}, 'L’hôte peut relancer une partie.'), Atelier.bouton(s.cree, moi, outils), h('button.lien', { type: 'button', onclick: function () { agir({ type: 'quitter' }); } }, 'Retour au hall')));
         }
         if (sc) sc.voir(s.trame, s); trinquer();
       } };
