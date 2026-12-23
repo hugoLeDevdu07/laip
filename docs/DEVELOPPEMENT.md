@@ -32,7 +32,7 @@ Variables : `PARTY_PORT` (7777 ; le HTTPS prend le suivant), `PARTY_DONNEES` (do
 
 `npm run application` fabrique dans `dist/` celle du système où l'on est : installateur Inno Setup sous Windows, image disque sur Mac, AppImage sous Linux. Elle contient les sources telles quelles et le Node officiel, dont la signature est conservée : c'est elle que les pare-feu reconnaissent.
 
-- `lanceur.js` est ce que lance l'icône : si LAIP tourne déjà, il ouvre sa page ; sinon il choisit le dossier de données, s'occupe du pare-feu (`lib/pare-feu.js`, Mac et Linux) et charge `server.js`. Un redémarrage pour mise à jour ne repasse pas par lui : aucun onglet de plus.
+- `lanceur.js` est ce que lance l'icône : si LAIP tourne déjà, il ouvre l'écran télé ; sinon il choisit le dossier de données, s'occupe du pare-feu (`lib/pare-feu.js`, Mac et Linux) et charge `server.js`. Un redémarrage pour mise à jour ne repasse pas par lui : aucun onglet de plus.
 - Sous Windows, l'installateur appelle `outils/pare-feu.ps1` avec la règle « LAIP (application) ».
 - `.github/workflows/application.yml` fabrique les trois, les installe et y joue (`outils/application/essai.js`) sur de vraies machines à chaque modification qui les touche. Les fichiers se récupèrent en bas de la page de l'exécution.
 - **Publier** : monter la version dans `package.json` et fusionner dans main. Si cette version n'est pas encore dans les Releases, GitHub fabrique, essaie et publie les trois fichiers. Si l'essai Mac est annulé faute de machine libre, relancer les tâches en échec depuis la page de l'exécution.

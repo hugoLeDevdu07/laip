@@ -82,6 +82,7 @@
     var s = live.salon; document.body.className = document.body.className.replace(/\bvue-\w+/g, '') + ' vue-' + (page === '/tv' ? 'tv' : 'tel');
     if (page === '/hote') return monter('hote', ecranHote);
     if (page === '/tv') {
+      coinDuPC(!s || s.phase === 'attente');
       if (!s || s.phase === 'attente') return monter('tv-attente' + (s ? s.id : ''), function () { return Tele.attente(live); });
       if (moduleDe(s)) return monter('tv-' + s.jeu + s.id, function () { return moduleDe(s).tele(s, live); });
       if (s.phase === 'fin') return monter('tv-fin' + s.id + s.cle, function () { return Tele.fin(s, live); });
@@ -99,6 +100,19 @@
     if (s.phase === 'attente') return monter('attente' + s.id, ecranAttente);
     if (moduleDe(s)) return monter(s.jeu + s.id, function () { return moduleDe(s).telephone(s, live, { moi: moi, feuille: feuille, fermer: fermerFeuille, rang: rang, ambiance: ambianceForm, partie: ecranPartie }); });
     monter('partie' + s.id + s.nbCases, ecranPartie);
+  }
+
+  // Sur le PC qui héberge LAIP, l'écran télé est la première page : deux boutons mènent au reste, dans un autre onglet pour que la télé continue.
+  // En partie, ils n'apparaissent que si la souris bouge.
+  var coin = null;
+  function coinDuPC(attente) {
+    if (!live.pc) { if (coin) { coin.remove(); coin = null; } return; }
+    if (!coin) {
+      var sur = accueil.urls.http.replace(/^http:\/\/[^:/]+/, 'http://localhost'); // les réglages ne s'ouvrent que par localhost
+      coin = h('nav.coin-pc', { onclick: function (e) { e.stopPropagation(); } }, h('a', { href: sur + '/', target: 'laip-accueil' }, 'Accueil'), h('a', { href: sur + '/hote', target: 'laip-reglages' }, 'Réglages'));
+      document.body.appendChild(coin);
+    }
+    coin.classList.toggle('discret', !attente);
   }
 
   // ---------- avant connexion ----------
