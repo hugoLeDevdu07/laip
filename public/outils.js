@@ -91,10 +91,29 @@ var Decompte = { suivre: function (el) {
 function sablier() { return h('div.sablier', {}, h('i')); }
 
 // Sons fabriqués à la volée, sans fichier.
-var Son = { ctx: null, actif: false,
+var Son = { ctx: null, actif: false, coupe: false,
+  // Coupé sur ce téléphone seulement : la page ne prend plus du tout le son, et la musique d'une autre application continue. Le choix est retenu.
+  couper: function (v) {
+    Son.coupe = v; try { localStorage.setItem('laip-muet', v ? '1' : ''); } catch (e) { /* navigation privée */ }
+    if (v) { Voix.taire(); Musique.jouer(null); Son.actif = false; Son.rendre(); } else Son.debloquer();
+    Ambiance.cle = null; [].forEach.call(document.querySelectorAll('.bouton-son'), Son.peindre);
+  },
+  rendre: function () {
+    if (Micro.flux || Micro.attend) return; var c = Son.ctx; Son.dort = 0; function auto() { if (Son.coupe) Son.session('auto'); }
+    if (c && c.state !== 'suspended') c.suspend().then(auto, auto); else auto();
+  },
+  peindre: function (b) {
+    b.innerHTML = '<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z" fill="currentColor"/>' + (Son.coupe ? '<path d="M16 9.5l5 5M21 9.5l-5 5"/>' : '<path d="M15.5 9.5a3.6 3.6 0 0 1 0 5M18.3 6.8a7.4 7.4 0 0 1 0 10.4"/>') + '</svg>';
+    b.classList.toggle('son-coupe', Son.coupe); b.setAttribute('aria-label', Son.coupe ? 'Remettre le son de ce téléphone' : 'Couper le son de ce téléphone');
+  },
+  bouton: function () {
+    var b = h('button.croix.bouton-son', { type: 'button', onclick: function () { Son.couper(!Son.coupe); dire(Son.coupe ? 'Son coupé sur ce téléphone.' : 'Son remis sur ce téléphone.'); } }); Son.peindre(b); return b;
+  },
+  // Avant une écoute demandée par le joueur : dit pourquoi rien ne sort.
+  refuse: function () { if (Son.coupe) dire('Le son de ce téléphone est coupé. Touche le haut-parleur barré, en haut, pour le remettre.', 5000); return Son.coupe; },
   // Prépare le son de cet écran sans le rendre bavard. « playback » : un iPhone en mode silencieux joue quand même (iOS 17 et plus).
-  debloquer: function () {
-    var C = window.AudioContext || window.webkitAudioContext; if (!C) return false;
+  debloquer: function (micro) {
+    var C = window.AudioContext || window.webkitAudioContext; if (!C || Son.coupe && !micro) return false; // le micro a besoin du moteur audio, même son coupé
     Son.session('playback'); Son.dernier = Date.now();
     Son.ctx = Son.ctx || new C(); if (Son.ctx.state !== 'running') { var p = Son.ctx.resume(); if (p && p.then) p.then(function () { Son.dort = 0; }, function () { /* pas de geste */ }); } return true;
   },
@@ -103,7 +122,7 @@ var Son = { ctx: null, actif: false,
   dernier: 0, dort: 0,
   // À appeler avant chaque son. Faux si cet écran n'a pas encore le droit de jouer. Un réveil sans réponse ne laisse pas les sons s'empiler.
   reveiller: function () {
-    var c = Son.ctx; if (!c) return false; if (c.state === 'running') { Son.dernier = Date.now(); return true; }
+    var c = Son.ctx; if (!c || Son.coupe) return false; if (c.state === 'running') { Son.dernier = Date.now(); return true; }
     if (!Son.dort || c.state !== 'suspended') return false; var t = Date.now(); if (Son.dort > 1) return t - Son.dort < 400;
     Son.dort = t; Son.session('playback'); Son.dernier = t; c.resume().then(function () { Son.dort = 0; Son.dernier = Date.now(); }, function () { Son.dort = 1; }); return true;
   },
@@ -113,7 +132,7 @@ var Son = { ctx: null, actif: false,
     Son.dort = 1; c.suspend().then(function () { if (Son.dort !== 1) return; if (Date.now() - Son.dernier < 2000) Son.reveiller(); else Son.session('auto'); });
   },
   ouvrir: function (muet) {
-    if (!Son.debloquer()) return; Son.actif = true;
+    if (!Son.debloquer(!!Micro.flux)) return; Son.actif = !Son.coupe;
     if (!Son.sortie) { Son.sortie = Son.ctx.createDynamicsCompressor(); Son.sortie.connect(Son.ctx.destination); }
     if (!muet) Son.jouer([[440, 0], [660, 0.1]]);
   },
@@ -131,6 +150,7 @@ var Son = { ctx: null, actif: false,
     x.buffer = b; f.type = 'lowpass'; f.frequency.value = grave; g.gain.value = volume || 0.6; x.connect(f); f.connect(g); g.connect(Son.sortie); x.start();
   } };
 
+if (location.pathname === '/') try { Son.coupe = !!localStorage.getItem('laip-muet'); } catch (e) { /* navigation privée */ }
 // La voix de la Bête lit les textes. Le PC la fabrique (voir lib/voix.js) ; à défaut, on prend la synthèse vocale du navigateur.
 var Voix = { pc: false, n: 0, source: null, stop: null, reglage: { timbre: 1, debit: 1 },
   possible: function () { return Voix.pc || 'speechSynthesis' in window; },
@@ -280,7 +300,7 @@ var Micro = { flux: null, analyse: null, attend: null, gain: 1, perdu: false,
     Micro.analyse.getByteTimeDomainData(Micro.tampon); var t = 0, i; for (i = 0; i < 1024; i++) { var x = (Micro.tampon[i] - 128) / 128; t += x * x; }
     var db = 20 * Math.log(Math.sqrt(t / 1024) + 1e-5) / Math.LN10; return Math.max(0, Math.min(1, (db + 48) / 40 * Micro.gain));
   },
-  fermer: function () { if (Micro.flux) Micro.flux.getTracks().forEach(function (t) { t.stop(); }); Micro.flux = Micro.analyse = null; if (Son.ctx) Son.debloquer(); } };
+  fermer: function () { if (Micro.flux) Micro.flux.getTracks().forEach(function (t) { t.stop(); }); Micro.flux = Micro.analyse = null; if (Son.coupe) Son.rendre(); else if (Son.ctx) Son.debloquer(); } };
 var Camera = { flux: null,
   possible: Micro.possible,
   demander: function () { if (Camera.flux && Camera.flux.active) return Promise.resolve(Camera.flux); return navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment', width: { ideal: 640 } }, audio: false }).then(function (f) { Camera.flux = f; return f; }); },

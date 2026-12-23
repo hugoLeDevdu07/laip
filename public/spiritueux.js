@@ -98,7 +98,7 @@ Modules.spiritueux = (function () {
     }
     function menu() {
       var hote = S.hote === moi.id;
-      outils.feuille('La partie', h('div', {}, h('button.secondaire', { type: 'button', onclick: function () { outils.fermer(); if (Son.actif) { Son.actif = false; Chant.taire(); dire('Son coupé sur ce téléphone.'); } else Son.ouvrir(); } }, Son.actif ? '🔇 Couper le son ici' : '🔊 Mettre le son sur ce téléphone'), h('b', {}, 'Les règles'), regles(S), hote ? outils.ambiance(S.options, function (k) { return function (v) { var a = { type: 'regler' }; a[k] = v; agir(a); }; }) : null,
+      outils.feuille('La partie', h('div', {}, h('button.secondaire', { type: 'button', onclick: function () { outils.fermer(); if (Son.actif) { Son.couper(true); Chant.taire(); dire('Son coupé sur ce téléphone.'); } else { Son.couper(false); Son.ouvrir(); } } }, Son.actif ? '🔇 Couper le son ici' : '🔊 Mettre le son sur ce téléphone'), h('b', {}, 'Les règles'), regles(S), hote ? outils.ambiance(S.options, function (k) { return function (v) { var a = { type: 'regler' }; a[k] = v; agir(a); }; }) : null,
         h('div.rang', {}, hote && S.phase !== 'fin' ? h('button.secondaire', { type: 'button', onclick: function () { outils.fermer(); agir({ type: 'terminer' }); } }, 'Finir maintenant') : null, h('button.lien', { type: 'button', onclick: function () { outils.fermer(); agir({ type: 'quitter' }); } }, 'Quitter la partie'))));
     }
     // La pénalité prend tout l'écran, après le film pour ne pas gâcher la révélation. Une gorgée peut toujours devenir un gage.

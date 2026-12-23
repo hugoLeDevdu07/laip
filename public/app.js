@@ -155,7 +155,7 @@
   function ecranHall() {
     var ouvertes = h('div'), enligne = h('div'), hist = h('div'), crees = h('div'), maj = h('div'), signe = null, jeux = h('div.vitrine', {}, accueil.jeux.map(function (j) { return carteJeu(j, j.duree + (j.min > 1 ? '' : ', seul ou à plusieurs')); })),
       atelier = h('button.creer-jeu', { type: 'button', onclick: function () { aller({ type: 'atelier' }); } }, h('span.gros', {}, '✨'), h('span', {}, h('b', {}, 'Créer un nouveau jeu'), h('small')));
-    return { el: h('main.hall', {}, h('header.barre', {}, h('b.logo', {}, 'LAIP'), h('button.moi', { type: 'button', onclick: function () { aller({ type: 'profil', id: moi.id }); } }, jetonJoueur(moi), h('span', {}, moi.pseudo))),
+    return { el: h('main.hall', {}, h('header.barre', {}, h('b.logo', {}, 'LAIP'), Son.bouton(), h('button.moi', { type: 'button', onclick: function () { aller({ type: 'profil', id: moi.id }); } }, jetonJoueur(moi), h('span', {}, moi.pseudo))),
       maj, ouvertes, h('h2', {}, 'Choisis un jeu'), jeux, crees, atelier, boutonCapteurs(), enligne, hist, h('div.qr-invite', {}, h('p', {}, 'Fais scanner ce code pour inviter quelqu’un.'), Tele.qr(live)),
       h('p.note.centre', {}, 'LAIP ' + String(window.LAIP_version).split('-')[0] + ' · ', h('button.lien', { type: 'button', onclick: function () { Fraicheur.essai = ''; Fraicheur.recharger('main' + Date.now()); } }, 'Recharger l’application'))),
       maj: function () {
@@ -239,7 +239,7 @@
     }
     function tuile(icone, texte, faire) { return h('button.profil.ajout', { type: 'button', onclick: faire }, h('span.pion', {}, icone), h('b', {}, texte)); }
     function ligne(titre, valeur, faire) { return h('button.ligne-reglage', { type: 'button', onclick: faire }, h('b', {}, titre), h('span', {}, valeur), h('i', {}, '›')); }
-    return { el: h('main.simple.attente-jeu', {}, h('header.barre', {}, h('b.logo', {}, 'LAIP'), h('button.lien', { type: 'button', onclick: function () { agir({ type: 'quitter' }); } }, 'Quitter')), haut, combien, joueurs, capteurs, sansMouvement, chef, retouche, pied),
+    return { el: h('main.simple.attente-jeu', {}, h('header.barre', {}, h('b.logo', {}, 'LAIP'), Son.bouton(), h('button.lien', { type: 'button', onclick: function () { agir({ type: 'quitter' }); } }, 'Quitter')), haut, combien, joueurs, capteurs, sansMouvement, chef, retouche, pied),
       maj: function (s) {
         var hote = s.hote === moi.id, M = moduleDe(s), O = s.options, J = accueil.jeux.concat(accueil.crees).filter(function (j) { return j.id === s.jeu; })[0] || s.cree || { id: s.jeu, nom: s.nomJeu, accroche: '' }, min = (s.cree || J).min || 2, max = (s.cree || J).max || 12, graduees = !s.cree && s.jeu !== 'ascenseur'; // une seule pénalité par partie : rien à multiplier
         if (dernierJeu !== s.jeu + hote) { dernierJeu = s.jeu + hote; remplir(retouche, s.cree ? Atelier.bouton(s.cree, moi, { feuille: feuille, fermer: fermerFeuille }) : null); remplir(haut, h('div.affiche-jeu.grande', { svg: Affiches.de(J, live.bete) }), h('div.barre.titre-jeu', {}, h('h1', {}, s.nomJeu), hote ? h('button.secondaire', { type: 'button', onclick: changer }, 'Changer de jeu') : null), h('p', {}, J.accroche)); }
@@ -269,7 +269,7 @@
     // Trois extraits : une annonce, une question, et la Bête. ▶ écoute sans choisir ; toucher le prénom choisit.
     var EXTRAITS = [['Annonce', function (n) { return 'Bonsoir ' + moi.pseudo + ', moi c’est ' + n + '. Ce soir, la Bête a faim. À toi de lancer le dé !'; }], ['Question', function () { return 'Tu préfères… parler en rimes pendant une heure, ou ne plus jamais manger de fromage ?'; }], ['La Bête', function () { return 'Je vous observe depuis le début. Et l’un de vous ment très mal.'; }]], extrait = 0, parle = null, tour = 0;
     function jouer(t, suite) {
-      Son.ouvrir(true); parle = t ? t.v : -1; voir(); var moment = ++tour;
+      if (Son.refuse()) return; Son.ouvrir(true); parle = t ? t.v : -1; voir(); var moment = ++tour;
       Voix.dire(EXTRAITS[extrait][1](t ? t.nom : 'la voix de Windows'), extrait === 2, { timbre: t ? t.v : -1, debit: o.debit }, function (ok) { if (moment !== tour) return; parle = null; if (!sonore()) Son.actif = false; if (el.isConnected) voir(); if (!ok) dire('La voix n’a pas pu être jouée. Vérifie le volume de ce téléphone.'); else if (suite) suite(); });
     }
     function arreter() { tour++; parle = null; Voix.taire(); if (!sonore()) Son.actif = false; voir(); }
@@ -348,7 +348,7 @@
     function paris(s, d) {
       return h('div', {}, h('p.cote', {}, 'Ton pari ? Deux cases si tu vois juste.'), rang(d.format === 'solo' ? [{ v: 'oui', t: 'Réussite' }, { v: 'non', t: 'Échec' }] : d.participants.map(function (i) { return { v: i, t: Tele.nom(s, i) }; }), d.pari, function (v) { agir({ type: 'pari', v: v }); }, '.paris'));
     }
-    function ecouter(texte) { return Voix.possible() ? h('button.lien', { type: 'button', onclick: function () { if (!Son.actif) Son.ouvrir(true); Voix.dire(texte); } }, '🔊 Écouter la consigne') : null; }
+    function ecouter(texte) { return Voix.possible() ? h('button.lien', { type: 'button', onclick: function () { if (Son.refuse()) return; if (!Son.actif) Son.ouvrir(true); Voix.dire(texte); } }, '🔊 Écouter la consigne') : null; }
     function pret(texte) { return h('button.secondaire.suite', { type: 'button', onclick: function (e) { e.currentTarget.disabled = true; agir({ type: 'pret' }); } }, texte || 'Continuer'); }
 
     function contenu(s) {
@@ -459,7 +459,7 @@
   function ouvrirCris() { if (moi && live && (live.salon || live.salons.length) && (Effets.prefs.cris || sonore())) Son.debloquer(); }
   if (page === '/') ['touchend', 'click'].forEach(function (t) { document.addEventListener(t, ouvrirCris, true); });
   if (page !== '/tv') document.addEventListener('click', function () {
-    if (Son.actif || !live || !live.salon || !moi || live.salon.hote !== moi.id || live.teles) return;
+    if (Son.actif || Son.coupe || !live || !live.salon || !moi || live.salon.hote !== moi.id || live.teles) return;
     Son.ouvrir(true); if (Voix.possible()) speechSynthesis.speak(new SpeechSynthesisUtterance(' ')); Ambiance.suivre(live.salon);
   });
   // En plein écran, la souris immobile disparaît après 2,5 secondes, et revient dès qu'elle bouge.

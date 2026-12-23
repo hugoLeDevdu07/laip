@@ -1,6 +1,6 @@
 /* Labyrinthe (identifiant interne « evasion »). Préfixe « ev- » : rien ici ne touche aux autres jeux. */
 .ev-tel { position: fixed; top: 0; right: 0; bottom: 0; left: 0; max-width: 640px; margin: 0 auto; display: flex; flex-direction: column; gap: 6px; padding: calc(10px + env(safe-area-inset-top)) 10px calc(10px + env(safe-area-inset-bottom)); touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; overscroll-behavior: none; }
-.ev-cles { display: flex; gap: 2px; flex: 1; font-size: 21px; line-height: 1; } .ev-cles i { font-style: normal; opacity: .28; filter: grayscale(1); } .ev-cles .oui { opacity: 1; filter: none; }
+.ev-cles { display: flex; flex-wrap: wrap; gap: 2px; flex: 1; min-width: 0; font-size: 21px; line-height: 1; } @media (max-width: 420px) { .ev-tel .ev-cles { font-size: 17px; } .ev-tel .barre { gap: 6px; } } .ev-cles i { font-style: normal; opacity: .28; filter: grayscale(1); } .ev-cles .oui { opacity: 1; filter: none; }
 .ev-statut { color: var(--beurre); font-variant-numeric: tabular-nums; }
 .ev-zone { position: relative; flex: 1; min-height: 0; } .ev-toile { display: block; width: 100%; height: 100%; } .ev-tel .ev-toile { border-radius: 22px; }
 .ev-voile { position: absolute; top: 0; right: 0; bottom: 0; left: 0; overflow: auto; touch-action: pan-y; display: flex; padding: 8px; }
