@@ -85,7 +85,7 @@ Tout est dans `public/effets.js` (téléphone et télé) et `lib/salon.js` (PC).
 - PC : pour un délai pendant le jeu, `this.plusTard(ms, f)` au lieu de `setTimeout`. Refuser les actions quand `this.pause` est posé.
 - Téléphone : `Pause.performance.now()`, `Pause.setTimeout`, `Pause.setInterval`, `Pause.requestAnimationFrame` s'arrêtent avec la pause. Dans `defis.js`, les noms habituels y sont déjà reliés. `Date.now()` ne s'arrête pas.
 
-**Jeux de l'atelier.** `kit.vibrer(ms, cle)` et `kit.cri(nom, cle)`. La pause y est automatique.
+**Jeux de l'atelier.** `kit.vibrer(ms, cle)` et `kit.cri(nom, cle)`. La pause y est automatique. En temps réel : `cadence: 20`, `kit.manche(cle, rappel, { flottant: true })`, et un canevas d'au moins 500 unités de large. `offerts/sumo-neon/ecran.js` montre comment glisser d'une vue à l'autre sans à-coups.
 
 Essais : `node --test outils/pause.test.js`.
 

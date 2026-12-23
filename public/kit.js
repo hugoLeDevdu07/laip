@@ -57,6 +57,8 @@ var KIT = (function () {
 
   // ---------- ce que le jeu utilise ----------
   function agir(a) { if (!a || typeof a !== 'object') return; if (essai) sonde.push(a); else if (!muet) dire({ type: 'action', a: a }); }
+  // Sur iPhone, un appui long ouvre une loupe ou une sélection qui interrompt le geste : on l'empêche sur les commandes qu'on tient.
+  function sansLoupe(e) { e.addEventListener('touchstart', function (ev) { if (ev.cancelable) ev.preventDefault(); }, { passive: false }); }
   function valeur(a) { return typeof a === 'function' ? a() : a; }
   function cadence(ms) { var t = 0, m = null, garde = null; return function (a, force) { if (!a) return; garde = a; if (force) { clearTimeout(m); m = null; t = Date.now(); return agir(a); } if (m) return; m = setTimeout(function () { m = null; t = Date.now(); agir(garde); }, Math.max(0, ms - (Date.now() - t))); }; }
   function unefois(cle, f) { if (cle === undefined || vus[cle]) return; vus[cle] = 1; f(); }
@@ -69,16 +71,26 @@ var KIT = (function () {
     tenir: function (texte, debut, fin, o) {
       var cle = 'tenir' + (o && o.cle || texte), p = fixe(cle, function () {
         var b = h('button.bouton.tenir', { type: 'button' }), bas = false; function lacher(e) { if (!bas) return; bas = false; b.classList.remove('bas'); if (b._fin) agir(valeur(b._fin)); if (e) e.preventDefault(); }
-        b.addEventListener('pointerdown', function (e) { e.preventDefault(); try { b.setPointerCapture(e.pointerId); } catch (x) { /* souris simulée */ } bas = true; b.classList.add('bas'); agir(valeur(b._debut)); }); b.addEventListener('pointerup', lacher); b.addEventListener('pointercancel', lacher); b._essai = function () { agir(valeur(b._debut)); if (b._fin) agir(valeur(b._fin)); }; return b;
+        b.addEventListener('pointerdown', function (e) { e.preventDefault(); try { b.setPointerCapture(e.pointerId); } catch (x) { /* souris simulée */ } bas = true; b.classList.add('bas'); agir(valeur(b._debut)); }); b.addEventListener('pointerup', lacher); b.addEventListener('pointercancel', lacher); sansLoupe(b); b._essai = function () { agir(valeur(b._debut)); if (b._fin) agir(valeur(b._fin)); }; return b;
       }), b = p._fixe; b._debut = debut; b._fin = fin; b.textContent = texte; b.className = 'bouton tenir ' + (o && o.classe || '') + (b.classList.contains('bas') ? ' bas' : ''); return p;
     },
     // Une manche à balai : rappelle(x, y) de -1 à 1 pendant le geste, puis (0, 0) quand on lâche.
-    manche: function (cle, rappel) {
-      var p = fixe('manche' + cle, function () {
-        var e = h('div.manche', {}, h('i')), envoi = cadence(90), actif = false;
-        function bouge(ev) { if (!actif) return; ev.preventDefault(); var r = e.getBoundingClientRect(), x = (ev.clientX - r.left) / r.width * 2 - 1, y = (ev.clientY - r.top) / r.height * 2 - 1, n = Math.hypot(x, y); if (n > 1) { x /= n; y /= n; } e.firstChild.style.transform = 'translate(' + x * 70 + '%,' + y * 70 + '%)'; envoi(e._r(Math.round(x * 100) / 100, Math.round(y * 100) / 100)); }
-        function lache() { if (!actif) return; actif = false; e.firstChild.style.transform = ''; envoi(e._r(0, 0), true); }
-        e.addEventListener('pointerdown', function (ev) { actif = true; try { e.setPointerCapture(ev.pointerId); } catch (x) { /* souris simulée */ } bouge(ev); }); e.addEventListener('pointermove', bouge); e.addEventListener('pointerup', lache); e.addEventListener('pointercancel', lache);
+    // o.flottant : la manche naît sous le pouce, n'importe où dans sa zone, et le suit s'il s'éloigne.
+    manche: function (cle, rappel, o) {
+      var flot = !!(o && o.flottant), p = fixe('manche' + cle, function () {
+        var e = h('div.manche' + (flot ? '.flottant' : ''), {}, h('i')), envoi = cadence(50), actif = false, doigt = null, cx = 0, cy = 0, ray = 1, boite = null, der = '';
+        function bouge(ev) {
+          if (!actif || ev.pointerId !== doigt) return; ev.preventDefault(); var x = (ev.clientX - cx) / ray, y = (ev.clientY - cy) / ray, n = Math.hypot(x, y);
+          if (n > 1) { if (flot) { cx += (x - x / n) * ray; cy += (y - y / n) * ray; placer(); } x /= n; y /= n; }
+          e.firstChild.style.transform = flot ? 'translate(' + x * ray + 'px,' + y * ray + 'px)' : 'translate(' + x * 70 + '%,' + y * 70 + '%)';
+          x = Math.round(x * 100) / 100; y = Math.round(y * 100) / 100; if (der === x + ' ' + y) return; der = x + ' ' + y; envoi(e._r(x, y));
+        }
+        function placer() { e.style.setProperty('--mx', cx - boite.left + 'px'); e.style.setProperty('--my', cy - boite.top + 'px'); }
+        function lache(ev) { if (!actif || ev.pointerId !== doigt) return; actif = false; der = ''; e.firstChild.style.transform = ''; e.classList.remove('tenu'); envoi(e._r(0, 0), true); }
+        e.addEventListener('pointerdown', function (ev) {
+          if (actif) return; actif = true; doigt = ev.pointerId; boite = e.getBoundingClientRect(); try { e.setPointerCapture(ev.pointerId); } catch (x) { /* souris simulée */ }
+          if (flot) { ray = 52; cx = ev.clientX; cy = ev.clientY; placer(); } else { ray = boite.width / 2; cx = boite.left + ray; cy = boite.top + boite.height / 2; } e.classList.add('tenu'); bouge(ev);
+        }); e.addEventListener('pointermove', bouge); e.addEventListener('pointerup', lache); e.addEventListener('pointercancel', lache); sansLoupe(e);
         e._essai = function () { agir(e._r(1, 0)); agir(e._r(-0.5, 0.8)); }; return e;
       }); p._fixe._r = rappel; return p;
     },
@@ -123,12 +135,12 @@ var KIT = (function () {
   // ---------- rendu ----------
   function rendre() {
     if (!vue || !rendu) return;
-    if (presse && Date.now() - presse < 700) { enAttente = true; return; } // un doigt est posé sur un bouton : on ne le déplace pas sous lui
+    if (presse && Date.now() - presse < 700) { enAttente = true; return; } // un doigt est posé sur un bouton à clic : on ne le déplace pas sous lui. Un bouton qu'on tient ne gèle rien : on joue pendant ce temps
     enAttente = false; kit._incline = kit._secoue = null; Object.keys(fixes).forEach(function (k) { fixes[k]._ici = false; });
     var n; try { n = rendu(vue, kit); } catch (e) { return plainte(kit.tele ? 'écran de la télé' : 'écran du téléphone', e); }
     enfants(racine, (Array.isArray(n) ? n : [n]).filter(Boolean).map(function (x) { return x.nodeType ? x : document.createTextNode(String(x)); }));
   }
-  document.addEventListener('pointerdown', function (e) { if (e.target.closest && e.target.closest('button')) presse = Date.now(); }, true);
+  document.addEventListener('pointerdown', function (e) { if (e.target.closest && e.target.closest('button') && !e.target.closest('.tenir')) presse = Date.now(); }, true);
   ['pointerup', 'pointercancel'].forEach(function (t) { document.addEventListener(t, function () { if (presse) setTimeout(function () { presse = 0; if (enAttente) rendre(); }, 30); }, true); });
   document.addEventListener('contextmenu', function (e) { e.preventDefault(); });
   function image() {
