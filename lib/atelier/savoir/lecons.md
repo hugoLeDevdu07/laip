@@ -8,6 +8,7 @@ Ces règles viennent de vraies soirées. Chacune corrige un défaut qui a déjà
 - La vitesse ne suffit pas : il faut aussi regarder. Mets des pièges, des choses à ne pas toucher, des changements de consigne, avec un malus clair.
 - Le hasard ne décide pas : le joueur peut lire le danger avant qu'il arrive (une ombre, une couleur, un bruit), et l'éviter s'il est attentif.
 - On voit pourquoi on a gagné : la vraie valeur de chacun, la bonne réponse, le gain. C'est le rôle du bilan.
+- On réagit à la fin de chaque manche, comme sur le plateau de La Bête : c'est là qu'on rit et qu'on se chambre. LAIP affiche les réactions sous le résultat, le jeu lui en laisse le temps et y donne une raison, avec un titre de bilan qui pique (« Zoé finit dans le décor »).
 - Le jeu nomme toujours la bonne personne, avec kit.nom ou ctx.nom, jamais un numéro. « Toi » pour le joueur du téléphone.
 - Les sensations comptent : un son ou un cri et une vibration à chaque moment fort (touché, trouvé, éliminé, manche gagnée), sur les téléphones autant que sur la télé. Un iPhone ne vibre pas : double toujours la vibration par un effet à l'écran.
 - Pas de monotonie : la partie change en route. Un événement, un renversement ou une nouvelle contrainte à mi-parcours et dans la dernière manche.
