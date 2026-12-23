@@ -89,7 +89,7 @@ var Son = { ctx: null, actif: false,
   // Prépare le son de cet écran sans le rendre bavard. « playback » : un iPhone en mode silencieux joue quand même (iOS 17 et plus).
   debloquer: function () {
     var C = window.AudioContext || window.webkitAudioContext; if (!C) return false;
-    if (navigator.audioSession && !(window.Micro && Micro.flux)) try { navigator.audioSession.type = 'playback'; } catch (e) { /* ancien iOS */ }
+    if (navigator.audioSession && navigator.audioSession.type !== 'playback' && !(window.Micro && Micro.flux)) try { navigator.audioSession.type = 'playback'; } catch (e) { /* ancien iOS */ }
     Son.ctx = Son.ctx || new C(); if (Son.ctx.state !== 'running') Son.ctx.resume(); return true;
   },
   ouvrir: function (muet) {
@@ -181,13 +181,12 @@ var Ambiance = { cle: null,
     if (s.phase === 'regle') return Voix.dire('Nouvelle règle. ' + s.nouvelle.regle.nom + '. ' + s.nouvelle.regle.texte, true);
     if (s.phase === 'fin') return Voix.dire(s.classement.filter(function (c) { return c.place === 1; }).map(function (c) { return c.nom; }).join(' et ') + ' remporte la partie !', true);
   },
-  bruiter: function (s) {
-    if (s.phase === 'de' && s.piege) { Effets.cri('grognement'); setTimeout(function () { Effets.surgir({ visage: 'bete', cri: 'rugissement' }); }, 1300); }
+  bruiter: function (s) { // les cris et les vibrations sont ailleurs, sur chaque écran : Effets.ressentir
     if (s.phase === 'tour' && s.attaques && s.attaques.length) Son.jouer([[240, 0.5, 0.1], [130, 0.6, 0.35]], 'sawtooth');
     if (s.phase === 'de') { [0, 0.07, 0.15, 0.24, 0.36, 0.5].forEach(function (t) { Son.jouer([[900 + Math.random() * 500, t, 0.05]], 'square'); }); Son.jouer([[s.lance.deplacement < 0 ? 180 : 780, 0.75]]); }
     if (s.phase === 'intro') Son.jouer([[523, 0], [659, 0.12], [784, 0.24]]);
     if (s.phase === 'mutation' || s.phase === 'evenement') { Son.souffle(1.4, 240, 0.9); Son.jouer([[110, 0, 0.5], [98, 0.3, 0.5], [73, 0.6, 0.9]], 'sawtooth'); }
-    if (s.phase === 'resultat') { if (s.defi && s.defi.fam === 'bombe') { if (!Effets.cri('explosion')) Son.souffle(1.6, 700, 1.2); } else Son.jouer([[523, 0], [659, 0.1], [784, 0.2], [1047, 0.32, 0.5]]); }
+    if (s.phase === 'resultat') { if (s.defi && s.defi.fam === 'bombe') { if (!Effets.niveau) Son.souffle(1.6, 700, 1.2); } else Son.jouer([[523, 0], [659, 0.1], [784, 0.2], [1047, 0.32, 0.5]]); }
     if (s.phase === 'manche') Son.jouer([[659, 0], [784, 0.12]]);
     if (s.phase === 'retour') { Son.souffle(0.7, 900, 0.4); Son.jouer([[392, 0.1], [523, 0.22], [659, 0.34]]); }
     if (s.verres.length) Son.jouer([[1568, 0.7, 0.4], [2093, 0.76, 0.6]]); // deux verres qui se touchent

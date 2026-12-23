@@ -177,7 +177,7 @@ var AscenseurDessin = (function () {
       P.ferme = t; P.resume = b; P.suivant = etat(P.tirage, P.a, P.etage - 1, debutSuivant !== undefined ? debutSuivant : P.base + t + A.FERMETURE + A.DESCENTE, P.bord + b.bord);
       if (bruit()) { Son.souffle(0.35, 700, 0.5); Son.jouer([[180, 0.3, 0.12]], 'square'); } return b;
     }
-    function mourir() { if (!P || P.mort !== null || !P.E) return; P.mort = Math.max(P.E.fin, maintenant() - P.base); P.tueur = A.bilan(P.E, 1e9).monstre; P.ferme = null; P.suivant = null; secoue = performance.now() + 700; if (bruit()) { Son.souffle(1.3, 1400, 1.3); Son.jouer([[740, 0, 0.5], [785, 0.02, 0.5], [932, 0.04, 0.6], [87, 0, 0.9], [62, 0.25, 1.1]], 'sawtooth'); Effets.cri('impact', 0.7); Effets.cri('cri'); } if (!o.tele) Effets.vibrer([350, 60, 200]); if (o.quand) o.quand('mort', P); }
+    function mourir() { if (!P || P.mort !== null || !P.E) return; P.mort = Math.max(P.E.fin, maintenant() - P.base); P.tueur = A.bilan(P.E, 1e9).monstre; P.ferme = null; P.suivant = null; secoue = performance.now() + 700; if (bruit()) { Son.souffle(1.3, 1400, 1.3); Son.jouer([[740, 0, 0.5], [785, 0.02, 0.5], [932, 0.04, 0.6], [87, 0, 0.9], [62, 0.25, 1.1]], 'sawtooth'); } if (!o.tele || bruit()) { Effets.cri('impact', 0.7); Effets.cri('cri'); } if (!o.tele) Effets.vibrer([350, 60, 200]); if (o.quand) o.quand('mort', P); }
     function bruit() { return Son.actif; }
     function avancer(t) { // les événements entre deux images
       var E = P.E, lim = P.ferme === null ? Infinity : P.ferme + A.PASSE; if (!E) { if (P.avant < 0 && t >= 0) { if (bruit()) Son.jouer([[523, 0], [659, 0.12], [784, 0.24], [1047, 0.36, 0.7]]); if (o.quand) o.quand('rdc', P); } P.avant = t; return; }
@@ -186,7 +186,7 @@ var AscenseurDessin = (function () {
         if (q.monstre && t < lim && P.avant < q.t - 1500 && t >= q.t - 1500 && bruit()) Son.jouer([[70, 0, 0.9], [74, 0.05, 0.9]], 'sawtooth');
         if (!q.monstre && q.t <= lim && P.avant < q.t && t >= q.t && q.t < E.fin && P.mort === null) { P.vus++; bulles.push({ x: q.x, t: performance.now() }); if (bruit()) Son.jouer([[523 + Math.min(12, P.vus) * 40, 0, 0.09], [784 + Math.min(12, P.vus) * 40, 0.06, 0.16]]); if (o.quand) o.quand('entre', P); }
       });
-      if (P.ferme !== null && !P.coup && t >= E.fin && t > P.ferme + A.FERMETURE && E.fin - lim < 1400) { P.coup = performance.now(); secoue = P.coup + 380; if (bruit()) { Son.souffle(0.5, 180, 1.4); Son.jouer([[55, 0, 0.4]], 'square'); } if (navigator.vibrate && !o.tele) try { navigator.vibrate(120); } catch (e) { /* refusé */ } }
+      if (P.ferme !== null && !P.coup && t >= E.fin && t > P.ferme + A.FERMETURE && E.fin - lim < 1400) { P.coup = performance.now(); secoue = P.coup + 380; if (bruit()) { Son.souffle(0.5, 180, 1.4); Son.jouer([[55, 0, 0.4]], 'square'); } if (!o.tele) Effets.vibrer('choc'); }
       P.avant = t;
       if (P.mort === null && t >= E.fin && (P.ferme === null || E.fin <= lim) && !o.tele) mourir();
     }

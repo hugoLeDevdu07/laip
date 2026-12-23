@@ -84,3 +84,14 @@ test('de l’idée à la partie, puis redémarrage', { timeout: 180000 }, async 
   await appel('/api/redemarrer', a.jeton, {}); await dormir(1500); await debout();
   assert.equal((await appel('/api/accueil', b.jeton)).crees.length, OFFERTS + 1, 'le jeu créé survit au redémarrage');
 });
+
+test('modifier un jeu livré avec LAIP en fait une version à soi, sans toucher à l’original', { timeout: 120000 }, async () => {
+  const c = await appel('/api/joueurs', '', { pseudo: 'Nils', emoji: '🐻', couleur: '#ffc94a' }), vue = () => appel('/api/atelier', c.jeton), o = (await vue()).autres.find((j) => j.id === 'cree:sumo-neon'); assert.ok(o, 'le jeu livré est proposé');
+  await appel('/api/atelier', c.jeton, { quoi: 'modifier', id: 'sumo-neon', demande: 'Plus rapide' }, 400); await appel('/api/atelier', c.jeton, { quoi: 'adapter', id: 'sumo-neon', demande: 'x' }, 400);
+  assert.equal((await vue()).miens.length, 0, 'une demande refusée ne laisse rien');
+  const { id } = await appel('/api/atelier', c.jeton, { quoi: 'adapter', id: 'sumo-neon', demande: 'Plus rapide' }), fiche = async () => (await vue()).miens.find((j) => j.id === id);
+  assert.equal((await fiche()).nom, o.nom + ' 2'); const j = await jusqua(async () => { const x = await fiche(); return x.etat === 'essai' && x; }, 'version prête');
+  assert.equal(j.echec, null); assert.equal(j.version, 2); assert.equal(j.versions[1].quoi, 'Plus rapide'); assert.equal(j.inspire.id, 'sumo-neon'); assert.ok(!j.publie, 'à son créateur de la publier');
+  assert.deepEqual((await vue()).autres.find((x) => x.id === 'cree:sumo-neon'), o, 'l’original est intact');
+  await appel('/api/atelier', c.jeton, { quoi: 'modifier', id, demande: 'Encore plus rapide' }); await jusqua(async () => (await fiche()).version === 3, 'seconde retouche');
+});

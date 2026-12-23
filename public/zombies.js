@@ -78,7 +78,7 @@ Modules.zombies = (function () {
       if (type === 'mal') bulle('Hic !', p[0], p[1], CORAIL, 0.42);
       if (type === 'bond' && son) Son.souffle(0.4, 900, 0.5);
       if (type === 'pare') { bulle('Antidote !', p[0], p[1], '#8ec5ff', 0.55); if (Son.actif) Son.jouer([[300, 0, 0.1], [1200, 0.04, 0.2]], 'square'); if (mien) vibrer(80); }
-      if (type === 'mordu') { bulle(P.nom + ' est mordu', p[0], p[1], CORAIL, 0.6); secoue = performance.now() + 420; if (Son.actif) { Son.souffle(0.7, 300, 0.9); Son.jouer([[330, 0, 0.2], [247, 0.15, 0.2], [165, 0.3, 0.5]], 'sawtooth'); Effets.cri('cri', 0.8); } vibrer(mien ? [200, 80, 200] : 60); }
+      if (type === 'mordu') { bulle(P.nom + ' est mordu', p[0], p[1], CORAIL, 0.6); secoue = performance.now() + 420; if (Son.actif) { Son.souffle(0.7, 300, 0.9); Son.jouer([[330, 0, 0.2], [247, 0.15, 0.2], [165, 0.3, 0.5]], 'sawtooth'); } if (Son.actif || !options.tele) Effets.cri('cri', mien ? 1 : 0.6); vibrer(mien ? [200, 80, 200] : 60); }
       if (type === 'releve') { bulle(P.nom + ' se relève !', p[0], p[1], MENTHE, 0.6); if (Son.actif) Son.jouer([[523, 0], [784, 0.1], [1047, 0.2, 0.4]]); if (mien) vibrer([50, 40, 50, 40, 120]); }
       if (type === 'change') { bulle(P.nom + ' est des leurs', p[0], p[1], ABSINTHE, 0.6); if (Son.actif) Son.jouer([[220, 0, 0.3], [208, 0.2, 0.3], [147, 0.4, 0.7]], 'sawtooth'); if (mien) vibrer([100, 60, 100, 60, 300]); }
       if (type === 'branche') { bulle('⚡ ' + v[2] + ' sur ' + M.fusibles, p[0], p[1], BEURRE, 0.6); secoue = performance.now() + 200; if (Son.actif) { Son.souffle(0.3, 5000, 0.5); Son.jouer([[110, 0, 0.5], [220, 0.05, 0.4], [440 + 110 * v[2], 0.15, 0.4]], 'square'); } if (mien) vibrer([60, 40, 60]); }

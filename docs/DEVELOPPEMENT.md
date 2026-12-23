@@ -69,13 +69,13 @@ Un tour enchaîne les phases `tour`, `de`, `intro`, puis `depart` (3, 2, 1), `de
 
 Tout est dans `public/effets.js` (téléphone et télé) et `lib/salon.js` (PC). Un jeu n'appelle jamais `navigator.vibrate` lui-même.
 
-**Vibrations.** `Effets.vibrer(nom)` avec `touche`, `bien`, `rate`, `choc`, `alerte`, `peine`, `coeur`, `peur`, `fin`, ou une durée, ou un motif `[200, 80, 200]`. Le joueur peut les couper. Sur iPhone, une page web ne peut pas faire vibrer : l'écran tremble et un coup sourd le remplace, sans rien faire de plus.
+**Vibrations.** `Effets.vibrer(nom)` avec `touche`, `bien`, `rate`, `choc`, `alerte`, `peine`, `coeur`, `peur`, `fin`, ou une durée, ou un motif `[200, 80, 200]`. Le joueur peut les couper. Sur iPhone, `navigator.vibrate` n'existe pas : l'écran tremble et le haut-parleur bourdonne, sans rien faire de plus. D'iOS 17.4 à 26.4, un interrupteur caché ajoute une vraie petite secousse ; Apple l'a fermé en 26.5. Les résultats (`resultat.lignes`), la fin de partie et le tour d'un défi vibrent déjà pour tous les jeux (`Effets.ressentir`).
 
-**Cris** (ni musique, ni parole). `Effets.cri(nom, force)` avec `cri`, `rugissement`, `grognement`, `strident`, `impact`, `explosion`, `rire`, `murmure`, `coeur`, `porte`. L'option commune `cris` (0 coupés, 1 normaux, 2 à fond) est déjà appliquée. À jouer sur l'écran sonore : dans le code qui teste déjà `Son.actif`.
+**Cris** (ni musique, ni parole). `Effets.cri(nom, force)` avec `cri`, `rugissement`, `grognement`, `strident`, `impact`, `explosion`, `rire`, `murmure`, `coeur`, `porte`. L'option commune `cris` (0 coupés, 1 normaux, 2 à fond) est déjà appliquée. À jouer sur chaque téléphone et sur la télé sonore : `if (Son.actif || !tele) Effets.cri(…)`, donc hors du code réservé à `Son.actif`. Chacun peut les couper sur son téléphone (« Cris sur ce téléphone »). Le son d'un téléphone s'ouvre à son premier toucher.
 
 **Apparition plein écran.** `Effets.surgir({ visage: 'bete' | 'zombie' | 'spectre', svg, cri, texte, muet })`. Une seconde, au plus une toutes les 2,5 s, jamais de clignotement ; chacun peut la refuser. À garder pour les moments rares, sinon elle ne surprend plus.
 
-**Depuis le PC.** `salon.effet({ cri, vibre, surgit, texte, pour: [id] })`. Sans `pour`, l'effet est pour tout le monde ; avec `pour`, seuls ces téléphones réagissent, et l'écran sonore joue le cri.
+**Depuis le PC.** `salon.effet({ cri, vibre, surgit, texte, pour: [id] })`. Sans `pour`, l'effet est pour tout le monde et le cri sort de tous les téléphones ; avec `pour`, seuls ces téléphones réagissent, et l'écran sonore joue le cri.
 
 **3, 2, 1.** `var annuler = Effets.decompte(fin, { de: 3, pas: 800, titre, go: 'GO', dans: element })`. `fin()` est appelée au « GO ». S'arrête avec la pause. Le PC doit compter la durée du décompte dans celle du défi.
 

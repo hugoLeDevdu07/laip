@@ -52,6 +52,7 @@
       var avant = live; live = m; Voix.pc = !!m.voix; suivreSalon(m.salon); if (moi) Atelier.prevenir(m.atelier, local && local.type === 'atelier' && local.id); live.urls = accueil && accueil.urls; if (live.salon) reglerTemps(live.salon); Direct.tele = m.teles > 0;
       // Le son sort de la télé. Sans télé, c'est le téléphone de l'hôte qui joue la musique et lit les textes.
       if (live.salon) Effets.niveau = live.salon.options.cris === undefined ? 1 : live.salon.options.cris;
+      if (page !== '/hote') Effets.ressentir(live.salon, moi && moi.id);
       if (sonore()) Ambiance.suivre(live.salon); else if (page !== '/hote') { Musique.jouer(null); }
       // Quelqu'un arrive, ou une partie se termine : la liste des joueurs et l'historique ont changé.
       if (avant && (avant.profils !== m.profils || avant.connectes.length !== m.connectes.length || avant.salons.length !== m.salons.length || avant.bete.parties !== m.bete.parties || (avant.atelier || {}).n !== (m.atelier || {}).n)) charger().then(rafraichir);
@@ -81,7 +82,7 @@
     }
     if (local && local.type === 'profil') return monter('profil' + local.id, function () { return ecranProfil(local.id); });
     if (local && local.type === 'capteurs') return monter('capteurs', ecranCapteurs);
-    if (local && local.type === 'atelier' && !s) return monter('atelier' + (local.id || ''), function () { return Atelier.ecran(local.id, { aller: function (id) { aller({ type: 'atelier', id: id }); }, retour: function () { revenir(); }, quitter: function () { revenir(); } }); });
+    if (local && local.type === 'atelier' && !s) return monter('atelier' + (local.id || ''), function () { return Atelier.ecran(local.id, { aller: function (id) { aller({ type: 'atelier', id: id }); }, retour: function () { revenir(); }, quitter: function () { revenir(); }, feuille: feuille, fermer: fermerFeuille }); });
     if (!s) return monter('hall', ecranHall);
     if (s.phase === 'attente') return monter('attente' + s.id, ecranAttente);
     if (moduleDe(s)) return monter(s.jeu + s.id, function () { return moduleDe(s).telephone(s, live, { moi: moi, feuille: feuille, fermer: fermerFeuille, rang: rang, ambiance: ambianceForm, partie: ecranPartie }); });
@@ -204,14 +205,16 @@
   // Réglages propres à cet appareil : ils ne changent rien pour les autres.
   function formTelephone() {
     return h('div', {}, h('label', {}, 'Vibrations'), rang([{ v: true, t: 'Oui' }, { v: false, t: 'Non' }], Effets.prefs.vibre, function (v) { Effets.garder('vibre', v); if (v) { Son.debloquer(); Effets.vibrer('peine'); } }),
-      Effets.peutVibrer ? null : h('p.note', {}, 'Les iPhone ne laissent pas une page web les faire vibrer. À la place, l’écran tremble et un coup sourd sort du haut-parleur.'),
+      Effets.peutVibrer ? null : h('p.note', {}, 'Les iPhone récents ne laissent pas une page web les faire vibrer. À la place, l’écran tremble et le haut-parleur bourdonne.'),
+      h('label', {}, 'Cris sur ce téléphone'), rang([{ v: true, t: 'Oui' }, { v: false, t: 'Non' }], Effets.prefs.cris, function (v) { Effets.garder('cris', v); if (v) { Effets.niveau = Effets.niveau || 1; Effets.essayer('cri'); } }),
+      h('p.note', {}, 'Chaque téléphone crie en même temps que la télé. Avec « Non », le tien se tait, sauf s’il joue la musique de la partie.'),
       h('label', {}, 'Apparitions surprises sur mon écran'), rang([{ v: true, t: 'Oui' }, { v: false, t: 'Jamais' }], Effets.prefs.surprise, function (v) { Effets.garder('surprise', v); }));
   }
 
   // ---------- salle d'attente ----------
   // De haut en bas : le jeu, qui joue, ce qui se règle pour ce jeu-là, puis les pénalités et le son.
   function ecranAttente() {
-    var joueurs = h('div.grille'), combien = h('h2'), haut = h('div'), chef = h('div'), pied = h('div'), dernier = '', dernierJeu = '', capteurs = boutonCapteurs();
+    var retouche = h('div'), joueurs = h('div.grille'), combien = h('h2'), haut = h('div'), chef = h('div'), pied = h('div'), dernier = '', dernierJeu = '', capteurs = boutonCapteurs();
     function regler(k) { return function (v) { var a = { type: 'regler' }; a[k] = v; agir(a).then(function () { dernier = ''; }); }; }
     function changer() {
       feuille('Changer de jeu', h('div.vitrine.petite', {}, accueil.jeux.concat(accueil.crees).map(function (j) {
@@ -223,10 +226,10 @@
     }
     function tuile(icone, texte, faire) { return h('button.profil.ajout', { type: 'button', onclick: faire }, h('span.pion', {}, icone), h('b', {}, texte)); }
     function ligne(titre, valeur, faire) { return h('button.ligne-reglage', { type: 'button', onclick: faire }, h('b', {}, titre), h('span', {}, valeur), h('i', {}, '›')); }
-    return { el: h('main.simple.attente-jeu', {}, h('header.barre', {}, h('b.logo', {}, 'LAIP'), h('button.lien', { type: 'button', onclick: function () { agir({ type: 'quitter' }); } }, 'Quitter')), haut, combien, joueurs, chef, capteurs, pied),
+    return { el: h('main.simple.attente-jeu', {}, h('header.barre', {}, h('b.logo', {}, 'LAIP'), h('button.lien', { type: 'button', onclick: function () { agir({ type: 'quitter' }); } }, 'Quitter')), haut, combien, joueurs, chef, retouche, capteurs, pied),
       maj: function (s) {
         var hote = s.hote === moi.id, M = moduleDe(s), O = s.options, J = accueil.jeux.concat(accueil.crees).filter(function (j) { return j.id === s.jeu; })[0] || s.cree || { id: s.jeu, nom: s.nomJeu, accroche: '' }, min = (s.cree || J).min || 2, max = (s.cree || J).max || 12, graduees = !s.cree && s.jeu !== 'ascenseur'; // une seule pénalité par partie : rien à multiplier
-        if (dernierJeu !== s.jeu + hote) { dernierJeu = s.jeu + hote; remplir(haut, h('div.affiche-jeu.grande', { svg: Affiches.de(J, live.bete) }), h('div.barre.titre-jeu', {}, h('h1', {}, s.nomJeu), hote ? h('button.secondaire', { type: 'button', onclick: changer }, 'Changer de jeu') : null), h('p', {}, J.accroche)); }
+        if (dernierJeu !== s.jeu + hote) { dernierJeu = s.jeu + hote; remplir(retouche, s.cree ? Atelier.bouton(s.cree, moi, { feuille: feuille, fermer: fermerFeuille }) : null); remplir(haut, h('div.affiche-jeu.grande', { svg: Affiches.de(J, live.bete) }), h('div.barre.titre-jeu', {}, h('h1', {}, s.nomJeu), hote ? h('button.secondaire', { type: 'button', onclick: changer }, 'Changer de jeu') : null), h('p', {}, J.accroche)); }
         var absents = accueil.joueurs.filter(function (j) { return j.parties > 0 && !s.joueurs.some(function (x) { return x.id === j.id || x.nom === 'Double de ' + j.pseudo; }); }), place = s.joueurs.length < max;
         combien.textContent = pluriel(s.joueurs.length, 'joueur');
         remplir(joueurs, s.joueurs.map(function (j) { return h('div.profil', {}, jetonJoueur(j), h('b', {}, j.nom), h('small', {}, M ? M.etiquette(j, s) : j.bot ? 'joueur IA' : j.id === s.hote ? 'hôte' : j.portrait), hote && j.id !== moi.id ? h('button.croix', { type: 'button', 'aria-label': 'Retirer ' + j.nom, onclick: function () { agir({ type: 'virer', id: j.id }); } }, '×') : null); }),
@@ -428,8 +431,10 @@
   }
   document.addEventListener('visibilitychange', function () { if (!document.hidden) { if (moi || page === '/tv') veiller(); if (!flux || flux.readyState === 2 || Date.now() - nouvelles > 9000) { nouvelles = Date.now(); connecter(); } } });
   // Les navigateurs n'autorisent le son qu'après un geste : le premier toucher de l'hôte suffit.
+  // Chaque téléphone peut crier, même s'il ne joue pas la musique : le premier toucher ouvre le son, dès le hall si une partie attend, donc aussi quand on touche « Rejoindre ».
+  function ouvrirCris() { if (moi && live && (live.salon || live.salons.length) && (Effets.prefs.cris || sonore())) Son.debloquer(); }
+  if (page === '/') ['touchend', 'click'].forEach(function (t) { document.addEventListener(t, ouvrirCris, true); });
   if (page !== '/tv') document.addEventListener('click', function () {
-    if (moi && live && live.salon) Son.debloquer(); // chaque téléphone peut crier, même s'il ne joue pas la musique
     if (Son.actif || !live || !live.salon || !moi || live.salon.hote !== moi.id || live.teles) return;
     Son.ouvrir(true); if (Voix.possible()) speechSynthesis.speak(new SpeechSynthesisUtterance(' ')); Ambiance.suivre(live.salon);
   });

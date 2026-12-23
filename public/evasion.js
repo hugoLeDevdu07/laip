@@ -159,7 +159,7 @@ Modules.evasion = (function () {
       if (type === 'bond' && bruit) Son.souffle(0.4, 900, 0.5);
       if (type === 'pare') { bulle('Paré !', p[0], p[1], '#8ec5ff', 0.5); if (Son.actif) Son.jouer([[300, 0, 0.1], [1200, 0.04, 0.2]], 'square'); if (mien) vibrer(80); }
       if (type === 'croque') { bulle('Croqué !', p[0], p[1], PEUR, 0.6); if (Son.actif) Son.jouer([[330, 0, 0.08], [660, 0.07, 0.08], [990, 0.14, 0.2]], 'square'); }
-      if (type === 'pris') { bulle(P.nom + ' est pris', p[0], p[1], CORAIL, 0.6); secoue = performance.now() + 420; if (Son.actif) { Son.souffle(0.7, 300, 0.9); Son.jouer([[330, 0, 0.2], [247, 0.15, 0.2], [165, 0.3, 0.5]], 'sawtooth'); Effets.cri('grognement', 0.8); } vibrer(mien ? [200, 80, 200] : 60); }
+      if (type === 'pris') { bulle(P.nom + ' est pris', p[0], p[1], CORAIL, 0.6); secoue = performance.now() + 420; if (Son.actif) { Son.souffle(0.7, 300, 0.9); Son.jouer([[330, 0, 0.2], [247, 0.15, 0.2], [165, 0.3, 0.5]], 'sawtooth'); } if (Son.actif || !options.tele) Effets.cri(mien ? 'rugissement' : 'grognement', mien ? 1 : 0.7); vibrer(mien ? [200, 80, 200] : 60); }
       if (type === 'libre') { bulle(P.nom + ' est libre !', p[0], p[1], MENTHE, 0.6); if (Son.actif) Son.jouer([[523, 0], [784, 0.1], [1047, 0.2, 0.4]]); if (mien) vibrer([50, 40, 50, 40, 120]); }
       if (type === 'sauve') { bulle(P.nom + ' s’évade !', p[0], p[1], MENTHE, 0.6); if (Son.actif) Son.jouer([[659, 0], [784, 0.1], [988, 0.2], [1319, 0.3, 0.6]]); if (mien) vibrer([40, 40, 200]); }
       if (options.quand) options.quand(type, P, v);

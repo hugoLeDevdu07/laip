@@ -1,22 +1,32 @@
 // Ce qui se ressent, en commun pour tous les jeux : vibrations, cris, apparitions, compte à rebours, et la pause.
 // Mode d'emploi : docs/DEVELOPPEMENT.md, « Effets et pause ».
 var Effets = (function () {
-  var prefs = { vibre: true, surprise: true };
+  var prefs = { vibre: true, surprise: true, cris: true };
   try { prefs = Object.assign(prefs, JSON.parse(localStorage.getItem('laip-effets') || '{}')); } catch (e) { /* navigation privée */ }
   function garder(k, v) { prefs[k] = v; try { localStorage.setItem('laip-effets', JSON.stringify(prefs)); } catch (e) { /* tant pis */ } }
   var MOTIFS = { touche: 25, bien: [40, 40, 90], rate: [90, 50, 90], choc: 180, alerte: [80, 60, 80], peine: [200, 80, 200], coeur: [60, 110, 90, 500, 60, 110, 90], peur: [30, 20, 30, 20, 30, 20, 400], fin: [60, 50, 60, 50, 220] };
   var tele = location.pathname === '/tv', possible = !tele && typeof navigator.vibrate === 'function' && 'ontouchstart' in window;
   function calme() { return window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches; }
 
-  // Un iPhone ne laisse pas une page web le faire vibrer. À la place : l'écran tremble, son bord s'allume, et un coup sourd sort du haut-parleur.
+  // Safari ne connaît pas navigator.vibrate. D'iOS 17.4 à 26.4, basculer un interrupteur caché donne une petite secousse ; ensuite, seul un vrai doigt dessus y parvient.
+  var bascule = null;
+  if (!tele && !navigator.vibrate && 'ontouchstart' in window && 'switch' in HTMLInputElement.prototype) try {
+    bascule = document.createElement('label'); var inter = document.createElement('input'); inter.type = 'checkbox'; inter.setAttribute('switch', ''); bascule.appendChild(inter); bascule.style.display = 'none';
+    bascule.addEventListener('click', function (e) { e.stopPropagation(); }); document.head.appendChild(bascule);
+  } catch (e) { bascule = null; }
+  function secouer(l) { // une secousse toutes les 50 ms tant que dure chaque coup, vingt au plus
+    if (!bascule) return; var t = 0, n = 0; l.forEach(function (d, i) { if (i % 2 === 0) for (var k = 0; k < d && n < 20; k += 50) { n++; setTimeout(function () { try { bascule.click(); } catch (e) { /* refusé */ } }, t + k); } t += d; });
+  }
+  // Le remplacement pour tous les iPhone : l'écran tremble, son bord s'allume, et le haut-parleur fait le bruit d'un téléphone qui vibre sur une table.
   function vibrer(motif) {
     if (tele || !prefs.vibre) return; var m = typeof motif === 'string' ? MOTIFS[motif] || 60 : motif || 60, l = Array.isArray(m) ? m : [m];
-    if (possible) { try { navigator.vibrate(l); } catch (e) { /* refusé */ } return; }
+    if (possible) { try { navigator.vibrate(l.map(function (d, i) { return i % 2 ? d : Math.max(40, Math.round(d * 1.4)); })); } catch (e) { /* refusé */ } return; } // sous 40 ms, beaucoup de moteurs ne se sentent pas
+    secouer(l);
     var t = 0, total = l.reduce(function (a, b) { return a + b; }, 0), fort = Math.max.apply(null, l.filter(function (x, i) { return i % 2 === 0; })) > 70;
     if (total < 45) return; // un simple toucher : le bouton réagit déjà
-    trembler(Math.min(700, total), fort ? 6 : 3);
+    trembler(Math.min(800, total + 80), fort ? 13 : 7);
     var b = h('div.secousse-bord'); document.body.appendChild(b); setTimeout(function () { b.remove(); }, Math.min(900, total + 150));
-    var c = contexte(); if (c) l.forEach(function (d, i) { if (i % 2 === 0) sourd(c, sortie(c), c.currentTime + t / 1000, Math.min(0.3, d / 1000 + 0.05), 0.35); t += d; });
+    var c = contexte(); if (c) l.forEach(function (d, i) { if (i % 2 === 0) bourdon(c, sortie(c), c.currentTime + t / 1000, Math.min(0.45, d / 1000 + 0.05), fort ? 0.9 : 0.55); t += d; });
   }
   function trembler(ms, force) {
     if (calme()) return; var a = document.getElementById('app'), fin = performance.now() + ms; if (!a || a.tremble) return; a.tremble = true;
@@ -32,6 +42,12 @@ var Effets = (function () {
   function filtre(c, type, f, q) { var x = c.createBiquadFilter(); x.type = type; x.frequency.value = f; x.Q.value = q || 1; return x; }
   function tordre(c, k) { var w = c.createWaveShaper(), n = 513, d = new Float32Array(n); for (var i = 0; i < n; i++) { var x = i * 2 / (n - 1) - 1; d[i] = Math.tanh(x * k); } w.curve = d; return w; }
   function sourd(c, vers, t, duree, v) { var o = c.createOscillator(), g = enveloppe(c, t, [[0.006, v], [duree, 0.0001]]); o.frequency.setValueAtTime(150, t); o.frequency.exponentialRampToValueAtTime(48, t + duree); o.connect(g); g.connect(vers); o.start(t); o.stop(t + duree + 0.05); }
+  // Le bourdonnement d'un vibreur. Un haut-parleur de téléphone ne rend rien sous 300 Hz : ce sont les harmoniques qu'on entend.
+  function bourdon(c, vers, t, duree, v) {
+    var g = enveloppe(c, t, [[0.008, v], [duree - 0.02, v * 0.85], [duree, 0.0001]]), f = filtre(c, 'bandpass', 620, 0.5), hache = gain(c, 0.6), o = c.createOscillator(), prof = gain(c, 0.4), n = bruit(c, duree), ng = gain(c, 0.3);
+    o.type = 'square'; o.frequency.value = 34; o.connect(prof); prof.connect(hache.gain); [152, 161].forEach(function (h) { var x = c.createOscillator(); x.type = 'sawtooth'; x.frequency.value = h; x.connect(f); x.start(t); x.stop(t + duree); });
+    n.connect(ng); ng.connect(f); f.connect(hache); hache.connect(g); g.connect(vers); n.start(t); o.start(t); o.stop(t + duree); sourd(c, vers, t, duree, v * 0.5);
+  }
   // Une gorge : une onde riche, rendue rauque par un battement rapide (c'est ce qui fait dresser l'oreille dans un vrai cri), puis des résonances.
   function gorge(c, vers, t, o) {
     var fin = t + o.duree, som = gain(c, 1), rauque = c.createGain(), lfo = c.createOscillator(), prof = gain(c, o.rauque), env = enveloppe(c, t, o.forme), w = tordre(c, o.force || 3);
@@ -58,7 +74,7 @@ var Effets = (function () {
   };
   // force : 0 à 1. Rend vrai si le son est parti.
   function cri(nom, force) {
-    var c = contexte(), niveau = Effets.niveau; if (!c || !CRIS[nom] || !niveau) return false;
+    var c = contexte(), niveau = Effets.niveau; if (!c || !CRIS[nom] || !niveau || !tele && !prefs.cris) return false;
     var s = c.createGain(); s.gain.value = (force === undefined ? 1 : force) * (niveau === 1 ? 0.45 : 0.95); s.connect(sortie(c));
     if (Son.actif && !Voix.source) { Musique.baisser(true); setTimeout(function () { if (!Voix.source) Musique.baisser(false); }, 1700); }
     CRIS[nom](c, s, c.currentTime + 0.01); setTimeout(function () { s.disconnect(); }, 3500); return true;
@@ -90,13 +106,25 @@ var Effets = (function () {
       b.textContent = n; b.style.animation = 'none'; void b.offsetWidth; b.style.animation = ''; if (Son.actif) Son.jouer([[494, 0, 0.14]]); vibrer(50); n--; m = apres(pas, o.pas || 800); }
     pas(); return function () { vivant = false; oter(m); e.remove(); };
   }
-  // Un effet demandé par le PC : salon.effet(...). Le son sort de l'écran sonore, et du téléphone visé.
+  // Un effet demandé par le PC : salon.effet(...). Sans « pour », tous les téléphones crient avec la télé ; avec, le téléphone visé et l'écran sonore.
   function recevoir(m, moi, sonore) {
     var vise = !tele && (!m.pour || m.pour.indexOf(moi) >= 0);
-    if (m.surgit && (vise || tele && !m.pour)) { surgir({ visage: m.surgit, cri: m.cri, texte: m.texte, muet: !(sonore || m.pour) }); if (sonore && m.pour && !vise && m.cri) cri(m.cri, 0.8); return; }
-    if (m.cri && (sonore || vise && m.pour)) cri(m.cri, m.force); if (vise && m.vibre) vibrer(m.vibre);
+    if (m.surgit && (vise || tele && !m.pour)) { surgir({ visage: m.surgit, cri: m.cri, texte: m.texte, muet: tele && !sonore }); if (sonore && m.pour && !vise && m.cri) cri(m.cri, 0.8); return; }
+    if (m.cri && (sonore || vise)) cri(m.cri, m.force); if (vise && m.vibre) vibrer(m.vibre);
   }
-  return { niveau: 1, prefs: prefs, garder: garder, peutVibrer: possible, vibrer: vibrer, trembler: trembler, cri: cri, essayer: essayer, CRIS: CRIS, surgir: surgir, decompte: decompte, recevoir: recevoir, contexte: contexte };
+  // Ce que toute la table ressent dans une partie, à chaque nouvelle étape : appelée sur chaque téléphone et sur la télé, même muette.
+  var vecu = null;
+  function ressentir(s, moi) {
+    if (!s) { vecu = null; return; } if (s.pause) return; var k = s.id + s.phase + s.cle; if (k === vecu) return; var premier = vecu === null; vecu = k; if (premier) return;
+    var r = s.resultat && s.resultat.lignes && s.resultat.lignes[moi], d = s.defi;
+    if (s.phase === 'de' && s.piege) { cri('grognement'); vibrer('alerte'); setTimeout(function () { if (tele || s.actif === moi) surgir({ visage: 'bete', cri: 'rugissement' }); else { cri('rugissement', 0.8); vibrer('choc'); } }, 1300); }
+    if (s.phase === 'mutation' || s.phase === 'evenement') { cri('grognement', 0.7); vibrer('choc'); }
+    if (s.phase === 'intro' && d && d.participants && d.participants.indexOf(moi) >= 0) vibrer('alerte');
+    if (s.phase === 'resultat' && d && d.fam === 'bombe') cri('explosion');
+    if (['resultat', 'manche', 'bilan'].indexOf(s.phase) >= 0 && r && !r.spectateur && !r.neutre) vibrer(r.ok ? 'bien' : 'rate');
+    if (s.phase === 'fin' && s.classement) s.classement.forEach(function (c) { if (c.id === moi) vibrer(c.place === 1 ? 'fin' : 'choc'); });
+  }
+  return { ressentir: ressentir, niveau: 1, prefs: prefs, garder: garder, peutVibrer: possible, vibrer: vibrer, trembler: trembler, cri: cri, essayer: essayer, CRIS: CRIS, surgir: surgir, decompte: decompte, recevoir: recevoir, contexte: contexte };
 })();
 
 // La pause : une icône toujours visible, un voile qui cache la question, un décompte à la reprise.
