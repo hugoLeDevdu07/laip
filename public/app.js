@@ -54,7 +54,7 @@
       if (live.salon) Effets.niveau = live.salon.options.cris === undefined ? 1 : live.salon.options.cris;
       if (sonore()) Ambiance.suivre(live.salon); else if (page !== '/hote') { Musique.jouer(null); }
       // Quelqu'un arrive, ou une partie se termine : la liste des joueurs et l'historique ont changé.
-      if (avant && (avant.connectes.length !== m.connectes.length || avant.salons.length !== m.salons.length || avant.bete.parties !== m.bete.parties || (avant.atelier || {}).n !== (m.atelier || {}).n)) charger().then(rafraichir);
+      if (avant && (avant.profils !== m.profils || avant.connectes.length !== m.connectes.length || avant.salons.length !== m.salons.length || avant.bete.parties !== m.bete.parties || (avant.atelier || {}).n !== (m.atelier || {}).n)) charger().then(rafraichir);
       // Un écran qui plante est reconstruit ; s'il plante encore, la page se recharge. Une télé ne reste jamais figée.
       try { if (live.salon && live.salon.pause) Pause.geler(); rafraichir(); if (page !== '/hote') Pause.suivre(live.salon, page === '/tv' ? null : moi && moi.id); } catch (x) { LAIP_erreur((x && x.message) + ' ' + String(x && x.stack).slice(0, 200)); ecran = null; try { rafraichir(); } catch (y) { Fraicheur.recharger('panne'); } }
     };
@@ -388,11 +388,25 @@
     function poster(b) { return api('/api/hote', b).then(voir).catch(function (e) { dire(e.message); }); }
     function voir(x) {
       var r = x.ia.reglages, u = accueil.urls, cl = h('input', { type: 'checkbox', checked: r.claude }), lo = h('input', { type: 'checkbox', checked: r.local }), url = h('input', { value: r.url, placeholder: 'Détection automatique (Ollama, LM Studio, llama.cpp)', 'aria-label': 'Adresse du modèle local' }), mod = h('input', { value: r.modeleLocal, placeholder: x.ia.local ? x.ia.local.modele : 'Premier modèle Qwen trouvé', 'aria-label': 'Nom du modèle local' }), modele = r.modele, ra = x.atelier.reglages, at = h('input', { type: 'checkbox', checked: ra.actif }), nb = h('input', { value: ra.parJour, inputmode: 'numeric', 'aria-label': 'Fabrications par jour' });
+      // La liste se met à jour seule : redessiner toute la page effacerait les réglages pas encore enregistrés.
+      var joueurs = h('div'); listerJoueurs(x.joueurs);
+      function listerJoueurs(l) {
+        remplir(joueurs, l.length ? l.map(function (j) {
+          return h('div.ligne-joueur', {}, jetonJoueur(j), h('div', {}, h('b', {}, j.pseudo), h('small', {}, pluriel(j.parties, 'partie') + ', vu ' + quand(j.vu))), h('button.lien', { type: 'button', 'aria-label': 'Supprimer ' + j.pseudo, onclick: function () { confirmer(j); } }, 'Supprimer'));
+        }) : h('p.vide', {}, 'Aucun joueur enregistré.'));
+      }
+      function confirmer(j) {
+        feuille('Supprimer ' + j.pseudo + ' ?', h('div', {}, h('p', {}, 'Son profil, son code et tout ce que la Bête a appris de ' + j.pseudo + ' seront effacés pour toujours.'), h('p', {}, 'Les parties déjà jouées restent dans l’historique, avec son nom.'),
+          h('div.rang', {}, h('button.secondaire', { type: 'button', onclick: fermerFeuille }, 'Annuler'), h('button.principal', { type: 'button', onclick: function (e) {
+            e.currentTarget.disabled = true; api('/api/hote', { supprimer: j.id }).then(function (y) { fermerFeuille(); listerJoueurs(y.joueurs); dire(j.pseudo + ' est supprimé de LAIP.'); }).catch(function (er) { fermerFeuille(); dire(er.message); });
+          } }, 'Supprimer définitivement'))));
+      }
       function ia() { return { claude: cl.checked, local: lo.checked, modele: modele, url: url.value, modeleLocal: mod.value }; }
       function etat(m) { var e = x.ia.etat[m]; return h('p.etat' + (e.ok === true ? '.oui' : e.ok === false ? '.non' : ''), {}, e.detail); }
       function test(m, nom) { return h('button.secondaire', { type: 'button', onclick: function (e) { e.currentTarget.disabled = true; e.currentTarget.textContent = 'La Bête réfléchit…'; poster({ ia: ia(), tester: m }); } }, 'Tester ' + nom); }
       remplir(el, h('h1', {}, 'Réglages du PC'), h('h2', {}, 'Réseau'), h('p', {}, 'Les téléphones ouvrent ', h('b', {}, 'http://' + x.ip + ':' + x.ports.http), '. Si le QR code ne mène nulle part, essaie une autre adresse.'),
         rang(x.reseau.map(function (n) { return { v: n.ip, t: n.nom + ' · ' + n.ip }; }), x.ip, function (v) { poster({ ip: v }).then(charger); }),
+        h('h2', {}, 'Joueurs'), joueurs,
         h('h2', {}, 'Claude, avec ton abonnement'), h('label.case-a-cocher', {}, cl, ' Invente les règles et les questions de culture'), h('p', {}, x.ia.claudeTrouve ? 'Claude Code est installé sur ce PC. LAIP utilise le compte déjà connecté et les limites de ton abonnement.' : 'La commande « claude » est introuvable. Installe Claude Code, lance « claude » une fois dans un terminal pour te connecter, puis reviens ici.'),
         rang([{ v: 'haiku', t: 'Haiku, léger' }, { v: 'sonnet', t: 'Sonnet, équilibré' }, { v: 'opus', t: 'Opus, inventif' }], modele, function (v) { modele = v; }), etat('claude'), test('claude', 'Claude'),
         h('h2', {}, 'Modèle local, sur ta carte graphique'), h('label.case-a-cocher', {}, lo, ' Invente les votes, les gages et le mot de la fin'), h('label', {}, 'Adresse', url), h('label', {}, 'Nom du modèle', mod), x.ia.local ? h('p', {}, 'Modèles trouvés : ' + x.ia.local.noms.join(', ')) : null, etat('local'), test('local', 'le modèle local'),
