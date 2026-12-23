@@ -21,7 +21,7 @@ Télécharge l'application, ouvre-la, et la page de LAIP s'affiche. Rien d'autre
 | Système | Fichier | Au premier lancement |
 | --- | --- | --- |
 | Windows 10 ou 11 | [LAIP-Windows.exe](https://github.com/hugoLeDevdu07/laip/releases/latest/download/LAIP-Windows.exe) | « Windows a protégé votre ordinateur » : **Informations complémentaires**, puis **Exécuter quand même**. Accepte ensuite les droits administrateur, ils servent à ouvrir le pare-feu aux téléphones. |
-| Mac, macOS 13.5 ou plus | [LAIP-Mac.dmg](https://github.com/hugoLeDevdu07/laip/releases/latest/download/LAIP-Mac.dmg) | Glisse LAIP dans Applications et ouvre-la. macOS refuse : va dans **Réglages Système**, **Confidentialité et sécurité**, puis **Ouvrir quand même**. |
+| Mac, macOS 13.5 ou plus | [LAIP-Mac.dmg](https://github.com/hugoLeDevdu07/laip/releases/latest/download/LAIP-Mac.dmg) | Glisse LAIP dans Applications et ouvre-la. macOS refuse la première fois : va dans **Réglages Système**, **Confidentialité et sécurité**, touche **Ouvrir quand même**, puis relance LAIP. C'est à faire une seule fois. |
 | Linux, PC 64 bits | [LAIP-Linux.AppImage](https://github.com/hugoLeDevdu07/laip/releases/latest/download/LAIP-Linux.AppImage) | Clic droit, **Propriétés**, autorise l'exécution, puis double-clique. |
 
 Ces avertissements viennent de l'absence de signature payante. Le code est ici, et GitHub fabrique les fichiers à partir de lui. Si Windows ou un Mac d'entreprise refuse sans proposer de continuer, passe par les sources, plus bas.
