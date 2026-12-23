@@ -196,9 +196,9 @@ Modules.zombies = (function () {
   function telephone(s0, live, outils) {
     var moi = outils.moi, sc = Scene({ moi: moi.id, seul: !live.teles }), S = s0, num = Date.now() % 1e9, cle = null, signe = null, doigt = null, touches = {}, cmd = [0, 0], dit = [0, 0], ditA = 0, enVol = 0;
     var fus = h('div.zo-fus'), statut = h('b.zo-statut'), action = h('button.zo-action', { type: 'button', 'aria-label': 'Utiliser' }), voile = h('div.zo-voile'), conseil = h('p.zo-conseil'), manche = h('div.zo-manche', {}, h('i')), guide = h('div.zo-manche.zo-guide', {}, h('i'));
-    var el = h('main.zo-tel', {}, sc.el, Social.pave(moi, 'Pousse un peu pour marcher, à fond pour courir').el, h('header.barre', {}, fus, statut, Pause.bouton(), h('button.croix', { type: 'button', 'aria-label': 'Menu de la partie', onclick: menu }, '≡')), sablier(), sc.mini, conseil, guide, manche, action, voile);
-    // Le joystick naît sous le doigt, n'importe où. Doucement on marche sans bruit, à fond on court.
-    var R = 58;
+    var el = h('main.zo-tel', {}, sc.el, Social.pave(moi, 'Un cercle apparaît sous ton pouce : dedans tu marches, dehors tu cours').el, h('header.barre', {}, fus, statut, Pause.bouton(), h('button.croix', { type: 'button', 'aria-label': 'Menu de la partie', onclick: menu }, '≡')), sablier(), sc.mini, conseil, guide, manche, action, voile);
+    // Le joystick naît sous le doigt, n'importe où. Dans le cercle on marche sans bruit, en dehors on court. Sa taille est dans la feuille de style.
+    var R = 90;
     function commander(x, y) { cmd = [x, y]; sc.commander(x, y); envoyer(); }
     // On n'envoie que ce qui change, 20 fois par seconde au plus, et jamais plus de deux messages en route : le Wi-Fi ne s'engorge pas.
     function envoyer(force) {
@@ -208,18 +208,19 @@ Modules.zombies = (function () {
     }
     var horloge = setInterval(function () { envoyer((cmd[0] || cmd[1]) && performance.now() - ditA > 400); }, 25);
     function placer(e, x, y) { e.style.left = x + 'px'; e.style.top = y + 'px'; }
-    function bas(e) { if (doigt || S.phase !== 'jeu' || e.target.closest && e.target.closest('button, .zo-voile')) return; e.preventDefault(); doigt = { id: e.pointerId, x: e.clientX, y: e.clientY }; var r = el.getBoundingClientRect(); placer(manche, doigt.x - r.left, doigt.y - r.top); manche.firstChild.style.transform = ''; manche.classList.add('la'); guide.classList.add('vu'); }
+    function bas(e) { if (doigt || S.phase !== 'jeu' || e.target.closest && e.target.closest('button, .zo-voile')) return; e.preventDefault(); doigt = { id: e.pointerId, x: e.clientX, y: e.clientY, court: false }; R = manche.offsetWidth / 2; var r = el.getBoundingClientRect(); placer(manche, doigt.x - r.left, doigt.y - r.top); manche.firstChild.style.transform = ''; manche.classList.add('la'); el.classList.add('tient'); guide.classList.add('vu'); }
     function bouge(e) {
       if (!doigt || e.pointerId !== doigt.id) return; e.preventDefault(); var x = e.clientX - doigt.x, y = e.clientY - doigt.y, d = Math.sqrt(x * x + y * y), r = el.getBoundingClientRect();
       if (d > R * 1.25) { doigt.x += x * (1 - R * 1.25 / d); doigt.y += y * (1 - R * 1.25 / d); placer(manche, doigt.x - r.left, doigt.y - r.top); x = e.clientX - doigt.x; y = e.clientY - doigt.y; d = R * 1.25; } // le joystick suit le doigt qui déborde
-      var m = Math.min(1, d / R); manche.firstChild.style.transform = 'translate(' + (d ? x / d * m * R : 0) + 'px,' + (d ? y / d * m * R : 0) + 'px)'; manche.classList.toggle('court', m >= C.COURSE); if (d < 7) commander(0, 0); else commander(x / d * m, y / d * m);
+      var q = C.pousser(d, R, Math.min(e.clientX - r.left, r.right - e.clientX, e.clientY - r.top, r.bottom - e.clientY), doigt.court);
+      if (q.court && !doigt.court) Effets.vibrer(15); doigt.court = q.court; manche.firstChild.style.transform = 'translate(' + x + 'px,' + y + 'px)'; manche.classList.toggle('court', q.court); commander(d ? x / d * q.m : 0, d ? y / d * q.m : 0);
     }
-    function leve(e) { if (!doigt || e.pointerId !== doigt.id) return; doigt = null; manche.classList.remove('la', 'court'); commander(0, 0); }
+    function leve(e) { if (!doigt || e.pointerId !== doigt.id) return; arreter(true); }
     var DIR = { ArrowUp: [0, -1], ArrowRight: [1, 0], ArrowDown: [0, 1], ArrowLeft: [-1, 0], z: [0, -1], w: [0, -1], d: [1, 0], s: [0, 1], q: [-1, 0], a: [-1, 0] };
     function touche(e) { var c = e.key.length === 1 ? e.key.toLowerCase() : e.key; if (S.phase !== 'jeu') return; if (DIR[c]) { e.preventDefault(); if (!e.repeat) { touches[c] = 1; lent = e.shiftKey; aller(); } } else if (c === ' ') { e.preventDefault(); if (!e.repeat) utiliser(); } else if (c === 'Shift') { lent = true; aller(); } }
     var lent = false; function aller() { var x = 0, y = 0; for (var c in touches) if (touches[c]) { x += DIR[c][0]; y += DIR[c][1]; } var d = Math.sqrt(x * x + y * y) || 1, v = lent ? 0.68 : 1; commander(x / d * v, y / d * v); }
     function lache(e) { var c = e.key.length === 1 ? e.key.toLowerCase() : e.key; if (DIR[c]) { touches[c] = 0; aller(); } else if (c === 'Shift') { lent = false; aller(); } }
-    function arreter() { touches = {}; doigt = null; manche.classList.remove('la', 'court'); commander(0, 0); }
+    function arreter(garde) { if (garde !== true) touches = {}; el.classList.remove('tient'); doigt = null; manche.classList.remove('la', 'court'); commander(0, 0); }
     function utiliser() { if (S.phase === 'jeu') geste({ u: 1 }); }
     if (window.PointerEvent) { el.addEventListener('pointerdown', bas); window.addEventListener('pointermove', bouge, { passive: false }); window.addEventListener('pointerup', leve); window.addEventListener('pointercancel', leve); action.addEventListener('pointerdown', function (e) { e.preventDefault(); utiliser(); }); } else action.addEventListener('click', utiliser);
     // Safari défile ou zoome parfois malgré touch-action : on l'en empêche pendant le jeu.
@@ -234,7 +235,7 @@ Modules.zombies = (function () {
       var z = S.moi && S.moi.camp === 'zombie'; if (S.pause) return h('div.zo-carte', {}, h('h1', {}, 'Pause'), h('p', {}, 'Touche « Reprendre » quand tout le monde est prêt.'));
       if (S.phase === 'annonce') return h('div.zo-carte' + (z ? '.zombie' : ''), {}, S.manche === 1 ? image() : null, h('p.categorie', {}, 'Manche ' + S.manche + ' sur ' + S.total), h('h1', {}, z ? '🧟 Tu es zombie' : '🏃 Tu t’évades'), h('p', {}, S.recit),
         z ? h('p', {}, 'Mords les fuyards avant qu’ils ne sortent. Les flèches 👂 montrent d’où vient le bruit. Le bouton te fait bondir.') : S.manche === 1 ? etapes() : null,
-        h('p.zo-geste', {}, h('span', {}, '👆'), z ? 'Pose ton pouce n’importe où et pousse dans la direction voulue.' : 'Pose ton pouce n’importe où. Pousse un peu : tu marches en silence. Pousse à fond : tu cours, et on t’entend.'), pret('Prêt'));
+        h('p.zo-geste', {}, h('span', {}, '👆'), z ? 'Pose ton pouce n’importe où et pousse dans la direction voulue.' : 'Pose ton pouce n’importe où. Un cercle apparaît. Dedans, tu marches en silence. Dès que tu en sors, tu cours, et on t’entend.'), pret('Prêt'));
       if (S.phase === 'bilan') return h('div.zo-carte.' + (S.resultat.gagne ? 'gagne' : 'perdu'), {}, h('p.categorie', {}, 'Manche ' + S.manche + ' sur ' + S.total), h('h1', {}, S.resultat.titre), resultats(S), h('p', {}, S.resultat.sousTitre), pret(S.manche < S.total ? 'Manche suivante' : 'Voir le podium'));
       if (S.phase === 'fin') return h('div.zo-carte', {}, podium(S), S.hote === moi.id ? h('button.principal', { type: 'button', onclick: function () { agir({ type: 'rejouer' }); } }, 'Rejouer') : h('p.attente', {}, 'L’hôte peut relancer une partie.'), h('button.lien', { type: 'button', onclick: function () { agir({ type: 'quitter' }); } }, 'Retour au hall')); return null;
     }
