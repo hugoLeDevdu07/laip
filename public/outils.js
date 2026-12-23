@@ -1,11 +1,11 @@
 // Petite boîte à outils sans dépendance. Syntaxe volontairement ancienne : certaines télés ont un vieux navigateur.
 var FAM = {
   reflexe: ['⚡', '#ffc94a'], culture: ['🧠', '#8ec5ff'], estimation: ['🎯', '#5fb8a5'], lecture: ['👁️', '#d9a6ff'], dilemme: ['🤝', '#ff9d6e'], vote: ['🗳️', '#f58fb0'],
-  bluff: ['🎭', '#b8a4ff'], secoue: ['📳', '#ff6a4d'], seisme: ['🌋', '#ff8a3d'], clic: ['👆', '#ffe08a'], equilibre: ['⚖️', '#a5dc7a'], chrono: ['⏱️', '#6fd3e0'], memoire: ['🎹', '#e8b55c'], gage: ['🎤', '#ff7f9c'], destin: ['🃏', '#f6efdc'],
-  intrus: ['🔍', '#bfe36b'], voix: ['🎙️', '#ff8fd0'], couleur: ['🎨', '#ffb27a'], boussole: ['🧭', '#7fd8b4'], coffre: ['🔐', '#d8c48a'], boss: ['👹', '#ff5a5a'], bombe: ['💣', '#c9ced6'], dessin: ['✏️', '#a8e0ff'], imposteur: ['🕵️', '#c3b1ff'], jamais: ['🙊', '#ffd36b'], prefere: ['⚔️', '#7fc4ff'],
+  bluff: ['🎭', '#b8a4ff'], secoue: ['📳', '#ff6a4d'], seisme: ['🌋', '#ff8a3d'], clic: ['👆', '#ffe08a'], martele: ['✋', '#f7c873'], equilibre: ['⚖️', '#a5dc7a'], chrono: ['⏱️', '#6fd3e0'], memoire: ['🎹', '#e8b55c'], gage: ['🎤', '#ff7f9c'], destin: ['🃏', '#f6efdc'],
+  intrus: ['🔍', '#bfe36b'], voix: ['🎙️', '#ff8fd0'], couleur: ['🎨', '#ffb27a'], boussole: ['🧭', '#7fd8b4'], coffre: ['🔐', '#d8c48a'], boss: ['👹', '#ff5a5a'], bombe: ['💣', '#c9ced6'], dessin: ['✏️', '#a8e0ff'], imposteur: ['🕵️', '#c3b1ff'], cible: ['🔴', '#ff7a6b'], yeux: ['💀', '#d6e07a'], sommeil: ['😴', '#9fb4ff'], ordres: ['📢', '#ffa8d8'], jamais: ['🙊', '#ffd36b'], prefere: ['⚔️', '#7fc4ff'],
 };
 // Les défis où l'on est classé. La cote ×3 y rapporte une carte si l'objectif personnel est battu.
-var COTES = ['reflexe', 'culture', 'estimation', 'secoue', 'seisme', 'clic', 'equilibre', 'chrono', 'memoire', 'intrus', 'voix', 'couleur', 'boussole', 'coffre'];
+var COTES = ['reflexe', 'culture', 'estimation', 'secoue', 'seisme', 'clic', 'martele', 'equilibre', 'chrono', 'memoire', 'intrus', 'voix', 'couleur', 'boussole', 'coffre', 'cible', 'yeux', 'sommeil', 'ordres'];
 var EQUIPES = [['Corail', '#ff6a4d'], ['Menthe', '#7fd8b4']], ENCRES = ['#10231f', '#ff6a4d', '#2f8fd0', '#2f9e6b', '#e0a000'];
 // Une page ouverte avant une mise à jour se recharge seule, une fois. Si ça ne suffit pas, un bouton le propose : jamais de boucle, jamais de page figée.
 var Fraicheur = { essai: (location.search.match(/[?&]r=([^&]*)/) || [])[1] || '', recharger: function (raison) {
@@ -59,6 +59,12 @@ function quand(t) {
   return d.toLocaleDateString('fr-FR', { day: 'numeric', month: 'long' });
 }
 function jetonJoueur(j, plus) { return h('span.pion' + (plus || ''), { style: '--c:' + j.couleur }, j.emoji); }
+
+// L'œil de la Bête endormie, sur le téléphone et sur la télé. poser('dort' | 'fremit' | 'ouvre') change ce qu'on voit.
+function OeilBete() {
+  var vu = null, DIT = { dort: 'Elle dort', fremit: 'Elle frémit…', ouvre: 'Elle te regarde !' }, t = h('b', {}, ''), el = h('div.oeil-bete', {}, h('div.globe', {}, h('i.iris'), h('i.paupiere')), t);
+  return { el: el, poser: function (etat) { if (etat === vu) return false; vu = etat; el.className = 'oeil-bete ' + etat; t.textContent = DIT[etat]; return true; } };
+}
 
 // Compte à rebours : le serveur envoie le temps restant, l'écran le décompte lui-même.
 var Temps = { fin: 0, total: 1, cle: null, pause: false };
@@ -223,7 +229,7 @@ var Capteurs = { actif: false, beta: 0, gamma: 0, secousse: null, tourne: 0, vol
       var lisse = 9.8, dernier = 0;
       window.addEventListener('devicemotion', function (e) {
         var a = e.accelerationIncludingGravity; if (!a || a.x === null) return;
-        Capteurs.actif = true; if (Pause.actif()) { Capteurs.vuA = 0; return; }
+        if (!Capteurs.actif) { Capteurs.actif = true; if (Capteurs.suivi) Capteurs.suivi(); } if (Pause.actif()) { Capteurs.vuA = 0; return; }
         var m = Math.sqrt(a.x * a.x + a.y * a.y + a.z * a.z), t = Date.now(), ecart = Math.abs(m - lisse), v = e.rotationRate;
         // Rotation du joueur sur lui-même : la vitesse du gyroscope projetée sur la verticale, donc juste quelle que soit l'inclinaison.
         // Les navigateurs donnent alpha, beta, gamma autour de x, y, z (Safari et Chrome), et non dans l'ordre décrit par de vieilles documentations.
@@ -277,8 +283,51 @@ var Micro = { flux: null, analyse: null, attend: null, gain: 1, perdu: false,
   fermer: function () { if (Micro.flux) Micro.flux.getTracks().forEach(function (t) { t.stop(); }); Micro.flux = Micro.analyse = null; if (Son.ctx) Son.debloquer(); } };
 var Camera = { flux: null,
   possible: Micro.possible,
-  demander: function () { return navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment', width: { ideal: 640 } }, audio: false }).then(function (f) { Camera.flux = f; return f; }); },
+  demander: function () { if (Camera.flux && Camera.flux.active) return Promise.resolve(Camera.flux); return navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment', width: { ideal: 640 } }, audio: false }).then(function (f) { Camera.flux = f; return f; }); },
   fermer: function () { if (Camera.flux) Camera.flux.getTracks().forEach(function (t) { t.stop(); }); Camera.flux = null; } };
+// Sur l'écran des explications : autoriser le micro, la caméra ou le mouvement, et vérifier que ça marche. Le jeu démarre ensuite en même temps pour tous.
+// L'accord sert pour toutes les manches ; micro et caméra se coupent dès que le mini-jeu est fini (voir suivre).
+var Essai = {
+  monter: function (type) {
+    var el = h('div.essai'), dit = h('p', {}, ''), vivant = true, boutons = h('div');
+    function pas(f) { var pose = false; (function un() { var la = document.documentElement.contains(el); pose = pose || la; if (!vivant || pose && !la) return; f(); setTimeout(un, 50); })(); }
+    function bouton(texte, faire) { remplir(boutons, h('button.principal', { type: 'button', onclick: function (e) { e.currentTarget.disabled = true; faire(); } }, texte)); }
+    function refus(quoi) { return function (e) { dit.textContent = quoi + ' refusé' + (e && e.message && e.name !== 'NotAllowedError' ? ' (' + e.message + ')' : '') + '. Tu joueras au doigt.'; bouton('Réessayer', lancer); }; }
+    function micro() {
+      var n = h('i.niveau'), sommet = 0, entendu = 0, debut = Date.now(); remplir(boutons); remplir(el, h('div.tube.petit', {}, n), dit); dit.textContent = 'Fais « aaah » : la jauge doit monter.';
+      pas(function () {
+        var v = Micro.niveau(); n.style.height = v * 100 + '%'; sommet = Math.max(sommet * 0.998, v / Micro.gain);
+        if (Micro.perdu) { vivant = false; return refus('Micro')(); }
+        if (v > 0.3) entendu++;
+        if (entendu > 8) { Micro.gain = Math.max(1, Math.min(2, 0.9 / sommet)); dit.textContent = '✓ Ton micro marche. Touche « Prêt ».'; el.classList.add('ok'); } // une voix douce ou un micro faible atteint aussi le haut de la jauge
+        else if (Date.now() - debut > 5000) dit.textContent = 'Je n’entends presque rien. Parle plus fort, ou découvre le micro. Au pire, tu joueras au doigt.';
+      });
+    }
+    function camera(flux) { var v = h('video', { playsinline: true, muted: true, autoplay: true }); v.muted = true; v.srcObject = flux; v.play(); remplir(el, h('div.viseur.petit', {}, v), dit); dit.textContent = '✓ Ta caméra marche. Touche « Prêt ».'; el.classList.add('ok'); }
+    function mouvement() {
+      var b = h('i.bille'); remplir(el, h('div.niveau-bulle', {}, b), dit); var vu = false; dit.textContent = 'Bouge un peu ton téléphone.';
+      pas(function () { if (Capteurs.actif && !vu) { vu = true; dit.textContent = '✓ Le mouvement marche.'; el.classList.add('ok'); } b.style.left = 50 + Math.max(-45, Math.min(45, Capteurs.gamma)) + '%'; b.style.top = 50 + Math.max(-45, Math.min(45, Capteurs.beta - 40)) + '%'; });
+    }
+    function lancer() {
+      vivant = true;
+      if (type === 'micro') Micro.demander().then(micro, refus('Micro')); else if (type === 'camera') Camera.demander().then(camera, refus('Appareil photo')); else Capteurs.demander().then(mouvement, refus('Mouvement'));
+    }
+    remplir(el, dit, boutons);
+    if (type === 'mouvement') { if (Capteurs.branche) mouvement(); else if (Capteurs.possible() && 'ontouchstart' in window) { dit.textContent = 'Ce mini-jeu se joue mieux en bougeant le téléphone.'; bouton('📳 Activer et essayer', lancer); } else return null; return el; }
+    var ok = Micro.possible();
+    if (!ok) {
+      dit.textContent = window.isSecureContext ? (type === 'micro' ? 'Ce téléphone ne donne pas son micro. Tu joueras au doigt.' : 'Ce téléphone ne donne pas sa caméra. Tu joueras de mémoire.') : (type === 'micro' ? 'Le micro ne marche que sur la page sécurisée. Ici, tu joueras au doigt.' : 'La caméra ne marche que sur la page sécurisée. Ici, tu joueras de mémoire.');
+      if (!window.isSecureContext && Essai.securisee) remplir(boutons, h('a.principal', { href: Essai.securisee() }, 'Ouvrir la page sécurisée'));
+    }
+    else if (type === 'micro' && Micro.analyse) micro(); else if (type === 'camera' && Camera.flux) camera(Camera.flux);
+    else { dit.textContent = 'Autorise-' + (type === 'micro' ? 'le' : 'la') + ' maintenant : le jeu partira en même temps pour tout le monde.'; bouton(type === 'micro' ? '🎙️ Autoriser et essayer le micro' : '📷 Autoriser et essayer la caméra', lancer); }
+    return el;
+  },
+  // Coupe le micro et la caméra dès qu'ils ne servent plus.
+  suivre: function (s) {
+    var d = s && s.defi, sert = d && d.joue && ['intro', 'depart', 'defi', 'manche'].indexOf(s.phase) >= 0 ? d.essai : null;
+    if (sert !== 'micro' && Micro.flux) Micro.fermer(); if (sert !== 'camera' && Camera.flux) Camera.fermer();
+  } };
 function teinteDe(r, g, b) { // [teinte 0-360, saturation 0-1, clarté 0-1]
   var M = Math.max(r, g, b), m = Math.min(r, g, b), d = M - m, t = !d ? 0 : M === r ? ((g - b) / d + 6) % 6 : M === g ? (b - r) / d + 2 : (r - g) / d + 4;
   return [t * 60, M ? d / M : 0, M / 255];

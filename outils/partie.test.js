@@ -52,8 +52,8 @@ const H = (n) => Math.floor(Math.random() * n), vus = new Set(), formats = new S
 const REP = {
   reflexe: () => ({ ms: 200 + H(400) }), culture: () => ({ c: H(4) }), estimation: (d) => ({ v: d.public.min + H(d.public.max - d.public.min) }), lecture: () => ({ c: 1 }), dilemme: () => ({ t: H(2) ? 'partage' : 'trahit' }),
   vote: (d, s, id) => ({ v: s.joueurs.filter((j) => j.id !== id)[H(s.joueurs.length - 1)].id }), bluff: (d, s, id) => (d.public.menteur === id ? { annonce: 'haute' } : { cru: true }),
-  secoue: () => ({ n: 30 + H(20), ms: 3000 + H(5000), mode: 'doigt' }), seisme: () => ({ n: 30 + H(40), mode: 'capteur' }), clic: () => ({ n: 30 + H(40) }), equilibre: () => ({ p: H(100) }), chrono: (d) => ({ ms: d.public.cible * 1000 + H(900) }), memoire: (d) => ({ suite: d.prive.suite }), gage: (d, s, id) => (d.public.victime === id ? { accepte: true } : { bravo: true }), destin: () => ({ c: H(3) }),
-  intrus: (d) => ({ i: H(d.public.n * d.public.n) }), voix: () => ({ p: H(100) }), couleur: () => ({ ok: H(2) === 1, ms: 3000 + H(9000) }), boussole: () => ({ deg: H(400) }), coffre: () => ({ n: H(4), ms: 9000 + H(9000) }), boss: () => ({ n: 9 + H(9) }), bombe: () => null,
+  secoue: (d) => ({ n: d.prive.cible + H(5) - 3, ms: 3000 + H(5000) }), martele: (d) => ({ n: d.prive.cible + H(3) - 1, ms: 3000 + H(5000) }), seisme: () => ({ n: 20 + H(40) }), clic: () => ({ n: 30 + H(40) }), equilibre: () => ({ p: H(100) }), chrono: (d) => ({ ms: d.public.cible * 1000 + H(900) }), memoire: (d) => ({ suite: d.prive.suite }), gage: (d, s, id) => (d.public.victime === id ? { accepte: true } : { bravo: true }), destin: () => ({ c: H(3) }),
+  intrus: (d) => ({ i: H(d.public.n * d.public.n) }), voix: () => ({ p: H(100) }), couleur: () => ({ ok: H(2) === 1, ms: 3000 + H(9000) }), boussole: () => ({ deg: H(400) }), coffre: () => ({ n: H(4), ms: 9000 + H(9000) }), boss: () => ({ n: 9 + H(9), c: H(3), mort: !H(6) }), cible: () => ({ n: 20 + H(20), f: H(6), ms: 11000 + H(1000) }), yeux: () => ({ n: 5 + H(12), c: H(3), mort: !H(6), ms: 600 + H(300) }), sommeil: () => ({ m: H(101), ms: 20000 + H(6000), f: H(3) }), ordres: () => ({ n: H(8), f: H(4), ms: 600 + H(900) }), bombe: () => null,
   dessin: (d, s, id) => (d.public.etape === 'vote' ? { v: d.public.dessins.filter((x) => x.id !== id)[0].id } : { traits: [{ c: 1, p: [10, 10, 200, 200] }] }), imposteur: (d, s, id) => (d.public.etape === 'vote' ? { v: s.joueurs.filter((j) => j.id !== id)[0].id } : { ok: true }),
   jamais: () => ({ fait: H(2) === 1 }), prefere: () => ({ c: H(2) }),
 };
@@ -72,6 +72,7 @@ async function telephone(pseudo, options = {}) {
         const l = tampon.slice(0, i); tampon = tampon.slice(i + 2); if (!l.startsWith('data: ')) continue;
         const m = JSON.parse(l.slice(6)); if (m.type !== 'etat') continue; t.etat = m; const s = m.salon; if (!s) continue;
         const faire = (k, a) => { if (!t.actions.has(k)) { t.actions.add(k); agir(a); } };
+        if (s.moi && s.moi.mouvement === false) faire('mouvement' + s.id, { type: 'mouvement', v: true }); // comme un téléphone qui a activé ses capteurs
         if (s.phase === 'tour' && s.actif === moi.id) faire('de' + s.cle, { type: 'de', de: ['sage', 'normal', 'fou'][H(3)] });
         if (s.phase === 'evenement') { caprices.add(s.evt.type); faire('p' + s.cle, { type: 'pret' }); }
         if (s.phase === 'manche') { assert.ok(s.resultat && s.defi.manche < s.defi.total); faire('p' + s.cle, { type: 'pret' }); }
@@ -166,7 +167,7 @@ test('la Bête apprend les habitudes et refuse les règles invalides', () => {
 
 test('les cases gagnées suivent toujours le classement du mini-jeu', () => {
   const pf = { bete: beteVierge(), diffuser() {}, evenement() {}, fermerSalon() {}, ia: { preparer() {}, inventer() {}, bilan() {} }, db: { memoriser() {}, reglage() {}, enregistrerPartie: () => 1 } };
-  const DEPART = { reflexe: [250, 600], secoue_doigt: [20, 50], seisme: [80, 200], clic: [30, 90], equilibre: [20, 85], chrono: [200, 1500], memoire: [3, 9], voix: [20, 80], boussole: [12, 80], coffre: [10, 34] };
+  const DEPART = { reflexe: [250, 600], secousses: [20, 50], cible: [40, 160], yeux: [20, 70], sommeil: [40, 100], ordres: [10, 60], clic: [30, 90], equilibre: [20, 85], chrono: [200, 1500], memoire: [3, 9], voix: [20, 80], boussole: [12, 80], coffre: [10, 34] };
   for (const fam in DEFIS) for (let k = 0; DEFIS[fam].perf && k < 120; k++) {
     const D = DEFIS[fam], s = new Salon('x', pf, { id: 1, pseudo: 'A', emoji: 'a', couleur: '#fff', memoire: profilVierge(), limite: 0 }), n = 2 + (k % 4), total = 1 + (k % 3), format = ['tous', 'duel'][n > 2 ? H(2) : 0];
     s.joueurs = []; for (let i = 0; i < n; i++) s.ajouterBot(null);

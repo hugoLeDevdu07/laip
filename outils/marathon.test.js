@@ -11,7 +11,7 @@ test.afterEach(() => assert.deepEqual(erreurs.splice(0), [], 'une erreur a été
 function table(n, options = {}) { // un marathon à l'arrêt, piloté à la main
   const pf = { bete: beteVierge(), evenement: rien, trame: rien, fermerSalon: rien, diffuser: rien, db: { reglage: (k, v) => (v === undefined ? regles[k] ?? null : void (regles[k] = structuredClone(v))), memoriser: rien, enregistrerPartie: () => 1 }, ia: { preparer: rien, inventer: rien, bilan: rien } };
   const j = (id) => ({ id, pseudo: 'J' + id, emoji: '🦊', couleur: '#fff', memoire: profilVierge(), majeur: true, boit: true, limite: 1 });
-  const s = new Salon('x', pf, j(1)); for (let i = 2; i <= n; i++) s.entrer(j(i));
+  const s = new Salon('x', pf, j(1)); for (let i = 2; i <= n; i++) s.entrer(j(i)); s.joueurs.forEach((x) => (x.mouvement = true));
   delete regles.marathon; s.regler({ jeu: 'marathon' }); s.regler(options); s.neuf = j; return s;
 }
 const stop = (s) => { s.fermer(); };
@@ -179,8 +179,10 @@ const ECHELLES = {
   reflexe: () => [{ ms: 200 }, { ms: 201 }, { ms: 400 }, { faux: true }],
   culture: (d) => [[d.secret.bonne, 1000], [d.secret.bonne, 1200], [d.secret.bonne, 9000], [(d.secret.bonne + 1) % 4, 500]].map(([c, t]) => ({ c, t })),
   estimation: (d) => { const { min, max } = d.public, v = d.secret.valeur, sens = max - v > v - min ? 1 : -1, pas = Math.max(1, Math.floor(Math.max(max - v, v - min) / 6)); return [0, 1, 2, 3].map((k) => ({ v: v + sens * pas * k })); },
-  secoue: (d, id) => { const c = d.prive[id].cible.doigt; return [{ n: c, ms: 5000, mode: 'doigt' }, { n: c, ms: 5100, mode: 'doigt' }, { n: c - 1, ms: 8000, mode: 'doigt' }, { n: c - 5, ms: 8000, mode: 'doigt' }]; },
-  seisme: () => [{ n: 50, mode: 'capteur' }, { n: 60, mode: 'doigt' }, { n: 59, mode: 'doigt' }, { n: 40, mode: 'capteur' }], clic: () => [70, 69, 50, 10].map((n) => ({ n })),
+  secoue: (d, id) => { const { cible: c, marge: m } = d.prive[id]; return [{ n: c, ms: 7000 }, { n: c + 1, ms: 4000 }, { n: c - m - 1, ms: 8000 }, { n: c + m + 1, ms: 3000 }]; }, martele: (d, id) => { const c = d.prive[id].cible; return [{ n: c, ms: 5000 }, { n: c, ms: 5100 }, { n: c - 1, ms: 8000 }, { n: c + 1, ms: 3000 }]; },
+  seisme: () => [50, 45, 44, 20].map((n) => ({ n })),
+  cible: () => [{ n: 30, f: 1, ms: 11000 }, { n: 32, f: 2, ms: 11500 }, { n: 24, f: 0, ms: 9000 }, { n: 40, f: 15, ms: 8000 }], yeux: () => [{ n: 14, c: 1, ms: 700 }, { n: 16, c: 2, ms: 800 }, { n: 9, c: 0, ms: 500 }, { n: 16, c: 0, mort: true, ms: 400 }],
+  sommeil: () => [{ m: 100, ms: 19000, f: 0 }, { m: 100, ms: 19400, f: 2 }, { m: 99.8, ms: 26000, f: 0 }, { m: 40, ms: 26000, f: 1 }], ordres: () => [{ n: 7, f: 0, ms: 900 }, { n: 7, f: 0, ms: 950 }, { n: 7, f: 1, ms: 600 }, { n: 4, f: 0, ms: 700 }], clic: () => [70, 69, 50, 10].map((n) => ({ n })),
   equilibre: () => [91, 90, 40, 2].map((p) => ({ p })), voix: () => [91, 90, 40, 2].map((p) => ({ p })),
   chrono: (d) => [20, -30, 600, -2500].map((e) => ({ ms: d.public.cible * 1000 + e })), boussole: (d) => [1, -2, 40, -80].map((e) => ({ deg: d.public.cible + e })),
   memoire: (d, id) => { const x = d.prive[id].suite, faux = (k) => x.slice(0, k + 1).map((c, i) => (i === k ? (c + 1) % 4 : c)); return [{ suite: x, t: 6000 }, { suite: x, t: 6500 }, { suite: faux(2), t: 3000 }, { suite: faux(1), t: 1000 }]; },
@@ -192,7 +194,7 @@ test('le classement suit la performance de chaque mini-jeu, quel que soit le pas
   for (const fam of classees) for (let tour = 0; tour < 12; tour++) {
     const s = table(4, { serie: { choix: 'perso', manches: tour % 2 ? 'longues' : 'une' } }), ordre = [1, 2, 3, 4].sort(() => Math.random() - 0.5);
     // Des profils très différents : un champion, un débutant. Le classement ne doit pas en tenir compte.
-    s.joueurs.forEach((j, i) => { for (const t in j.profil.traits) j.profil.traits[t].v = (i + tour) % 4 / 3; const k = [0.4, 0.8, 1.3, 2][(i + tour) % 4]; for (const [c, v] of Object.entries({ secoue_capteur: 26, secoue_doigt: 34, seisme: 135, clic: 55, equilibre: 50, chrono: 700, memoire: 5, voix: 40, boussole: 35, coffre: 24, reflexe: 430 })) j.profil.records[c] = { v: v * k, n: 9 }; });
+    s.joueurs.forEach((j, i) => { for (const t in j.profil.traits) j.profil.traits[t].v = (i + tour) % 4 / 3; const k = [0.4, 0.8, 1.3, 2][(i + tour) % 4]; for (const [c, v] of Object.entries({ secousses: 34, cible: 105, yeux: 50, sommeil: 80, ordres: 45, clic: 55, equilibre: 50, chrono: 700, memoire: 5, voix: 40, boussole: 35, coffre: 24, reflexe: 430 })) j.profil.records[c] = { v: v * k, n: 9 }; });
     seuls(s, fam);
     for (;;) {
       const f = s.defi; ordre.forEach((id, k) => { const { t, ...r } = ECHELLES[fam](f.d, id)[k]; assert.ok(s.repondre(id, r), fam); if (t) f.reps[id].t = t; }); s.juger(); clearTimeout(s.minuteur);
@@ -202,4 +204,11 @@ test('le classement suit la performance de chaque mini-jeu, quel que soit le pas
     }
     stop(s);
   }
+});
+
+test('un jeu à secouer dit qu’il attend le mouvement, pas qu’il manque des joueurs', () => {
+  const s = table(4, { serie: { choix: 'perso' } }), tuile = () => s.vue(1).marathon.catalogue.find((c) => c.k === 'seisme'); s.reglages.jeux = ['seisme'];
+  assert.deepEqual([tuile().ok, tuile().mouvement], [true, false]);
+  s.joueurs[2].mouvement = false; assert.deepEqual([tuile().ok, tuile().mouvement], [false, true]); assert.throws(() => s.demarrer(), /activer le mouvement/);
+  s.joueurs[2].mouvement = true; s.demarrer(); assert.equal(s.phase, 'programme'); stop(s);
 });

@@ -18,25 +18,49 @@ var Manettes = (function () {
   function echelle(n, zone) {
     return h('div.echelle' + (zone ? '.' + zone : ''), {}, [1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map(function (x) { return h('i.' + (x > 5 ? 'haut' : 'bas') + (x === n ? '.ici' : ''), {}, x); }), h('span', {}, 'basse'), h('span', {}, 'haute'));
   }
-  // Compter des gestes jusqu'à la fin du temps : secouer, marteler, cliquer. Le départ est donné par le 3, 2, 1.
+  // Compter des gestes jusqu'à la fin du temps : secouer (o.secousse) ou cliquer. Le départ est donné par le 3, 2, 1.
+  // Avec o.but = { cible, marge }, il faut s'arrêter dessus : une demi-seconde et quelque sans bouger valide, un geste de trop fait perdre.
   function marteler(d, o, envoyer) {
-    var n = 0, fini = false, debut = performance.now(), mode = o.capteur && Capteurs.actif ? 'capteur' : 'doigt', T = d.public.secondes, compteur = h('b.grandnombre', {}, o.valeur(0, mode)), info = h('p', {}, o.dit(mode)), reste = h('i'), stop;
-    var pad = h('button.pad.seisme' + (o.bouton ? '.clic' : ''), { type: 'button' }, compteur, info, h('span.temps', {}, reste));
-    function terminer() {
-      if (fini) return; fini = true; stop(); info.textContent = 'Terminé !'; pad.classList.add('clos'); Effets.vibrer([60, 40, 160]);
-      envoyer({ n: n, ms: Math.min(T * 1000, Math.round(performance.now() - debut)), mode: mode });
+    var n = 0, fini = false, debut = performance.now() - d.deja * 1000, dernier = debut, T = d.public.secondes, B = o.but, compteur = h('b.grandnombre', {}, 0), info = h('p', {}, o.dit), reste = h('i'), stop;
+    var pad = h((o.secousse ? 'div' : 'button') + '.pad.seisme' + (o.secousse ? '.secousse' : '.clic') + (B ? '.objectif' : ''), o.secousse ? {} : { type: 'button' }, B ? h('small.but', {}, 'Objectif ' + B.cible + (B.marge ? ', à ' + B.marge + ' près' : ' pile')) : null, compteur, info, h('span.temps', {}, reste));
+    function dedans() { return B && n >= B.cible - B.marge && n <= B.cible + B.marge; }
+    function terminer(texte) {
+      if (fini) return; fini = true; stop(); info.textContent = texte || (B ? dedans() ? 'Pile dedans !' : 'Trop peu' : 'Terminé !'); pad.classList.add('clos'); Effets.vibrer([60, 40, 160]);
+      envoyer({ n: n, ms: Math.min(T * 1000, Math.max(0, Math.round((B && dedans() ? dernier : performance.now()) - debut))) });
     }
     function coup() {
-      if (fini) return; n++; compteur.textContent = o.valeur(n, mode); pad.style.setProperty('--r', Math.min(1, o.part(n, mode))); pad.classList.toggle('tape', n % 2 === 1);
-      Direct.envoyer(o.direct(n, mode)); if (n % 10 === 0) Effets.vibrer(20); if (o.fini && o.fini(n, mode)) terminer();
+      if (fini) return; n++; dernier = performance.now(); compteur.textContent = n; pad.style.setProperty('--r', Math.min(1, B ? n / B.cible : n / d.prive.cible / 1.5)); pad.classList.toggle('tape', n % 2 === 1);
+      Direct.envoyer([Math.min(1, B ? n / (B.cible + B.marge) : n / o.haut), n]); if (n % 10 === 0 && !o.secousse) Effets.vibrer(20);
+      if (B) { pad.classList.toggle('dedans', dedans()); if (dedans()) info.textContent = 'Stop ! Ne bouge plus'; if (n > B.cible + B.marge) { pad.classList.add('rate'); terminer('Dépassé !'); } }
     }
-    stop = boucle(function (t) { var s = (t - debut) / 1000; reste.style.transform = 'scaleX(' + Math.max(0, 1 - s / T) + ')'; if (s >= T) terminer(); });
-    if (mode === 'capteur') Capteurs.secousse = coup;
-    pad.addEventListener('pointerdown', function (e) {
-      e.preventDefault(); if (mode === 'capteur') { if (n > 3) return; mode = 'doigt'; n = 0; Capteurs.secousse = null; info.textContent = o.dit(mode); } // il préfère taper : on repart de zéro au doigt
-      coup();
-    });
+    stop = boucle(function (t) { var s = (t - debut) / 1000; reste.style.transform = 'scaleX(' + Math.max(0, 1 - s / T) + ')'; if (s >= T || dedans() && t - dernier > 700) terminer(); });
+    if (o.secousse) {
+      Capteurs.secousse = coup;
+      // En principe jamais : le PC ne propose ce mini-jeu que si tous les téléphones sentent le mouvement. Mais une page a pu être rechargée.
+      if (!Capteurs.actif) { info.textContent = ''; info.appendChild(Capteurs.possible() ? h('button.principal', { type: 'button', onclick: function () { Capteurs.demander().then(function () { info.textContent = o.dit; }).catch(function (e) { info.textContent = e.message; }); } }, 'Activer le mouvement') : h('span', {}, 'Ce téléphone ne sent pas le mouvement.')); }
+    } else pad.addEventListener('pointerdown', function (e) { e.preventDefault(); coup(); });
     return { el: pad, fin: function () { Capteurs.secousse = null; terminer(); } };
+  }
+
+  // Les yeux, les cœurs et les crânes qui s'ouvrent dans le noir. o.change(r) à chaque touche, o.dit(r) pour le score affiché.
+  function regards(d, envoyer, o) {
+    var T = d.public.secondes, R = Attention.regards(d.public.graine, T).filter(function (x) { return x.t >= d.deja; }), r = { n: 0, c: 0, mort: false }, somme = 0, fini = false, m = [], VU = { oeil: 'Œil', coeur: 'Cœur', crane: 'Crâne' };
+    var terrain = h('div.terrain'), info = h('p.centre', {}, 'Crève les yeux. Évite 💚 et 💀');
+    function terminer(texte) { if (fini) return; fini = true; m.forEach(clearTimeout); remplir(terrain, h('p.centre.fin-terrain', {}, texte || 'Terminé !')); envoyer({ n: r.n, c: r.c, mort: r.mort, ms: r.n ? somme / r.n : 0 }); }
+    function ouvrir(x) {
+      var ouvertA = performance.now();
+      var b = h('button.oeil.' + x.quoi, { type: 'button', 'aria-label': VU[x.quoi], style: 'left:calc(' + x.x + ' * (100% - 78px));top:calc(' + x.y + ' * (100% - 78px));animation-duration:' + x.vie + 's' }, x.quoi === 'oeil' ? h('i') : h('span', {}, x.quoi === 'coeur' ? '💚' : '💀'));
+      b.addEventListener('pointerdown', function (e) {
+        e.preventDefault(); if (fini || b.mort) return; b.mort = true; b.classList.add('touche-oeil');
+        if (x.quoi === 'oeil') { r.n++; somme += performance.now() - ouvertA; } else { if (x.quoi === 'coeur') r.c++; else r.mort = true; Effets.vibrer(r.mort ? [300, 80, 300] : [90, 40, 90]); }
+        info.textContent = o.dit(r); o.change({ n: r.n, c: r.c, mort: r.mort }); if (r.mort) { terrain.classList.add('mort'); Effets.cri('impact', 0.7); return terminer('💀 Un crâne t’a tué'); }
+        m.push(setTimeout(function () { b.remove(); }, 180));
+      });
+      terrain.appendChild(b); m.push(setTimeout(function () { b.mort = true; b.remove(); }, x.vie * 1000));
+    }
+    R.forEach(function (x) { m.push(setTimeout(function () { if (!fini) ouvrir(x); }, (x.t - d.deja) * 1000)); });
+    m.push(setTimeout(function () { terminer(); }, (T - d.deja) * 1000));
+    return { el: h('div', {}, terrain, info), arreter: terminer, fin: function () { terminer(); } };
   }
 
   return {
@@ -99,18 +123,10 @@ var Manettes = (function () {
       maj(d); return { el: el, maj: maj };
     },
     // Séisme avec objectif : la jauge se remplit, et le chrono s'arrête à 100 %.
-    secoue: function (d, envoyer) {
-      return marteler(d, { capteur: true, valeur: function (n, mode) { return Math.min(100, Math.floor(n / d.prive.cible[mode] * 100)) + ' %'; }, part: function (n, mode) { return n / d.prive.cible[mode]; }, fini: function (n, mode) { return n >= d.prive.cible[mode]; },
-        dit: function (mode) { return mode === 'capteur' ? 'Secoue pour remplir la jauge !' : 'Martèle l’écran pour remplir la jauge !'; }, direct: function (n, mode) { return [Math.min(1, n / d.prive.cible[mode])]; } }, envoyer);
-    },
-    // Séisme sans objectif : le nombre affiché est celui qui classe (4 points la secousse, 3 la frappe).
-    seisme: function (d, envoyer) {
-      var points = function (n, mode) { return n * (mode === 'capteur' ? 4 : 3); };
-      return marteler(d, { capteur: true, valeur: points, part: function (n, mode) { return points(n, mode) / d.prive.cible / 1.5; }, dit: function (mode) { return (mode === 'capteur' ? 'Secoue le plus possible !' : 'Martèle l’écran !') + ' Ta moyenne : ' + d.prive.cible; }, direct: function (n, mode) { return [Math.min(1, points(n, mode) / 300), points(n, mode)]; } }, envoyer);
-    },
-    clic: function (d, envoyer) {
-      return marteler(d, { bouton: true, valeur: function (n) { return n; }, part: function (n) { return n / d.prive.cible / 1.5; }, dit: function () { return 'Clique ! Ta moyenne : ' + d.prive.cible; }, direct: function (n) { return [Math.min(1, n / 120), n]; } }, envoyer);
-    },
+    secoue: function (d, envoyer) { return marteler(d, { secousse: true, but: d.prive, dit: 'Secoue, puis arrête-toi net' }, envoyer); },
+    seisme: function (d, envoyer) { return marteler(d, { secousse: true, haut: 75, dit: 'Secoue le plus possible ! Ta moyenne : ' + d.prive.cible }, envoyer); },
+    martele: function (d, envoyer) { return marteler(d, { but: d.prive, dit: 'Clique, puis arrête-toi pile' }, envoyer); },
+    clic: function (d, envoyer) { return marteler(d, { haut: 120, dit: 'Clique ! Ta moyenne : ' + d.prive.cible }, envoyer); },
     equilibre: function (d, envoyer) {
       var L = 320, c = h('canvas.fil', { width: L * 2, height: L * 2 }), g = c.getContext('2d'), info = h('p.centre', {}, ''), x = 0, y = 0, vx = 0, vy = 0, doigt = null, debut = 0, dedans = 0, avant = 0, fini = false, vent = Math.random() * 6;
       var b0 = null, g0 = null, R = 78, incl = Capteurs.incline;
@@ -119,7 +135,7 @@ var Manettes = (function () {
       if (!incl) { c.addEventListener('pointerdown', function (e) { c.setPointerCapture(e.pointerId); pos(e); }); c.addEventListener('pointermove', function (e) { if (doigt) pos(e); }); c.addEventListener('pointerup', function () { doigt = null; }); c.addEventListener('pointercancel', function () { doigt = null; }); }
       var stop = boucle(function (t) {
         if (fini) return;
-        if (!debut) { debut = t; avant = t; }
+        if (!debut) { debut = t - d.deja * 1000; avant = t; }
         var dt = Math.min(0.05, (t - avant) / 1000), ecoule = (t - debut) / 1000; avant = t;
         var f = d.prive.force, ax = Math.sin(ecoule * 1.7 + vent) * 700 * f + Math.sin(ecoule * 4.1) * 320 * f, ay = Math.cos(ecoule * 1.3 + vent) * 700 * f + Math.cos(ecoule * 3.7) * 320 * f;
         if (incl) { if (b0 === null) { b0 = Capteurs.beta; g0 = Capteurs.gamma; } ax += Math.max(-30, Math.min(30, Capteurs.gamma - g0)) * 95; ay += Math.max(-30, Math.min(30, Capteurs.beta - b0)) * 95; }
@@ -181,35 +197,32 @@ var Manettes = (function () {
     },
 
     voix: function (d, envoyer) {
-      var D = d.public.secondes, pret = !!Micro.analyse, niveau = 0, doigt = null, debut = 0, avant = 0, dedans = 0, fini = false, stop = null;
-      var bulle = h('i.niveau'), zone = h('i.zone-voix'), tube = h('div.tube', {}, zone, bulle), info = h('p.centre', {}, 'Objectif : ' + d.prive.cible + ' % du temps dans la zone'), depart = h('div');
-      var ordres = [h('button.principal', { type: 'button', onclick: function () { Micro.demander().then(function () { pret = true; lancer(); }).catch(function () { info.textContent = 'Micro refusé : glisse ton doigt sur le tube.'; lancer(); }); } }, '🎙️ Au micro'), h('button.secondaire.suite', { type: 'button', onclick: function () { pret = false; lancer(); } }, 'Au doigt')];
-      if (!Micro.possible()) { ordres.shift(); ordres[0].textContent = 'Commencer, au doigt'; }
-      remplir(depart, ordres);
+      // Le micro a été autorisé et essayé sur l'écran des explications : tout le monde part en même temps, au micro ou au doigt.
+      var D = d.public.secondes, micro = !!Micro.analyse, niveau = 0, doigt = 0, dedans = 0, fini = false, debut = performance.now() - d.deja * 1000, avant = performance.now(), entendu = avant;
+      var bulle = h('i.niveau'), zone = h('i.zone-voix'), tube = h('div.tube', {}, zone, bulle), info = h('p.centre', {}, '');
+      function dire() { info.textContent = (micro ? 'Fais « aaah », plus ou moins fort' : 'Glisse ton doigt sur le tube') + '. Objectif : ' + d.prive.cible + ' %'; } dire();
       function cible(t) { return 0.5 + 0.3 * Math.sin(t * 0.9 + d.public.phase) + 0.1 * Math.sin(t * 2.3); }
-      function poser(e) { e.preventDefault(); var r = tube.getBoundingClientRect(); doigt = 1 - Math.max(0, Math.min(1, (e.clientY - r.top) / r.height)); }
-      tube.addEventListener('pointerdown', function (e) { tube.setPointerCapture(e.pointerId); poser(e); }); tube.addEventListener('pointermove', function (e) { if (doigt !== null) poser(e); });
-      function lancer() {
-        if (stop || fini) return; remplir(depart);
-        stop = boucle(function (t) {
-          if (fini) return; if (!debut) debut = avant = t; var dt = Math.min(0.05, (t - avant) / 1000), s = (t - debut) / 1000; avant = t;
-          var veut = pret ? Micro.niveau() : doigt === null ? 0 : doigt; niveau += (veut - niveau) * Math.min(1, dt * (pret ? 7 : 4));
-          var c = cible(s), ok = Math.abs(niveau - c) < 0.15; if (ok) dedans += dt;
-          bulle.style.bottom = niveau * 100 + '%'; zone.style.bottom = (c - 0.15) * 100 + '%'; tube.classList.toggle('ok', ok); Direct.envoyer([niveau, c, dedans / D]);
-          if (s >= D) terminer();
-        });
-      }
-      function terminer() { if (fini) return; fini = true; var p = Math.min(100, Math.round(dedans / D * 100)); info.textContent = p + ' % du temps dans la zone'; envoyer({ p: p }); }
-      return { el: h('div', {}, tube, info, depart), fin: function () { if (debut) terminer(); if (stop) stop(); Micro.fermer(); } };
+      function poser(e) { e.preventDefault(); if (micro) { micro = false; dire(); } var r = tube.getBoundingClientRect(); doigt = 1 - Math.max(0, Math.min(1, (e.clientY - r.top) / r.height)); }
+      tube.addEventListener('pointerdown', function (e) { tube.setPointerCapture(e.pointerId); poser(e); }); tube.addEventListener('pointermove', function (e) { if (!micro && e.buttons) poser(e); });
+      var stop = boucle(function (t) {
+        if (fini) return; var dt = Math.min(0.05, (t - avant) / 1000), s = (t - debut) / 1000; avant = t;
+        var veut = micro ? Micro.niveau() : doigt; if (veut > 0.12) entendu = t; else if (micro && t - entendu > 2000) info.textContent = 'Je n’entends rien : glisse ton doigt sur le tube.';
+        niveau += (veut - niveau) * Math.min(1, dt * (micro ? 7 : 4));
+        var c = cible(s), ok = Math.abs(niveau - c) < 0.15; if (ok) dedans += dt;
+        bulle.style.bottom = niveau * 100 + '%'; zone.style.bottom = (c - 0.15) * 100 + '%'; tube.classList.toggle('ok', ok); Direct.envoyer([niveau, c, dedans / D]);
+        if (s >= D) terminer();
+      });
+      function terminer() { if (fini) return; fini = true; stop(); var p = Math.min(100, Math.round(dedans / D * 100)); info.textContent = p + ' % du temps dans la zone'; envoyer({ p: p }); }
+      return { el: h('div', {}, tube, info), fin: terminer };
     },
 
     couleur: function (d, envoyer) {
       var debut = performance.now(), fini = false, stop = null, tenu = 0, avant = 0, p = d.public, el = h('div'), pastille = h('div.pastille', { style: 'background:hsl(' + p.teinte + ',85%,55%)' }), info = h('p.centre', {});
-      function gagner() { if (fini) return; fini = true; Effets.vibrer(120); info.textContent = 'Trouvé !'; envoyer({ ok: true, ms: performance.now() - debut }); Camera.fermer(); }
+      function gagner() { if (fini) return; fini = true; Effets.vibrer(120); info.textContent = 'Trouvé !'; envoyer({ ok: true, ms: performance.now() - debut }); }
       function viser() {
         Camera.demander().then(function (flux) {
           var v = h('video', { playsinline: true, muted: true, autoplay: true }), mire = h('i.mire'), jauge = h('i'), c = document.createElement('canvas'); c.width = c.height = 16; var g = c.getContext('2d', { willReadFrequently: true });
-          v.muted = true; v.srcObject = flux; v.play(); remplir(el, h('h2.question', {}, 'Vise du ' + p.nom), h('div.viseur', {}, v, mire), h('div.sablier-couleur', {}, jauge), info);
+          v.muted = true; v.srcObject = flux; v.play(); remplir(el, h('h2.question', {}, 'Vise du ' + p.nom), h('div.pastille.mini', { style: 'background:hsl(' + p.teinte + ',85%,55%)' }), h('div.viseur', {}, v, mire), h('div.sablier-couleur', {}, jauge), info);
           stop = boucle(function (t) {
             if (fini || !v.videoWidth) return; var dt = avant ? Math.min(0.1, (t - avant) / 1000) : 0; avant = t; var q = v.videoWidth * 0.12;
             g.drawImage(v, (v.videoWidth - q) / 2, (v.videoHeight - q) / 2, q, q, 0, 0, 16, 16); var x = g.getImageData(0, 0, 16, 16).data, bons = 0, i;
@@ -225,23 +238,36 @@ var Manettes = (function () {
         setTimeout(function () { if (fini) return; remplir(el, h('h2.question', {}, 'Retrouve-la'), mienne, h('input.arcenciel', { type: 'range', min: 0, max: 359, value: 180, 'aria-label': 'Teinte', oninput: function (e) { choisie = +e.target.value; mienne.style.background = 'hsl(' + choisie + ',80%,55%)'; } }), info,
           h('button.principal', { type: 'button', onclick: function (e) { if (fini) return; e.currentTarget.disabled = true; fini = true; var x = Math.round(ecartAngle(choisie, but)); info.textContent = 'Écart : ' + x + '°'; envoyer({ ok: x <= 16, ms: performance.now() - debut }); } }, 'C’est elle')); }, 2200);
       }
-      if (Camera.possible()) remplir(el, h('h2.question', {}, 'Trouve du ' + p.nom + ' autour de toi'), pastille, h('button.principal', { type: 'button', onclick: viser }, '📷 Viser avec la caméra'), h('button.lien.suite', { type: 'button', onclick: memoire }, 'Jouer sans caméra'), info); else memoire();
-      return { el: el, fin: function () { if (stop) stop(); fini = true; Camera.fermer(); } };
+      if (Camera.flux) viser(); else memoire(); // la caméra a été autorisée, ou non, sur l'écran des explications
+      return { el: el, fin: function () { if (stop) stop(); fini = true; } };
     },
 
+    // On mesure la distance tournée depuis le départ, à gauche comme à droite, sans limite : un tour complet fait bien 360°.
+    // L'aiguille se cache après 45° pour ne pas donner la réponse ; le voyant montre que la mesure continue.
     boussole: function (d, envoyer) {
-      var but = d.public.cible, gyro = Capteurs.gyro || Capteurs.boussole, angle = 0, depart = 0, etat = 0, stop = null, fini = false, dernier = null, garde = null;
-      var aiguille = h('i.aiguille'), cadran = h('div.cadran', {}, aiguille), bouton = h('button.principal', { type: 'button' }, gyro ? 'Je suis prêt, je tourne' : 'Cacher l’aiguille et tourner'), info = h('p.centre', {}, gyro ? 'Garde le téléphone devant toi, à plat ou debout, et pivote sur tes pieds. L’angle ne s’affichera pas.' : 'Tourne le cadran avec le doigt. L’aiguille disparaît après 45°.');
-      function voir() { aiguille.style.transform = 'rotate(' + angle + 'deg)'; aiguille.style.opacity = etat === 1 && Math.abs(angle) > 45 ? 0 : 1; }
+      var but = d.public.cible, gyro = Capteurs.gyro || Capteurs.boussole, angle = 0, depart = 0, etat = 0, stop = null, fini = false, dernier = null, avant = 0, bougeA = -1e9;
+      var aiguille = h('i.aiguille'), but1 = h('i.aiguille.but'), voyant = h('div.voyant', {}, h('i'), h('b', {}, '')), cadran = h('div.cadran', {}, but1, aiguille, voyant), bouton = h('button.principal', { type: 'button' }, gyro ? 'Je suis prêt, je tourne' : 'Je commence à tourner');
+      var info = h('p.centre', {}, (gyro ? 'Pivote sur tes pieds, téléphone devant toi.' : 'Tourne le cadran avec le doigt, en plusieurs fois si tu veux.') + ' À gauche ou à droite, comme tu veux.'), PART = { 90: 'un quart de tour', 135: 'un quart de tour et demi', 180: 'un demi-tour', 225: 'un peu plus d’un demi-tour', 270: 'trois quarts de tour', 360: 'un tour complet' };
+      but1.style.opacity = 0;
+      function voir() {
+        var cache = etat === 1 && Math.abs(angle) > 45, t = performance.now(); if (Math.abs(angle - avant) > 1.5) { avant = angle; bougeA = t; }
+        aiguille.style.transform = 'rotate(' + angle + 'deg)'; aiguille.style.opacity = cache ? 0 : 1;
+        voyant.className = 'voyant' + (cache ? ' actif' : '') + (t - bougeA < 350 ? ' bouge' : ''); voyant.lastChild.textContent = t - bougeA < 350 ? 'Ça tourne' : 'Je mesure toujours';
+      }
       function a(e) { var r = cadran.getBoundingClientRect(); return Math.atan2(e.clientY - r.top - r.height / 2, e.clientX - r.left - r.width / 2) * 180 / Math.PI; }
-      if (!gyro) { cadran.addEventListener('pointerdown', function (e) { e.preventDefault(); cadran.setPointerCapture(e.pointerId); dernier = a(e); }); cadran.addEventListener('pointerup', function () { dernier = null; });
-        cadran.addEventListener('pointermove', function (e) { if (dernier === null || etat !== 1) return; var n = a(e), x = n - dernier; if (x > 180) x -= 360; if (x < -180) x += 360; angle += x; dernier = n; voir(); Direct.envoyer([angle / but]); }); }
+      if (!gyro) { cadran.addEventListener('pointerdown', function (e) { e.preventDefault(); cadran.setPointerCapture(e.pointerId); dernier = a(e); }); ['pointerup', 'pointercancel'].forEach(function (x) { cadran.addEventListener(x, function () { dernier = null; }); });
+        cadran.addEventListener('pointermove', function (e) { if (dernier === null || etat !== 1) return; var n = a(e), x = n - dernier; if (x > 180) x -= 360; if (x < -180) x += 360; angle += x; dernier = n; }); }
       bouton.addEventListener('click', function () {
-        if (etat === 0) { etat = 1; depart = Capteurs.tourne; bouton.textContent = 'Stop, j’y suis'; if (gyro) stop = boucle(function () { angle = Capteurs.tourne - depart; voir(); Direct.envoyer([Math.abs(angle) / but]); }); }
-        else if (etat === 1) finir();
+        if (etat === 0) {
+          etat = 1; depart = Capteurs.tourne; bouton.textContent = 'Stop, j’y suis'; info.textContent = 'L’aiguille se cache exprès après 45°. Continue, même derrière toi : tout est compté.';
+          stop = boucle(function () { if (gyro) angle = Capteurs.tourne - depart; voir(); Direct.envoyer([Math.min(1, Math.abs(angle) / 720)]); });
+        } else if (etat === 1) finir();
       });
-      function finir() { if (fini) return; fini = true; etat = 2; bouton.disabled = true; if (stop) stop(); voir(); info.textContent = Math.round(Math.abs(angle)) + '° pour ' + but + '° demandés'; envoyer({ deg: Math.abs(angle) }); }
-      return { el: h('div', {}, h('h2.question', {}, 'Tourne de ' + but + '°' + (but === 360 ? ', un tour complet' : but === 180 ? ', un demi-tour' : but === 90 ? ', un quart de tour' : '')), cadran, info, bouton), fin: function () { if (etat === 1) finir(); if (stop) stop(); clearTimeout(garde); } };
+      function finir() {
+        if (fini) return; fini = true; etat = 2; bouton.disabled = true; if (stop) stop(); voir(); but1.style.opacity = 1; but1.style.transform = 'rotate(' + (angle < 0 ? -but : but) + 'deg)';
+        var t = Math.round(Math.abs(angle)); info.textContent = 'Tu as tourné de ' + t + '° ' + (angle < 0 ? 'à gauche' : 'à droite') + ' pour ' + but + '° demandés : ' + Math.abs(t - but) + '° d’écart.'; envoyer({ deg: Math.abs(angle) });
+      }
+      return { el: h('div', {}, h('h2.question', {}, 'Tourne de ' + but + '°, ' + PART[but]), cadran, info, bouton), fin: function () { if (etat === 1) finir(); if (stop) stop(); } };
     },
 
     // La molette va de −150° à 150°. Au doigt, elle suit le doigt. En volant, 45° de poignet suffisent pour aller au bout :
@@ -257,7 +283,7 @@ var Manettes = (function () {
       ['pointerup', 'pointercancel'].forEach(function (x) { molette.addEventListener(x, function () { doigt = null; }); });
       dire();
       var stop = boucle(function (t) {
-        if (fini) return; if (!debut) debut = avant = t; var dt = Math.min(0.1, (t - avant) / 1000); avant = t;
+        if (fini) return; if (!debut) { avant = t; debut = t - d.deja * 1000; } var dt = Math.min(0.1, (t - avant) / 1000); avant = t;
         if (volant && Capteurs.roulis !== null) {
           if (zero === null) zero = Capteurs.roulis - angle / GAIN; // la position du moment devient celle de la molette : rien ne saute
           var veut = (Capteurs.roulis - zero) * GAIN; if (veut > BORD) zero = Capteurs.roulis - BORD / GAIN; if (veut < -BORD) zero = Capteurs.roulis + BORD / GAIN;
@@ -273,17 +299,81 @@ var Manettes = (function () {
       return { el: h('div', {}, verrous, molette, chaleur, info, aide, h('div.centre', {}, mode)), fin: function () { if (debut) terminer(); stop(); } };
     },
 
+    // La Bête ouvre les yeux : contre elle tous ensemble (boss), ou chacun pour soi (yeux). On crève les yeux, on évite les cœurs et les crânes.
     boss: function (d, envoyer) {
-      var n = 0, fini = false, m = [], terrain = h('div.terrain'), vie = h('i'), info = h('p.centre', {}, 'Touche les yeux ouverts !');
-      function oeil() {
-        if (fini) return; var b = h('button.oeil', { type: 'button', 'aria-label': 'Œil', style: 'left:' + (4 + Math.random() * 74) + '%;top:' + (4 + Math.random() * 74) + '%' }, h('i'));
-        b.addEventListener('pointerdown', function (e) { e.preventDefault(); if (fini || b.mort) return; b.mort = true; b.classList.add('touche-oeil'); n++; info.textContent = n + ' coup' + (n > 1 ? 's' : ''); agir({ type: 'geste', v: { n: n } }); m.push(setTimeout(function () { b.remove(); }, 180)); });
-        terrain.appendChild(b); m.push(setTimeout(function () { b.mort = true; b.remove(); }, 1150)); m.push(setTimeout(oeil, 430 + Math.random() * 320));
+      var vie = h('i'), jeu = regards(d, envoyer, { change: function (r) { agir({ type: 'geste', v: r }); }, dit: function (r) { var k = r.n - 2 * r.c; return k + ' coup' + (Math.abs(k) > 1 ? 's' : ''); } });
+      function maj(d2) { vie.style.transform = 'scaleX(' + d2.public.pv / d2.public.max + ')'; if (!d2.public.pv) jeu.arreter('Elle est à terre !'); } maj(d);
+      return { el: h('div', {}, h('div.vie', {}, vie), jeu.el), maj: maj, fin: jeu.fin };
+    },
+    yeux: function (d, envoyer) {
+      function points(r) { var P = Attention.POINTS; return Math.floor(Math.max(0, P.bon * r.n + P.faute * r.c) / (r.mort ? 2 : 1)); }
+      return regards(d, envoyer, { change: function (r) { Direct.envoyer([Math.min(1, points(r) / 90), points(r), r.mort ? 1 : 0]); }, dit: function (r) { return points(r) + ' points'; } });
+    },
+    cible: function (d, envoyer) {
+      var P = Attention.POINTS, S = Attention.sauts(d.public.graine), T = d.public.secondes, i = -1, reste = 0, n = 0, f = 0, fini = false, debut = performance.now() - d.deja * 1000, sauteA = -1e9, ms = 0, stop, saut = null;
+      var score = h('b.grandnombre', {}, '0'), info = h('p.centre', {}, 'Ta moyenne : ' + d.prive.cible), bouton = h('button.mobile', { type: 'button', 'aria-label': 'Le bouton' }), terrain = h('div.terrain.rouge', {}, bouton);
+      function points() { return Math.max(0, P.bon * n + P.faute * f); }
+      function poser(p, duree) { bouton.style.transition = duree ? 'left ' + duree + 's linear, top ' + duree + 's linear' : 'none'; bouton.style.left = 'calc(' + p.x + ' * (100% - ' + saut.taille + 'px))'; bouton.style.top = 'calc(' + p.y + ' * (100% - ' + saut.taille + 'px))'; }
+      function sauter() {
+        i++; saut = S[i % S.length]; reste = saut.n; sauteA = performance.now(); bouton.style.width = bouton.style.height = saut.taille + 'px'; poser(saut);
+        if (saut.vers) { void bouton.offsetWidth; poser(saut.vers, 1.8); }
       }
-      oeil(); m.push(setTimeout(oeil, 300));
-      m.push(setTimeout(function () { fini = true; remplir(terrain); envoyer({ n: n }); }, d.public.secondes * 1000));
-      function maj(d2) { vie.style.transform = 'scaleX(' + d2.public.pv / d2.public.max + ')'; if (!d2.public.pv && !fini) { fini = true; info.textContent = 'Elle est à terre !'; remplir(terrain); } } maj(d);
-      return { el: h('div', {}, h('div.vie', {}, vie), terrain, info), maj: maj, fin: function () { fini = true; m.forEach(clearTimeout); } };
+      function noter(x, y, texte) {
+        score.textContent = points(); Direct.envoyer([Math.min(1, points() / 200), points()]);
+        var r = terrain.getBoundingClientRect(), e = h('span.gerbe' + (texte.charAt(0) === '+' ? '' : '.mal'), { style: 'left:' + (x - r.left) + 'px;top:' + (y - r.top) + 'px' }, texte); terrain.appendChild(e); setTimeout(function () { e.remove(); }, 500);
+      }
+      terrain.addEventListener('pointerdown', function (e) {
+        e.preventDefault(); if (fini) return;
+        if (e.target === bouton) { n++; ms = performance.now() - debut; noter(e.clientX, e.clientY, '+' + P.bon); if (--reste < 1) sauter(); return; }
+        if (performance.now() - sauteA < 200) return; // le bouton vient de partir : ce doigt était déjà lancé
+        f++; noter(e.clientX, e.clientY, '−' + -P.faute); Effets.vibrer([90, 40, 90]); terrain.classList.remove('aie'); void terrain.offsetWidth; terrain.classList.add('aie');
+      });
+      function terminer() { if (fini) return; fini = true; stop(); bouton.remove(); info.textContent = 'Terminé ! ' + n + ' touches, ' + f + ' faute' + (f > 1 ? 's' : ''); Effets.vibrer([60, 40, 160]); envoyer({ n: n, f: f, ms: Math.min(T * 1000, ms) }); }
+      sauter(); stop = boucle(function (t) { if (t - sauteA > 2200) sauter(); if ((t - debut) / 1000 >= T) terminer(); });
+      return { el: h('div', {}, h('div.score-vif', {}, score, info), terrain), fin: terminer };
+    },
+    sommeil: function (d, envoyer) {
+      var A = Attention, T = d.public.secondes, phases = A.sommeil(d.public.graine, T), debut = performance.now() - d.deja * 1000, avant = 0, m = 0, f = 0, court = false, tenu = 0, puni = null, fini = false, stop;
+      var oeil = OeilBete(), jauge = h('i'), dit = h('b.grandnombre', {}, '0 m'), aide = h('p', {}, 'Garde le doigt posé pour courir'), pad = h('button.pad.course', { type: 'button' }, dit, aide);
+      function lacher() { court = false; tenu = 0; }
+      pad.addEventListener('pointerdown', function (e) { e.preventDefault(); if (pad.setPointerCapture) pad.setPointerCapture(e.pointerId); if (!fini) { court = true; tenu = 0; } });
+      ['pointerup', 'pointercancel', 'lostpointercapture', 'contextmenu'].forEach(function (x) { pad.addEventListener(x, function (e) { if (x === 'contextmenu') return e.preventDefault(); lacher(); }); });
+      function terminer(s) { if (fini) return; fini = true; stop(); lacher(); pad.className = 'pad course clos'; aide.textContent = m >= A.METRES ? 'Arrivé !' : 'Terminé !'; Effets.vibrer([60, 40, 160]); envoyer({ m: m, ms: Math.min(T, s || T) * 1000, f: f }); }
+      stop = boucle(function (t) {
+        if (fini) return; var s = (t - debut) / 1000, dt = avant ? Math.min(0.1, (t - avant) / 1000) : 0, p = A.etatA(phases, s); avant = t;
+        if (oeil.poser(p.etat)) Effets.vibrer(p.etat === 'ouvre' ? [30, 30, 30] : p.etat === 'fremit' ? 25 : 0);
+        if (p.etat === 'ouvre') {
+          if (court && puni !== p && s - p.de > A.GRACE) { puni = p; f++; m = Math.max(0, m - A.FAUTE); lacher(); Effets.vibrer([200, 60, 200]); aide.textContent = 'Elle t’a vu ! −' + A.FAUTE + ' m'; }
+        } else if (puni) { puni = null; aide.textContent = 'Garde le doigt posé pour courir'; }
+        if (court && !(p.etat === 'ouvre' && puni === p)) { tenu += dt; m = Math.min(A.METRES, m + A.vitesse(tenu) * dt); }
+        pad.className = 'pad course ' + (puni ? 'vu' : court ? 'court' : ''); dit.textContent = Math.floor(m) + ' m'; jauge.style.transform = 'scaleX(' + m / A.METRES + ')';
+        Direct.envoyer([m / A.METRES, Math.floor(m), f]);
+        if (m >= A.METRES || s >= T) terminer(s);
+      });
+      return { el: h('div', {}, oeil.el, h('div.vie.piste-loup', {}, jauge), pad), fin: function () { terminer(); } };
+    },
+    ordres: function (d, envoyer) {
+      var A = Attention, P = A.POINTS, T = d.public.secondes, O = A.ordres(d.public.graine), debut = performance.now() - d.deja * 1000, k = -1, joue = false, n = 0, f = 0, ms = 0, fini = false, stop;
+      var score = h('b.grandnombre', {}, '0'), tete = h('p.categorie', {}, ''), mot = h('h1.ordre-bete', {}, 'Écoute bien…'), jauge = h('i'), boutons = h('div.choix.deux.couleurs-ordres'), avis = h('p.centre', {}, 'Ta moyenne : ' + d.prive.cible);
+      function points() { return Math.max(0, P.ordre * (n - f)); }
+      function montrer(o) {
+        joue = false; tete.textContent = o.quoi === 'muet' ? '…' : 'La Bête dit :'; avis.textContent = '';
+        mot.textContent = o.quoi === 'rien' ? 'Ne touche à rien' : (o.quoi === 'sauf' ? 'Tout sauf ' : '') + A.COULEURS[o.couleur][0].toLowerCase(); mot.style.color = o.quoi === 'rien' ? '' : A.COULEURS[o.encre][1];
+        remplir(boutons, o.places.map(function (c) { var x = A.COULEURS[c]; return h('button.option', { type: 'button', style: 'background:' + x[1], onpointerdown: function (e) { e.preventDefault(); toucher(o, c, e.currentTarget); } }, h('b.gros', {}, x[2]), h('span', {}, x[0])); })); boutons.classList.remove('clos');
+      }
+      function toucher(o, c, b) {
+        if (fini || joue) return; joue = true; boutons.classList.add('clos'); b.classList.add('pris'); var ok = A.juste(o, c);
+        if (ok) { n++; ms += performance.now() - debut - o.t * 1000; } else { f++; Effets.vibrer([90, 40, 90]); }
+        avis.textContent = ok ? '+' + P.ordre : '−' + P.ordre + (o.quoi === 'muet' ? ' : la Bête n’a rien dit' : o.quoi === 'rien' ? ' : il ne fallait rien toucher' : ''); score.textContent = points(); Direct.envoyer([Math.min(1, points() / 70), points()]);
+      }
+      function terminer() { if (fini) return; fini = true; stop(); boutons.classList.add('clos'); tete.textContent = ''; mot.textContent = 'Terminé !'; mot.style.color = ''; Effets.vibrer([60, 40, 160]); envoyer({ n: n, f: f, ms: n ? ms / n : 0 }); }
+      stop = boucle(function (t) {
+        var s = (t - debut) / 1000, i = -1; O.forEach(function (o, x) { if (s >= o.t) i = x; });
+        if (i !== k && i >= 0) { k = i; montrer(O[i]); }
+        if (k >= 0) { var o = O[k], r = Math.max(0, 1 - (s - o.t) / o.duree); jauge.style.transform = 'scaleX(' + r + ')'; if (!r && !joue) { joue = true; boutons.classList.add('clos'); avis.textContent = o.quoi === 'muet' || o.quoi === 'rien' ? 'Bien vu, c’était un piège' : 'Trop tard'; } }
+        if (s >= T) terminer();
+      });
+      return { el: h('div.ordres', {}, h('div.score-vif', {}, score, avis), tete, mot, h('div.vie', {}, jauge), boutons), fin: terminer };
     },
 
     bombe: function (d, envoyer, s) {

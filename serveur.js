@@ -233,6 +233,7 @@ function agir(id, a) {
     case 'geste': return s.geste(id, a.v);
     case 'jeu': if (s.action) s.action(id, a.v); return;
     case 'direct': return s.direct(id, a.v);
+    case 'mouvement': return s.mouvement(id, a.v);
     case 'pari': return s.parier(id, a.v);
     case 'carte': return s.jouerCarte(id, a.i | 0, a.cible);
     case 'vote': return s.voter(id, a.c);
