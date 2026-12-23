@@ -1,0 +1,103 @@
+// Ce que la Bête fait aux joueurs : chaque caprice, chaque règle, les bons prénoms, et des commentaires partagés entre tous.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { beteVierge, CIBLES, DECLENCHEURS, EFFETS, FILTRES, observer, validerRegle } from '../lib/bete.js';
+import { DEFIS } from '../lib/defis.js';
+import { choisirSujets, creerIA } from '../lib/ia.js';
+import { profilVierge } from '../lib/memoire.js';
+import { Salon } from '../lib/salon.js';
+
+const rien = () => {}, H = (n) => Math.floor(Math.random() * n), NOMS = ['Ana', 'Léa', 'Zoé', 'Max', 'Ines', 'Tom', 'Eva', 'Noé'];
+const plateforme = () => ({ bete: beteVierge(), diffuser: rien, evenement: rien, fermerSalon: rien, ia: { preparer: rien, inventer: rien, bilan: rien }, db: { memoriser: rien, reglage: () => null, enregistrerPartie: () => 1, ajouterLecon: rien } });
+function partie(n = 4, options = {}) {
+  const j = (i) => ({ id: i + 1, pseudo: NOMS[i], emoji: 'x', couleur: '#fff', memoire: profilVierge(), majeur: true, boit: true, limite: 1 }), s = new Salon('x', plateforme(), j(0));
+  for (let i = 1; i < n; i++) s.entrer(j(i)); Object.assign(s.options, options);
+  return Object.assign(s, { minuter(sec, suite) { this.suite = suite; }, nbCases: 40, plateau: Array(40).fill('culture'), manche: 1, ordre: 0, actif: 1 });
+}
+function jugee(s, fam, format, reps, plus = {}) {
+  const D = DEFIS[fam], ids = Object.keys(reps).map(Number);
+  s.defi = { fam, format, participants: ids, equipes: null, total: 1, manche: 1, cumul: {}, reps: {}, paris: {}, plaisir: {}, cotes: Object.fromEntries(s.joueurs.map((j) => [j.id, 2])), ...plus }; s.defi.d = D.creer(s.arene(), s.joueurs[0]);
+  for (const i of ids) s.defi.reps[i] = { t: 1000, ...reps[i] }; s.phase = 'defi'; s.juger();
+}
+
+test('chaque caprice touche les joueurs qu’il nomme, et eux seuls', () => {
+  const vus = {};
+  for (let k = 0; k < 4000; k++) {
+    const s = partie(3 + (k % 4), { alcool: k % 2 === 0 }); s.manche = 5; s.dernierCaprice = null;
+    for (const j of s.joueurs) { j.pos = H(34); if (H(5) === 0) j.bouclier = true; }
+    const avant = s.joueurs.map((j) => ({ ...j })), tete = Math.max(...avant.map((j) => j.pos)), der = Math.min(...avant.map((j) => j.pos)); s.caprice(); vus[s.evt.type] = (vus[s.evt.type] || 0) + 1;
+    const { type, ids, texte } = s.evt;
+    s.joueurs.forEach((j, i) => {
+      const a = avant[i], d = j.pos - a.pos;
+      if (!ids.includes(j.id)) assert.equal(d, 0, `${type} a déplacé quelqu'un qu'il ne nomme pas`);
+      if (['faim', 'cadeau', 'tempete'].includes(type)) assert.equal(texte.includes(j.nom), ids.includes(j.id), texte);
+      if (type === 'faim' && ids.includes(j.id)) { assert.equal(a.pos, tete); assert.equal(d, a.bouclier ? 0 : -3); assert.equal(/carapace/.test(texte), a.bouclier); assert.ok(!a.bouclier || !j.bouclier); }
+      if (type === 'cadeau' && ids.includes(j.id)) { assert.equal(a.pos, der); assert.equal(d, 2); assert.equal(j.cartes.length, 1); }
+      if (type === 'seisme') assert.ok(d === 0 ? a.bouclier || a.pos === 0 || a.pos === 1 : Math.abs(d) <= 2, `${a.pos} ${d}`);
+      if (type === 'tournee') assert.equal(s.verres.filter((v) => v.id === j.id).length, 1);
+    });
+    if (type === 'tempete') { const [a, b] = ids.map((i) => s.joueur(i)), [x, y] = ids.map((i) => avant.find((q) => q.id === i)); assert.deepEqual([a.pos, b.pos], [y.pos, x.pos]); }
+    if (type === 'oeufs') { assert.equal(s.oeufs.length, 4); const j = s.joueur(avant.find((x) => x.pos === der).id); j.cartes = []; j.bouclier = false; s.bouger(j, Math.min(...s.oeufs) - j.pos); assert.ok(j.cartes.length || j.bouclier); assert.equal(s.oeufs.length, 3); }
+  }
+  assert.deepEqual(Object.keys(vus).sort(), ['cadeau', 'faim', 'oeufs', 'seisme', 'tempete', 'tournee']);
+});
+test('les règles inventées agissent sur la bonne cible, sans boucle ni sortie de plateau', () => {
+  for (const quand in DECLENCHEURS) for (const filtre in FILTRES) for (const cible in CIBLES) for (const effet in EFFETS) {
+    const s = partie(4), r = validerRegle({ nom: 'r', quand, filtre, cible, effet, valeur: 2 }), P = [10, 20, 5, 12]; s.joueurs.forEach((j, i) => { j.pos = P[i]; }); s.regles = [r];
+    const j = s.joueurs[H(4)], avant = s.joueurs.map((x) => x.pos), actif = filtre === 'toujours' || (filtre === 'si_en_tete' ? j.pos === 20 : j.pos === 5); s.declencher(quand, j); s.declencher('autre', j);
+    const D = s.joueurs.map((x, i) => x.pos - avant[i]); assert.ok(s.joueurs.every((x) => x.pos >= 0 && x.pos <= 40));
+    if (!actif) { assert.ok(D.every((d) => !d)); continue; }
+    const c = { lui: j, tete: s.joueurs[1], dernier: s.joueurs[2], voisin: s.joueurs[(s.joueurs.indexOf(j) + 1) % 4] }[r.cible], i = s.joueurs.indexOf(c);
+    if (c && effet === 'avance') assert.equal(D[i], 2); if (c && effet === 'recule') assert.equal(D[i], -2); if (r.cible === 'tous' && effet === 'avance') assert.deepEqual(D, [2, 2, 2, 2]);
+    if (c && effet === 'vole' && c !== j) { assert.equal(D[i], -2); assert.equal(D[s.joueurs.indexOf(j)], 2); }
+    if (c && effet === 'bouclier') assert.ok(c.bouclier); if (c && effet === 'carte') assert.equal(c.cartes.length, 1); if (c && effet === 'penalite') assert.equal(s.evenements.length, 1);
+  }
+});
+test('les griffes : défi solo, contre la Bête, avec ses propres gains', () => {
+  for (const ok of [true, false]) { const s = partie(4, { alcool: true }); for (const j of s.joueurs) j.pos = 10; jugee(s, 'clic', 'solo', { 2: { n: ok ? 90 : 5 } }, { piege: true }); assert.equal(s.joueur(2).pos, 10 + (ok ? 6 : -3)); assert.equal(s.verres.filter((v) => v.id === 2).length, ok ? 0 : 1); assert.match(s.resultat.titre, /Léa/); }
+});
+test('le bon prénom : meilleur en équipe, tour après un départ, bandeau, menteur silencieux', () => {
+  for (let k = 0; k < 60; k++) {
+    const s = partie(4); jugee(s, 'equilibre', k % 2 ? 'equipes' : 'collectif', { 1: { p: 60 }, 2: { p: 55 }, 3: { p: 95 }, 4: { p: 90 } }, { equipes: k % 2 ? [[1, 3], [2, 4]] : null });
+    assert.deepEqual(s.joueurs.map((j) => j.stats.premiers), [0, 0, 1, 0]);
+  }
+  const s = partie(4); s.phase = 'resultat'; s.ordre = 2; s.actif = 3; s.defi = { participants: [1, 2, 3, 4], d: { public: {} } }; s.sortir(1); s.prochainTour(); assert.equal(s.nom(s.actif), 'Max', 'personne ne saute son tour');
+  s.lancer(s.actif, 'normal'); s.annoncer(); assert.equal(s.parole, '', '« À toi, Max » ne reste pas pendant le mini-jeu');
+  const m = partie(3); m.defi = { fam: 'bluff', participants: [1, 2, 3], reps: {}, cumul: {}, d: DEFIS.bluff.creer(m, m.joueurs[0]) }; m.phase = 'defi'; DEFIS.bluff.auto.agir(m, m.defi.d); assert.equal(m.defi.d.public.annonce, null, 'le jeu n’annonce rien à la place du joueur');
+  const L = DEFIS.bluff.juger(m, m.defi.d, {}).lignes; assert.equal(L[1].gain, 0); assert.equal(L[2].gain, 2);
+});
+test('Menteur : la carte affichée, sa moitié et le verdict disent la même chose', () => {
+  for (let k = 0; k < 400; k++) for (const annonce of ['haute', 'basse']) {
+    const s = partie(3), d = DEFIS.bluff.creer(s, s.joueurs[0]), c = d.prive[1].carte; d.public.annonce = annonce; const r = DEFIS.bluff.juger(s, d, { 1: { annonce }, 2: { cru: true }, 3: { cru: false } }), haute = c >= 6;
+    assert.equal(r.revele.carte, c); assert.equal(r.revele.sorte, haute ? 'haute' : 'basse'); assert.equal(r.lignes[2].gain, (annonce === 'haute') === haute ? 4 : 0); assert.equal(r.lignes[3].gain, (annonce === 'haute') === haute ? 0 : 4); assert.match(r.titre, new RegExp(`était ${c}, donc ${haute ? 'haute' : 'basse'}`));
+  }
+});
+test('Dilemme : une trahison envoyée par un téléphone compte vraiment', () => {
+  const s = partie(4); s.phase = 'defi'; s.debutDefi = Date.now(); s.defi = { fam: 'dilemme', participants: [1, 2, 3, 4], reps: {}, d: DEFIS.dilemme.creer() }; s.repondre(1, { t: 'trahit' }); for (const i of [2, 3, 4]) s.repondre(i, { t: 'partage' }); clearTimeout(s.minuteur);
+  const L = DEFIS.dilemme.juger(s, s.defi.d, s.defi.reps).lignes; assert.equal(L[1].gain, 4); assert.equal(L[1].texte, 'a trahi'); assert.equal(L[2].gain, 1);
+});
+
+// Une soirée simulée : l'hôte a un long passé, les autres sont nouveaux. Le faux modèle parle du premier joueur de la liste, comme le ferait un petit modèle.
+export async function soirees(N, joueurs = 5) {
+  const mots = Object.fromEntries(NOMS.slice(0, joueurs).map((n) => [n, 0])), fins = { ...mots }, moteur = { ...mots };
+  for (let k = 0; k < N; k++) {
+    const s = partie(joueurs), hote = s.joueurs[0]; hote.profil.parties = 30; for (const t in hote.profil.traits) hote.profil.traits[t] = { v: 0.8, n: 40 };
+    const vrai = globalThis.fetch; globalThis.fetch = async (u, o) => { if (String(u).endsWith('/models')) return { ok: true, json: async () => ({ data: [{ id: 'qwen' }] }) }; const t = JSON.parse(o.body).messages[0].content, j = (t.match(/eux seuls : ([^.]*)\./) || [])[1]; const x = j ? { lecons: j.split(', ').map((a) => ({ joueur: a, phrase: 'tu surprends.' })) } : { observation: `${(t.match(/remarqué chez (J\d)/) || t.match(/(J\d) :/))[1]} m’étonne.`, regles: [0, 1].map((i) => ({ nom: 'r' + i, quand: 'gagne', filtre: 'toujours', cible: 'lui', effet: 'avance', valeur: 1 + i })) }; return { ok: true, status: 200, json: async () => ({ choices: [{ message: { content: JSON.stringify(x) } }] }) }; };
+    try {
+      s.pf.db.reglage = (c) => (c === 'ia' ? { claude: false, local: true } : null); const ia = creerIA(s.pf); s.debut = 1;
+      for (let m = 1; m <= 12; m++) {
+        s.manche = m; const n = Object.fromEntries(s.joueurs.map((j) => [j.id, { n: 20 + H(70) }])), chances = Object.fromEntries(s.joueurs.map((j) => [j.id, 0.2 + Math.random() * 0.6])); jugee(s, 'clic', 'tous', n, { chances });
+        if (m % 3 === 0) { ia.inventer(s); for (let i = 0; i < 40 && !s.iaReserve.mutation; i++) await new Promise((o) => setImmediate(o)); assert.ok(s.iaReserve.mutation); if (m % 6 === 0) s.iaReserve.mutation = null; const la = !!s.iaReserve.mutation; s.muter(); const q = s.joueurs.filter((j) => s.mutation.observation.includes(j.nom)); for (const j of q) (la ? mots : moteur)[j.nom]++; }
+      }
+      s.partieId = 1; s.pf.db.ajouterLecon = (a, id) => { fins[s.nom(id)]++; }; s.classement = s.joueurs.map((j) => ({ id: j.id })); for (const j of s.joueurs) j.profil.journal = [{}]; const but = Object.values(fins).reduce((a, b) => a + b, 0); ia.bilan(s); for (let i = 0; i < 40 && Object.values(fins).reduce((a, b) => a + b, 0) === but; i++) await new Promise((o) => setImmediate(o));
+    } finally { globalThis.fetch = vrai; }
+  }
+  return { mots, moteur, fins };
+}
+test('la Bête commente tout le monde, pas surtout l’hôte', async () => {
+  const R = await soirees(150); for (const [quoi, t] of Object.entries(R)) { const n = Object.values(t).reduce((a, b) => a + b, 0); console.log(`${quoi} : ` + Object.entries(t).map(([k, v]) => `${k} ${Math.round(v / n * 100)} %`).join(', ')); assert.ok(n > 100); for (const k in t) assert.ok(t[k] / n > 0.1 && t[k] / n < 0.32, `${quoi} ${k} ${t[k] / n}`); }
+});
+test('les plus surprenants d’abord, puis les autres', () => {
+  const s = partie(4); s.manche = 6; s.faits = [{ id: 3, manche: 6, force: 1.4, texte: '{nom} a gagné.', bon: true }]; let n = 0; for (let i = 0; i < 200; i++) if (choisirSujets(s, 1)[0].id === 3) n++; assert.equal(n, 200); s.joueur(3).commente = 4; n = 0; for (let i = 0; i < 200; i++) if (choisirSujets(s, 1)[0].id === 3) n++; assert.equal(n, 0);
+  const o = observer(s.joueurs, 40, s.faits); assert.ok(o.texte);
+});

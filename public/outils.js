@@ -1,0 +1,280 @@
+// Petite boîte à outils sans dépendance. Syntaxe volontairement ancienne : certaines télés ont un vieux navigateur.
+var FAM = {
+  reflexe: ['⚡', '#ffc94a'], culture: ['🧠', '#8ec5ff'], estimation: ['🎯', '#5fb8a5'], lecture: ['👁️', '#d9a6ff'], dilemme: ['🤝', '#ff9d6e'], vote: ['🗳️', '#f58fb0'],
+  bluff: ['🎭', '#b8a4ff'], secoue: ['📳', '#ff6a4d'], seisme: ['🌋', '#ff8a3d'], clic: ['👆', '#ffe08a'], equilibre: ['⚖️', '#a5dc7a'], chrono: ['⏱️', '#6fd3e0'], memoire: ['🎹', '#e8b55c'], gage: ['🎤', '#ff7f9c'], destin: ['🃏', '#f6efdc'],
+  intrus: ['🔍', '#bfe36b'], voix: ['🎙️', '#ff8fd0'], couleur: ['🎨', '#ffb27a'], boussole: ['🧭', '#7fd8b4'], coffre: ['🔐', '#d8c48a'], boss: ['👹', '#ff5a5a'], bombe: ['💣', '#c9ced6'], dessin: ['✏️', '#a8e0ff'], imposteur: ['🕵️', '#c3b1ff'], jamais: ['🙊', '#ffd36b'], prefere: ['⚔️', '#7fc4ff'],
+};
+// Les défis où l'on est classé. La cote ×3 y rapporte une carte si l'objectif personnel est battu.
+var COTES = ['reflexe', 'culture', 'estimation', 'secoue', 'seisme', 'clic', 'equilibre', 'chrono', 'memoire', 'intrus', 'voix', 'couleur', 'boussole', 'coffre'];
+var EQUIPES = [['Corail', '#ff6a4d'], ['Menthe', '#7fd8b4']], ENCRES = ['#10231f', '#ff6a4d', '#2f8fd0', '#2f9e6b', '#e0a000'];
+// Une page ouverte avant une mise à jour se recharge seule, une fois. Si ça ne suffit pas, un bouton le propose : jamais de boucle, jamais de page figée.
+var Fraicheur = { essai: (location.search.match(/[?&]r=([^&]*)/) || [])[1] || '', recharger: function (raison) {
+  raison = encodeURIComponent(raison || 'panne'); if (Fraicheur.essai === raison) { Fraicheur.proposer(); return false; }
+  location.replace(location.pathname + '?r=' + raison + location.search.replace(/[?&]r=[^&]*/, '').replace(/^\?/, '&')); return true;
+}, proposer: function () {
+  if (document.querySelector('.perimee')) return;
+  document.body.appendChild(h('div.perimee', { role: 'alert' }, h('b', {}, 'Cette page n’est pas à jour.'), h('button', { type: 'button', onclick: function () { Fraicheur.essai = ''; Fraicheur.recharger('main' + Date.now()); } }, 'Recharger')));
+} };
+if (Fraicheur.essai) try { history.replaceState(null, '', location.pathname + location.search.replace(/[?&]r=[^&]*/, '').replace(/^&/, '?') + location.hash); } catch (e) { /* sans importance */ }
+// Tout texte passe par textContent : un pseudo ne peut jamais devenir du code.
+function h(sel, attrs) {
+  var m = sel.split('.'), e = document.createElement(m[0] || 'div'), i;
+  if (m.length > 1) e.className = m.slice(1).join(' ');
+  for (var k in attrs || {}) {
+    var v = attrs[k];
+    if (v === null || v === undefined || v === false) continue;
+    if (k.slice(0, 2) === 'on') e.addEventListener(k.slice(2), v);
+    else if (k === 'style') e.style.cssText = v;
+    else if (k === 'svg') e.innerHTML = v;
+    else e.setAttribute(k, v === true ? '' : v);
+  }
+  for (i = 2; i < arguments.length; i++) ajouter(e, arguments[i]);
+  return e;
+}
+function ajouter(e, c) {
+  if (c === null || c === undefined || c === false) return;
+  if (Array.isArray(c)) c.forEach(function (x) { ajouter(e, x); });
+  else e.appendChild(c.nodeType ? c : document.createTextNode(String(c)));
+}
+function remplir(e) { while (e.firstChild) e.removeChild(e.firstChild); for (var i = 1; i < arguments.length; i++) ajouter(e, arguments[i]); return e; }
+
+var Jeton = {
+  lire: function () { try { return localStorage.getItem('laip'); } catch (e) { return Jeton.v; } },
+  ecrire: function (t) { Jeton.v = t; try { if (t) localStorage.setItem('laip', t); else localStorage.removeItem('laip'); } catch (e) { /* navigation privée */ } },
+};
+function api(chemin, corps) {
+  var o = { headers: { 'x-jeton': Jeton.lire() || '' } };
+  if (corps) { o.method = 'POST'; o.headers['content-type'] = 'application/json'; o.body = JSON.stringify(corps); }
+  return fetch(chemin, o).then(function (r) { return r.json().then(function (j) { if (!r.ok) { var e = new Error(j.erreur || 'Erreur'); e.code = r.status; throw e; } return j; }); });
+}
+function agir(a) { return api('/api/action', a).catch(function (e) { dire(e.code ? e.message : 'Le PC ne répond plus. Vérifie le Wi-Fi.'); }); }
+function dire(texte, duree) {
+  var e = h('div.annonce', {}, texte); document.getElementById('annonces').appendChild(e);
+  setTimeout(function () { e.remove(); }, duree || 3200);
+}
+function pluriel(n, mot) { return n + ' ' + mot + (n > 1 ? 's' : ''); }
+function quand(t) {
+  var j = Math.floor((Date.now() - t) / 864e5), d = new Date(t);
+  if (j < 1 && new Date().getDate() === d.getDate()) return 'aujourd’hui à ' + d.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
+  return d.toLocaleDateString('fr-FR', { day: 'numeric', month: 'long' });
+}
+function jetonJoueur(j, plus) { return h('span.pion' + (plus || ''), { style: '--c:' + j.couleur }, j.emoji); }
+
+// Compte à rebours : le serveur envoie le temps restant, l'écran le décompte lui-même.
+var Temps = { fin: 0, total: 1, cle: null, pause: false };
+function reglerTemps(s) {
+  Temps.cache = s.reste === null && s.phase === 'defi';
+  if (s.reste === null) { Temps.fin = 0; return; }
+  if (Temps.cle !== s.cle) { Temps.cle = s.cle; Temps.total = Math.max(1, s.reste); }
+  Temps.fin = Date.now() + s.reste; Temps.pause = s.pause; Temps.reste = s.reste;
+}
+setInterval(function () {
+  var r = Temps.pause ? Temps.reste : Math.max(0, Temps.fin - Date.now()), b = document.querySelectorAll('.sablier i');
+  for (var i = 0; i < b.length; i++) { b[i].style.transform = 'scaleX(' + Math.min(1, r / Temps.total) + ')'; b[i].parentNode.classList.toggle('presse', r < 5000 && !Temps.pause && !Temps.cache); b[i].parentNode.classList.toggle('tiede', r >= 5000 && r / Temps.total < 0.5); b[i].parentNode.style.opacity = Temps.cache ? 0 : 1; }
+}, 150);
+// Le 3, 2, 1 : le chiffre suit le temps restant donné par le PC, donc tous les écrans comptent ensemble, même après une pause.
+var Decompte = { suivre: function (el) {
+  var vu = null, m = setInterval(voir, 40);
+  function voir() {
+    var r = Temps.pause ? Temps.reste : Math.max(0, Temps.fin - Date.now()), n = Math.min(3, Math.ceil(r / 1000));
+    if (vu !== null && !document.documentElement.contains(el)) return clearInterval(m);
+    if (n === vu) return; vu = n; el.textContent = n || 'GO'; el.classList.remove('bat'); void el.offsetWidth; el.classList.add('bat');
+    Son.jouer([[n ? 520 : 1040, 0, n ? 0.16 : 0.5]], 'square'); Effets.vibrer(n ? 60 : 180); if (!n) clearInterval(m);
+  } setTimeout(voir, 0);
+} };
+function sablier() { return h('div.sablier', {}, h('i')); }
+
+// Sons fabriqués à la volée, sans fichier.
+var Son = { ctx: null, actif: false,
+  // Prépare le son de cet écran sans le rendre bavard. « playback » : un iPhone en mode silencieux joue quand même (iOS 17 et plus).
+  debloquer: function () {
+    var C = window.AudioContext || window.webkitAudioContext; if (!C) return false;
+    if (navigator.audioSession && !(window.Micro && Micro.flux)) try { navigator.audioSession.type = 'playback'; } catch (e) { /* ancien iOS */ }
+    Son.ctx = Son.ctx || new C(); if (Son.ctx.state !== 'running') Son.ctx.resume(); return true;
+  },
+  ouvrir: function (muet) {
+    if (!Son.debloquer()) return; Son.actif = true;
+    if (!Son.sortie) { Son.sortie = Son.ctx.createDynamicsCompressor(); Son.sortie.connect(Son.ctx.destination); }
+    if (!muet) Son.jouer([[440, 0], [660, 0.1]]);
+  },
+  note: function (f, t, duree, volume, forme, vers) {
+    var o = Son.ctx.createOscillator(), g = Son.ctx.createGain();
+    o.type = forme || 'triangle'; o.frequency.setValueAtTime(f, t);
+    g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(volume, t + 0.012); g.gain.exponentialRampToValueAtTime(0.0008, t + duree);
+    o.connect(g); g.connect(vers || Son.sortie); o.start(t); o.stop(t + duree + 0.02); return o;
+  },
+  jouer: function (notes, forme) { if (Son.actif) notes.forEach(function (n) { Son.note(n[0], Son.ctx.currentTime + n[1], n[2] || 0.28, 0.16, forme); }); },
+  souffle: function (duree, grave, volume) { // bruit filtré : grondements, vent, explosion
+    if (!Son.actif) return;
+    var c = Son.ctx, n = Math.floor(c.sampleRate * duree), b = c.createBuffer(1, n, c.sampleRate), d = b.getChannelData(0), i, x = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain();
+    for (i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / n, 2);
+    x.buffer = b; f.type = 'lowpass'; f.frequency.value = grave; g.gain.value = volume || 0.6; x.connect(f); f.connect(g); g.connect(Son.sortie); x.start();
+  } };
+
+// La voix de la Bête lit les textes. Le PC la fabrique (voir lib/voix.js) ; à défaut, on prend la synthèse vocale du navigateur.
+var Voix = { pc: false, n: 0, source: null, stop: null, reglage: { timbre: 1, debit: 1 },
+  possible: function () { return Voix.pc || 'speechSynthesis' in window; },
+  choisir: function () { var v = speechSynthesis.getVoices().filter(function (x) { return /^fr/i.test(x.lang); }); return v.filter(function (x) { return x.localService; })[0] || v[0] || null; },
+  // Le texte est lu phrase par phrase : la première arrive vite, les suivantes se préparent pendant qu'elle est dite.
+  // choix : une autre voix que celle de la partie ; fini(ok) : appelée quand c'est dit, ou quand ça n'a pas marché.
+  dire: function (texte, grave, choix, fini) {
+    Voix.taire(); if (!Voix.possible() || !Son.actif || !texte) { if (fini) fini(false); return; }
+    var t = String(texte).replace(/[\u{1F000}-\u{1FFFF}\u2600-\u27BF\uFE0F«»]/gu, ' ').replace(/×/g, ' fois ').replace(/\s+/g, ' ').replace(/ ([.,])/g, '$1').trim(), n = Voix.n, o = choix || Voix.reglage; if (!t) return;
+    if (!Voix.pc) return Voix.navigateur(t, grave, fini);
+    var phrases = [], sons = [], stop = Voix.stop = window.AbortController ? new AbortController() : null;
+    t.slice(0, 1400).replace(/([.!?…:]) /g, '$1\n').split('\n').forEach(function (p) { var d = phrases.length - 1; if (d >= 0 && (phrases[d].length < 28 || p.length < 14) && phrases[d].length + p.length < 220) phrases[d] += ' ' + p; else phrases.push(p); });
+    function charger(i) {
+      if (i >= phrases.length || sons[i]) return sons[i]; var u = '/api/voix?g=' + (grave ? 1 : 0) + '&v=' + o.timbre + '&d=' + o.debit + '&t=' + encodeURIComponent(phrases[i]);
+      sons[i] = fetch(u, stop ? { signal: stop.signal } : {}).then(function (r) { if (!r.ok) throw new Error('voix'); return r.arrayBuffer(); }).then(function (b) { return new Promise(function (oui, non) { Son.ctx.decodeAudioData(b, oui, non); }); });
+      sons[i].catch(function () { /* traité au moment de le jouer */ }); return sons[i];
+    }
+    (function suite(i) {
+      if (n !== Voix.n) return; if (i >= phrases.length) { Voix.source = null; Musique.baisser(false); if (fini) fini(true); return; }
+      charger(i).then(function (son) {
+        if (n !== Voix.n) return; charger(i + 1); // on est peut-être déjà passé à la suite de la partie
+        var s = Son.ctx.createBufferSource(), g = Son.ctx.createGain(); g.gain.value = 1.5; s.buffer = son; s.connect(g); g.connect(Son.sortie); Voix.source = s; Musique.baisser(true);
+        s.onended = function () { suite(i + 1); }; s.start();
+      }).catch(function () { if (n === Voix.n) Voix.navigateur(phrases.slice(i).join(' '), grave, fini); });
+    })(0);
+  },
+  navigateur: function (t, grave, fini) {
+    if (!('speechSynthesis' in window)) { if (fini) fini(false); return; }
+    var u = new SpeechSynthesisUtterance(t), v = Voix.choisir();
+    u.lang = 'fr-FR'; if (v) u.voice = v; u.pitch = grave ? 0.45 : 0.95; u.rate = (grave ? 0.88 : 0.95) * Voix.reglage.debit;
+    u.onstart = function () { Musique.baisser(true); }; u.onend = u.onerror = function () { if (!speechSynthesis.pending) Musique.baisser(false); if (fini) { fini(true); fini = null; } };
+    speechSynthesis.speak(u);
+  },
+  taire: function () { Voix.n++; if (Voix.stop) { Voix.stop.abort(); Voix.stop = null; } if (Voix.source) { var s = Voix.source; Voix.source = null; try { s.stop(); } catch (e) { /* déjà fini */ } } if ('speechSynthesis' in window) speechSynthesis.cancel(); Musique.baisser(false); } };
+
+// Ce que l'écran doit jouer et lire à chaque moment de la partie. Sert à la télé, ou au téléphone de l'hôte s'il n'y a pas de télé.
+var Ambiance = { cle: null,
+  suivre: function (s) {
+    var h = s && s.humeur ? s.humeur : !s || s.phase === 'attente' ? 'attente' : s.phase === 'fin' ? 'fin' : ['mutation', 'regle', 'evenement'].indexOf(s.phase) >= 0 ? 'bete' : ['depart', 'defi', 'manche'].indexOf(s.phase) >= 0 ? 'defi' : 'plateau';
+    if (s && s.defi && s.phase === 'defi' && s.defi.fam === 'voix') h = null; // le micro n'entendrait que la musique
+    if (s) Musique.volume(s.options.volume);
+    Musique.jouer(s && (!s.options.musique || s.pause) ? null : h, s ? s.options.style : null);
+    if (!s) return; if (s.options.debit) Voix.reglage = { timbre: s.options.timbre, debit: s.options.debit };
+    // Un petit « pop » chaque fois qu'un joueur a répondu.
+    var n = s.joueurs.filter(function (j) { return j.repondu; }).length; if (s.phase === 'defi' && n > (Ambiance.reponses || 0)) Son.jouer([[620 + n * 70, 0, 0.09], [930 + n * 70, 0.05, 0.1]]); Ambiance.reponses = s.phase === 'defi' ? n : 0;
+    if (s.pause) { if (!Ambiance.figee) { Ambiance.figee = true; Voix.taire(); } return; }
+    var k = s.id + s.cle; if (Ambiance.figee) { Ambiance.figee = false; if (k === Ambiance.cle && s.options.voix) Ambiance.lire(s); } // on relit après la pause
+    if (k === Ambiance.cle) return; Ambiance.cle = k;
+    Ambiance.bruiter(s); if (s.options.voix) Ambiance.lire(s); else Voix.taire();
+  },
+  lire: function (s) {
+    if (typeof s.lecture === 'string') return s.lecture ? Voix.dire(s.lecture) : Voix.taire();
+    var d = s.defi, p = d && d.public, nom = function (id) { var j = s.joueurs.filter(function (x) { return x.id === id; })[0]; return j ? j.nom : ''; }, noms = function (l) { return l.map(nom).join(' et '); };
+    function trinquer(s) { var l = s.verres.filter(function (v) { return v.boit; }); return l.length ? '. ' + l.map(function (v) { return nom(v.id) + ' boit ' + v.texte; }).join(', ') + '.' : ''; }
+    if (s.phase === 'tour') return Voix.dire(s.parole, true);
+    if (s.phase === 'de' && !Voix.source) return Voix.taire(); // la phrase n'est pas encore prête : dite maintenant, elle nommerait le joueur d'avant
+    if (s.phase === 'depart' || s.phase === 'retour') return Voix.taire();
+    if (s.phase === 'intro') return Voix.dire((d.piege ? 'Dans les griffes de la Bête ! ' : '') + d.nom + '. ' + ({ solo: 'Défi solo pour ' + noms(d.participants) + '. ', duel: 'Duel entre ' + noms(d.participants) + '. ', equipes: 'Défi en équipes. ', collectif: 'Défi collectif. ' }[d.format] || '') + d.consigne + (d.piege ? ' ' + d.enjeu : ''));
+    if (s.phase === 'defi' && d.fam === 'voix') return Voix.taire(); // le micro doit n'entendre que le joueur
+    if (s.phase === 'defi') {
+      var t = p.question || (d.fam === 'gage' ? 'Gage pour ' + nom(p.victime) + '. ' + p.gage : d.fam === 'dessin' ? (p.etape === 'vote' ? 'Quel est le meilleur dessin ?' : 'Dessinez : ' + p.mot) : d.fam === 'couleur' ? 'Trouvez du ' + p.nom + ' !' : d.fam === 'imposteur' ? (p.etape === 'vote' ? 'Qui est l’imposteur ?' : 'Chacun son tour, un seul mot.') : d.fam === 'boussole' ? 'Tournez de ' + p.cible + ' degrés.' : d.fam === 'chrono' ? 'Arrêtez à ' + p.cible + ' secondes.' : '');
+      if (d.direct) t = d.nom + '. ' + d.consigne + ' ' + (d.fam === 'prefere' ? p.a + ', ou ' + p.b + ' ?' : t);
+      return t ? Voix.dire(t) : null;
+    }
+    if (s.phase === 'manche' || s.phase === 'resultat') return Voix.dire(s.resultat.titre + (s.phase === 'manche' ? '. Manche suivante.' : trinquer(s)));
+    if (s.phase === 'evenement') return Voix.dire(s.evt.nom + '. ' + s.evt.texte + trinquer(s), true);
+    if (s.phase === 'mutation') return Voix.dire(s.mutation.observation + ' Votez. ' + s.mutation.choix.map(function (r, i) { return 'Règle ' + (i ? 'B' : 'A') + ', ' + r.nom + '. ' + r.texte; }).join(' '), true);
+    if (s.phase === 'regle') return Voix.dire('Nouvelle règle. ' + s.nouvelle.regle.nom + '. ' + s.nouvelle.regle.texte, true);
+    if (s.phase === 'fin') return Voix.dire(s.classement.filter(function (c) { return c.place === 1; }).map(function (c) { return c.nom; }).join(' et ') + ' remporte la partie !', true);
+  },
+  bruiter: function (s) {
+    if (s.phase === 'de' && s.piege) { Effets.cri('grognement'); setTimeout(function () { Effets.surgir({ visage: 'bete', cri: 'rugissement' }); }, 1300); }
+    if (s.phase === 'tour' && s.attaques && s.attaques.length) Son.jouer([[240, 0.5, 0.1], [130, 0.6, 0.35]], 'sawtooth');
+    if (s.phase === 'de') { [0, 0.07, 0.15, 0.24, 0.36, 0.5].forEach(function (t) { Son.jouer([[900 + Math.random() * 500, t, 0.05]], 'square'); }); Son.jouer([[s.lance.deplacement < 0 ? 180 : 780, 0.75]]); }
+    if (s.phase === 'intro') Son.jouer([[523, 0], [659, 0.12], [784, 0.24]]);
+    if (s.phase === 'mutation' || s.phase === 'evenement') { Son.souffle(1.4, 240, 0.9); Son.jouer([[110, 0, 0.5], [98, 0.3, 0.5], [73, 0.6, 0.9]], 'sawtooth'); }
+    if (s.phase === 'resultat') { if (s.defi && s.defi.fam === 'bombe') { if (!Effets.cri('explosion')) Son.souffle(1.6, 700, 1.2); } else Son.jouer([[523, 0], [659, 0.1], [784, 0.2], [1047, 0.32, 0.5]]); }
+    if (s.phase === 'manche') Son.jouer([[659, 0], [784, 0.12]]);
+    if (s.phase === 'retour') { Son.souffle(0.7, 900, 0.4); Son.jouer([[392, 0.1], [523, 0.22], [659, 0.34]]); }
+    if (s.verres.length) Son.jouer([[1568, 0.7, 0.4], [2093, 0.76, 0.6]]); // deux verres qui se touchent
+    if (s.phase === 'fin') Son.jouer([[523, 0], [659, 0.15], [784, 0.3], [1047, 0.45, 0.9], [1319, 0.6, 1.2]]);
+  } };
+
+// Capteurs de mouvement : seulement en HTTPS, et sur iPhone après un accord explicite.
+var Capteurs = { actif: false, beta: 0, gamma: 0, secousse: null, tourne: 0, volant: null, roulis: null,
+  possible: function () { return window.isSecureContext && 'DeviceMotionEvent' in window; },
+  demander: function () {
+    var D = window.DeviceMotionEvent, O = window.DeviceOrientationEvent;
+    var p = D && D.requestPermission ? D.requestPermission() : Promise.resolve('granted');
+    return p.then(function (r) {
+      if (r !== 'granted') throw new Error('Accès refusé. Sur iPhone, recharge la page et accepte la demande.');
+      return O && O.requestPermission ? O.requestPermission().catch(function () { return 'granted'; }) : 'granted';
+    }).then(function () {
+      if (Capteurs.branche) return; Capteurs.branche = true;
+      var lisse = 9.8, dernier = 0;
+      window.addEventListener('devicemotion', function (e) {
+        var a = e.accelerationIncludingGravity; if (!a || a.x === null) return;
+        Capteurs.actif = true; if (Pause.actif()) { Capteurs.vuA = 0; return; }
+        var m = Math.sqrt(a.x * a.x + a.y * a.y + a.z * a.z), t = Date.now(), ecart = Math.abs(m - lisse), v = e.rotationRate;
+        // Rotation du joueur sur lui-même : la vitesse du gyroscope projetée sur la verticale, donc juste quelle que soit l'inclinaison.
+        // Les navigateurs donnent alpha, beta, gamma autour de x, y, z (Safari et Chrome), et non dans l'ordre décrit par de vieilles documentations.
+        var g = Capteurs.pesanteur, p = g ? 0.06 : 1; g = Capteurs.pesanteur = g || [0, 0, 0]; g[0] += (a.x - g[0]) * p; g[1] += (a.y - g[1]) * p; g[2] += (a.z - g[2]) * p;
+        var G = Math.sqrt(g[0] * g[0] + g[1] * g[1] + g[2] * g[2]), la = e.timeStamp || t, dt = Math.min(0.1, Math.max(0, (la - (Capteurs.vuA || la)) / 1000)); Capteurs.vuA = la;
+        if (v && v.alpha !== null && v.alpha !== undefined && G > 4) { Capteurs.tourne += (v.alpha * g[0] + v.beta * g[1] + v.gamma * g[2]) / G * dt; Capteurs.gyro = true; }
+        // Angle du téléphone tenu comme un volant, tant qu'il n'est pas posé à plat.
+        if (Math.sqrt(a.x * a.x + a.y * a.y) > 3) { Capteurs.volant = (Math.atan2(a.x, a.y) * 180 / Math.PI + 360) % 360; }
+        // Le même angle, en continu et sans tremblement : le gyroscope donne le mouvement (gamma tourne dans le plan de l'écran),
+        // la pesanteur corrige sa dérive tant que le téléphone n'est pas à plat. Positif quand on penche à droite.
+        var plat = Math.sqrt(a.x * a.x + a.y * a.y), brut = -Math.atan2(a.x, a.y) * 180 / Math.PI, tenu = v && v.gamma !== null && v.gamma !== undefined && Capteurs.gyro;
+        if (Capteurs.roulis === null) { if (plat > 3) { Capteurs.roulis = brut; Capteurs.poses = 1; } } else {
+          if (tenu) Capteurs.roulis -= v.gamma * dt;
+          if (plat > 3) { var d = (brut - Capteurs.roulis) % 360; if (d > 180) d -= 360; if (d < -180) d += 360; Capteurs.poses++; Capteurs.roulis += d * Math.max(1 / Capteurs.poses, Math.min(1, plat / 9.8) * (tenu ? 0.04 : 0.2)); } // les premières mesures font une moyenne : le départ est juste
+        }
+        lisse += (m - lisse) * 0.08;
+        if (ecart > 9 && t - dernier > 85) { dernier = t; if (Capteurs.secousse) Capteurs.secousse(); }
+      });
+      window.addEventListener('deviceorientation', function (e) {
+        // Sans gyroscope, la boussole du téléphone fait l'affaire.
+        if (Pause.actif()) { Capteurs.cap = undefined; return; }
+        if (!Capteurs.gyro && e.alpha !== null) { if (Capteurs.cap !== undefined) { var x = e.alpha - Capteurs.cap; if (x > 180) x -= 360; if (x < -180) x += 360; Capteurs.tourne += x; Capteurs.boussole = true; } Capteurs.cap = e.alpha; }
+        if (e.beta !== null) { Capteurs.beta = e.beta; Capteurs.gamma = e.gamma; Capteurs.incline = true; } });
+    });
+  } };
+
+// Micro et caméra : tout est analysé sur le téléphone. Aucun son, aucune image ne part vers le PC.
+var Micro = { flux: null, analyse: null,
+  possible: function () { return !!(window.isSecureContext && navigator.mediaDevices && navigator.mediaDevices.getUserMedia); },
+  demander: function () {
+    if (Micro.analyse) return Promise.resolve();
+    if (navigator.audioSession) try { navigator.audioSession.type = 'play-and-record'; } catch (e) { /* ancien iOS */ }
+    return navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } }).then(function (f) {
+      Son.ouvrir(true); Micro.flux = f; Micro.source = Son.ctx.createMediaStreamSource(f); Micro.analyse = Son.ctx.createAnalyser(); Micro.analyse.fftSize = 1024; Micro.source.connect(Micro.analyse); Micro.tampon = new Uint8Array(1024);
+    });
+  },
+  niveau: function () { // 0 (silence) à 1 (très fort), sur une échelle proche de l'oreille
+    if (!Micro.analyse) return 0;
+    Micro.analyse.getByteTimeDomainData(Micro.tampon); var t = 0, i; for (i = 0; i < 1024; i++) { var x = (Micro.tampon[i] - 128) / 128; t += x * x; }
+    var db = 20 * Math.log(Math.sqrt(t / 1024) + 1e-5) / Math.LN10; return Math.max(0, Math.min(1, (db + 48) / 40));
+  },
+  fermer: function () { if (Micro.flux) Micro.flux.getTracks().forEach(function (t) { t.stop(); }); Micro.flux = Micro.analyse = null; if (Son.ctx) Son.debloquer(); } };
+var Camera = { flux: null,
+  possible: Micro.possible,
+  demander: function () { return navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment', width: { ideal: 640 } }, audio: false }).then(function (f) { Camera.flux = f; return f; }); },
+  fermer: function () { if (Camera.flux) Camera.flux.getTracks().forEach(function (t) { t.stop(); }); Camera.flux = null; } };
+function teinteDe(r, g, b) { // [teinte 0-360, saturation 0-1, clarté 0-1]
+  var M = Math.max(r, g, b), m = Math.min(r, g, b), d = M - m, t = !d ? 0 : M === r ? ((g - b) / d + 6) % 6 : M === g ? (b - r) / d + 2 : (r - g) / d + 4;
+  return [t * 60, M ? d / M : 0, M / 255];
+}
+function ecartAngle(a, b) { var d = Math.abs(a - b) % 360; return d > 180 ? 360 - d : d; }
+
+// Télémétrie : ce que fait la main du joueur, une dizaine de fois par seconde, pour l'animer sur la télé.
+var Direct = { t: 0, envoyer: function (v) {
+  var t = Date.now(); if (t - Direct.t < 95 || Direct.occupe || !Direct.tele) return; Direct.t = t; Direct.occupe = true;
+  var fini = function () { Direct.occupe = false; };
+  api('/api/action', { type: 'direct', v: v.map(function (x) { return Math.round(x * 1000) / 1000; }) }).then(fini, fini);
+} };
+
+// Trace un dessin (coordonnées de 0 à 300) dans un canevas.
+function tracer(c, traits, part) {
+  var g = c.getContext('2d'), k = c.width / 300, total = 0, vus = 0; g.clearRect(0, 0, c.width, c.height); g.lineCap = g.lineJoin = 'round'; g.lineWidth = 5 * k;
+  traits.forEach(function (t) { total += t.p.length; }); var but = part === undefined ? total : total * part;
+  traits.forEach(function (t) {
+    if (vus >= but) return; g.strokeStyle = ENCRES[t.c]; g.beginPath(); g.moveTo(t.p[0] * k, t.p[1] * k); if (t.p.length === 2) g.lineTo(t.p[0] * k + 0.1, t.p[1] * k);
+    for (var i = 2; i < t.p.length && vus + i < but; i += 2) g.lineTo(t.p[i] * k, t.p[i + 1] * k); g.stroke(); vus += t.p.length;
+  });
+}
+function toile(traits, taille) { var c = h('canvas.dessin', { width: taille || 300, height: taille || 300 }); tracer(c, traits); return c; }

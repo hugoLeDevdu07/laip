@@ -1,0 +1,159 @@
+// La boîte à outils des jeux créés dans l'atelier. Elle tourne dans un cadre isolé, sans accès à LAIP ni au réseau :
+// elle reçoit la vue du jeu, appelle ecran(vue, kit) et renvoie les actions du joueur. Le DOM est mis à jour sans être recréé.
+var KIT = (function () {
+  'use strict';
+  var parent0 = window.parent, racine = document.getElementById('jeu'), fixes = {}, vus = {}, doux = {}, essai = false, vue = null, rendu = null, presse = 0, enAttente = null, actions = [], erreurs = {}, sonde = [], muet = false;
+  function dire(m) { parent0.postMessage(m, '*'); }
+  function plainte(ou, e) { var t = ou + ' : ' + (e && e.message || e) + (e && e.stack ? ' ' + String(e.stack).split('\n').slice(1, 3).join(' ').replace(/about:srcdoc/g, '').slice(0, 160) : ''); if (erreurs[t]) return; erreurs[t] = 1; dire({ type: 'erreur', texte: t.slice(0, 500) }); }
+  window.addEventListener('error', function (e) { plainte('écran', e.error || e.message); });
+
+  // ---------- éléments ----------
+  function relais(e) { var f = this._on && this._on[e.type]; if (f) try { f.call(this, e); } catch (x) { plainte('geste', x); } }
+  function ecouter(e, type, f) { if (!e._on) e._on = {}; if (!(type in e._on)) e.addEventListener(type, relais); e._on[type] = f; }
+  function h(sel, attrs) {
+    var m = String(sel).split('.'), e, i, k, svg = /^(svg|path|circle|rect|line|g|text|polygon|polyline|ellipse|defs|linearGradient|radialGradient|stop|tspan)$/.test(m[0]);
+    e = svg ? document.createElementNS('http://www.w3.org/2000/svg', m[0]) : document.createElement(/^(script|iframe|object|embed|link|meta|base|form|a)$/i.test(m[0]) ? 'div' : m[0] || 'div');
+    if (m.length > 1) e.setAttribute('class', m.slice(1).filter(Boolean).join(' '));
+    if (attrs && (attrs.nodeType || typeof attrs !== 'object' || Array.isArray(attrs))) { ajouter(e, attrs); attrs = null; }
+    for (k in attrs || {}) {
+      var v = attrs[k]; if (v === null || v === undefined || v === false) continue;
+      if (k.slice(0, 2) === 'on') { if (typeof v === 'function') ecouter(e, k.slice(2).toLowerCase(), v); }
+      else if (k === 'style') { if (typeof v === 'object') for (var s in v) { if (s.indexOf('-') >= 0) e.style.setProperty(s, v[s]); else e.style[s] = v[s]; } else e.style.cssText = v; }
+      else if (k === 'class' || k === 'className') e.setAttribute('class', ((e.getAttribute('class') || '') + ' ' + v).trim());
+      else if (k === 'cle' || k === 'key') e._cle = String(v);
+      else if (!/^(src|href|srcdoc|action|innerHTML)$/i.test(k)) e.setAttribute(k, v === true ? '' : v);
+    }
+    for (i = 2; i < arguments.length; i++) ajouter(e, arguments[i]);
+    return e;
+  }
+  function ajouter(e, c) {
+    if (c === null || c === undefined || c === false || c === true) return;
+    if (Array.isArray(c)) c.forEach(function (x) { ajouter(e, x); }); else e.appendChild(c.nodeType ? c : document.createTextNode(String(c)));
+  }
+  // Un élément fixe (toile, champ, manche) garde sa place et son état d'un rendu à l'autre.
+  function fixe(cle, creer) { var f = fixes[cle] || (fixes[cle] = creer()); f._estFixe = true; var p = document.createElement('i'); p._fixe = f; return p; }
+
+  // ---------- mise à jour sans tout recréer ----------
+  function resoudre(n) { if (n._fixe) return n._fixe; [].slice.call(n.childNodes).forEach(function (c) { var r = resoudre(c); if (r !== c) n.replaceChild(r, c); }); return n; }
+  function semblables(a, b) { return a.nodeType === b.nodeType && a.nodeName === b.nodeName && a._cle === b._cle && !a._estFixe; }
+  function fondre(vieux, neuf) {
+    if (vieux.nodeType === 3) { if (vieux.data !== neuf.data) vieux.data = neuf.data; return; }
+    var i, a = neuf.attributes, b = vieux.attributes;
+    for (i = 0; i < a.length; i++) if (vieux.getAttribute(a[i].name) !== a[i].value) vieux.setAttribute(a[i].name, a[i].value);
+    for (i = b.length - 1; i >= 0; i--) if (!neuf.hasAttribute(b[i].name)) vieux.removeAttribute(b[i].name);
+    if (vieux._on) for (var t in vieux._on) if (!neuf._on || !neuf._on[t]) vieux._on[t] = null;
+    for (var u in neuf._on || {}) ecouter(vieux, u, neuf._on[u]);
+    vieux._temps = neuf._temps; enfants(vieux, [].slice.call(neuf.childNodes));
+  }
+  function enfants(p, neufs) {
+    var libres = [].slice.call(p.childNodes), voulus = neufs.map(function (n) {
+      if (n._fixe) return n._fixe;
+      for (var i = 0; i < libres.length; i++) if (libres[i] && semblables(libres[i], n)) { var v = libres[i]; libres.splice(0, n._cle ? 0 : 0); libres[i] = null; fondre(v, n); return v; }
+      return resoudre(n);
+    });
+    [].slice.call(p.childNodes).forEach(function (c) { if (voulus.indexOf(c) < 0) p.removeChild(c); });
+    voulus.forEach(function (v, i) { if (p.childNodes[i] !== v) p.insertBefore(v, p.childNodes[i] || null); });
+  }
+
+  // ---------- ce que le jeu utilise ----------
+  function agir(a) { if (!a || typeof a !== 'object') return; if (essai) sonde.push(a); else if (!muet) dire({ type: 'action', a: a }); }
+  function valeur(a) { return typeof a === 'function' ? a() : a; }
+  function cadence(ms) { var t = 0, m = null, garde = null; return function (a, force) { if (!a) return; garde = a; if (force) { clearTimeout(m); m = null; t = Date.now(); return agir(a); } if (m) return; m = setTimeout(function () { m = null; t = Date.now(); agir(garde); }, Math.max(0, ms - (Date.now() - t))); }; }
+  function unefois(cle, f) { if (cle === undefined || vus[cle]) return; vus[cle] = 1; f(); }
+  var kit = { h: h, moi: null, tele: false, joueurs: [], teleVisible: false, capteurs: false, agir: agir,
+    joueur: function (id) { return kit.joueurs.filter(function (j) { return j.id === String(id); })[0] || { id: String(id), nom: 'Parti', emoji: '👻', couleur: '#8fa39b' }; },
+    nom: function (id) { return kit.joueur(id).nom; },
+    pion: function (id, o) { var j = kit.joueur(id); o = o || {}; return h('span.pion-kit' + (o.nom ? '.avec-nom' : '') + (o.grand ? '.grand' : '') + (o.eteint ? '.eteint' : '') + (j.id === kit.moi ? '.moi' : ''), { cle: 'p' + j.id }, h('span.pion', { style: '--c:' + j.couleur }, j.emoji), o.nom ? h('b', {}, j.id === kit.moi ? 'Toi' : j.nom) : null); },
+    bouton: function (texte, action, o) { o = o || {}; return h('button.bouton' + (o.classe ? '.' + String(o.classe).trim().replace(/\s+/g, '.') : ''), { type: 'button', cle: o.cle || String(texte), disabled: !!o.desactive, onclick: function () { if (action) agir(valeur(action)); } }, o.icone ? h('span.icone', {}, o.icone) : null, texte); },
+    choix: function (liste, o) { return h('div.choix' + (o && o.colonnes ? '.col' + o.colonnes : ''), {}, liste.map(function (c) { return kit.bouton(c.texte, c.action, { classe: (c.classe || '') + (c.choisi ? ' choisi' : ''), icone: c.icone, desactive: c.desactive, cle: 'c' + c.texte }); })); },
+    tenir: function (texte, debut, fin, o) {
+      var cle = 'tenir' + (o && o.cle || texte), p = fixe(cle, function () {
+        var b = h('button.bouton.tenir', { type: 'button' }), bas = false; function lacher(e) { if (!bas) return; bas = false; b.classList.remove('bas'); if (b._fin) agir(valeur(b._fin)); if (e) e.preventDefault(); }
+        b.addEventListener('pointerdown', function (e) { e.preventDefault(); try { b.setPointerCapture(e.pointerId); } catch (x) { /* souris simulée */ } bas = true; b.classList.add('bas'); agir(valeur(b._debut)); }); b.addEventListener('pointerup', lacher); b.addEventListener('pointercancel', lacher); b._essai = function () { agir(valeur(b._debut)); if (b._fin) agir(valeur(b._fin)); }; return b;
+      }), b = p._fixe; b._debut = debut; b._fin = fin; b.textContent = texte; b.className = 'bouton tenir ' + (o && o.classe || '') + (b.classList.contains('bas') ? ' bas' : ''); return p;
+    },
+    // Une manche à balai : rappelle(x, y) de -1 à 1 pendant le geste, puis (0, 0) quand on lâche.
+    manche: function (cle, rappel) {
+      var p = fixe('manche' + cle, function () {
+        var e = h('div.manche', {}, h('i')), envoi = cadence(90), actif = false;
+        function bouge(ev) { if (!actif) return; ev.preventDefault(); var r = e.getBoundingClientRect(), x = (ev.clientX - r.left) / r.width * 2 - 1, y = (ev.clientY - r.top) / r.height * 2 - 1, n = Math.hypot(x, y); if (n > 1) { x /= n; y /= n; } e.firstChild.style.transform = 'translate(' + x * 70 + '%,' + y * 70 + '%)'; envoi(e._r(Math.round(x * 100) / 100, Math.round(y * 100) / 100)); }
+        function lache() { if (!actif) return; actif = false; e.firstChild.style.transform = ''; envoi(e._r(0, 0), true); }
+        e.addEventListener('pointerdown', function (ev) { actif = true; try { e.setPointerCapture(ev.pointerId); } catch (x) { /* souris simulée */ } bouge(ev); }); e.addEventListener('pointermove', bouge); e.addEventListener('pointerup', lache); e.addEventListener('pointercancel', lache);
+        e._essai = function () { agir(e._r(1, 0)); agir(e._r(-0.5, 0.8)); }; return e;
+      }); p._fixe._r = rappel; return p;
+    },
+    // Un canevas de l × h unités, redessiné à chaque image. toucher(x, y, 'debut' | 'bouge' | 'fin') peut renvoyer une action.
+    toile: function (cle, l, ht, dessiner, toucher) {
+      var p = fixe('toile' + cle, function () {
+        var c = document.createElement('canvas'), envoi = cadence(80), actif = false; c.className = 'toile'; c._g = c.getContext('2d');
+        function pt(ev, quoi) { if (!c._toucher || quoi !== 'debut' && !actif) return; actif = quoi !== 'fin'; ev.preventDefault(); var r = c.getBoundingClientRect(); try { envoi(c._toucher((ev.clientX - r.left) / r.width * c._l, (ev.clientY - r.top) / r.height * c._h, quoi), quoi !== 'bouge'); } catch (x) { plainte('toucher', x); } }
+        c.addEventListener('pointerdown', function (e) { try { c.setPointerCapture(e.pointerId); } catch (x) { /* souris simulée */ } pt(e, 'debut'); }); c.addEventListener('pointermove', function (e) { pt(e, 'bouge'); }); c.addEventListener('pointerup', function (e) { pt(e, 'fin'); }); c.addEventListener('pointercancel', function (e) { pt(e, 'fin'); });
+        c._essai = function () { if (c._toucher) for (var i = 1; i < 6; i++) for (var k = 1; k < 6; k++) { var a = c._toucher(c._l * i / 6, c._h * k / 6, 'debut'); if (a) agir(a); a = c._toucher(c._l * i / 6, c._h * k / 6, 'fin'); if (a) agir(a); } }; return c;
+      }), c = p._fixe; c._l = l; c._h = ht; c._d = dessiner; c._toucher = toucher; c.style.touchAction = toucher ? 'none' : ''; c.style.aspectRatio = l + ' / ' + ht; c.style.setProperty('--ratio', l / ht); return p;
+    },
+    // Glisse vers la valeur visée, pour des mouvements fluides entre deux nouvelles du serveur. À appeler dans une toile.
+    doux: function (cle, but, saut) { var d = doux[cle], t = performance.now(); if (typeof but !== 'number' || !isFinite(but)) return 0; if (!d || t - d.t > 1000 || Math.abs(but - d.v) > (saut || Infinity)) { doux[cle] = { v: but, t: t }; return but; } d.v += (but - d.v) * (1 - Math.exp(-(t - d.t) / 70)); d.t = t; return d.v; },
+    saisie: function (cle, o) {
+      var p = fixe('saisie' + cle, function () {
+        var i = document.createElement('input'), b = h('button.bouton', { type: 'button' }, o.bouton || 'Envoyer'), e = h('div.saisie', {}, i, b); i.autocomplete = 'off'; i.enterKeyHint = 'send';
+        function envoyer() { var v = i.value.trim(); if (!v) return; agir(e._o.action(v)); i.value = ''; i.blur(); } b.addEventListener('click', envoyer); i.addEventListener('keydown', function (ev) { if (ev.key === 'Enter') envoyer(); }); e._essai = function () { i.value = 'essai'; envoyer(); }; e._i = i; return e;
+      }), e = p._fixe; e._o = o; e._i.placeholder = o.indication || ''; e._i.setAttribute('aria-label', o.indication || 'Ta réponse'); e._i.maxLength = o.max || 60; return p;
+    },
+    temps: function (reste, total) { var e = h('div.temps', { cle: 'temps' }, h('i')); e._temps = { fin: performance.now() + (+reste || 0), total: Math.max(1, +total || 1) }; return e; },
+    classement: function (points, gains) {
+      var l = kit.joueurs.slice().sort(function (a, b) { return (points[b.id] || 0) - (points[a.id] || 0); });
+      return h('ol.classement', {}, l.map(function (j) { var g = gains && gains[j.id], place = 1 + l.filter(function (x) { return (points[x.id] || 0) > (points[j.id] || 0); }).length; return h('li.or' + place + (j.id === kit.moi ? '.toi' : ''), { cle: 'l' + j.id }, h('span.place', {}, place), kit.pion(j.id, { nom: true }), g ? h('span.gain' + (g < 0 ? '.moins' : ''), {}, (g > 0 ? '+' : '') + g) : null, h('b.points', {}, points[j.id] || 0)); }));
+    },
+    // Une grille de cases : { colonnes, cases: [{ texte, classe, action, couleur }] }
+    plateau: function (o) { return h('div.plateau-kit', { style: '--n:' + o.colonnes }, o.cases.map(function (c, i) { c = c || {}; return h((c.action ? 'button' : 'div') + '.case' + (c.classe ? '.' + String(c.classe).trim().replace(/\s+/g, '.') : ''), { cle: 'k' + i + (c.action ? 'b' : ''), type: c.action ? 'button' : null, style: c.couleur ? '--k:' + c.couleur : null, onclick: c.action ? function () { agir(valeur(c.action)); } : null }, c.texte === undefined ? null : h('span', {}, c.texte)); })); },
+    // Une carte à jouer : { valeur, signe, cachee, action, choisie }
+    carte: function (o) { var rouge = o.signe === '♥' || o.signe === '♦'; return h((o.action ? 'button' : 'div') + '.carte-jeu' + (o.cachee ? '.cachee' : '') + (rouge ? '.rouge' : '') + (o.choisie ? '.choisie' : '') + (o.classe ? '.' + o.classe : ''), { cle: o.cle, type: o.action ? 'button' : null, onclick: o.action ? function () { agir(valeur(o.action)); } : null }, o.cachee ? null : [h('b', {}, o.valeur), h('span', {}, o.signe || '')]); },
+    de: function (n, o) { var P = { 1: [5], 2: [1, 9], 3: [1, 5, 9], 4: [1, 3, 7, 9], 5: [1, 3, 5, 7, 9], 6: [1, 3, 4, 6, 7, 9] }[n] || []; o = o || {}; return h((o.action ? 'button' : 'div') + '.de' + (o.garde ? '.garde' : ''), { cle: o.cle, type: o.action ? 'button' : null, onclick: o.action ? function () { agir(valeur(o.action)); } : null, 'aria-label': 'Dé ' + n }, [1, 2, 3, 4, 5, 6, 7, 8, 9].map(function (i) { return h('i' + (P.indexOf(i) >= 0 ? '.point' : '')); })); },
+    // Une seule fois par clé : l'écran est redessiné sans cesse, un son sans clé tournerait en boucle.
+    son: function (nom, cle) { unefois('s' + nom + cle, function () { if (!essai) dire({ type: 'son', nom: String(nom) }); }); },
+    // Un effet qui fait sursauter : cri, rugissement, grognement, strident, impact, explosion, rire, murmure, coeur, porte.
+    cri: function (nom, cle) { unefois('c' + nom + cle, function () { if (!essai) dire({ type: 'cri', nom: String(nom) }); }); },
+    vibrer: function (ms, cle) { unefois('v' + cle, function () { if (!essai && !kit.tele) dire({ type: 'vibrer', ms: Math.min(400, +ms || 60) }); }); },
+    fete: function (cle, emoji) { unefois('f' + cle, function () { var f = h('div.fete'), i; for (i = 0; i < 26; i++) f.appendChild(h('span', { style: 'left:' + Math.random() * 100 + '%;animation-delay:' + Math.random() * 0.5 + 's;font-size:' + (18 + Math.random() * 30) + 'px' }, emoji || ['🎉', '✨', '⭐', '🎊'][i % 4])); document.body.appendChild(f); setTimeout(function () { f.remove(); }, 3200); }); },
+    // Inclinaison du téléphone, si le joueur l'a activée (kit.capteurs) : rappelle(x, y) de -1 à 1, et secoue() à chaque secousse.
+    incliner: function (rappel, secoue) { kit._incline = rappel; kit._secoue = secoue; },
+    couleur: function (nom) { return getComputedStyle(document.documentElement).getPropertyValue('--' + nom).trim() || '#fff'; } };
+  var envoiIncline = cadence(90);
+
+  // ---------- rendu ----------
+  function rendre() {
+    if (!vue || !rendu) return;
+    if (presse && Date.now() - presse < 700) { enAttente = true; return; } // un doigt est posé sur un bouton : on ne le déplace pas sous lui
+    enAttente = false; kit._incline = kit._secoue = null; Object.keys(fixes).forEach(function (k) { fixes[k]._ici = false; });
+    var n; try { n = rendu(vue, kit); } catch (e) { return plainte(kit.tele ? 'écran de la télé' : 'écran du téléphone', e); }
+    enfants(racine, (Array.isArray(n) ? n : [n]).filter(Boolean).map(function (x) { return x.nodeType ? x : document.createTextNode(String(x)); }));
+  }
+  document.addEventListener('pointerdown', function (e) { if (e.target.closest && e.target.closest('button')) presse = Date.now(); }, true);
+  ['pointerup', 'pointercancel'].forEach(function (t) { document.addEventListener(t, function () { if (presse) setTimeout(function () { presse = 0; if (enAttente) rendre(); }, 30); }, true); });
+  document.addEventListener('contextmenu', function (e) { e.preventDefault(); });
+  function image() {
+    var t = document.querySelectorAll('.temps'), i; for (i = 0; i < t.length; i++) if (t[i]._temps) { var r = Math.max(0, t[i]._temps.fin - performance.now()); t[i].firstChild.style.transform = 'scaleX(' + Math.min(1, r / t[i]._temps.total) + ')'; t[i].classList.toggle('presse', r < 5000 && r > 0); }
+    for (var k in fixes) { var c = fixes[k]; if (!c._d || !c.isConnected) continue; var l = c.clientWidth, q = Math.min(window.devicePixelRatio || 1, 2), w = Math.round(Math.min(c._l * 1.5, l * q)); if (!l) continue; var ht = Math.round(w * c._h / c._l); if (c.width !== w || c.height !== ht) { c.width = w; c.height = ht; } c._g.setTransform(w / c._l, 0, 0, w / c._l, 0, 0); c._g.globalAlpha = 1; try { c._d(c._g); } catch (e) { plainte('dessin', e); c._d = null; } }
+    requestAnimationFrame(image);
+  }
+
+  // Contrôle automatique : l'écran est-il lisible, tient-il dans le cadre, et que font ses boutons ?
+  function inspecter() {
+    var L = window.innerWidth, H = window.innerHeight, trop = [], petit = [], tout = racine.querySelectorAll('*'), i;
+    for (i = 0; i < tout.length; i++) {
+      var e = tout[i], r = e.getBoundingClientRect(), t = [].some.call(e.childNodes, function (n) { return n.nodeType === 3 && n.data.trim(); }); if (!r.width || !r.height) continue;
+      if ((r.right > L + 4 || r.left < -4) && (t || /^(BUTTON|CANVAS)$/.test(e.nodeName))) trop.push((e.textContent || e.nodeName).trim().slice(0, 40));
+      if (t && parseFloat(getComputedStyle(e).fontSize) < (kit.tele ? 17 : 12)) petit.push(e.textContent.trim().slice(0, 40));
+    }
+    sonde = []; var cl = [].slice.call(racine.querySelectorAll('*')), nb = 0; cl.forEach(function (e) { if (e._essai) { nb++; try { e._essai(); } catch (x) { plainte('geste', x); } } else if (e._on && e._on.click && !e.disabled && !e.classList.contains('tenir')) { nb++; e._on.click.call(e, { type: 'click', target: e, currentTarget: e, preventDefault: function () {}, stopPropagation: function () {} }); } });
+    return { texte: racine.textContent.trim().length, elements: tout.length, boutons: nb, actions: sonde.slice(0, 60), deborde: trop.slice(0, 5), petit: petit.slice(0, 5), hauteur: Math.round(document.documentElement.scrollHeight), cadre: H, toiles: racine.querySelectorAll('canvas').length, extrait: racine.innerText.replace(/\s+/g, ' ').slice(0, 300) };
+  }
+  window.addEventListener('message', function (e) {
+    if (e.source !== parent0) return; var m = e.data || {};
+    if (m.type === 'vue') { kit.moi = m.moi; kit.tele = !m.moi; kit.joueurs = m.joueurs; kit.teleVisible = !!m.teleVisible; kit.capteurs = !!m.capteurs; essai = !!m.essai; muet = !!m.muet; document.body.className = kit.tele ? 'tele' : 'tel'; vue = m.vue; rendre(); }
+    if (m.type === 'capteurs') { if (m.secousse) { if (kit._secoue) agir(kit._secoue()); } else if (kit._incline) envoiIncline(kit._incline(m.x, m.y)); }
+    if (m.type === 'inspecter') dire({ type: 'inspection', n: m.n, r: inspecter() });
+  });
+  requestAnimationFrame(image);
+  return { brancher: function (f) { if (typeof f !== 'function') return plainte('écran', 'la fonction ecran(vue, kit) est absente'); rendu = f; dire({ type: 'pret' }); }, plainte: plainte };
+})();

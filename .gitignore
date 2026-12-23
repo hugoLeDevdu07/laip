@@ -1,0 +1,38 @@
+# Dépendances et moteur
+node_modules/
+/runtime/
+
+# Données des joueurs : jamais dans le dépôt
+/donnees/
+certificat.json
+*.db
+*.db-shm
+*.db-wal
+*.sqlite*
+journal*.txt
+*.log
+sauvegarde-*/
+LAIP-sauvegarde-*/
+
+# Secrets et certificats
+.env
+.env.*
+*.pem
+*.key
+*.crt
+*.pfx
+*.p12
+
+# Modèles de voix et archives
+/voix/
+*.onnx
+*.tar.bz2
+*.zip
+
+# Réglages propres à une machine
+.claude/
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+desktop.ini

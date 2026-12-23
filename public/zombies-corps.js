@@ -1,0 +1,45 @@
+// Évasion : les murs et les déplacements. Le même code tourne sur le PC et sur les téléphones : le téléphone bouge son joueur
+// sans attendre la réponse du PC, et les deux tombent d'accord. Unité : le mètre.
+(function (racine) {
+  var RAYON = 0.32, PAS = 0.1; // on avance par petits pas, bien plus courts que l'épaisseur d'un mur : impossible de le sauter
+  function preparer(P) { // range les solides par case de 1 m, pour ne tester que les voisins
+    P.cases = []; for (var i = 0; i < P.L * P.H; i++) P.cases.push([]);
+    P.solides.forEach(function (s) { // [x, y, l, h] ou [x, y, rayon]
+      var r = s.length === 3, a = r ? s[0] - s[2] : s[0], b = r ? s[1] - s[2] : s[1], c = r ? s[0] + s[2] : s[0] + s[2], d = r ? s[1] + s[2] : s[1] + s[3], m = RAYON + PAS + 0.05;
+      for (var y = Math.max(0, Math.floor(b - m)); y <= Math.min(P.H - 1, Math.floor(d + m)); y++) for (var x = Math.max(0, Math.floor(a - m)); x <= Math.min(P.L - 1, Math.floor(c + m)); x++) P.cases[y * P.L + x].push(s);
+    });
+    return P;
+  }
+  // De combien ce solide pousse un disque : [dx, dy], ou null s'il ne le touche pas.
+  function pousse(s, x, y, r) {
+    if (s.length === 3) { var ex = x - s[0], ey = y - s[1], d = Math.sqrt(ex * ex + ey * ey), t = s[2] + r; if (d >= t) return null; if (d < 1e-6) return [t, 0]; return [ex / d * (t - d), ey / d * (t - d)]; }
+    var px = Math.max(s[0], Math.min(s[0] + s[2], x)), py = Math.max(s[1], Math.min(s[1] + s[3], y)), dx = x - px, dy = y - py, q = dx * dx + dy * dy;
+    if (q >= r * r) return null;
+    if (q > 1e-9) { q = Math.sqrt(q); return [dx / q * (r - q), dy / q * (r - q)]; }
+    var g = x - s[0], e = s[0] + s[2] - x, h = y - s[1], b = s[1] + s[3] - y, m = Math.min(g, e, h, b);
+    return m === g ? [-g - r, 0] : m === e ? [e + r, 0] : m === h ? [0, -h - r] : [0, b + r];
+  }
+  function voisins(P, x, y) { return P.cases[Math.max(0, Math.min(P.H - 1, Math.floor(y))) * P.L + Math.max(0, Math.min(P.L - 1, Math.floor(x)))]; }
+  function libre(P, x, y, r) { // la place est-elle libre ?
+    if (r === undefined) r = RAYON; if (x < r || y < r || x > P.L - r || y > P.H - r) return false;
+    var l = voisins(P, x, y); for (var i = 0; i < l.length; i++) if (pousse(l[i], x, y, r - 0.002)) return false; return true;
+  }
+  // Déplace p de (dx, dy) en glissant le long des obstacles. Une position qui toucherait encore un mur est refusée, toujours.
+  function bouger(P, p, dx, dy) {
+    var d = Math.sqrt(dx * dx + dy * dy), n = Math.max(1, Math.ceil(d / PAS)), ux = dx / n, uy = dy / n;
+    for (var k = 0; k < n; k++) {
+      var x = p.x + ux, y = p.y + uy;
+      for (var tour = 0; tour < 4; tour++) { var l = voisins(P, x, y), touche = false; for (var i = 0; i < l.length; i++) { var v = pousse(l[i], x, y, RAYON); if (v) { x += v[0]; y += v[1]; touche = true; } } if (!touche) break; }
+      if (libre(P, x, y) && Math.abs(x - p.x) + Math.abs(y - p.y) < PAS * 3) { p.x = x; p.y = y; }
+      else if (libre(P, p.x + ux, p.y)) p.x += ux; else if (libre(P, p.x, p.y + uy)) p.y += uy; else break;
+    }
+    return p;
+  }
+  // Un pas de joueur : le joystick (jx, jy, longueur 0 à 1) et ses deux vitesses. Au-delà de COURSE, on court.
+  var COURSE = 0.72;
+  function avancer(P, p, jx, jy, marche, course, dt) {
+    var m = Math.sqrt(jx * jx + jy * jy); if (m < 0.12) return false; if (m > 1) { jx /= m; jy /= m; m = 1; }
+    var court = m >= COURSE, v = court ? course : marche * Math.min(1, 0.45 + m / COURSE * 0.55); bouger(P, p, jx / m * v * dt, jy / m * v * dt); return court;
+  }
+  racine.ZombiesCorps = { RAYON: RAYON, COURSE: COURSE, preparer: preparer, libre: libre, bouger: bouger, avancer: avancer };
+})(typeof window !== 'undefined' ? window : globalThis);

@@ -1,0 +1,94 @@
+# LAIP : guide de développement
+
+Installer et jouer : voir le [README](../README.md).
+
+- `server.js` : serveur web, comptes, diffusion en direct (Server-Sent Events + requêtes POST).
+- `lib/salon.js` : le déroulé d'une partie. `lib/defis.js` : les mini-jeux, leurs formats (solo, duel, équipes, collectif) et leur nombre de manches propre (une seule en solo). `lib/equilibre.js` : dés, gains et cartes justifiés par leur espérance ; toute nouvelle récompense doit y trouver sa place, et `outils/equilibre.test.js` la vérifie. `lib/voix.js` : la voix, faite par Windows. `lib/bete.js` : la Bête et son langage de règles.
+- `lib/memoire.js` : ce qui est retenu de chaque joueur. `lib/ia.js` : Claude Code et le modèle local. `lib/contenu.js` : questions, votes et gages.
+- `public/` : l'interface, sans étape de construction. Syntaxe ES2017 pour les vieux navigateurs de télé.
+
+Lancer : `npm install`, puis `npm start` (Node 22.13 ou plus). Tests : `npm test`.
+
+Variables : `PARTY_PORT` (7777 ; le HTTPS prend le suivant), `PARTY_DONNEES` (dossier de la base), `PARTY_CLAUDE` (chemin de la commande claude), `PARTY_DEFIS=gage,bluff` (impose les défis, pour la mise au point), `PARTY_FORMATS=duel,solo` (impose les formats), `PARTY_TEMPO=0.2` (accélère).
+
+**Ajouter un jeu entier**, avec son propre moteur : une classe qui hérite de `Salon` et s'inscrit dans `JEUX` avec `classe` (voir `lib/evasion.js`), et un module `Modules[jeu]` (`attente`, `telephone`, `tele`) dans `public/`. En temps réel, `pf.trame` diffuse vingt images par seconde et l'action `jeu` remonte les commandes à `s.action(id, v)`.
+
+- Évasion (identifiant interne `zombies`) : `lib/zombies-lieu.js` (la distillerie tirée au sort, chemins, ligne de vue), `lib/zombies-monde.js` (une manche : bruit, vue, morsures, objets, zombies et joueurs IA, sans réseau), `lib/zombies.js` (camps, manches, points), `public/zombies-corps.js` (murs et déplacements, le même code sur le PC et les téléphones), `public/zombies-dessin.js` (décor, personnages, affiche), `public/zombies.js` et `public/zombies.css`. Tests : `outils/zombies.test.js`. Équilibre (valeur des objets, chances et points par camp, calage de la difficulté) : `node outils/zombies-mesures.js`.
+- Labyrinthe (identifiant interne `evasion`, son premier nom) : `lib/evasion-monde.js` (labyrinthe, chasseuses, bonus, sans réseau), `lib/evasion.js` (camps, manches, scores), `public/evasion.js` et `public/evasion.css`. Tests : `outils/evasion.test.js`. Équilibre (valeur des bonus, chances et points par camp) : `node outils/evasion-mesures.js`.
+
+- Spiritueux : `lib/spiritueux-monde.js` (une séance : le verre, le souffle, les mains glacées, les joueurs IA, sans réseau), `lib/spiritueux-points.js` (les points et leur justification), `lib/spiritueux-contenu.js` (questions et défis, par niveau), `lib/spiritueux.js` (manches, accusation, défis, pénalités, mémoire de l'esprit), `public/spiritueux-dessin.js` (table, film de la séance, image d'entrée), `public/spiritueux.js` et `.css`. Le PC ne donne la proie qu'à son propriétaire. Tests : `outils/spiritueux.test.js`. Équilibre (pousser fort ou se cacher) : `node outils/spiritueux-mesures.js`.
+- L'ascenseur : `public/ascenseur-monde.js` (les étages, partagé par le serveur et les écrans : même graine, mêmes gens), `lib/ascenseur.js` (descentes, sonnerie, scores, joueurs IA), `public/ascenseur-dessin.js` (personnages, vue de la cabine, image d'entrée), `public/ascenseur.js` et `.css`. Le téléphone joue sans attendre le Wi-Fi et annonce l'instant où il a fermé ; le serveur recalcule le résultat. Se joue seul (`min: 1`). Tests : `outils/ascenseur.test.js`. Équilibre (attendre ou fermer) : `node outils/ascenseur-mesures.js`.
+- Grillé ! (identifiant interne `toz`), questions de soirée façon Toz : `lib/toz/*.js` (les questions, une par ligne, en quatre paquets : `doux`, `soiree`, `sexe`, `alcool`), `lib/toz/base.js` (lecture et identifiants), `lib/toz/regles.js` (les barèmes et leur justification), `lib/toz.js` (déroulé, accords, joueurs IA), `public/toz-dessin.js` (guimauves, feu, image d'entrée), `public/toz.js` et `.css`. Le paquet `sexe` ne sort que si chaque joueur est majeur et a dit oui sur son téléphone ; l'accord se retire à tout moment et aucune réponse n'est enregistrée. Ajouter une question : une ligne dans le bon paquet, puis `node --test outils/toz.test.js` (doublons, typographie, contenu interdit). Équilibre : `node outils/toz-mesures.js`.
+
+- Undercover : `lib/undercover-mots.js` (512 paires de mots en 12 thèmes ; une ligne = écart 1 à 3, `b` bar ou `c` corsé, les deux mots, des indices communs puis propres à chaque mot pour les joueurs IA), `lib/undercover-regles.js` (rôles par nombre de joueurs, points, vote, comparaison des mots, sans réseau), `lib/undercover.js` (la partie), `public/undercover.js` et `.css` (écrans et image d'entrée). Le mot secret ne part que vers le téléphone de son joueur : ni la télé, ni la voix, ni les autres téléphones ne le reçoivent avant le bilan de la manche, et la voix ne le lit jamais. Tests : `outils/undercover.test.js` (base sans doublon ni indice qui trahit, équilibre, fuites, parties entières de 3 à 12). Équilibre (chances et points par camp) : `node outils/undercover-mesures.js`. À voix haute, les joueurs IA n'entendent pas la table : leur vote penche 1,5 fois vers un vrai infiltré pour ne pas être du pur hasard ; avec les indices écrits, ils jugent seulement ce qui est écrit.
+- La Guerre des comptoirs (`comptoirs`) : `lib/comptoirs-monde.js` (la rue, les troupes, les époques et le patron IA, sans réseau), `lib/comptoirs.js` (programme des duels, paris, votes, points, pénalités), `public/comptoirs-dessin.js` (personnages, bars, décors, image d'entrée), `public/comptoirs.js` et `.css`. Le serveur envoie dix images par seconde ; les écrans lissent. Se joue seul (`min: 1`). Tests : `outils/comptoirs.test.js`. Équilibre : `node outils/comptoirs-mesures.js triangle|strategies|niveaux|durees|choix`, à relancer après tout réglage.
+
+**Ajouter un défi** : une entrée dans `DEFIS` (`creer`, `lire`, `bot`, `juger`), une manette du même nom dans `public/defis.js`, une scène dans `Vivants` (`public/tv.js`), une couleur dans `FAM` (`public/outils.js`), et son nom dans `FAMILLES` (`lib/bete.js`).
+- Atelier de création : `lib/atelier/agents.js` (styles, ambiances, contrat d'un jeu et consignes du concepteur, du développeur, du correcteur et du relecteur ; la règle d'équilibre y est écrite), `lib/atelier/index.js` (file d'attente, parties simulées, contrôle des écrans, versions), `lib/atelier/moteur.js` et `bac.js` (le code créé tourne dans un processus séparé, sans fichiers ni réseau, avec temps et mémoire limités), `lib/atelier/salon-cree.js` (une partie). Côté écran : `public/atelier.js` (créer), `public/cree.js` (jouer), `public/kit.js` (la seule boîte à outils que voit un jeu créé, dans un cadre isolé). Les jeux créés sont dans le dossier de données, sous `jeux/`. Tests : `outils/atelier.test.js`.
+- `server.js` ne fait que lancer et surveiller `serveur.js`, le vrai serveur, pour pouvoir redémarrer depuis l'application.
+- Bande son : `public/musique.js` compose tout en direct (un style par entrée de `STYLES`, cinq humeurs chacun). `lib/musique.js` dit quel style va à quel jeu et retient le choix de l'hôte ; un jeu donne le sien avec `JEUX[jeu].musique`. L'humeur suit la phase, ou `humeur` dans la vue du salon. Tests : `outils/musique.test.js`.
+
+## Voix
+
+`lib/voix.js` choisit le moteur : Supertonic 3 (local, dix voix, licence dans l'archive du modèle) si le paquet facultatif `sherpa-onnx-node` et le modèle sont là, sinon la voix française de Windows, sinon celle du navigateur. Le modèle (129 Mo) se décompresse dans `voix/`, à la racine du projet ou à côté, ou ailleurs avec `LAIP_VOIX=<dossier>` : <https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/sherpa-onnx-supertonic-3-tts-int8-2026-05-11.tar.bz2>. Les nombres sont écrits en lettres avant la lecture (`prononcer`).
+
+## Pages périmées
+
+Le serveur envoie sa version avec chaque état. Une page plus ancienne se recharge une fois (`Fraicheur`, outils.js), puis propose un bouton. Tout nouveau script s'ajoute dans index.html avec `?v=__VERSION__`.
+
+## Affiches
+
+`Affiches.de(jeu)` (affiches.js) dessine l'entrée d'un jeu. Un module fournit la sienne avec `Modules[jeu].affiche()` : un SVG de 320 × 150, fond opaque, sans texte, identifiants préfixés par le jeu.
+
+## La Bête : le tour, le décompte et le retour au plateau (depuis la 0.6)
+
+Un tour enchaîne les phases `tour`, `de`, `intro`, puis `depart` (3, 2, 1), `defi` et `manche` autant de fois que nécessaire, `resultat`, `retour` (les pions avancent), et parfois `mutation`, `regle` ou `evenement`. Pendant un mini-jeu, la télé quitte le plateau et passe en plein écran.
+
+- `synchro: true` dans une entrée de `DEFIS` : un 3, 2, 1 commun avant chaque manche. À mettre seulement si la vitesse compte et si le mini-jeu n'a pas déjà son propre départ. Le contenu du défi n'est pas envoyé avant la fin du décompte.
+- `salon.faits` : les performances surprenantes, par rapport à ce que chacun fait d'habitude. La Bête et l'IA ne commentent qu'à partir de là ; `choisirSujets` (lib/ia.js) choisit de qui l'on parle, en donnant moins de chances à ceux dont on vient de parler. Les alias J1, J2 sont mélangés à chaque demande.
+- `public/relief.js` : le plateau vu de trois quarts, en SVG calculé, sans WebGL. Retour automatique au plateau plat si le dessin échoue ou après trois mesures de suite sous 18 images par seconde. `/tv?plat` force le plat, et l'organisateur peut le choisir dans les réglages.
+- `Capteurs.roulis` : l'angle du téléphone tenu comme un volant, positif à droite, sans tremblement (gyroscope et pesanteur ensemble).
+
+## Mesurer La Bête
+
+`node outils/bete-mesures.js 50 4 normal` joue cinquante parties entières et donne la fréquence des attaques, le gain moyen du défi spécial et les gorgées par joueur, en mode normal et corsé.
+
+`node outils/defis-mesures.js` donne les cases gagnées par joueur et par mini-jeu. Repère : deux cases par joueur en moyenne. Essais propres à La Bête : `node --test outils/bete.test.js outils/capteurs.test.js`.
+
+## Effets et pause (depuis la 0.6)
+
+Tout est dans `public/effets.js` (téléphone et télé) et `lib/salon.js` (PC). Un jeu n'appelle jamais `navigator.vibrate` lui-même.
+
+**Vibrations.** `Effets.vibrer(nom)` avec `touche`, `bien`, `rate`, `choc`, `alerte`, `peine`, `coeur`, `peur`, `fin`, ou une durée, ou un motif `[200, 80, 200]`. Le joueur peut les couper. Sur iPhone, une page web ne peut pas faire vibrer : l'écran tremble et un coup sourd le remplace, sans rien faire de plus.
+
+**Cris** (ni musique, ni parole). `Effets.cri(nom, force)` avec `cri`, `rugissement`, `grognement`, `strident`, `impact`, `explosion`, `rire`, `murmure`, `coeur`, `porte`. L'option commune `cris` (0 coupés, 1 normaux, 2 à fond) est déjà appliquée. À jouer sur l'écran sonore : dans le code qui teste déjà `Son.actif`.
+
+**Apparition plein écran.** `Effets.surgir({ visage: 'bete' | 'zombie' | 'spectre', svg, cri, texte, muet })`. Une seconde, au plus une toutes les 2,5 s, jamais de clignotement ; chacun peut la refuser. À garder pour les moments rares, sinon elle ne surprend plus.
+
+**Depuis le PC.** `salon.effet({ cri, vibre, surgit, texte, pour: [id] })`. Sans `pour`, l'effet est pour tout le monde ; avec `pour`, seuls ces téléphones réagissent, et l'écran sonore joue le cri.
+
+**3, 2, 1.** `var annuler = Effets.decompte(fin, { de: 3, pas: 800, titre, go: 'GO', dans: element })`. `fin()` est appelée au « GO ». S'arrête avec la pause. Le PC doit compter la durée du décompte dans celle du défi.
+
+**Pause.** N'importe quel joueur touche l'icône ; n'importe qui reprend. Le voile, le nom, le bouton et le 3, 2, 1 de reprise sont communs : un jeu ne dessine rien.
+- Icône : mettre `Pause.bouton()` dans l'en-tête, juste avant « Menu de la partie » (44 × 44). Sans elle, une icône flottante est posée en haut à droite.
+- PC : le jeu définit `basculerPause()`, qui fige son moteur (pose `this.pause = { … }`) puis le relance (`this.pause = null`). `salon.pause` ne se lit que par sa valeur vraie ou fausse. `demanderPause`, `etatPause` et le décompte ne se redéfinissent pas. Si la phase se joue avec les mains et ne s'appelle pas `defi`, `jeu` ou `cree`, redéfinir `vif()`.
+- PC : pour un délai pendant le jeu, `this.plusTard(ms, f)` au lieu de `setTimeout`. Refuser les actions quand `this.pause` est posé.
+- Téléphone : `Pause.performance.now()`, `Pause.setTimeout`, `Pause.setInterval`, `Pause.requestAnimationFrame` s'arrêtent avec la pause. Dans `defis.js`, les noms habituels y sont déjà reliés. `Date.now()` ne s'arrête pas.
+
+**Jeux de l'atelier.** `kit.vibrer(ms, cle)` et `kit.cri(nom, cle)`. La pause y est automatique.
+
+Essais : `node --test outils/pause.test.js`.
+
+## Marathon : des mini-jeux à la suite, sans plateau
+
+`lib/marathon.js` et `public/marathon.js`. L'hôte choisit les jeux (Surprise, Nerveux, Bluff et culture, ou un par un, au hasard ou dans son ordre), la longueur (5 à 40 épreuves, ou 30 minutes à 2 heures) et les manches. Aucun mini-jeu n'est recopié : un défi ajouté à `DEFIS` arrive tout seul dans le Marathon. Seul le Destin en est absent, car ses cartes n'ont de sens que sur le plateau.
+
+Un grand jeu (Labyrinthe, Évasion, L'ascenseur) se joue en une manche, dans un salon caché à l'intérieur de la partie. Pour qu'un nouveau jeu puisse servir d'épreuve, il suffit de donner ses réglages : `JEUX[jeu].epreuve = { tours: 1 }` et, si on veut, `JEUX[jeu].icone`. Il doit finir par `finir()` et remplir `classement` avec des places.
+
+Équilibre (`JOKER` et `MARATHON` dans `lib/equilibre.js`) :
+- Le barème est celui de La Bête : 4 points au premier, 0 au dernier, 2 en moyenne.
+- Joker : résultat × 2, moins 2 points. Pour un joueur moyen, 2 × 2 − 2 = 2, donc aucun gain au hasard : il récompense celui qui connaît ses points forts. Un par tranche de 5 épreuves, non cumulable, et seulement là où l'on est classé.
+- Finale : le dernier cinquième compte double. Un grand jeu aussi, sans se cumuler avec la finale. Les ex æquo d'un grand jeu se partagent les points de leurs places.
+- Tout le monde joue à chaque épreuve. Les rôles à part (menteur, gage, première bombe) tournent.
+
+Mesures : `node outils/marathon-mesures.js [parties] [joueurs] [longueur]`, par exemple `400 4 e20`. Essais : `node --test outils/marathon.test.js`.
