@@ -62,12 +62,19 @@ test('le séisme n’est proposé que si tous les téléphones sentent le mouvem
   assert.ok(s.familles().includes('martele') && s.familles().includes('clic')); s.mouvement(3, false); assert.ok(!s.familles().includes('seisme')); stop(s);
 });
 test('sur iPhone, le micro n’est jamais coupé par le mode du son', async () => {
-  let type = 'auto', accord; const flux = { getTracks: () => [{ stop: rien }] }, noeud = () => ({ gain: {}, connect: rien, fftSize: 0 });
+  let type = 'auto', accord, demandes = [], refuse = null, interdit = false; const flux = { getTracks: () => [{ stop: rien }] }, noeud = () => ({ gain: {}, connect: rien, fftSize: 0 });
   class Contexte { constructor() { this.state = 'running'; this.destination = {}; this.currentTime = 0; } resume() { return Promise.resolve(); } suspend() { return Promise.resolve(); } createDynamicsCompressor() { return noeud(); } createGain() { return noeud(); } createAnalyser() { return noeud(); } createMediaStreamSource() { return noeud(); } }
-  const nav = { audioSession: { get type() { return type; }, set type(v) { type = v; } }, mediaDevices: { getUserMedia: () => new Promise((o) => (accord = o)) } };
+  const nav = { audioSession: { get type() { return type; }, set type(v) { type = v; } }, mediaDevices: { getUserMedia: () => { // comme un iPhone : refus immédiat si la page est en mode lecture
+    demandes.push(type); if (type === 'playback' || type === refuse) return Promise.reject(Object.assign(new Error('AudioSession category is not compatible with audio capture.'), { name: 'InvalidStateError' }));
+    return interdit ? Promise.reject(Object.assign(new Error('non'), { name: 'NotAllowedError' })) : new Promise((o) => (accord = o)); } } };
   const c = vm.createContext({ location: { search: '', pathname: '/', hash: '' }, navigator: nav, document: { querySelectorAll: () => [], addEventListener: rien }, setInterval: rien, setTimeout: rien, clearTimeout: rien, console, Math, Date, Promise, Uint8Array, performance, Pause: { actif: () => false }, Effets: { vibrer: rien, cri: rien }, AudioContext: Contexte, isSecureContext: true, addEventListener: rien });
   c.window = c; vm.runInContext(readFileSync(new URL('../public/outils.js', import.meta.url), 'utf8'), c);
   vm.runInContext('Son.debloquer()', c); assert.equal(type, 'playback'); const fini = vm.runInContext('Micro.demander()', c);
   vm.runInContext('Son.debloquer()', c); assert.equal(type, 'play-and-record', 'le toucher qui suit la demande ne change rien'); accord(flux); await fini; assert.equal(type, 'play-and-record');
   vm.runInContext('Son.debloquer()', c); assert.equal(type, 'play-and-record'); vm.runInContext('Micro.fermer()', c); assert.equal(type, 'playback', 'le son reprend son mode ensuite');
+  assert.deepEqual(demandes, ['play-and-record'], 'le mode est changé avant la demande, pas après');
+  refuse = 'play-and-record'; demandes = []; const encore = vm.runInContext('Micro.demander()', c); await new Promise((o) => setImmediate(o)); accord(flux); await encore;
+  assert.deepEqual(demandes, ['play-and-record', 'auto'], 'un second essai laisse l’iPhone choisir'); vm.runInContext('Micro.fermer()', c);
+  refuse = null; interdit = true; demandes = []; await assert.rejects(vm.runInContext('Micro.demander()', c), { name: 'NotAllowedError' }); await new Promise((o) => setImmediate(o));
+  assert.equal(demandes.length, 1, 'un refus du joueur n’est pas redemandé'); assert.equal(type, 'playback', 'après un refus, le son revient'); assert.equal(vm.runInContext('Micro.attend', c), null);
 });
