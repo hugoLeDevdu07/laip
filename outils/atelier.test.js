@@ -45,6 +45,7 @@ test.before(async () => {
 let s='';process.stdin.on('data',d=>s+=d).on('end',()=>{ const j=JSON.parse(require('fs').readFileSync(${JSON.stringify(join(dossier, 'jeu.json'))},'utf8')), dire=(r)=>console.log(JSON.stringify({is_error:false,result:typeof r==='string'?r:JSON.stringify(r)}));
 if(s.includes('Tu es le concepteur')) return dire({refus:'',nom:'Étoiles',icone:'⭐',accroche:'Attrape.',regles:['Glisse.','Une étoile vaut 1 point.'],min:1,max:8,minutes:2,adultes:false,plan:'p',equilibre:'e',questions:[{question:'Durée ?',choix:['1 minute','2 minutes']}]});
 if(s.includes('Tu relis')) return dire({regles:['Glisse le doigt.','Une étoile vaut 1 point.'],problemes:[],questions:[]});
+if(s.includes('demande des changements')) return dire('===FIN==='); // rien à réécrire : le code d’avant reste
 dire('===LOGIQUE===\\n'+(s.includes('exécuté tel quel')?'throw new Error("raté");\\n':'')+j.logique+'\\n===ECRAN===\\n'+j.ecran+'\\n===FIN==='); })`);
   chmodSync(faux, 0o755);
   serveur = spawn(process.execPath, ['--disable-warning=ExperimentalWarning', 'server.js'], { cwd: new URL('..', import.meta.url), env: { ...process.env, PARTY_DONNEES: join(dossier, 'd'), PARTY_PORT: PORT, PARTY_CLAUDE: faux, LAIP_NAVIGATEUR: '' } });

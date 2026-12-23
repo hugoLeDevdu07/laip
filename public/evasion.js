@@ -99,7 +99,7 @@ Modules.evasion = (function () {
       [[0.82, '#58a08b'], [0.71, '#1b3a33']].forEach(function (p) { chemins(); x.lineWidth = k * p[0]; x.strokeStyle = p[1]; x.stroke(); });
     }
     function preparer() {
-      var r = toile.getBoundingClientRect(); if (!r.width || !M) return;
+      var r = toile.getBoundingClientRect(); if (r.width < 40 || r.height < 40 || !M) return;
       dpr = Math.min(2, window.devicePixelRatio || 1); larg = toile.width = Math.round(r.width * dpr); haut = toile.height = Math.round(r.height * dpr);
       cote = Math.floor(options.tele ? Math.min(larg / (M.L + 1.7), haut / (M.H + 1.7)) : Math.max(Math.min(larg, haut) / 6.6, Math.min(larg / (M.L + 1.7), haut / (M.H + 1.7))));
       fond = document.createElement('canvas'); fond.width = (M.L + 2) * cote; fond.height = (M.H + 2) * cote; peindre(fond.getContext('2d'), cote, 1);

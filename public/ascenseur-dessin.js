@@ -19,7 +19,8 @@ var AscenseurDessin = (function () {
 
   // ---------- les gens et les autres ----------
   // x, y : les pieds. H : la taille à l'écran. p : la phase du pas. lum : 0 (noir) à 1 (plein éclairage). v : un nombre propre au personnage.
-  function personnage(g, type, x, y, H, p, lum, v) {
+  // trahi : 0 pour un vrai humain ; pour un faux, l'éclat de ses yeux en ce moment (0,01 à 1), et une ombre qui n'est pas la sienne.
+  function personnage(g, type, x, y, H, p, lum, v, trahi) {
     var monstre = A.MONSTRES[type], s = Math.sin(p), s2 = Math.sin(p + Math.PI);
     function c(k) { return mele(NUIT, k, lum); }
     function rond(a, b, r, k) { g.fillStyle = k; g.beginPath(); g.arc(x + a * H, y - b * H, Math.max(0.1, r * H), 0, TOUR); g.fill(); }
@@ -34,7 +35,10 @@ var AscenseurDessin = (function () {
     }
     if (H < 2) return;
     // l'ombre au sol
-    if (type !== 'plafond') { g.fillStyle = 'rgba(0,0,0,' + 0.35 * Math.min(1, lum + 0.2) + ')'; g.beginPath(); g.ellipse(x, y, H * 0.17, H * 0.035, 0, 0, TOUR); g.fill(); }
+    if (trahi) { // des bras trop longs, des griffes, des cornes : l'ombre dit la vérité
+      g.fillStyle = 'rgba(' + Math.round(70 + 90 * lum) + ',10,22,.72)'; g.beginPath();
+      [[0, 0.03], [0.1, 0.02], [0.2, 0.07], [0.3, 0.02], [0.27, -0.03], [0.36, -0.05], [0.28, -0.07], [0.33, -0.13], [0.24, -0.09], [0.13, -0.05], [0.11, -0.13], [0.14, -0.2], [0.05, -0.16], [0, -0.17]].forEach(function (q, i, l) { g[i ? 'lineTo' : 'moveTo'](x + (q[0] + 0.012 * Math.sin(p + i)) * H, y - q[1] * H); if (i === l.length - 1) for (var n = l.length - 2; n > 0; n--) g.lineTo(x - (l[n][0] + 0.012 * Math.sin(p + n + 2)) * H, y - l[n][1] * H); }); g.closePath(); g.fill();
+    } else if (type !== 'plafond') { g.fillStyle = 'rgba(0,0,0,' + 0.35 * Math.min(1, lum + 0.2) + ')'; g.beginPath(); g.ellipse(x, y, H * 0.17, H * 0.035, 0, 0, TOUR); g.fill(); }
 
     if (!monstre) {
       var peau = PEAUX[v % 5], poil = type === 'mamie' ? '#d9d6d0' : CHEVEUX[(v >> 3) % 6], tete = 0.885 + Math.abs(s) * 0.008, R = 0.093, haut, bas, choc = '#22262b';
@@ -58,6 +62,7 @@ var AscenseurDessin = (function () {
       else { ovale(0, tete + 0.066, R * 0.86, 0.042, c(poil)); if (type === 'joggeuse') trait([-0.085, tete + 0.04, 0.085, tete + 0.04], 0.022, c('#ff7f6a')); }
       if (H > 46) { // le visage : des gens pressés, un peu inquiets
         var yx = 0.034, yy = tete + (type === 'telephone' ? -0.02 : 0.004); rond(-yx, yy, 0.0175, c('#ffffff')); rond(yx, yy, 0.0175, c('#ffffff')); rond(-yx, yy - (type === 'telephone' ? 0.008 : 0), 0.009, c('#1d1a18')); rond(yx, yy - (type === 'telephone' ? 0.008 : 0), 0.009, c('#1d1a18'));
+        if (trahi > 0.05) { g.save(); g.globalAlpha *= trahi; lueur(-yx, yy, 0.02, '#ff3b30'); lueur(yx, yy, 0.02, '#ff3b30'); g.restore(); }
         trait([-yx - 0.014, yy + 0.026, -yx + 0.012, yy + 0.034], 0.007, c(poil)); trait([yx + 0.014, yy + 0.026, yx - 0.012, yy + 0.034], 0.007, c(poil)); ovale(0, tete - 0.05, 0.015, 0.009 + 0.008 * Math.abs(s), c('#7a2f2a'));
         if (type === 'mamie') { g.strokeStyle = c('#5a4636'); g.lineWidth = 0.007 * H; [-1, 1].forEach(function (k) { g.beginPath(); g.arc(x + k * yx * H, y - yy * H, 0.027 * H, 0, TOUR); g.stroke(); }); }
       }
@@ -118,9 +123,9 @@ var AscenseurDessin = (function () {
   var TAILLES = { mamie: 1.5, enfant: 1.15, joggeuse: 1.62, touriste: 1.72, sourire: 2.3, courant: 1.95, cou: 2.2, plafond: 1.6, nounou: 1.95, gueule: 1.8, parasite: 1.85, torticolis: 1.7 };
   function taille(type) { return TAILLES[type] || 1.7; }
   // Un personnage seul dans un petit canevas, pour les affiches et les règles.
-  function vignette(type, cote) {
+  function vignette(type, cote, trahi) {
     var c = h('canvas', { width: cote * 2, height: cote * 2, 'aria-hidden': 'true' }), g = c.getContext('2d'), H = cote * 1.62 * (type === 'sourire' || type === 'cou' ? 1.05 : 1);
-    if (type === 'plafond') personnage(g, type, cote, cote * 0.12, H * 1.12, 0.8, 1, 7); else personnage(g, type, cote, cote * (type === 'enfant' ? 1.95 : 1.88), type === 'enfant' ? H * 0.82 : type === 'nounou' ? H * 1.25 : H, type === 'torticolis' ? 0.9 : 0.8, 1, type.length * 7 + 4); return c;
+    if (trahi) personnage(g, type, cote, cote * 1.72, H, 0.8, 1, 9, 1); else if (type === 'plafond') personnage(g, type, cote, cote * 0.12, H * 1.12, 0.8, 1, 7); else personnage(g, type, cote, cote * (type === 'enfant' ? 1.95 : 1.88), type === 'enfant' ? H * 0.82 : type === 'nounou' ? H * 1.25 : H, type === 'torticolis' ? 0.9 : 0.8, 1, type.length * 7 + 4); return c;
   }
 
   // ---------- la vue depuis la cabine ----------
@@ -183,7 +188,8 @@ var AscenseurDessin = (function () {
       var E = P.E, lim = P.ferme === null ? Infinity : P.ferme + A.PASSE; if (!E) { if (P.avant < 0 && t >= 0) { if (bruit()) Son.jouer([[523, 0], [659, 0.12], [784, 0.24], [1047, 0.36, 0.7]]); if (o.quand) o.quand('rdc', P); } P.avant = t; return; }
       if (P.avant < 0 && t >= 0) { if (bruit()) Son.jouer([[988, 0, 0.35], [784, 0.16, 0.5]]); if (o.quand) o.quand('ouvre', P); }
       E.gens.forEach(function (q) {
-        if (q.monstre && t < lim && P.avant < q.t - 1500 && t >= q.t - 1500 && bruit()) Son.jouer([[70, 0, 0.9], [74, 0.05, 0.9]], 'sawtooth');
+        if (q.faux && t < lim && P.avant < q.t - q.mue && t >= q.t - q.mue) { if (bruit()) { Son.souffle(0.25, 900, 0.7); Son.jouer([[311, 0, 0.16], [233, 0.07, 0.2], [110, 0.14, 0.5]], 'sawtooth'); } if (!o.tele || bruit()) Effets.cri('grognement', 0.8); if (!o.tele) Effets.vibrer([70, 40, 110]); }
+        if (q.monstre && !q.faux && t < lim && P.avant < q.t - 1500 && t >= q.t - 1500 && bruit()) Son.jouer([[70, 0, 0.9], [74, 0.05, 0.9]], 'sawtooth');
         if (!q.monstre && q.t <= lim && P.avant < q.t && t >= q.t && q.t < E.fin && P.mort === null) { P.vus++; bulles.push({ x: q.x, t: performance.now() }); if (bruit()) Son.jouer([[523 + Math.min(12, P.vus) * 40, 0, 0.09], [784 + Math.min(12, P.vus) * 40, 0.06, 0.16]]); if (o.quand) o.quand('entre', P); }
       });
       if (P.ferme !== null && !P.coup && t >= E.fin && t > P.ferme + A.FERMETURE && E.fin - lim < 1400) { P.coup = performance.now(); secoue = P.coup + 380; if (bruit()) { Son.souffle(0.5, 180, 1.4); Son.jouer([[55, 0, 0.4]], 'square'); } if (!o.tele) Effets.vibrer('choc'); }
@@ -193,7 +199,7 @@ var AscenseurDessin = (function () {
 
     // ---------- l'image ----------
     function avancee(q, t) { // 1 au fond, 0 à la porte
-      var u = (t - q.t + q.d) / q.d; if (q.type !== 'parasite' || u <= 0 || u >= 1) return 1 - u;
+      var u = (t - q.t + q.d) / q.d; if (q.type !== 'parasite' || q.faux || u <= 0 || u >= 1) return 1 - u;
       var n = 6, k = Math.floor(u * n), f = Math.max(0, Math.min(1, (u * n - k - 0.72) / 0.28)); return 1 - (k + f) / n; // il attend, puis saute
     }
     function dessiner() {
@@ -214,7 +220,15 @@ var AscenseurDessin = (function () {
           var pres = E.fin - t, clign = doux ? 0 : Math.sin(ici / 47) * Math.sin(ici / 131) > 0.55 ? 0.22 : 0; if (pres < 3200 && clign) { g.fillStyle = 'rgba(7,17,15,' + clign + ')'; g.fillRect(gx, hy, dx - gx, sol - hy); }
           var lim = P.ferme === null ? Infinity : P.ferme + A.PASSE;
           E.gens.forEach(function (q) { var a = avancee(q, t); if (a > 1) return; var entre = q.t <= lim; if (a <= 0) { if (entre && !(P.mort !== null && q.t >= E.fin)) { var w = (t - q.t) / 520; if (w < 1) dedans.push([q, w]); return; } if (P.mort !== null && q.t >= E.fin) a = 0.02; else return; } dehors.push([q, a * LONG]); });
-          dehors.sort(function (a, b) { return b[1] - a[1]; }); dehors.forEach(function (d) { var q = d[0], z = d[1], e = s0 * ZC / (z + ZC), lum = Math.max(0.14, Math.min(1, 1.12 - z / 13)), ap = Math.min(1, (LONG - z) / 0.8), pas = ici / (q.monstre ? 120 : 95) + q.v % 7; g.globalAlpha = ap; personnage(g, q.type, X(q.x * 0.95 + (q.type === 'courant' ? Math.sin(ici / 420) * 0.12 : 0), z), Y(q.type === 'plafond' ? PLAF : 0, z), taille(q.type) * e, pas, lum, q.v); g.globalAlpha = 1; });
+          dehors.sort(function (a, b) { return b[1] - a[1]; }); dehors.forEach(function (d) {
+            var q = d[0], z = d[1], e = s0 * ZC / (z + ZC), lum = Math.max(0.14, Math.min(1, 1.12 - z / 13)), ap = Math.min(1, (LONG - z) / 0.8), mue = q.faux ? t - q.t + q.mue : 1e9, type = mue < 0 ? q.faux : q.type, pas = ici / (q.monstre && mue >= 0 ? 120 : 95) + q.v % 7, xx = X(q.x * 0.95 + (type === 'courant' ? Math.sin(ici / 420) * 0.12 : 0), z), yy = Y(type === 'plafond' ? PLAF : 0, z), h0 = taille(type) * e; g.globalAlpha = ap;
+            if (mue < 0) { var ec = Math.max(0.01, Math.pow(Math.max(0, Math.sin((t + q.v % 900) / 900 * TOUR)), 6)); personnage(g, type, xx + (mue > -350 && !doux ? Math.sin(ici / 14) * e * 0.035 : 0), yy, h0, pas, lum, q.v, mue > -350 ? 1 : ec); }
+            else if (mue < 280) { // la mue : l'humain se déchire, le monstre pousse à travers
+              var u = mue / 280; g.globalAlpha = 1 - u; g.save(); g.translate(xx, yy); g.scale(1 + u * 0.35, 1 - u * 0.25); personnage(g, q.faux, 0, 0, taille(q.faux) * e, pas, lum, q.v, 1); g.restore(); g.globalAlpha = 0.35 + 0.65 * u; personnage(g, type, xx, yy, h0 * (0.72 + 0.4 * u - 0.12 * u * u), pas, lum, q.v);
+              g.globalAlpha = 0.7 * (1 - u); g.strokeStyle = '#ff4b3a'; g.lineCap = 'round'; g.lineWidth = Math.max(2, e * 0.05); for (var ra = 0; ra < 9; ra++) { var an = ra * 0.7 + q.v, r1 = e * (0.35 + u * 0.5), r2 = r1 + e * 0.28; g.beginPath(); g.moveTo(xx + Math.cos(an) * r1, yy - h0 * 0.55 + Math.sin(an) * r1); g.lineTo(xx + Math.cos(an) * r2, yy - h0 * 0.55 + Math.sin(an) * r2); g.stroke(); }
+            } else personnage(g, type, xx, yy, h0, pas, lum, q.v);
+            g.globalAlpha = 1;
+          });
         } else for (i = 0; i < Math.min(P.bord, 9); i++) { var u = Math.max(0, t / 1000 - 0.5 - i * 0.22), zz = Math.min(12, 0.3 + u * 2.4); if (u > 0) personnage(g, dosType(i), X(((i * 0.37) % 1 - 0.5) * 1.3, zz), Y(0, zz), taille(dosType(i)) * s0 * ZC / (zz + ZC), ici / 95 + i, 1, i * 13 + 5); }
       }
       if (ouv < 1) portes(ouv, gx, dx, hy); g.restore();
@@ -249,7 +263,7 @@ var AscenseurDessin = (function () {
     }
     function sec(ms) { return (Math.max(0, ms) / 1000).toFixed(2).replace('.', ','); }
     function saut(t) { // le monstre entre : tout l'écran, une seule fois, sans clignotement
-      var u = Math.min(1, (t - P.mort) / 420), M = A.MONSTRES[P.tueur], v = u * u, ici = performance.now(), base = taille(P.tueur) * s0, k = base + (Hh * (P.tueur === 'gueule' ? 2 : P.tueur === 'nounou' ? 2.2 : 2.9) - base) * v; g.fillStyle = 'rgba(60,4,8,' + 0.86 * u + ')'; g.fillRect(0, 0, W, Hh); var y = Y(1.4, 0) + (Hh * 0.36 - Y(1.4, 0)) * v; personnage(g, P.tueur, cx, P.tueur === 'plafond' ? y - 0.49 * k : y + M.visage * k, k, doux ? 1 : ici / 170, 1, 3);
+      var u = Math.min(1, (t - P.mort) / 420), M = A.MONSTRES[P.tueur], v = u * u, ici = performance.now(), base = taille(P.tueur) * s0, k = base + (Hh * (P.tueur === 'gueule' ? 2 : P.tueur === 'nounou' ? 2.2 : 2.9) - base) * v; g.fillStyle = 'rgba(60,4,8,' + 0.86 * u + ')'; g.fillRect(0, 0, W, Hh); var y = Y(1.4, 0) + (Hh * 0.36 - Y(1.4, 0)) * v; var pas = doux ? 1 : ici / 170; personnage(g, P.tueur, cx - (P.tueur === 'cou' ? Math.sin(pas * 0.45) * 0.17 * k : 0), P.tueur === 'plafond' ? y - 0.49 * k : y + M.visage * k, k, pas, 1, 3);
     }
     requestAnimationFrame(dessiner);
     return { el: toile, jouer: jouer, fermer: fermer, mourir: mourir, maintenant: maintenant, etat: function () { return P; }, vider: function () { P = null; g.clearRect(0, 0, W, Hh); }, fin: function () { vivante = false; },

@@ -17,7 +17,7 @@ Modules.zombies = (function () {
     function sprite(e, taille) { var t = Math.ceil(taille), c = sprites[e + t]; if (c) return c; c = document.createElement('canvas'); c.width = c.height = Math.ceil(t * 1.4); var x = c.getContext('2d'); x.font = t + 'px system-ui, "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillStyle = OS; x.fillText(e, c.width / 2, c.height / 2 + t * 0.06); return (sprites[e + t] = c); }
     function emoji(e, x, y, t) { var c = sprite(e, t); g.drawImage(c, x - c.width / 2, y - c.height / 2); }
     function preparer() {
-      var r = toile.getBoundingClientRect(); if (!r.width || !M) return;
+      var r = toile.getBoundingClientRect(); if (r.width < 40 || r.height < 40 || !M) return;
       dpr = Math.min(2, window.devicePixelRatio || 1); larg = toile.width = Math.round(r.width * dpr); haut = toile.height = Math.round(r.height * dpr); nuit.width = Math.ceil(larg / 4); nuit.height = Math.ceil(haut / 4);
       var plein = Math.min(larg / M.L, haut / M.H), neuf = Math.floor(options.tele ? plein : Math.max(plein, Math.min(larg, haut) / 8.6)); if (neuf !== k || !fond) { k = neuf; fond = D.fond(M, k); sprites = {}; } cam = null;
       if (mini) { var q = Math.max(2, Math.floor(260 / M.L)); mini.width = M.L * q; mini.height = M.H * q; mini.k = q; mini.fond = document.createElement('canvas'); mini.fond.width = mini.width; mini.fond.height = mini.height; var x = mini.fond.getContext('2d'); x.fillStyle = 'rgba(11,13,24,.82)'; x.fillRect(0, 0, mini.width, mini.height); x.fillStyle = '#8f86a8'; M.plan.murs.forEach(function (m) { x.fillRect(m[0] * q, m[1] * q, Math.max(2, m[2] * q), Math.max(2, m[3] * q)); }); }
