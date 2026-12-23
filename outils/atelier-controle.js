@@ -1,6 +1,6 @@
 // Passe un jeu de l'atelier aux contrôles automatiques, sans Claude : parties simulées, écrans, images.
 // node outils/atelier-controle.js <dossier avec logique.js, ecran.js, style.css> [style] [dossier des images]
-// Sans dossier : les jeux modèles (lib/atelier/exemples). LAIP_NAVIGATEUR=<chemin> choisit le navigateur.
+// Sans dossier (ou "") : les jeux modèles (lib/atelier/exemples). LAIP_NAVIGATEUR=<chemin> choisit le navigateur.
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';

@@ -1,8 +1,8 @@
 // Un atelier sans LAIP autour, pour les essais : ses jeux vont dans un dossier temporaire, et un petit serveur montre leurs écrans au navigateur.
 import { createServer } from 'node:http';
-import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { creerAtelier } from '../lib/atelier/index.js';
 
 const TYPES = { html: 'text/html', js: 'text/javascript', css: 'text/css', woff2: 'font/woff2' };
@@ -31,5 +31,14 @@ export function poserJeu(source, donnees, createur) {
   const x = (o.versions || []).filter((y) => y.v === o.version).pop() || {}, qui = createur || o.createur;
   const j = { ...o, createur: qui, pilote: qui.id, mains: [], publie: 0, versionPublique: 0, version: 1, versions: [{ ...x, v: 1, t: Date.now(), quoi: 'Première version', par: qui.id }], etat: 'essai', moment: 'apres', echec: null, retouche: null };
   writeFileSync(join(d, 'jeu.json'), JSON.stringify(j, null, 1)); return j;
+}
+// Ajoute le jeu d'un dossier comme nouvelle version d'un jeu déjà posé : le créateur l'essaie, les autres gardent la version publiée. `depuis` est la version dont part ce code.
+export function ajouterVersion(source, donnees, depuis, quoi) {
+  const o = JSON.parse(readFileSync(join(source, 'jeu.json'), 'utf8')), f = join(donnees, 'jeux', o.id, 'jeu.json'); if (!/^[a-z0-9-]+$/.test(o.id) || !existsSync(f)) throw new Error('Ce jeu n’est pas encore dans LAIP.');
+  const j = JSON.parse(readFileSync(f, 'utf8')); if (j.etat !== 'essai' || j.version !== depuis) throw new Error(`Le jeu a changé : version ${j.version}, état ${j.etat}, et ce code part de la version ${depuis}.`);
+  const v = Math.max(...j.versions.map((x) => x.v)) + 1, d = join(dirname(f), 'v' + v); mkdirSync(d, { recursive: true }); for (const x of ['logique.js', 'ecran.js', 'style.css']) copyFileSync(join(source, x), join(d, x));
+  const neuf = Object.fromEntries(['regles', 'equilibre', 'min', 'max', 'minutes', 'contrat', 'collectif', 'accroche', 'icone', 'verifie'].map((k) => [k, o[k] ?? null]));
+  Object.assign(j, neuf, { plan: o.plan, version: v, maj: Date.now() }); j.versions.push({ v, t: Date.now(), quoi, par: j.pilote ?? j.createur.id, ...neuf });
+  writeFileSync(f + '.tmp', JSON.stringify(j, null, 1)); renameSync(f + '.tmp', f); return j;
 }
 export function garderImages(dossier, nom, images = []) { mkdirSync(dossier, { recursive: true }); images.forEach((x, i) => writeFileSync(join(dossier, `${nom}-${i + 1}.jpg`), Buffer.from(x, 'base64'))); }

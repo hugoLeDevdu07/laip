@@ -9,7 +9,7 @@ import { fileURLToPath } from 'node:url';
 import { STYLES, concepteur, correcteur, decouper, developpeur, relecteur, retoucheur } from '../lib/atelier/agents.js';
 import { jugerBilan, jugerPartie, jugerRoles, mesurerRoles } from '../lib/atelier/controles.js';
 import { creerAtelier } from '../lib/atelier/index.js';
-import { poserJeu } from './atelier-banc.js';
+import { ajouterVersion, poserJeu } from './atelier-banc.js';
 import { creerIA } from '../lib/ia.js';
 import { Moteur } from '../lib/atelier/moteur.js';
 
@@ -223,5 +223,7 @@ test('Un jeu fabriqué à part se pose dans LAIP, à l’essai, pour son seul cr
     assert.equal(a.fiche('cree:abc123', 7).version, 1); assert.ok(a.code('abc123').logique.length > 100);
     assert.equal(a.fiche('cree:abc123', 8), null); assert.ok(!a.publics().some((x) => x.id === 'cree:abc123'));
     assert.throws(() => poserJeu(src, donnees, { id: 7 }), /déjà là/);
+    assert.throws(() => ajouterVersion(src, donnees, 4, 'Trop tard'), /Le jeu a changé/); ajouterVersion(src, donnees, 1, 'Corrections');
+    const b = creerAtelier({ db: { reglage: () => null, joueur: () => null }, diffuser() {}, ia: { claudeInstalle: () => false } }, donnees); assert.equal(b.fiche('cree:abc123', 7).version, 2); assert.equal(b.fiche('cree:abc123', 8), null);
   } finally { rmSync(tmp, { recursive: true, force: true }); }
 });
