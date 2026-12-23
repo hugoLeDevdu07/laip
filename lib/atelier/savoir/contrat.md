@@ -27,7 +27,7 @@ bilan: { manche: 2, titre: 'Zoé rafle la mise', rappel: { q: 'Hauteur de la tou
 - valeur : ce que le joueur a vraiment fait, avec son unité et une virgule décimale (secondes, mètres, coups, réponse donnée). Jamais vide, jamais le seul nombre de points. Un joueur qui n'a rien fait : « pas joué ».
 - gain : les points gagnés pendant la manche. Tous les points passent par un bilan : la somme des gains d'un joueur est son score final (un capital de départ mis à part). N'omets gain que dans une partie d'une seule manche, où le score est la performance elle-même.
 - rappel : la question, la cible ou l'événement, et la bonne réponse ; null s'il n'y en a pas.
-- Tant que bilan est là, LAIP ajoute sous l'écran du téléphone une rangée de réactions que toute la table voit. Ne code pas de boutons de réaction, et ne passe jamais le bilan plus vite parce que tout le monde l'a vu.
+- Tant que bilan est là (ou que phase vaut « resultat »), LAIP ajoute sous l'écran du téléphone une rangée de réactions que toute la table voit. Ne code pas de boutons de réaction, et ne passe jamais le bilan plus vite parce que tout le monde l'a vu.
 - Garde le bilan dans l'état : la dernière phase avant fini est elle aussi un bilan affiché en entier.
 
 ## 2. L'écran (tourne dans le navigateur, dans un cadre isolé)
