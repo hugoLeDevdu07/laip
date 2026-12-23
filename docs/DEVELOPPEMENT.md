@@ -28,6 +28,17 @@ Variables : `PARTY_PORT` (7777 ; le HTTPS prend le suivant), `PARTY_DONNEES` (do
 - `server.js` ne fait que lancer et surveiller `serveur.js`, le vrai serveur, pour pouvoir redémarrer depuis l'application.
 - Bande son : `public/musique.js` compose tout en direct (un style par entrée de `STYLES`, cinq humeurs chacun). `lib/musique.js` dit quel style va à quel jeu et retient le choix de l'hôte ; un jeu donne le sien avec `JEUX[jeu].musique`. L'humeur suit la phase, ou `humeur` dans la vue du salon. Tests : `outils/musique.test.js`.
 
+## Application à double-cliquer
+
+`npm run application` fabrique dans `dist/` celle du système où l'on est : installateur Inno Setup sous Windows, image disque sur Mac, AppImage sous Linux. Elle contient les sources telles quelles et le Node officiel, dont la signature est conservée : c'est elle que les pare-feu reconnaissent.
+
+- `lanceur.js` est ce que lance l'icône : si LAIP tourne déjà, il ouvre sa page ; sinon il choisit le dossier de données, s'occupe du pare-feu (`lib/pare-feu.js`, Mac et Linux) et charge `server.js`. Un redémarrage pour mise à jour ne repasse pas par lui : aucun onglet de plus.
+- Sous Windows, l'installateur appelle `outils/pare-feu.ps1` avec la règle « LAIP (application) ».
+- `.github/workflows/application.yml` fabrique les trois, les installe et y joue (`outils/application/essai.js`) sur de vraies machines à chaque modification qui les touche. Les fichiers se récupèrent en bas de la page de l'exécution.
+- **Publier** : monter la version dans `package.json`, fusionner, puis `git tag v0.7.0 && git push origin v0.7.0` avec cette version. Les Releases se remplissent seules.
+- La voix Supertonic n'est pas dans l'application : elle demande les sources.
+- Tests : `node --test outils/lanceur.test.js`.
+
 ## Voix
 
 `lib/voix.js` choisit le moteur : Supertonic 3 (local, dix voix, licence dans l'archive du modèle) si le paquet facultatif `sherpa-onnx-node` et le modèle sont là, sinon la voix française de Windows, sinon celle du navigateur. Le modèle (129 Mo) se décompresse dans `voix/`, à la racine du projet ou à côté, ou ailleurs avec `LAIP_VOIX=<dossier>` : <https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/sherpa-onnx-supertonic-3-tts-int8-2026-05-11.tar.bz2>. Les nombres sont écrits en lettres avant la lecture (`prononcer`).

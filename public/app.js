@@ -424,7 +424,14 @@
         x.atelier.jeux.map(function (j) { return h('div.rang', {}, h('b', {}, (j.icone || '✨') + ' ' + (j.nom || 'Nouveau jeu')), h('small', {}, 'par ' + j.createur.pseudo + (j.publie ? ', publié' : ''))); }),
         x.maj ? h('div.bandeau-maj', {}, 'LAIP ' + x.maj + ' est prête.', h('button', { type: 'button', onclick: redemarrer }, 'Redémarrer')) : null,
         h('p.note', {}, 'Si l’un des deux ne répond pas, l’autre prend le relais, sauf pour les questions de culture. Sans aucun des deux, le jeu reste complet, avec sa réserve de questions et ses règles inventées par le moteur.'),
-        h('button.principal', { type: 'button', onclick: function () { poster({ ia: ia(), atelier: { actif: at.checked, modele: ra.modele, parJour: nb.value } }).then(function () { dire('Enregistré.'); }); } }, 'Enregistrer'), h('p', {}, h('a', { href: '/' }, 'Retour à l’accueil')));
+        h('button.principal', { type: 'button', onclick: function () { poster({ ia: ia(), atelier: { actif: at.checked, modele: ra.modele, parJour: nb.value } }).then(function () { dire('Enregistré.'); }); } }, 'Enregistrer'), h('p', {}, h('a', { href: '/' }, 'Retour à l’accueil')),
+        h('h2', {}, 'Fin de soirée'), h('p', {}, 'Arrêter LAIP coupe la page de tout le monde. Une partie en cours est enregistrée. Pour rejouer, relance LAIP sur ce PC.'), h('button.secondaire', { type: 'button', onclick: eteindre }, 'Arrêter LAIP'));
+    }
+    function eteindre() {
+      feuille('Arrêter LAIP ?', h('div', {}, h('p', {}, live && live.salons.some(function (s) { return s.phase !== 'attente' && s.phase !== 'fin'; }) ? 'Une partie est en cours, elle s’arrêtera là.' : 'Plus personne ne pourra jouer avant le prochain lancement.'),
+        h('div.rang', {}, h('button.secondaire', { type: 'button', onclick: fermerFeuille }, 'Annuler'), h('button.principal', { type: 'button', onclick: function () {
+          api('/api/arreter', {}).then(function () { fermerFeuille(); window.LAIP_reconnecter = function () {}; flux.close(); remplir(el, h('h1', {}, 'LAIP est arrêté'), h('p', {}, 'Tu peux fermer cette page. Pour rejouer, relance LAIP.')); }).catch(function (e) { fermerFeuille(); dire(e.message); });
+        } }, 'Arrêter'))));
     }
     api('/api/hote').then(voir).catch(function (e) { remplir(el, h('h1', {}, 'Réglages du PC'), h('p', {}, e.message)); });
     return { el: el };

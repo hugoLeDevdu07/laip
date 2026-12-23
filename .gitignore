@@ -1,6 +1,7 @@
 # Dépendances et moteur
 node_modules/
 /runtime/
+/dist/
 
 # Données des joueurs : jamais dans le dépôt
 /donnees/

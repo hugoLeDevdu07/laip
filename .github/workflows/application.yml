@@ -1,0 +1,109 @@
+# Fabrique LAIP-Windows.exe, LAIP-Mac.dmg et LAIP-Linux.AppImage, les installe et les lance pour de vrai sur chaque système.
+# Une étiquette « v0.7.0 » (la version de package.json) les publie dans les Releases.
+name: Application
+on:
+  push:
+    tags: ['v*']
+  pull_request:
+    paths: ['lanceur.js', 'server.js', 'serveur.js', 'package*.json', 'lib/navigateur.js', 'lib/pare-feu.js', 'lib/reseau.js', 'outils/pare-feu.ps1', 'outils/application/**', '.github/workflows/application.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: { node-version: 24 }
+      - run: node outils/application/construire.js
+      - name: Installer deux fois, vérifier le pare-feu, jouer, désinstaller
+        shell: pwsh
+        run: |
+          $exe = "$env:ProgramFiles\LAIP\runtime\node.exe"
+          function Installer { $p = Start-Process dist\LAIP-Windows.exe '/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /LOG=dist\installation.txt' -Wait -PassThru; if ($p.ExitCode) { Get-Content dist\installation.txt -Tail 40; throw "installation : $($p.ExitCode)" } }
+          function Regle { Get-NetFirewallRule -DisplayName 'LAIP (application)' -ErrorAction SilentlyContinue }
+          Installer
+          # Ce que Windows laisse derrière lui quand on ferme son alerte sans accepter, et la règle d'une copie lancée depuis les sources.
+          New-NetFirewallRule -DisplayName 'blocage' -Direction Inbound -Action Block -Program $exe | Out-Null
+          New-NetFirewallRule -DisplayName 'LAIP' -Direction Inbound -Action Allow -Protocol TCP -LocalPort 7777 | Out-Null
+          Installer
+          $r = Regle; if (@($r).Count -ne 1 -or $r.Enabled -ne 'True' -or $r.Action -ne 'Allow') { throw 'règle du pare-feu absente' }
+          $r | Get-NetFirewallApplicationFilter | Format-List Program; $r | Get-NetFirewallAddressFilter | Format-List RemoteAddress; $r | Get-NetFirewallPortFilter | Format-List LocalPort
+          if ((Get-NetFirewallRule -DisplayName 'blocage').Enabled -ne 'False') { throw 'le blocage de Windows est resté' }
+          if (-not (Get-NetFirewallRule -DisplayName 'LAIP')) { throw 'la règle des sources a disparu' }
+          # Le raccourci du bureau, comme un double-clic, et un second pendant que le premier démarre.
+          $icone = "$env:PUBLIC\Desktop\LAIP.lnk"; Start-Process $icone; Start-Sleep 1; Start-Process $icone
+          node outils/application/essai.js --un-seul; if ($LASTEXITCODE) { throw 'essai' }
+          # Désinstaller pendant que LAIP tourne.
+          Start-Process $icone; Start-Sleep 8
+          Start-Process "$env:ProgramFiles\LAIP\unins000.exe" '/VERYSILENT /SUPPRESSMSGBOXES' -Wait; Start-Sleep 3
+          if (Regle) { throw 'règle restée après la désinstallation' }
+          if (Test-Path $exe) { throw 'fichiers restés après la désinstallation' }
+          if (-not (Test-Path "$env:LOCALAPPDATA\LAIP\party.db")) { throw 'les profils ont disparu' }
+      - name: Analyse de Defender (pour information)
+        shell: pwsh
+        continue-on-error: true
+        run: |
+          $d = "$env:ProgramFiles\Windows Defender\MpCmdRun.exe"; & $d -SignatureUpdate | Select-Object -Last 2
+          & $d -Scan -ScanType 3 -File "$PWD\dist" -DisableRemediation; "code $LASTEXITCODE"
+      - uses: actions/upload-artifact@v7
+        with: { name: LAIP-Windows, path: dist/LAIP-Windows.exe, if-no-files-found: error }
+
+  mac:
+    runs-on: macos-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: { node-version: 24 }
+      - run: node outils/application/construire.js
+      - name: Copier depuis l'image disque, ouvrir, jouer, quitter
+        run: |
+          hdiutil attach -nobrowse -mountpoint /tmp/laip dist/LAIP-Mac.dmg
+          cp -R /tmp/laip/LAIP.app /Applications/ && hdiutil detach /tmp/laip
+          codesign -dv /Applications/LAIP.app/Contents/Resources/node-arm64/node 2>&1 | grep -i team
+          file /Applications/LAIP.app/Contents/MacOS/*
+          open /Applications/LAIP.app && node outils/application/essai.js || { cat "$HOME/Library/Application Support/LAIP/lanceur.log"; exit 1; }
+          sleep 6; ! pgrep -fl 'LAIP.app/Contents/MacOS'
+          open /Applications/LAIP.app
+          for i in $(seq 40); do curl -sf localhost:7777/api/accueil >/dev/null && break; sleep 1; done
+          osascript -e 'tell application "LAIP" to quit'; sleep 3
+          ! curl -s localhost:7777/api/accueil
+          ! pgrep -fl 'LAIP.app/Contents'
+      - uses: actions/upload-artifact@v7
+        with: { name: LAIP-Mac, path: dist/LAIP-Mac.dmg, if-no-files-found: error }
+
+  linux:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: { node-version: 24 }
+      - run: node outils/application/construire.js
+      - run: npm ci --omit=optional && node --test outils/lanceur.test.js
+      - name: Lancer et jouer
+        run: |
+          (./dist/LAIP-Linux.AppImage >dist/sortie.txt 2>&1 &)
+          node outils/application/essai.js || { cat dist/sortie.txt; exit 1; }
+      - uses: actions/upload-artifact@v7
+        with: { name: LAIP-Linux, path: dist/LAIP-Linux.AppImage, if-no-files-found: error }
+
+  publier:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [windows, mac, linux]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with: { path: fichiers, merge-multiple: true }
+      - env: { GH_TOKEN: '${{ github.token }}' }
+        run: |
+          test "$GITHUB_REF_NAME" = "v$(node -p 'require("./package.json").version')" || { echo "L'étiquette et package.json ne donnent pas la même version."; exit 1; }
+          (cd fichiers && sha256sum LAIP-* > SHA256SUMS.txt)
+          gh release create "$GITHUB_REF_NAME" fichiers/* --title "LAIP ${GITHUB_REF_NAME#v}" --notes-file outils/application/notes.md

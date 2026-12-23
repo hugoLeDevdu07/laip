@@ -1,0 +1,3 @@
+#!/bin/sh
+ici="$(dirname "$(readlink -f "$0")")"
+exec "$ici/runtime/node" --disable-warning=ExperimentalWarning "$ici/app/lanceur.js"
