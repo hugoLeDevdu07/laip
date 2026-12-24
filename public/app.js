@@ -470,7 +470,7 @@
       // Un jeu de l'atelier, et ce que l'hôte en décide : avec les jeux de LAIP, ou avec les créations.
       function ligneCree(j) {
         function decider(oui, texte, sorte) { return h('button.' + sorte, { type: 'button', onclick: function (e) { e.currentTarget.disabled = true; api('/api/hote', { promouvoir: j.id, oui: oui }).then(function (y) { voir(y); dire(oui ? j.nom + ' est maintenant avec les jeux de LAIP.' : j.standard ? j.nom + ' est de retour avec les créations.' : 'Proposition refusée.'); }).catch(function (er) { dire(er.message); }); } }, texte); }
-        return h('div.ligne-joueur.jeu-cree' + (propose(j) ? '.propose' : ''), {}, h('span.gros', {}, j.icone || '✨'), h('div', {}, h('b', {}, j.nom || 'Nouveau jeu'), h('small', {}, 'par ' + j.createur.pseudo + (propose(j) ? ', proposé par ' + j.promotion.par : j.standard ? ', avec les jeux de LAIP' : j.publie ? ', publié' : ', pas encore publié'))),
+        return h('div.ligne-joueur.ligne-cree' + (propose(j) ? '.a-decider' : ''), {}, h('span.gros', {}, j.icone || '✨'), h('div', {}, h('b', {}, j.nom || 'Nouveau jeu'), h('small', {}, 'par ' + j.createur.pseudo + (propose(j) ? ', proposé par ' + j.promotion.par : j.standard ? ', avec les jeux de LAIP' : j.publie ? ', publié' : ', pas encore publié'))),
           propose(j) ? h('div.rang', {}, decider(false, 'Refuser', 'secondaire'), decider(true, 'Accepter', 'principal')) : j.standard ? decider(false, 'Remettre avec les créations', 'lien') : j.publie ? decider(true, 'Mettre avec les jeux de LAIP', 'lien') : h('span'));
       }
       function ia() { return { claude: cl.checked, local: lo.checked, modele: modele, url: url.value, modeleLocal: mod.value }; }
