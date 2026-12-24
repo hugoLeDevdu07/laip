@@ -297,9 +297,22 @@ var KIT = (function () {
     requestAnimationFrame(image);
   }
 
+  // Un texte sorti de sa pastille, ou avalé par une boîte qui cache ce qui dépasse. r : la place du texte lui-même.
+  function echappe(e, r) {
+    var libre = false, hors = '';
+    for (var p = e; p && p !== racine && p !== document.body; p = p.parentElement) {
+      var c = getComputedStyle(p), b = p.getBoundingClientRect(), peint = !/^(transparent|rgba\(.*, 0\))$/.test(c.backgroundColor) || c.backgroundImage !== 'none' || parseFloat(c.borderRightWidth) > 0;
+      if (c.textOverflow === 'ellipsis') return '';
+      if (c.overflowY === 'hidden' && ((r.top + r.bottom) / 2 > b.bottom || (r.top + r.bottom) / 2 < b.top) || c.overflowX === 'hidden' && (r.right > b.right + 8 || r.left < b.left - 8)) return 'cache';
+      if (!hors && !libre && peint) { if (r.right > b.right - parseFloat(c.borderRightWidth) + 2 || r.left < b.left + parseFloat(c.borderLeftWidth) - 2) hors = 'sorti'; libre = true; }
+      if (/absolute|fixed/.test(c.position)) libre = true;
+      if (/auto|scroll/.test(c.overflowY)) return hors;
+    }
+    return hors;
+  }
   // Contrôle automatique : l'écran est-il lisible, tient-il dans le cadre, et que font ses boutons ?
   function inspecter() {
-    var L = window.innerWidth, H = window.innerHeight, trop = [], petit = [], coupe = [], bas = [], serre = [], decor = 0, tranche = 0, scene = 0, fond = 0, H0 = 0, B0 = H, bande = racine.querySelector('.plein > .haut'), pied = racine.querySelector('.plein > .bas'), gauche = L, droite = 0, tout = racine.querySelectorAll('*'), i;
+    var L = window.innerWidth, H = window.innerHeight, trop = [], petit = [], coupe = [], bas = [], serre = [], sortis = [], caches = [], decor = 0, tranche = 0, scene = 0, fond = 0, H0 = 0, B0 = H, bande = racine.querySelector('.plein > .haut'), pied = racine.querySelector('.plein > .bas'), gauche = L, droite = 0, tout = racine.querySelectorAll('*'), i;
     for (i = 0; i < tout.length; i++) {
       var e = tout[i], r = e.getBoundingClientRect(), t = [].some.call(e.childNodes, function (n) { return n.nodeType === 3 && n.data.trim(); }); if (!r.width || !r.height) continue;
       if (t || e._essai || /^(BUTTON|CANVAS|INPUT|TEXTAREA|IMG|svg)$/.test(e.nodeName)) fond = Math.max(fond, Math.min(H, r.bottom));
@@ -307,7 +320,7 @@ var KIT = (function () {
       if (t && parseFloat(getComputedStyle(e).fontSize) < (kit.tele ? 17 : 12)) petit.push(e.textContent.trim().slice(0, 40));
       if (t && e.scrollWidth > e.clientWidth + 2 && e.clientWidth && getComputedStyle(e).textOverflow === 'ellipsis') coupe.push(e.textContent.trim().slice(0, 40));
       // Ce que la télé occupe vraiment en largeur, et un dessin tranché par le bas du téléphone.
-      if (e.nodeName === 'CANVAS' || t) { var z = r; if (t) { z = document.createRange(); z.selectNodeContents(e); z = z.getBoundingClientRect(); } gauche = Math.min(gauche, Math.max(0, z.left)); droite = Math.max(droite, Math.min(L, z.right)); }
+      if (e.nodeName === 'CANVAS' || t) { var z = r; if (t) { z = document.createRange(); z.selectNodeContents(e); z = z.getBoundingClientRect(); var ou = z.width && echappe(e, z); if (ou) (ou === 'cache' ? caches : sortis).push(e.textContent.trim().slice(0, 40)); if ((z.right > L + 4 || z.left < -4) && r.right <= L + 4 && r.left >= -4) trop.push(e.textContent.trim().slice(0, 40)); } gauche = Math.min(gauche, Math.max(0, z.left)); droite = Math.max(droite, Math.min(L, z.right)); }
       if (e.nodeName === 'CANVAS') { scene = Math.max(scene, r.width * r.height / L / H); if (r.width > 140 && r.top < H - 40) tranche = Math.max(tranche, Math.round(r.bottom - H)); }
       // Une commande sous le bas de l'écran, ou trop petite pour un pouce.
       var tenue = !!e._essai && (e.nodeName !== 'CANVAS' || !!e._toucher), clic = e.nodeName === 'BUTTON' && !e.disabled; if (e.nodeName === 'CANVAS' && !e._toucher && r.width > 140 && !e.closest('.perso')) decor++; // .perso : le personnage du joueur en grand, pas le terrain
@@ -316,7 +329,7 @@ var KIT = (function () {
     }
     if (bande) H0 = bande.getBoundingClientRect().bottom; if (pied) B0 = pied.getBoundingClientRect().top;
     sonde = []; var cl = [].slice.call(racine.querySelectorAll('*')), nb = 0; cl.forEach(function (e) { if (e._essai) { nb++; try { e._essai(); } catch (x) { plainte('geste', x); } } else if (e._on && e._on.click && !e.disabled && !e.classList.contains('tenir')) { nb++; e._on.click.call(e, { type: 'click', target: e, currentTarget: e, preventDefault: function () {}, stopPropagation: function () {} }); } });
-    return { texte: racine.textContent.trim().length, elements: tout.length, boutons: nb, actions: sonde.slice(0, 60), deborde: trop.slice(0, 5), petit: petit.slice(0, 5), coupe: coupe.slice(0, 5), bas: bas.slice(0, 8), serre: serre.slice(0, 5), decor: decor, tranche: tranche, vide: Math.round((1 - fond / H) * 100), bandes: [Math.round(H0 / H * 100), Math.round((H - B0) / H * 100)], large: scene > 0.25 ? Math.round(Math.max(0, droite - gauche) / L * 100) : 100, lent: Object.keys(dessins).reduce(function (m, k) { var d = dessins[k]; return d[0] > 12 ? Math.max(m, Math.round(d[1] / (d[0] - 5) * 10) / 10) : m; }, 0), hauteur: Math.round(document.documentElement.scrollHeight), cadre: H, lourd: [].slice.call(racine.querySelectorAll('canvas.trois')).reduce(function (m, c) { var i = c._info || [0, 0]; return [Math.max(m[0], i[0]), Math.max(m[1], i[1])]; }, [0, 0]), toiles: racine.querySelectorAll('canvas').length, extrait: racine.innerText.replace(/\s+/g, ' ').slice(0, 300) };
+    return { texte: racine.textContent.trim().length, elements: tout.length, boutons: nb, actions: sonde.slice(0, 60), deborde: trop.slice(0, 5), petit: petit.slice(0, 5), coupe: coupe.slice(0, 5), bas: bas.slice(0, 8), serre: serre.slice(0, 5), sortis: sortis.slice(0, 5), caches: caches.slice(0, 5), decor: decor, tranche: tranche, vide: Math.round((1 - fond / H) * 100), bandes: [Math.round(H0 / H * 100), Math.round((H - B0) / H * 100)], large: scene > 0.25 ? Math.round(Math.max(0, droite - gauche) / L * 100) : 100, lent: Object.keys(dessins).reduce(function (m, k) { var d = dessins[k]; return d[0] > 12 ? Math.max(m, Math.round(d[1] / (d[0] - 5) * 10) / 10) : m; }, 0), hauteur: Math.round(document.documentElement.scrollHeight), cadre: H, lourd: [].slice.call(racine.querySelectorAll('canvas.trois')).reduce(function (m, c) { var i = c._info || [0, 0]; return [Math.max(m[0], i[0]), Math.max(m[1], i[1])]; }, [0, 0]), toiles: racine.querySelectorAll('canvas').length, extrait: racine.innerText.replace(/\s+/g, ' ').slice(0, 300) };
   }
   window.addEventListener('message', function (e) {
     if (e.source !== parent0) return; var m = e.data || {};
