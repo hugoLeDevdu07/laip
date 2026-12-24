@@ -6,7 +6,7 @@ import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { PAIRES, THEMES } from '../lib/undercover-mots.js';
-import { cible, composition, depouiller, lisser, manches, memeMot, MIN_WHITE, resserrer, trahit, vainqueur } from '../lib/undercover-regles.js';
+import { cible, composition, depouiller, lisser, manches, memeMot, MIN_WHITE, resserrer, toursAvantVote, trahit, vainqueur } from '../lib/undercover-regles.js';
 import { est, repete } from '../lib/francais.js';
 import { ECRITS, ORAUX, PASSE_PARTOUT, VAGUES } from '../lib/undercover-caprices.js';
 import { mesurer } from './undercover-mesures.js';
@@ -51,7 +51,7 @@ test('le français : un mot déjà dit est reconnu au pluriel, conjugué, accord
 
 test('les caprices écrits se vérifient, et les joueurs IA savent tous les tenir', () => {
   const C = (id) => ECRITS.find((c) => c.id === id);
-  for (const [id, oui, non] of [['verbe', ['courir', 'Manger', 'se cacher', 's’endormir'], ['plante', 'plantes', 'mange', 'manjer', 'courir vite', '']], ['adjectif', ['belle', 'joyeux'], ['table', 'très beau']], ['nom', ['plante', 'kebab'], ['la plante', 'manger']], ['adverbe', ['doucement'], ['blablament', 'vite']], ['trois', ['l’été est chaud'], ['deux mots']], ['cinq', ['chien'], ['chat', 'xxxxx']], ['long', ['anniversaire'], ['chat', 'zzzzzzzzzzz']], ['sansE', ['matin doux'], ['café', 'été']], ['question', ['tu bois ?'], ['tu bois', 'quoi ?']], ['emotion', ['la joie', 'peurs'], ['table']], ['moment', ['samedi soir', 'l’été'], ['table']], ['couleur', ['bleue'], ['chien']], ['corps', ['les cheveux', 'genoux'], ['table']], ['nombre', ['12', 'douze'], ['beaucoup']], ['lettre', ['bateau'], ['chat', 'bzzz']]]) {
+  for (const [id, oui, non] of [['verbe', ['courir', 'Manger', 'se cacher', 's’endormir'], ['plante', 'plantes', 'mange', 'manjer', 'courir vite', '']], ['adjectif', ['belle', 'joyeux'], ['table', 'très beau']], ['nom', ['plante', 'kebab'], ['la plante', 'manger']], ['adverbe', ['doucement'], ['blablament', 'vite']], ['trois', ['l’été est chaud'], ['deux mots']], ['cinq', ['chien'], ['chat', 'xxxxx']], ['long', ['anniversaire'], ['chat', 'zzzzzzzzzzz']], ['sansE', ['matin doux'], ['café', 'été']], ['question', ['tu bois ?'], ['tu bois', 'quoi ?']], ['emotion', ['la joie', 'peurs'], ['table']], ['moment', ['samedi soir', 'l’été'], ['table']], ['couleur', ['bleue'], ['chien']], ['corps', ['les cheveux', 'genoux'], ['table']], ['nombre', ['12', 'douze'], ['beaucoup']], ['commenceb', ['bateau'], ['chat', 'bzzz', 'beau bateau']], ['contientv', ['cave', 'Vélo'], ['chat', 'vzzz']], ['deux', ['mer calme'], ['mer']], ['quatre', ['chat'], ['chien', 'zzzz']], ['court', ['mer'], ['montagne']], ['sansA', ['mer'], ['château']], ['accent', ['fête'], ['fete', 'mer']], ['voyelle', ['été', 'œuf'], ['mer']], ['double', ['pomme'], ['mer']], ['finit', ['mer'], ['pomme', 'été']], ['animal', ['un chat', 'chevaux'], ['table']], ['habit', ['des gants', 'robe'], ['table']]]) {
     for (const t of oui) assert.ok(C(id).ok(t), `${id} : ${t}`); for (const t of non) { assert.ok(!C(id).ok(t), `${id} : ${t}`); assert.ok(C(id).non(t).length > 10); }
   }
   for (const c of ECRITS) { const l = []; for (const t of PASSE_PARTOUT) if (c.ok(t) && !l.some((x) => repete(t, x))) l.push(t); assert.ok(l.length >= 9, `${c.t} : ${l.length} réponses`); }
@@ -136,7 +136,7 @@ test('partie écrite à 8 : secrets gardés, points justes, perdants punis, hist
 test('à voix haute, de 3 à 12, tous les tons : toutes les parties vont au bout', { timeout: 180000 }, async () => {
   await Promise.all([[3, 0, 0], [2, 2, 1], [5, 0, 2], [4, 3, 0], [6, 4, 2], [9, 3, 1]].map(async ([h, b, ambiance], k) => {
     const t = []; for (let i = 0; i < h; i++) t.push(await telephone(`V${k}-${i}`, adulte)); await salon(t, { indices: 'voix', duree: 'court', ambiance, mots: ['adapte', 'loin', 'jumeaux'][k % 3], white: k % 2 === 1 }, b); await t[0].agir({ type: 'demarrer' });
-    const { salon: s } = await t[0].jusqua((e) => e.salon.phase === 'fin', 'fin ' + h + '+' + b); assert.equal(s.manche, manches(h + b, 'court')); verifierSecrets(t); for (const p of ['mots', 'indice', 'debat', 'vote', 'depart', 'bilan']) assert.ok(t[0].phases.has(p), p);
+    const { salon: s } = await t[0].jusqua((e) => e.salon.phase === 'fin', 'fin ' + h + '+' + b); assert.equal(s.manche, manches(h + b, 'court')); verifierSecrets(t); const n = h + b, avant = toursAvantVote(n), debat = t[0].messages.map(([m]) => m.salon).find((x) => x && x.phase === 'debat'); assert.equal(debat.tour, avant, `premier vote à ${n}`); for (const j of debat.joueurs) assert.equal(j.indices.length, avant); for (const p of ['mots', 'indice', 'debat', 'vote', 'depart', 'bilan']) assert.ok(t[0].phases.has(p), p);
     for (const x of t) { assert.equal(x.erreur, null); x.fermer(); }
   })); assert.ok(!/Erreur dans la partie|TypeError|ReferenceError/.test(journal), journal);
 });

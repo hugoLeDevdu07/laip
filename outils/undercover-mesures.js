@@ -3,7 +3,7 @@
 // Un joueur simulé se fait une idée de chaque voisin d'après ses indices. `flair` dit de combien les indices d'un infiltré détonnent, en écarts-types :
 // 0,5 pour une table distraite, 0,9 pour une table normale, 1,4 pour une table redoutable. Le débat met une partie des soupçons en commun.
 import { pathToFileURL } from 'node:url';
-import { chanceDeDeviner, composition, depouiller, GAINS, gainCamp, MIN_WHITE, vainqueur } from '../lib/undercover-regles.js';
+import { chanceDeDeviner, composition, depouiller, GAINS, gainCamp, MIN_WHITE, toursAvantVote, vainqueur } from '../lib/undercover-regles.js';
 
 export const FLAIRS = { distraite: 0.5, normale: 0.9, redoutable: 1.4 };
 const gauss = () => { let s = 0; for (let i = 0; i < 12; i++) s += Math.random(); return s - 6; };
@@ -25,6 +25,7 @@ export function manche(n, { flair = 0.9, white = false } = {}) {
         avis[i][k] += colle + gaffe[k] + gauss() * 0.7; rumeur[k] += avis[i][k] / v.length;
       }
     }
+    if (tours < toursAvantVote(n)) continue;
     // Le débat rapproche les avis, mais chacun garde le sien.
     const opinion = (i, k) => avis[i][k] * 0.6 + rumeur[k] * 0.8;
     const voter = (cibles) => Object.fromEntries(vivants.map((i) => { const l = cibles.filter((k) => k !== i); return [i, l.reduce((a, b) => (opinion(i, b) + gauss() * 0.3 > opinion(i, a) ? b : a), l[0])]; }).filter(([, k]) => k !== undefined));
