@@ -12,6 +12,7 @@ import { creerIA } from './lib/ia.js';
 import { creerVoix, TIMBRES } from './lib/voix.js';
 import { adresses, certificat } from './lib/reseau.js';
 import { ouvrirPage } from './lib/navigateur.js';
+import { passerDevant } from './lib/priorite.js';
 import { portrait, TRAITS } from './lib/memoire.js';
 import { bilan as bilanParis } from './lib/paris.js';
 import { CARTES, JEUX, Salon } from './lib/salon.js';
@@ -341,6 +342,7 @@ async function traiter(req, rep) {
 }
 
 // ---------- démarrage ----------
+passerDevant(process.pid);
 function ecouter(serveur, port) {
   return new Promise((oui, non) => {
     let essai = 0;
