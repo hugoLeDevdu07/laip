@@ -353,10 +353,11 @@ struct Cadran: View {
     }
 }
 struct JeuLave: View {
-    @EnvironmentObject var m: Modele
+    @EnvironmentObject var m: Modele; @Environment(\.echelle) private var k
     var body: some View {
         let T = m.trame, M = m.salon["monde"], w = M["marcheurs"].l.firstIndex { $0.id == m.moi }.map { T["w"][$0] } ?? J(nil), e = T["e"].i, ici = w[6].l.first { hypot($0[0].d - w[0].d, $0[1].d - w[1].d) < M["rayon"].d * 100 }, valeur = { (i: Int) in M["valeurs"][i].i }, valide = ici != nil && !w[8].nul && w[8].i == ici![2].i
         ZStack {
+            if let f = m.fleche { Image(systemName: "arrowtriangle.up.fill").font(.system(size: 70 * k)).foregroundStyle(Color.corail).shadow(color: .nuit, radius: 6).offset(y: -128 * k).rotationEffect(.radians(Double(f))).allowsHitTesting(false).accessibilityLabel("Le Titan est par là") }
             if m.feu > 0 { Flammes(force: Double(m.feu)).ignoresSafeArea(); Geste(icone: "iphone.radiowaves.left.and.right", mot: "SECOUE !", c: .beurre, reste: Double(m.feu)) }
             VStack(spacing: 10) {
                 Spacer(); Text("Vague \(min(M["vagues"].i, max(1, T["g"].i + (e == 0 ? 1 : 0)))) sur \(M["vagues"].i)\(["brume": "  ·  BRUME", "derive": "  ·  DÉRIVE", "double": "  ·  ×2", "titan": "  ·  TITAN ×3"][T["k"].s] ?? "")").texte(15, .heavy).padding(.horizontal, 14).padding(.vertical, 7).plaque(.nuit.opacity(0.7))

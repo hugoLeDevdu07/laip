@@ -119,7 +119,7 @@ struct Contexte {
         // Personne ne touche l'écran : le simulateur cache ses coffres tout seul, après avoir visé un moment.
         if m.phase == "jeu", m.salon["jeu"].s == "tresor", let k = cachette { if tours["vise"] == nil { tours["vise"] = temps }; if temps - tours["vise"]! > 5 { tours["vise"] = nil; m.agir(["type": "jeu", "v": ["cache": k]]) } }
         if tous(0.45, "doigts") { taper(); secouer(); if m.trame["f"].b { geste("cran") } }
-        let c = contexte(dt); simu.bouger(c, planVu); oeil = simu.oeil; regard = simu.regard; m.sons.ecouter(simu.camera.transformMatrix(relativeTo: nil))
+        let c = contexte(dt); simu.aVoir = (scene as? SceneLave)?.aVoir; simu.bouger(c, planVu); oeil = simu.oeil; regard = simu.regard; m.sons.ecouter(simu.camera.transformMatrix(relativeTo: nil))
         #else
         chargerImage(); tourner(Float(mouvement.deviceMotion?.rotationRate.z ?? 0), dt)
         // Une secousse franche, mais pas un lancer : la main garde le téléphone. Un aller-retour compte une fois ou deux.

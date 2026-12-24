@@ -7,6 +7,8 @@ import UIKit
 @MainActor struct Simulation {
     private(set) var oeil = SIMD3<Float>(0, 1.45, 4.6), regard = SIMD3<Float>(0, -0.2, -1)
     let camera = PerspectiveCamera()
+    /// Ce que la scène veut montrer : le Titan qui se dresse.
+    var aVoir: SIMD3<Float>?
     private let piece = Entity()
     private var cases: [UInt8] = [], etape = 0
 
@@ -24,7 +26,7 @@ import UIKit
     }
     mutating func bouger(_ c: Contexte, _ plan: PlanVu) {
         if plan.cases != cases { cases = plan.cases; meubler(plan) }
-        let but = cible(c), a = SIMD2(but.p.x - oeil.x, but.p.z - oeil.z), d = simd_length(a)
+        let but = aVoir.map { (p: $0, d: Float(2.6)) } ?? cible(c), a = SIMD2(but.p.x - oeil.x, but.p.z - oeil.z), d = simd_length(a)
         if d > but.d { let v = a / d * 0.55 * c.dt, q = oeil + [v.x, 0, v.y]; if plan.en(q.x, q.z).0 != .mur { oeil = q } } else if d < but.d - 0.5, d > 0.01 { let v = a / d * 0.3 * c.dt, q = oeil - [v.x, 0, v.y]; if plan.en(q.x, q.z).0 == .sol { oeil = q } }
         let vers = simd_normalize(but.p - oeil), u = min(1, c.dt * 2.5); regard = simd_normalize(regard + (vers - regard) * u); camera.look(at: oeil + regard, from: oeil, relativeTo: nil)
     }
@@ -39,7 +41,6 @@ import UIKit
             if M["moi"].s == "cache", T["e"].i == 0 { return T["n"].i == 0 ? ([1.2, 0, 1.6], 1.2) : ([-1.6, 0, 3], 1.2) }
             return T["x"].l.first.map { ([$0[0].f / 100, $0[1].f / 100 + 0.12, $0[2].f / 100], 0.8) } ?? piste(T, c) ?? tour
         default:
-            if T["k"].s == "titan", T["e"].i == 1, T["t"].f > 4.5 { let v = simd_normalize(SIMD3(c.regard.x, 0, c.regard.z) + SIMD3(0, 0, 0.001)); return (SIMD3(c.oeil.x, 1.1, c.oeil.z) + v * 3, 3) } // le temps de voir le Titan
             guard let k = M["marcheurs"].l.firstIndex(where: { $0.id == c.moi }), let q = T["w"][k][6].l.first(where: { $0[2].i == T["g"].i % 3 }) else { return tour }
             let p = SIMD3(q[0].f / 100, Float(0), q[1].f / 100); return T["e"].i == 0 ? (p, 1.8) : (p + (T["e"].i == 2 ? SIMD3(0, 0, 0) : .zero), 0.12)
         }

@@ -5,7 +5,8 @@ import UIKit
 @MainActor final class Titan {
     let racine = Entity()
     private let buste = Entity(), tete = Entity(), machoire = Entity(), coeur: ModelEntity, lampe = PointLight()
-    private var bras: [(epaule: Entity, coude: Entity, cote: Float)] = [], age: Float = 0, geste: Float = 9
+    private var bras: [(epaule: Entity, coude: Entity, cote: Float)] = [], geste: Float = 9
+    private(set) var age: Float = 0
     /// 0 : sous le sol. 1 : dressé.
     private(set) var leve: Float = 0; var debout = false
 

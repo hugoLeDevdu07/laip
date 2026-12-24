@@ -72,7 +72,7 @@ import UIKit
     /// Ce qui fait le décor d'une vague : la brume, les braises, le Titan, les rochers qui tombent, et la lumière de l'écran.
     private func habiller(_ T: J, _ c: Contexte) {
         if T["k"].s != sorte || etape == 1 && !titan.debout && T["k"].s == "titan" { sorte = T["k"].s; if sorte == "titan" { dresser(c) } else { titan.debout = false } }
-        titan.vivre(c.t, c.dt, regarde: c.oeil); for x in meteores { x.vivre(c.dt) }
+        titan.vivre(c.t, c.dt, regarde: c.oeil); let cote = aVoir.map { Regard.cote(c.oeil, c.regard, $0) }.flatMap { abs($0) > 0.45 ? $0 : nil }; if m.fleche != cote { m.fleche = cote }; for x in meteores { x.vivre(c.dt) }
         for k in impacts.indices.reversed() where c.t >= impacts[k].t { let i = impacts[k].i; impacts.remove(at: k); guard i < pierres.count else { continue }; pierres[i].saute = true; let p = pierres[i].e.position + [0, 0.15, 0]; eclats.lancer(p, [Formes.corail, Formes.beurre, UIColor(red: 0.3, green: 0.1, blue: 0.08, alpha: 1)], nombre: pierres[i].moi ? 54 : 20, force: 3.2, lueur: 2.6); if pierres[i].moi { m.sons.jouer(.lave, ici: monde.versMonde(p)); m.sons.cogner(); onde.position = p; ondeT = 0 } }
         ondeT += c.dt; onde.isEnabled = ondeT < 0.7; if onde.isEnabled { let g = 0.5 + ondeT * 5; onde.scale = [g, 1, g]; onde.model?.materials = [Formes.voile(Formes.beurre, 0.7 * (1 - ondeT / 0.7))] }
         brume += ((sorte == "brume" && etape < 2 ? 1 : 0) - brume) * min(1, c.dt * 1.6)
@@ -83,6 +83,8 @@ import UIKit
             let e = braises[i].e; e.isEnabled = u > 0 && braises[i].d.y > -1 && braises[i].d != .zero; if e.isEnabled { e.position = braises[i].d + [0.09 * sin(c.t * 2 + Float(i)), u * 1.5, 0.09 * cos(c.t * 1.7 + Float(i))]; e.scale = .init(repeating: 1.4 * (1 - u)) } }
         monde.lumiere = .init(halo: etape == 2 ? 1.25 : 0.85, chaleur: etape == 2 ? 1 : etape == 1 ? 0.45 : 0.2, bord: [1, 0.22, 0.05, max(m.feu * 0.45, etape == 2 ? 0.14 : 0)])
     }
+    /// Le Titan pendant qu'il sort du sol : s'il est derrière soi, une flèche le montre.
+    var aVoir: SIMD3<Float>? { titan.debout && etape == 1 && titan.age < 4.5 ? titan.racine.position + [0, 1.1, 0] : nil }
     /// Il se dresse devant le joueur, à deux ou trois mètres, loin des pierres. Dans une petite pièce, au plus loin.
     private func dresser(_ c: Contexte) {
         guard !titan.debout else { return }; let vers = simd_normalize(SIMD2(c.regard.x, c.regard.z) + SIMD2(0.001, 0)); var mieux: (Float, SIMD2<Float>)?
