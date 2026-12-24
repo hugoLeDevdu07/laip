@@ -5,7 +5,7 @@ import { spawn } from 'node:child_process';
 import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { EPOQUES, LONGUEUR, MAX_FILE, Monde, Patron, simuler, TERRASSE } from '../lib/comptoirs-monde.js';
+import { EPOQUES, LIBRE, LONGUEUR, MAX_FILE, Monde, Patron, simuler, TERRASSE } from '../lib/comptoirs-monde.js';
 import { chance, cote, POINTS } from '../lib/comptoirs.js';
 
 const dors = (ms) => new Promise((o) => setTimeout(o, ms));
@@ -21,7 +21,7 @@ test('moteur : on paie ce qu’on commande, on récupère ce qu’on annule, et 
 test('zone neutre : au milieu de la rue personne ne perd rien, et entrer chez l’autre fait fuir ses clients de plus en plus vite', () => {
   const perte = (p, t = 0, camp = 0) => { const m = new Monde({ hasard: () => 0.5 }); m.t = t; m.prochainVote = 1e9; m.camps[camp].troupes.push({ n: 1, role: 'fetarde', epoque: 0, p, pv: 50, max: 50, force: 0, attend: 9, coups: 0, touche: -9 }); m.pas(0.05); assert.equal(m.camps[camp].vie, 1, 'celui qui avance ne perd rien'); return 1 - m.camps[1 - camp].vie; };
   for (const p of [0, LONGUEUR * 0.3, LONGUEUR * 0.5, LONGUEUR * (0.5 + TERRASSE.neutre / 2) - 1]) assert.equal(perte(p), 0, 'place ' + p);
-  const pres = perte(LONGUEUR * 0.8), porte = perte(LONGUEUR - 2); assert.ok(pres > 0 && porte > pres * 2); assert.ok(porte < 0.00091); assert.equal(perte(LONGUEUR * 0.8, 0, 1), pres, 'pareil des deux côtés');
+  const pres = perte(LONGUEUR * 0.8), porte = perte(LONGUEUR - 2); assert.ok(pres > 0 && porte > pres * 2); assert.ok(porte < TERRASSE.fuite * 0.05 * 1.01); assert.equal(perte(LONGUEUR * 0.8, 0, 1), pres, 'pareil des deux côtés');
   assert.ok(perte(LONGUEUR * 0.55, 230) > 0, 'à la dernière commande, la zone neutre disparaît');
 });
 
@@ -38,6 +38,13 @@ test('durée : un duel se conclut, sans nul à répétition, et la position ne d
   let nuls = 0, fermes = 0, avant = 0; const N = 80;
   for (let i = 0; i < N; i++) { const m = new Monde({}), P = [new Patron(m, 0, { niveau: 0.6 }), new Patron(m, 1, { niveau: 0.6 })]; let v = 0; while (!m.fini) { P.reverse(); for (const p of P) p.pas(0.1); m.pas(0.1); m.ev = []; if (!m.tardif) v = m.camps[0].bilan.fuite + m.camps[1].bilan.fuite; } nuls += m.vainqueur === null; fermes += m.fini === 'bar'; avant += v / N; }
   console.log('nuls', nuls, ' bars fermés', fermes, '/', N, ' clients perdus par la position avant la dernière commande', avant.toFixed(2)); assert.ok(nuls <= 6); assert.ok(fermes / N > 0.28); assert.ok(avant > 0.08 && avant < 0.45);
+});
+
+test('sans limite de temps : seul un bar fermé arrête le duel, et il finit toujours', () => {
+  const duel = (plan) => { const m = new Monde({ libre: true }), ev = []; const P = [0, 1].map((c) => new Patron(m, c, { niveau: 0.6, plan })); while (!m.fini && m.t < 1500) { P.reverse(); for (const p of P) p.pas(0.1); m.pas(0.1); ev.push(...m.ev.map((e) => e[0])); m.ev = []; assert.equal(m.tardif, false); } return { m, ev }; };
+  let long = 0; for (let k = 0; k < 40; k++) { const { m, ev } = duel(null); assert.equal(m.fini, 'bar'); assert.ok(m.t < 900, 'durée ' + m.t); long += m.t > 240; assert.equal(ev.includes('nuit'), m.t >= LIBRE.calme + 0.1); } assert.ok(long > 15, 'le chronomètre ne coupe plus : ' + long);
+  const { m, ev } = duel(() => {}); assert.equal(m.fini, 'bar'); assert.ok(ev.includes('deserte') && m.t > 90 && m.t < 200, 'rue déserte : ' + m.t);
+  const n = new Monde({ libre: true }); n.t = LIBRE.calme; const z = n.neutre; n.t += LIBRE.zone / 2; assert.ok(n.neutre < z && n.neutre > 0 && n.ferveur > 1); n.t += LIBRE.zone; assert.equal(n.neutre, 0);
 });
 
 test('moteur : des ordres au hasard ne cassent jamais rien', () => {
@@ -76,7 +83,7 @@ async function poster(chemin, corps, jeton, code = 200) {
 // Un téléphone simulé. mode : 'bon' joue, 'muet' laisse faire. Tous sont prêts, parient et votent, sauf t.lent.
 async function telephone(pseudo, mode, options = {}) {
   const { jeton, moi } = await poster('/api/joueurs', { pseudo, emoji: '🦊', couleur: '#ff6a4d', ...options }), t = { jeton, id: moi.id, etat: null, trame: null, erreur: null, bilans: new Map(), votes: 0, secrets: 0, offres: 0 }, coupe = new AbortController(); let fait = '';
-  t.agir = (a, code) => poster('/api/action', a, jeton, code); t.fermer = () => coupe.abort(); const doux = (a) => t.agir(a).catch((x) => (t.erreur ||= x));
+  t.agir = (a, code) => poster('/api/action', a, jeton, code); t.fermer = () => coupe.abort(); const doux = (a) => t.agir(a).catch((x) => { if (!t.parti || !/dans aucune partie/.test(x.message)) t.erreur ||= x; }); // un ordre peut croiser le départ de son joueur
   const r = await fetch(base + '/api/flux?t=' + jeton, { signal: coupe.signal });
   const etat = (s) => {
     if (s.phase === 'bilan') t.bilans.set(s.manche, s.resultat); if (s.phase === 'bilan' && s.offre && s.offre.id === t.id && !s.offre.cible) { t.offres++; const c = s.joueurs.find((j) => !j.bot && j.id !== t.id); if (c) doux({ type: 'offrir', cible: c.id }); }
@@ -99,6 +106,13 @@ test('seul : la Bête en face, la pause fige tout, la série s’arrête quand e
   await a.agir({ type: 'rejouer' }); await a.jusqua((x) => x.phase === 'attente', 'attente'); await a.agir({ type: 'regler', jeu: 'bete' }); await a.agir({ type: 'bot' }); await a.agir({ type: 'demarrer' }); await a.jusqua((x) => x.phase === 'tour', 'un autre jeu ensuite'); propre(a);
 });
 
+test('sans limite de temps, par le réseau : pas de chronomètre, même après une pause, et le duel se termine', { timeout: 90000 }, async () => {
+  const a = await telephone('Libre', 'muet'); await table('comptoirs', a); await a.agir({ type: 'regler', duree: 'libre', niveau: 'feroce', manches: 1 }); await a.jusqua((s) => s.guerre.libre, 'réglage'); assert.equal(a.etat.salon.options.duree, 'normal', 'les autres jeux gardent leur durée');
+  await a.agir({ type: 'regler', duree: 'court' }); await a.jusqua((s) => !s.guerre.libre && s.options.duree === 'court', 'retour'); await a.agir({ type: 'regler', duree: 'libre' }); await a.agir({ type: 'demarrer' });
+  await a.jusqua((s) => s.phase === 'jeu', 'jeu'); assert.equal(a.etat.salon.reste, null); await a.agir({ type: 'pause', v: true }); await a.jusqua((s) => s.pause, 'pause'); assert.equal(a.etat.salon.reste, null); await a.agir({ type: 'pause', v: false }); await a.jusqua((s) => !s.pause && s.phase === 'jeu', 'reprise'); assert.equal(a.etat.salon.reste, null);
+  await a.jusqua((x) => x.phase === 'fin', 'fin'); propre(a);
+});
+
 test('à deux : une série, le perdant paie, chacun ne voit que sa caisse', { timeout: 90000 }, async () => {
   const adulte = { majeur: true, boit: true }, a = await telephone('Actif', 'bon', adulte), b = await telephone('Absent', 'muet', adulte), tv = await fetch(base + '/api/flux?vue=tv'); await table('comptoirs', a, b); await a.agir({ type: 'regler', manches: 3, duree: 'court', alcool: true, corse: true }); await a.agir({ type: 'demarrer' });
   await a.jusqua((s) => s.phase === 'bilan', 'bilan'); const v = a.etat.salon; assert.equal(v.verres.length, 1); assert.equal(v.verres[0].id, b.id); assert.equal(v.offre, null, 'à deux, le perdant paie déjà');
@@ -117,5 +131,5 @@ test('tournoi : autant de duels chacun, paris, votes, offre, joueurs IA, retarda
   assert.ok(a.votes + b.votes + c.votes + d.votes > 0, 'le public a voté'); assert.ok(a.offres + b.offres + c.offres + d.offres > 0, 'une pénalité offerte');
   // Deuxième partie : un joueur s'en va en plein duel, l'ordinateur finit pour lui.
   await a.agir({ type: 'rejouer' }); await a.agir({ type: 'regler', passages: 1 }); await a.agir({ type: 'demarrer' }); const e = await a.jusqua((x) => x.phase === 'jeu', 'jeu'), T = [a, b, c, d], part = T.find((x) => x !== a && e.duel.camps.some((k) => k.id === x.id)) || d;
-  await part.agir({ type: 'quitter' }); const f = await a.jusqua((x) => x.phase === 'fin', 'fin sans lui', 60000); assert.ok(!f.classement.some((x) => x.id === part.id)); assert.equal(f.classement.length, 5); propre(a, b, c, d);
+  part.parti = true; await part.agir({ type: 'quitter' }); const f = await a.jusqua((x) => x.phase === 'fin', 'fin sans lui', 60000); assert.ok(!f.classement.some((x) => x.id === part.id)); assert.equal(f.classement.length, 5); propre(a, b, c, d);
 });

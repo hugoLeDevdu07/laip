@@ -310,7 +310,7 @@ var KIT = (function () {
       if (e.nodeName === 'CANVAS' || t) { var z = r; if (t) { z = document.createRange(); z.selectNodeContents(e); z = z.getBoundingClientRect(); } gauche = Math.min(gauche, Math.max(0, z.left)); droite = Math.max(droite, Math.min(L, z.right)); }
       if (e.nodeName === 'CANVAS') { scene = Math.max(scene, r.width * r.height / L / H); if (r.width > 140 && r.top < H - 40) tranche = Math.max(tranche, Math.round(r.bottom - H)); }
       // Une commande sous le bas de l'écran, ou trop petite pour un pouce.
-      var tenue = !!e._essai && (e.nodeName !== 'CANVAS' || !!e._toucher), clic = e.nodeName === 'BUTTON' && !e.disabled; if (e.nodeName === 'CANVAS' && !e._toucher && r.width > 140) decor++;
+      var tenue = !!e._essai && (e.nodeName !== 'CANVAS' || !!e._toucher), clic = e.nodeName === 'BUTTON' && !e.disabled; if (e.nodeName === 'CANVAS' && !e._toucher && r.width > 140 && !e.closest('.perso')) decor++; // .perso : le personnage du joueur en grand, pas le terrain
       if ((tenue || clic) && r.bottom > H + 6) bas.push({ nom: (e.textContent || e.className || e.nodeName).trim().slice(0, 40), tenue: tenue && e.nodeName !== 'DIV' || e.className.indexOf('manche') >= 0 });
       if (clic && Math.min(r.width, r.height) < (e.classList.contains('case') ? 30 : 40)) serre.push(e.textContent.trim().slice(0, 40) || 'sans texte');
     }
