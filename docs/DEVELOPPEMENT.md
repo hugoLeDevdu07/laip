@@ -13,7 +13,7 @@ Variables : `PARTY_PORT` (7777 ; le HTTPS prend le suivant), `PARTY_DONNEES` (do
 
 **Ajouter un jeu entier**, avec son propre moteur : une classe qui hérite de `Salon` et s'inscrit dans `JEUX` avec `classe` (voir `lib/evasion.js`), et un module `Modules[jeu]` (`attente`, `telephone`, `tele`) dans `public/`. En temps réel, `pf.trame` diffuse vingt images par seconde et l'action `jeu` remonte les commandes à `s.action(id, v)`.
 
-- Évasion (identifiant interne `zombies`) : `lib/zombies-lieu.js` (la distillerie tirée au sort, chemins, ligne de vue), `lib/zombies-monde.js` (une manche : bruit, vue, morsures, objets, zombies et joueurs IA, sans réseau), `lib/zombies.js` (camps, manches, points), `public/zombies-corps.js` (murs et déplacements, le même code sur le PC et les téléphones), `public/zombies-dessin.js` (décor, personnages, affiche), `public/zombies.js` et `public/zombies.css`. Tests : `outils/zombies.test.js`. Équilibre (valeur des objets, chances et points par camp, calage de la difficulté) : `node outils/zombies-mesures.js`.
+- Évasion (identifiant interne `zombies`) : `lib/zombies-lieu.js` (la distillerie tirée au sort, chemins, ligne de vue), `lib/zombies-monde.js` (une manche : bruit, vue, morsures, objets, zombies et joueurs IA, sans réseau), `lib/zombies-niveaux.js` (les six lieux et leur nouveauté, réglages et écarts de difficulté : pour en ajouter un, une entrée dans `EFFETS`, `NIVEAUX` et `ECARTS`, sa règle dans `zombies-monde.js`, son thème et sa scène dans `zombies-dessin.js`), `lib/zombies.js` (camps, manches, choix du lieu, points), `public/zombies-corps.js` (murs et déplacements, le même code sur le PC et les téléphones), `public/zombies-dessin.js` (décor, personnages, affiche), `public/zombies.js` et `public/zombies.css`. Tests : `outils/zombies.test.js`. Équilibre (valeur des objets, chances et points par camp, calage de la difficulté) : `node outils/zombies-mesures.js`.
 - Labyrinthe (identifiant interne `evasion`, son premier nom) : `lib/evasion-monde.js` (labyrinthe, chasseuses, bonus, sans réseau), `lib/evasion.js` (camps, manches, scores), `public/evasion.js` et `public/evasion.css`. Tests : `outils/evasion.test.js`. Équilibre (valeur des bonus, chances et points par camp) : `node outils/evasion-mesures.js`.
 
 - Spiritueux : `lib/spiritueux-monde.js` (une séance : le verre, le souffle, les mains glacées, les joueurs IA, sans réseau), `lib/spiritueux-points.js` (les points et leur justification), `lib/spiritueux-contenu.js` (questions et défis, par niveau), `lib/spiritueux.js` (manches, accusation, défis, pénalités, mémoire de l'esprit), `public/spiritueux-dessin.js` (table, film de la séance, image d'entrée), `public/spiritueux.js` et `.css`. Le PC ne donne la proie qu'à son propriétaire. Tests : `outils/spiritueux.test.js`. Équilibre (pousser fort ou se cacher) : `node outils/spiritueux-mesures.js`.
@@ -101,6 +101,8 @@ Tout est dans `public/effets.js` (téléphone et télé) et `lib/salon.js` (PC).
 
 **Versions d'un jeu.** Modifier un jeu, le sien, celui d'un autre ou un jeu livré, le fait évoluer lui-même : même nom, numéro de version interne (`version` : la plus récente, essayée par son créateur et par le `pilote`, le dernier à l'avoir modifiée ; `versionPublique` : celle de tous). Chaque entrée de `versions` garde règles, équilibre et nombre de joueurs, et se reprend depuis la fiche du jeu. Un jeu de `offerts/` porte `livree`, la version de LAIP reçue : pour livrer une évolution, augmente `version` dans son `jeu.json`. Elle prend la place si personne n'a modifié le jeu, sinon elle est proposée (`proposee`) sans rien écraser. Les copies d'avant la 0.7 (`inspire`) rejoignent leur jeu d'origine au démarrage quand elles sont parties de la version jouée.
 
+**Passer un jeu de l'atelier avec les jeux de LAIP.** Un auteur d'un jeu publié le propose depuis sa fiche (`proposer`, `promotion.etat` vaut `demande`). L'hôte accepte ou refuse dans `/hote`, sur le PC seulement (`POST /api/hote` avec `promouvoir` et `oui`). Accepté, le jeu porte `standard` et s'affiche dans le hall avec les autres. Il reste un jeu de l'atelier : mêmes versions, même bac à sable. L'hôte peut revenir en arrière ; retirer ou supprimer le jeu l'enlève aussi.
+
 **Jeux de l'atelier.** `kit.vibrer(ms, cle)` et `kit.cri(nom, cle)`. La pause y est automatique. En temps réel : `cadence: 20`, `kit.manche(cle, rappel, { flottant: true })`, et un canevas d'au moins 500 unités de large. `offerts/sumo-neon/ecran.js` montre comment glisser d'une vue à l'autre sans à-coups.
 
 Essais : `node --test outils/pause.test.js`.
@@ -164,6 +166,13 @@ Côté téléphone, `body.mode-social` est posé tant que le mode est actif, et 
 `lib/gribouille.js` reconnaît dans le sujet un personnage ou un objet (`QUI`) et ce qui lui arrive (`AVEC`), puis les trace avec les limites d'un doigt. Ajouter un sujet, c'est ajouter une ligne ; `outils/gribouille.test.js` vérifie que chaque sujet de `DESSINS` est reconnu. Une table avec un joueur IA écarte les sujets inventés qu'il ne reconnaît pas.
 
 Pour voter, le PC montre les dessins à Claude en images, sans aucun nom (`jury`, `lib/ia.js`), un appel par vote. Les joueurs IA l'attendent 16 secondes au plus (`bot` rend `ATTENDS`), puis choisissent d'après ces notes, avec un peu de goût personnel. Sans Claude, `noter` juge le soin : longueur de trait, détails, couleurs, place occupée. Il ne sait pas ce que le dessin représente.
+
+## Le corps de la Bête
+
+- **Ce qui reste.** À chaque règle adoptée, une goutte de sève (`grandir`, `lib/bete.js`) ; `cout(n)` gouttes font pousser un organe, jamais perdu. `STADES` donne les sept âges. Une partie normale à quatre donne 4,5 gouttes : 1, 4, 9, 17, 27 puis 41 parties environ pour passer au stade suivant.
+- **Ce qui passe.** Chaque règle déguise aussi la Bête (`FOLIES`) jusqu'à la règle suivante. Ajouter une folie : une ligne dans `FOLIES` et son dessin dans `public/bete.js`. Purement visuel, sans effet sur les gains.
+- Les tics (`TICS`, `public/tv.js`) l'occupent pendant qu'un joueur choisit son dé.
+- `/hote`, sur le PC : la remettre bébé (`corpsNeuf`), ou lui rendre son ancien corps, gardé dans le réglage `bete-avant`. Les goûts, les parties et les profils ne bougent pas.
 
 ## Le classement d'un mini-jeu
 

@@ -7,6 +7,7 @@ import { dirname, extname, join, normalize, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import QRCode from 'qrcode';
 import { ouvrir } from './lib/db.js';
+import { corps as corpsDe, corpsNeuf, vueBete } from './lib/bete.js';
 import { creerIA } from './lib/ia.js';
 import { creerVoix, TIMBRES } from './lib/voix.js';
 import { adresses, certificat } from './lib/reseau.js';
@@ -65,9 +66,9 @@ function salonDe(f) {
 pf.teles = (s) => [...pf.flux].filter((x) => x.vue === 'tv' && salonDe(x) === s).length;
 function envoyer(f) {
   const s = salonDe(f);
-  const m = { type: 'etat', version: VERSION, profils: db.nombreJoueurs(), voix: voix.prete, timbres: voix.naturelle, maj: miseAJour, atelier: f.vue === 'tv' ? null : pf.atelier.resume(f.joueur), bete: { ...pf.bete.genes, generation: pf.bete.generation, parties: pf.bete.parties, regles: pf.bete.regles },
+  const m = { type: 'etat', version: VERSION, profils: db.nombreJoueurs(), voix: voix.prete, timbres: voix.naturelle, maj: miseAJour, atelier: f.vue === 'tv' ? null : pf.atelier.resume(f.joueur), bete: vueBete(pf.bete),
     connectes: connectes().map((id) => { const j = db.joueur(id); return j && { id, pseudo: j.pseudo, emoji: j.emoji, couleur: j.couleur }; }).filter(Boolean),
-    reactions: lireReactions(db), pc: f.ici, teles: [...pf.flux].filter((x) => x.vue === 'tv').length, ici: s ? pf.teles(s) : 0, salons: [...pf.salons.values()].map((x) => sans(() => x.resume())).filter(Boolean), salon: s ? sans(() => ({ ...s.vue(f.joueur), ...s.etatPause(), reagir: s.peutReagir(f.joueur) })) : null };
+    reactions: lireReactions(db), pc: f.ici, proposes: f.ici ? pf.atelier.proposes() : 0, teles: [...pf.flux].filter((x) => x.vue === 'tv').length, ici: s ? pf.teles(s) : 0, salons: [...pf.salons.values()].map((x) => sans(() => x.resume())).filter(Boolean), salon: s ? sans(() => ({ ...s.vue(f.joueur), ...s.etatPause(), reagir: s.peutReagir(f.joueur) })) : null };
   f.rep.write(`data: ${JSON.stringify(m)}\n\n`);
 }
 pf.evenement = (s, m, teleSeule) => { for (const f of pf.flux) if ((!teleSeule || f.vue === 'tv') && salonDe(f) === s) f.rep.write(`data: ${JSON.stringify(m)}\n\n`); };
@@ -204,15 +205,19 @@ const API = {
     if (b.ip) db.reglage('ip', String(b.ip));
     if (b.ia) pf.ia.regler(b.ia);
     if (b.atelier) pf.atelier.regler(b.atelier);
+    if (b.promouvoir) pf.atelier.promouvoir(b.promouvoir, b.oui === true);
     if (b.tester) await pf.ia.tester(b.tester);
     if (b.actualiser) reseau = await adresses();
     if ('supprimer' in b) supprimerJoueur(b.supprimer);
+    // La Bête redevient bébé, ou reprend le corps d'avant. Son ancien corps est gardé ; sa mémoire des joueurs et des questions n'est jamais touchée.
+    if (b.renaitre && pf.bete.generation > 1) { db.reglage('bete-avant', { ...corpsDe(pf.bete), quand: Date.now() }); Object.assign(pf.bete, corpsNeuf(pf.bete)); db.reglage('bete', pf.bete); }
+    if (b.ancienCorps && db.reglage('bete-avant')) { Object.assign(pf.bete, corpsDe(db.reglage('bete-avant'))); db.reglage('bete', pf.bete); }
     pf.diffuser();
     return vueHote();
   },
 };
 
-const vueHote = () => ({ reseau, ip: ip(), ports, ia: pf.ia.etat(), atelier: pf.atelier.etatPC(), maj: miseAJour, joueurs: db.joueurs().map(fiche) });
+const vueHote = () => ({ reseau, ip: ip(), ports, ia: pf.ia.etat(), atelier: pf.atelier.etatPC(), maj: miseAJour, joueurs: db.joueurs().map(fiche), bete: { ...vueBete(pf.bete), avant: !!db.reglage('bete-avant') } });
 function supprimerJoueur(id) {
   const j = Number.isInteger(id) && db.joueur(id); if (!j) throw new Refus('Joueur introuvable.', 404);
   const salons = [...pf.salons.values()].filter((s) => s.joueur(id));

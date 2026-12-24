@@ -3,6 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync, spawn } from 'node:child_process';
 import { chmodSync, cpSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { request } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -177,6 +178,20 @@ test('de l’idée à la partie, puis redémarrage', { timeout: 180000 }, async 
   for (const x of [a, b]) await appel('/api/action', x.jeton, { type: 'quitter' }); f.fermer(); g.fermer();
   await appel('/api/redemarrer', a.jeton, {}); await dormir(1500); await debout();
   assert.equal((await appel('/api/accueil', b.jeton)).crees.length, OFFERTS + 1, 'le jeu créé survit au redémarrage');
+});
+
+test('un jeu publié rejoint les jeux de LAIP si le PC l’accepte, et peut en repartir', { timeout: 60000 }, async () => {
+  const x = await appel('/api/joueurs', '', { pseudo: 'Uma', emoji: '🦉', couleur: '#ffc94a' }), id = 'sumo-neon', dire = (b, code) => appel('/api/atelier', x.jeton, { id, ...b }, code), hote = (b, code) => appel('/api/hote', '', b, code);
+  const hall = async () => (await appel('/api/accueil', x.jeton)).crees.find((j) => j.id === 'cree:' + id), pc = async () => (await appel('/api/hote', '')).atelier.jeux.find((j) => j.id === id);
+  assert.equal((await hall()).standard, false); await dire({ quoi: 'promouvoir' }, 400); await dire({ quoi: 'proposer' });
+  assert.equal((await hall()).standard, false, 'proposer ne suffit pas'); assert.deepEqual([(await pc()).promotion.etat, (await pc()).promotion.par], ['demande', 'Uma']);
+  await hote({ promouvoir: id, oui: false }); assert.equal((await pc()).promotion.etat, 'refus'); assert.equal((await hall()).standard, false);
+  await dire({ quoi: 'proposer' }); await dire({ quoi: 'deproposer' }); assert.equal((await pc()).promotion, null);
+  await dire({ quoi: 'proposer' }); await hote({ promouvoir: id, oui: true }); assert.equal((await hall()).standard, true); assert.equal((await pc()).promotion, null); await dire({ quoi: 'proposer' }, 400);
+  await hote({ promouvoir: id, oui: false }); assert.equal((await hall()).standard, false, 'réversible'); assert.equal((await pc()).promotion, null);
+  await hote({ promouvoir: 'inconnu', oui: true }, 400);
+  const code = await new Promise((oui) => { const r = request(base + '/api/hote', { method: 'POST', headers: { host: '192.0.2.7:7777', 'content-type': 'application/json' } }, (y) => { y.resume(); oui(y.statusCode); }); r.end(JSON.stringify({ promouvoir: id, oui: true })); });
+  assert.equal(code, 403, 'un téléphone ne peut pas décider'); assert.equal((await hall()).standard, false);
 });
 
 test('modifier un jeu le fait évoluer lui-même : essai par le demandeur, publication, retour en arrière', { timeout: 120000 }, async () => {

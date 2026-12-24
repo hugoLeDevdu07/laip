@@ -50,5 +50,10 @@
     court = d >= R * (court ? 0.8 : 1) || d >= R * 0.5 && bord < (court ? 28 : 12);
     return { m: court ? 1 : (COURSE - 0.02) * Math.min(1, Math.max(0.2, d / (R * 0.5))), court: court };
   }
-  racine.ZombiesCorps = { pousser: pousser, RAYON: RAYON, COURSE: COURSE, preparer: preparer, libre: libre, bouger: bouger, avancer: avancer };
+  // Le tapis roulant sous les pieds : [x, y, longueur, largeur, en travers ?]. sens vaut 1 ou -1.
+  function porter(P, p, tapis, v, dt) {
+    for (var i = 0; i < tapis.length; i++) { var t = tapis[i]; if (p.x > t[0] && p.x < t[0] + t[2] && p.y > t[1] && p.y < t[1] + t[3]) { bouger(P, p, t[4] ? 0 : v * dt, t[4] ? v * dt : 0); return true; } }
+    return false;
+  }
+  racine.ZombiesCorps = { porter: porter, pousser: pousser, RAYON: RAYON, COURSE: COURSE, preparer: preparer, libre: libre, bouger: bouger, avancer: avancer };
 })(typeof window !== 'undefined' ? window : globalThis);
