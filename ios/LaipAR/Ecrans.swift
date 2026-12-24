@@ -225,7 +225,7 @@ struct Annonce: View {
             case "rage": [("😡", "La Bête est enragée : elle attaque deux fois plus souvent."), ("👀", "Regarde-la en face : +1. Puis tape dessus tant qu’elle est sonnée : encore +1."), ("🕸️", "Filet coincé après une griffe ? Secoue le téléphone.")]
             default: [("🎯", "Garde un petit monstre dans le cercle. Dès qu’il est plein, tape l’écran : +1."), ("👀", "La Bête gronde ? Tourne-toi vers elle et regarde-la : +1. Puis tape dessus. Sinon elle te griffe : −1."), ("🛋️", "Tu n’as pas à te cacher. Ce sont eux qui filent sous les meubles.")]
             }
-        case "tresor": m.salon["monde"]["moi"].s == "cache" ? [("🗝️", "C’est toi qui caches : un vrai coffre, puis un faux qui mord."), ("⏳", "Plus ils mettent de temps à trouver le vrai, plus tu gagnes.")] : [("🙈", "Retourne-toi pendant qu’on cache deux coffres."), ("📳", "Ensuite, suis les battements du détecteur. Devant un coffre, tape vite pour le forcer."), ("🦷", "Un des deux mord. Secoue le téléphone pour qu’il te lâche.")]
+        case "tresor": m.salon["monde"]["moi"].s == "cache" ? [("🗝️", "C’est toi qui caches : un vrai coffre, puis un faux qui mord."), ("👻", "Ensuite, vise le sol et tape : ton fantôme y va, et brouille leurs détecteurs."), ("⏳", "Plus ils mettent de temps à trouver le vrai, plus tu gagnes.")] : [("📳", "Suis les battements du détecteur. Un parchemin te montre la direction du vrai coffre."), ("👻", "Un fantôme brouille tout ? Vise-le et tape quatre fois."), m.salon["monde"]["serrure"].s == "sable" ? ("🏜️", "Les coffres sont ensablés : secoue le téléphone pour les dégager. L’un des deux mord.") : m.salon["monde"]["serrure"].s == "roue" ? ("🔐", "Tourne le téléphone comme une clé, et arrête-toi sur chaque cran. Un des deux coffres mord.") : ("🦷", "Tape vite pour forcer un coffre. Un des deux mord : secoue pour qu’il te lâche.")]
         default: [("👣", "Va sur la pierre de ton choix avant la fin du décompte. Tape l’écran pour la valider."), ("🌋", "Une des trois va sauter. Si ce n’est pas la tienne, tu gagnes son chiffre."), ("🔥", "Tu as pris feu ? Secoue le téléphone.")]
         }
     }
@@ -314,25 +314,43 @@ struct Menace: View {
 struct JeuTresor: View {
     @EnvironmentObject var m: Modele; @Environment(\.echelle) private var k
     var body: some View {
-        let T = m.trame, M = m.salon["monde"], cache = M["moi"].s == "cache", i = M["chercheurs"].l.firstIndex { $0[0].id == m.moi }, moi = i.map { T["k"][$0] } ?? J(nil), h = T["h"].d / 100, ouvre = T["l"].d / 100, devant = T["f"].b, mordu = moi[4].i
+        let T = m.trame, M = m.salon["monde"], cache = M["moi"].s == "cache", i = M["chercheurs"].l.firstIndex { $0[0].id == m.moi }, moi = i.map { T["k"][$0] } ?? J(nil), h = T["h"].d / 100, ouvre = T["l"].d / 100, devant = T["f"].b, serrure = M["serrure"].s, spectre = T["s"].b && !devant, brouille = T["b"].b, mordu = moi[4].i
         ZStack {
             if cache, T["e"].i == 0 {
                 VStack { Spacer(); Button(m.pose.texte) { if let s = m.monde.cachette { m.agir(["type": "jeu", "v": ["cache": s]]) } }.buttonStyle(Bouton(couleur: m.pose.ok ? .beurre : .corail)).disabled(!m.pose.ok) }.padding(16)
             } else if T["e"].i == 0 {
                 VStack(spacing: 14) { Text("🙈").font(.system(size: 90 * k)); Text("Retourne-toi !").texte(38, .black); Text("On cache deux coffres. L’un des deux mord.").texte(18, .semibold) }.multilineTextAlignment(.center).padding(30).plaque(.nuit.opacity(0.94))
-            } else if cache { VStack { Spacer(); Consigne(t: "Pas un mot, pas un regard. Plus ils mettent de temps, plus tu gagnes.") }.padding(16) }
+            } else if cache {
+                Image(systemName: "plus.circle").font(.system(size: 54 * k, weight: .bold)).foregroundStyle(Color.menthe).shadow(color: .nuit, radius: 5)
+                VStack { Spacer(); Consigne(t: T["g"].nul ? "Ton fantôme arrive. Pas un mot, pas un regard." : "Vise le sol et tape : ton fantôme y va et brouille leurs détecteurs.") }.padding(16)
+            }
             else if !moi[3].nul { VStack { Spacer(); Consigne(t: "Trouvé en \(moi[3].d.virgule) s. Ne dis rien aux autres !", c: .menthe) }.padding(16) }
             else {
                 if ouvre > 0 { ZStack { Circle().stroke(Color.nuit.opacity(0.6), lineWidth: 12); Circle().trim(from: 0, to: ouvre).stroke(Color.beurre, style: .init(lineWidth: 12, lineCap: .round)).rotationEffect(.degrees(-90)) }.frame(width: 130 * k) }
-                if mordu > 0 { Geste(icone: "iphone.radiowaves.left.and.right", mot: "SECOUE !", c: .corail, reste: Double(mordu) / 9) } else if devant { Geste(icone: "hand.tap.fill", mot: "TAPE VITE !").offset(y: 150 * k) }
+                if mordu > 0 { Geste(icone: "iphone.radiowaves.left.and.right", mot: "SECOUE !", c: .corail, reste: Double(mordu) / 9) } else if devant {
+                    if serrure == "roue" { Cadran(r: m.roue) } else if serrure == "sable" { Geste(icone: "iphone.radiowaves.left.and.right", mot: "SECOUE !").offset(y: 150 * k) } else { Geste(icone: "hand.tap.fill", mot: "TAPE VITE !").offset(y: 150 * k) }
+                } else if spectre { Geste(icone: "hand.tap.fill", mot: "CHASSE-LE !", c: .menthe, reste: 1 - T["g"][2].d / 100).offset(y: 165 * k) }
                 VStack(spacing: 12) {
-                    Spacer(); Consigne(t: mordu > 0 ? "Il te tient ! Secoue pour qu’il lâche." : devant ? "Force la serrure" : T["x"].l.isEmpty ? chaleur(h) : T["x"].l.count > 1 ? "Deux coffres. Lequel mord ?" : "Un coffre ! Est-ce le vrai ? Approche-toi et vise-le.", c: mordu > 0 ? .corail : .os)
+                    Spacer(); Consigne(t: mordu > 0 ? "Il te tient ! Secoue pour qu’il lâche." : devant ? (serrure == "roue" ? "Tourne le téléphone comme une clé" : serrure == "sable" ? "Secoue pour enlever le sable" : "Force la serrure") : brouille ? "Le fantôme brouille ton détecteur" : T["x"].l.isEmpty ? chaleur(h) : T["x"].l.count > 1 ? "Deux coffres. Lequel mord ?" : "Un coffre ! Est-ce le vrai ? Approche-toi et vise-le.", c: mordu > 0 ? .corail : .os)
                     HStack(spacing: 5) { ForEach(0..<12, id: \.self) { n in Capsule().fill(Double(n) / 12 < h ? Color(hue: 0.55 - 0.55 * Double(n) / 11, saturation: 0.75, brightness: 1) : .nuit.opacity(0.7)).frame(height: (16 + CGFloat(n) * 3) * k) } }.frame(height: 54 * k, alignment: .bottom).accessibilityLabel("Détecteur")
                 }.padding(16)
             }
         }
     }
     private func chaleur(_ h: Double) -> String { h < 0.03 ? "Glacial. Avance doucement." : h < 0.3 ? "Froid" : h < 0.52 ? "Tiède" : h < 0.75 ? "Chaud !" : "Brûlant !" }
+}
+/// La roue de la crypte : l'aiguille suit le téléphone, le cran s'allume quand on est dessus.
+struct Cadran: View {
+    @Environment(\.echelle) private var k; let r: Roue
+    var body: some View {
+        ZStack {
+            Circle().fill(Color.nuit.opacity(0.72)); Circle().stroke(Color.beurre, lineWidth: 7)
+            ForEach(0..<24, id: \.self) { i in Capsule().fill(Color.os.opacity(0.6)).frame(width: 3, height: i % 6 == 0 ? 20 : 11).offset(y: -98 * k).rotationEffect(.degrees(Double(i) * 15)) }
+            Circle().trim(from: 0, to: CGFloat(Roue.jeu / .pi)).stroke(r.dessus ? Color.menthe : .corail, style: .init(lineWidth: 22, lineCap: .round)).frame(width: 178 * k).rotationEffect(.radians(-Double.pi / 2 - Double(r.but) - Double(Roue.jeu)))
+            Capsule().fill(r.dessus ? Color.menthe : .os).frame(width: 9, height: 84 * k).offset(y: -42 * k).rotationEffect(.radians(-Double(r.angle))); Circle().fill(Color.beurre).frame(width: 30 * k)
+            if r.tenue > 0 { Circle().trim(from: 0, to: CGFloat(r.tenue / Roue.temps)).stroke(Color.menthe, lineWidth: 9).rotationEffect(.degrees(-90)).frame(width: 60 * k) }
+        }.frame(width: 226 * k, height: 226 * k).allowsHitTesting(false).accessibilityLabel(r.dessus ? "Sur le cran, ne bouge plus" : "Tourne le téléphone")
+    }
 }
 struct JeuLave: View {
     @EnvironmentObject var m: Modele

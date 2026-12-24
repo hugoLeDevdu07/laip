@@ -4,7 +4,7 @@ import simd
 
 /// Tous les bruits sont fabriqués ici, sans fichier. Ils sortent de l'endroit de la pièce où ça se passe : avec des écouteurs, on entend la Bête derrière soi.
 @MainActor final class Sons {
-    enum Nom: CaseIterable { case grogne, miam, filet, gratte, bip, gong, lave, bois, griffe, bravo, cale }
+    enum Nom: CaseIterable { case grogne, miam, filet, gratte, bip, gong, lave, bois, griffe, bravo, cale, spectre }
     private let moteur = AVAudioEngine(), espace = AVAudioEnvironmentNode()
     private var joueurs: [AVAudioPlayerNode] = [], tampons: [Nom: AVAudioPCMBuffer] = [:], tour = 0, pret = false
     private let leger = UIImpactFeedbackGenerator(style: .light), fort = UIImpactFeedbackGenerator(style: .heavy), avis = UINotificationFeedbackGenerator()
@@ -38,7 +38,7 @@ import simd
     func prevenir(_ t: UINotificationFeedbackGenerator.FeedbackType) { avis.notificationOccurred(t) }
 
     private static func fabriquer(_ n: Nom, _ f: AVAudioFormat) -> AVAudioPCMBuffer? {
-        let duree: Double = switch n { case .grogne: 1.8; case .lave: 1.6; case .gong: 1.2; case .bravo: 0.9; case .griffe: 0.5; case .cale: 0.5; case .filet: 0.4; case .gratte: 0.4; case .bois: 0.25; case .miam: 0.2; case .bip: 0.06 }
+        let duree: Double = switch n { case .grogne: 1.8; case .lave: 1.6; case .gong: 1.2; case .spectre: 1.5; case .bravo: 0.9; case .griffe: 0.5; case .cale: 0.5; case .filet: 0.4; case .gratte: 0.4; case .bois: 0.25; case .miam: 0.2; case .bip: 0.06 }
         let total = Int(duree * f.sampleRate); guard let b = AVAudioPCMBuffer(pcmFormat: f, frameCapacity: AVAudioFrameCount(total)), let s = b.floatChannelData?[0] else { return nil }
         b.frameLength = AVAudioFrameCount(total); var phase = 0.0, bas = 0.0
         func note(_ t: Double, _ l: [(Double, Double)]) -> Double { var v = 0.0; for (k, x) in l.enumerated() where t >= x.1 { let u = t - x.1, fin = k + 1 < l.count ? l[k + 1].1 : duree; if t < fin + 0.05 { v += sin(2 * .pi * x.0 * u) * exp(-u * 7) } }; return v }
@@ -49,6 +49,7 @@ import simd
             case .lave: bas += (bruit - bas) * 0.03; v = tanh(bas * 9) * exp(-t * 1.8) + 0.5 * sin(2 * .pi * 46 * t) * exp(-t * 2.4)
             case .gong: v = (sin(2 * .pi * 392 * t) + 0.6 * sin(2 * .pi * 588 * t) + 0.3 * sin(2 * .pi * 1041 * t)) * exp(-t * 4) * 0.5
             case .bravo: v = note(t, [(523, 0), (659, 0.12), (784, 0.24), (1047, 0.36)]) * 0.6
+            case .spectre: phase += (430 + 90 * sin(t * 4.2) - 120 * u) / f.sampleRate; bas += (bruit - bas) * 0.08; v = (sin(2 * .pi * phase) * 0.3 + sin(4.02 * .pi * phase) * 0.12 + bas * 0.5) * sin(.pi * u)
             case .cale: v = note(t, [(659, 0), (988, 0.13)]) * 0.6
             case .griffe: bas += (bruit - bas) * 0.35; v = bas * exp(-t * 9) * 1.6 + sin(2 * .pi * 90 * t) * exp(-t * 14)
             case .filet: phase += (300 + 1400 * u) / f.sampleRate; v = sin(2 * .pi * phase) * (1 - u) * 0.6

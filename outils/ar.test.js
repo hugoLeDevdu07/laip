@@ -67,6 +67,16 @@ test('gestes : une tape lance le filet et force un coffre, une secousse libère'
   for (let k = 0; k < 20; k++) la(0); assert.equal(x.trouve, null, 'regarder ne suffit plus'); assert.ok(x.force); for (let k = 0; k < 4; k++) { t.geste(2, 'tape'); la(0); } assert.equal(x.trouve, null); t.geste(2, 'tape'); la(0); assert.notEqual(x.trouve, null);
 });
 
+test('trésor : chaque serrure a son geste, le fantôme brouille et fuit, un parchemin montre le vrai', () => {
+  const p = Plan.temoin(); for (const [serrure, g, n] of [['coups', 'tape', 5], ['sable', 'secoue', 5], ['roue', 'cran', 3]]) {
+    const t = new Tresor({ plan: p, cacheur: { id: 1 }, serrure, chercheurs: [{ id: 2, ar: true, gestes: true, serrures: true }] }), x = t.chercheur(2); t.poser(1, 0, 1.4); t.poser(1, 1.6, 2); t.fantome.attend = 99; const la = () => { t.placer(2, 0, 1.4, 2, 0, -0.9, -0.4); t.pas(0.1); }; la();
+    for (const faux of ['tape', 'secoue', 'cran']) if (faux !== g) for (let k = 0; k < 9; k++) { t.geste(2, faux); la(); } assert.equal(x.trouve, null, serrure); for (let k = 0; k < n; k++) { assert.equal(x.trouve, null, serrure); t.geste(2, g); la(); } assert.notEqual(x.trouve, null, serrure);
+  }
+  const t = new Tresor({ plan: p, cacheur: { id: 1 }, chercheurs: [{ id: 2, ar: true, gestes: true, serrures: true }] }), f = t.fantome; t.poser(1, -2, 4); t.poser(1, 1.6, 2); Object.assign(f, { la: true, x: 0, z: 1 }); t.hanter(2, 1, 1); assert.equal(f.va, null, 'seul le cacheur le dirige'); t.hanter(1, 0.5, 1); assert.deepEqual(f.va, { x: 0.5, z: 1 }); f.va = null;
+  t.placer(2, 0, 1.4, 2.2, 0, -0.45, -0.89); assert.equal(t.brouille(t.chercheur(2)), true); for (let k = 0; k < 4; k++) t.geste(2, 'tape'); assert.equal(f.la, false); assert.equal(t.brouille(t.chercheur(2)), false);
+  const q = t.parchemins[0]; assert.equal(t.parchemins.length, 2); assert.ok(t.lire(t.chercheur(2), q)); assert.equal(t.lire(t.chercheur(2), q), false); const e = q.a - Math.atan2(t.coffre.x - q.x, t.coffre.z - q.z); assert.ok(Math.abs(e) <= TRESOR.ecart / 57.3 + 1e-9);
+});
+
 // ---------- réseau ----------
 const PORT = 28770 + Math.floor(Math.random() * 200) * 10, base = `http://127.0.0.1:${PORT}`, TEMPO = 0.08; let serveur, journal = '';
 test.before(async () => {

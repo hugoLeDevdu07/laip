@@ -37,11 +37,16 @@ import UIKit
             return T["p"].l.compactMap { p -> SIMD3<Float>? in let x = p[0].f / 100, z = p[1].f / 100; return p[0].i < -5000 || c.plan.en(x, z).0 == .meuble && !p[3].b ? nil : [x, 0.15, z] }.min { simd_distance($0, c.oeil) < simd_distance($1, c.oeil) }.map { ($0, 1.7) } ?? tour
         case "tresor":
             if M["moi"].s == "cache", T["e"].i == 0 { return T["n"].i == 0 ? ([1.2, 0, 1.6], 1.2) : ([-1.6, 0, 3], 1.2) }
-            return T["x"].l.first.map { ([$0[0].f / 100, $0[1].f / 100 + 0.12, $0[2].f / 100], 0.8) } ?? tour
+            return T["x"].l.first.map { ([$0[0].f / 100, $0[1].f / 100 + 0.12, $0[2].f / 100], 0.8) } ?? piste(T, c) ?? tour
         default:
             guard let k = M["marcheurs"].l.firstIndex(where: { $0.id == c.moi }), let q = T["w"][k][6].l.first(where: { $0[2].i == T["g"].i % 3 }) else { return tour }
             let p = SIMD3(q[0].f / 100, Float(0), q[1].f / 100); return T["e"].i == 0 ? (p, 1.8) : (p + (T["e"].i == 2 ? SIMD3(0, 0, 0) : .zero), 0.12)
         }
+    }
+    /// Un parchemin, puis la direction qu'il donne : l'iPhone simulé cherche comme un joueur.
+    private func piste(_ T: J, _ c: Contexte) -> (SIMD3<Float>, Float)? {
+        if let d = T["d"].l.last { let a = d[2].f / 57.3, r = 0.8 + 0.3 * min(12, d[3].f / 10), x = d[0].f / 100 + sin(a) * r, z = d[1].f / 100 + cos(a) * r; if d[3].f < 120, c.plan.en(x, z).0 != .inconnu { return ([x, 0.2, z], 0.7) } }
+        return T["i"].l.map { SIMD3($0[0].f / 100, 0.5, $0[1].f / 100) }.min { simd_distance($0, c.oeil) < simd_distance($1, c.oeil) }.map { ($0, 0.5) }
     }
     private func meubler(_ plan: PlanVu) {
         piece.children.removeAll(); let bois = Formes.matiere(UIColor(red: 0.62, green: 0.5, blue: 0.38, alpha: 1), rugueux: 0.8), tissu = Formes.matiere(UIColor(red: 0.35, green: 0.42, blue: 0.5, alpha: 1), rugueux: 0.95), mur = Formes.matiere(UIColor(red: 0.78, green: 0.76, blue: 0.7, alpha: 1), rugueux: 1)

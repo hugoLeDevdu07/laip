@@ -75,4 +75,10 @@ final class MesuresTests: XCTestCase {
         XCTAssertGreaterThan(lave[pres], 0.13); XCTAssertEqual(lave[loin], 0.1, accuracy: 0.01); XCTAssertEqual(mur[pres], 0.1, accuracy: 0.005); XCTAssertEqual(mur[(64 * n + 64) * 4], 1, accuracy: 0.01)
         rendu.reglage = .init(halo: 0, chaleur: 0, bord: .zero, nuit: 1); let nuit = try jouer([1, 1, 1]); XCTAssertGreaterThan(nuit[(64 * n + 64) * 4], 1); XCTAssertLessThan(nuit[loin], 0.035); XCTAssertGreaterThan(nuit[loin], 0.02) // on voit encore où l'on marche
     }
+    func testLaRoueSauteDeCranEnCran() {
+        var r = Roue(), crans = 0, buts: [Float] = []
+        for _ in 0..<600 where crans < 3 { let v = max(-2, min(2, (r.but - r.angle) * 6)); if r.tourner(v, 1 / 60) { crans += 1; buts.append(r.but) } }
+        XCTAssertEqual(crans, 3); XCTAssertEqual(buts.map { $0 > 0 }, [false, true, false]) // le poignet revient
+        var vite = Roue(); for _ in 0..<60 { XCTAssertFalse(vite.tourner(9, 1 / 60)) } // passer sans s'arrêter ne compte pas
+    }
 }

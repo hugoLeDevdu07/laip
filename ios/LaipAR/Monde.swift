@@ -115,10 +115,10 @@ struct Contexte {
         #if targetEnvironment(simulator)
         // Personne ne touche l'écran : le simulateur cache ses coffres tout seul, après avoir visé un moment.
         if m.phase == "jeu", m.salon["jeu"].s == "tresor", let k = cachette { if tours["vise"] == nil { tours["vise"] = temps }; if temps - tours["vise"]! > 5 { tours["vise"] = nil; m.agir(["type": "jeu", "v": ["cache": k]]) } }
-        if tous(0.45, "doigts") { taper(); secouer() }
+        if tous(0.45, "doigts") { taper(); secouer(); if m.trame["f"].b { geste("cran") } }
         let c = contexte(dt); simu.bouger(c, planVu); oeil = simu.oeil; regard = simu.regard; m.sons.ecouter(simu.camera.transformMatrix(relativeTo: nil))
         #else
-        chargerImage()
+        chargerImage(); tourner(Float(mouvement.deviceMotion?.rotationRate.z ?? 0), dt)
         // Une secousse franche, mais pas un lancer : la main garde le téléphone. Un aller-retour compte une fois ou deux.
         if let a = mouvement.deviceMotion?.userAcceleration, a.x * a.x + a.y * a.y + a.z * a.z > 1.2, tous(0.16, "secousse") { secouer() }
         if let f = vue.session.currentFrame {
@@ -163,7 +163,10 @@ struct Contexte {
         guard enJeu else { return }; let T = m.trame
         switch m.salon["jeu"].s {
         case "traque": if let k = rang("chasseurs"), T["c"][k][5].i >= 100 || T["b"][2].i == 3 { m.sons.toucher(1); geste("tape") }
-        case "tresor": if T["f"].b { m.sons.toucher(1); m.sons.jouer(.bois, volume: 0.6); geste("tape") }
+        case "tresor":
+            if m.salon["monde"]["moi"].s == "cache" { if T["e"].i == 1, let p = surface() { m.sons.toucher(); m.sons.jouer(.spectre, volume: 0.5); (scene as? SceneTresor)?.appeler(p); m.agir(["type": "jeu", "v": ["hante": [Double(p.x), Double(p.z)]]]) } }
+            else if T["f"].b { if serrure == "coups" { m.sons.toucher(1); m.sons.jouer(.bois, volume: 0.6); geste("tape") } }
+            else if T["s"].b { m.sons.toucher(1); geste("tape") }
         default: if T["e"].i == 1 { m.sons.toucher(); geste("tape") }
         }
     }
@@ -171,13 +174,20 @@ struct Contexte {
         guard enJeu else { return }; let T = m.trame
         switch m.salon["jeu"].s {
         case "traque": if let k = rang("chasseurs"), T["c"][k][9].b { m.sons.toucher(1); geste("secoue") }
-        case "tresor": if let k = rang("chercheurs"), T["k"][k][4].i > 0 { m.sons.toucher(1); geste("secoue") }
+        case "tresor": if let k = rang("chercheurs"), T["k"][k][4].i > 0 || T["f"].b && serrure == "sable" { m.sons.toucher(1); if T["f"].b { m.sons.jouer(.gratte, volume: 0.7) }; geste("secoue") }
         default: if m.feu > 0 { m.sons.toucher(1); m.feu = max(0, m.feu - 0.17); if m.feu < 0.05 { m.feu = 0; m.sons.jouer(.cale); m.dire("Éteint !") } }
         }
     }
 
+    private var serrure: String { m.salon["monde"]["serrure"].s }
+    /// La serrure de la crypte : le téléphone est la clé. Le doigt sent chaque cran.
+    private func tourner(_ vitesse: Float, _ dt: Float) {
+        guard enJeu, m.salon["jeu"].s == "tresor", serrure == "roue", m.trame["f"].b else { if m.roue != Roue() { m.roue = Roue() }; return }
+        var r = m.roue; let avant = r.dessus, saute = r.tourner(vitesse, dt); if saute { m.sons.cogner(); m.sons.jouer(.bois); geste("cran") } else if r.dessus != avant { m.sons.toucher(0.6) }; m.roue = r
+    }
+
     // ---------- ce que l'on envoie ----------
-    private func annoncerCalage() { Task { try? await m.serveur.jouer(["cale": true, "lidar": lidar, "gestes": true]) } }
+    private func annoncerCalage() { Task { try? await m.serveur.jouer(["cale": true, "lidar": lidar, "gestes": true, "serrures": true]) } }
     private func envoyerPosition() {
         guard m.jeuAR, ["calage", "annonce", "jeu"].contains(m.phase) else { return }; numero += 1
         let a = [oeil.x, oeil.y, oeil.z, regard.x, regard.y, regard.z].map { (Double($0) * 1000).rounded() / 1000 }; var v: [String: Any] = ["p": a, "n": numero]

@@ -111,7 +111,11 @@ import simd
 /// Un coffre. Le vrai et le faux sont identiques jusqu'à l'ouverture.
 @MainActor final class Coffre {
     let racine = Entity(); private let couvercle = Entity(), dents = Entity(), butin = Entity(); private(set) var ouvert: Float = 0; var but: Float = 0
+    /// Le tas de sable qui le recouvre, de 0 (dégagé) à 1.
+    var sable: Float = 0 { didSet { tas.isEnabled = sable > 0.02; tas.scale = [1 + 0.25 * (1 - sable), max(0.01, sable), 1 + 0.25 * (1 - sable)] } }
+    private let tas = Entity()
     init() {
+        let grain = Formes.matiere(UIColor(red: 0.89, green: 0.74, blue: 0.47, alpha: 1), rugueux: 1); tas.addChild(Formes.objet(Formes.tour([[0.36, 0], [0.31, 0.07], [0.24, 0.16], [0.15, 0.23], [0.06, 0.262], [0.001, 0.265]], cotes: 30), grain)); for k in 0..<5 { let a = Float(k) * 1.3; tas.addChild(Formes.objet(Formes.tour([[0.12, 0], [0.08, 0.05], [0.001, 0.07]], cotes: 16), grain, [cos(a) * 0.3, 0, sin(a) * 0.3])) }; tas.isEnabled = false; racine.addChild(tas)
         let bois = Formes.matiere(UIColor(red: 0.52, green: 0.27, blue: 0.13, alpha: 1), rugueux: 0.7), or = Formes.matiere(Formes.beurre, rugueux: 0.25, metal: 0.9), l: Float = 0.34, p: Float = 0.22, h: Float = 0.16
         racine.addChild(Formes.ombre(0.2)); racine.addChild(Formes.objet(.generateBox(size: [l, h, p], cornerRadius: 0.012), bois, [0, h / 2, 0])); couvercle.position = [0, h, -p / 2]; racine.addChild(couvercle)
         couvercle.addChild(Formes.objet(.generateBox(size: [l, 0.09, p], cornerRadius: 0.035), bois, [0, 0.045, p / 2])); for x: Float in [-0.11, 0.11] { racine.addChild(Formes.objet(.generateBox(size: [0.03, h + 0.004, p + 0.012], cornerRadius: 0.004), or, [x, h / 2, 0])); couvercle.addChild(Formes.objet(.generateBox(size: [0.03, 0.096, p + 0.012], cornerRadius: 0.02), or, [x, 0.045, p / 2])) }
