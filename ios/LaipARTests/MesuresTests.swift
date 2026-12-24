@@ -73,5 +73,6 @@ final class MesuresTests: XCTestCase {
         }
         let pres = (64 * n + 40) * 4, loin = (4 * n + 4) * 4, lave = try jouer([1, 0.4, 0.1]), mur = try jouer([1, 1, 1])
         XCTAssertGreaterThan(lave[pres], 0.13); XCTAssertEqual(lave[loin], 0.1, accuracy: 0.01); XCTAssertEqual(mur[pres], 0.1, accuracy: 0.005); XCTAssertEqual(mur[(64 * n + 64) * 4], 1, accuracy: 0.01)
+        rendu.reglage = .init(halo: 0, chaleur: 0, bord: .zero, nuit: 1); let nuit = try jouer([1, 1, 1]); XCTAssertGreaterThan(nuit[(64 * n + 64) * 4], 1); XCTAssertLessThan(nuit[loin], 0.035); XCTAssertGreaterThan(nuit[loin], 0.02) // on voit encore où l'on marche
     }
 }

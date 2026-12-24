@@ -77,14 +77,17 @@ import simd
 @MainActor final class Bestiole {
     let racine = Entity(), corps = Entity()
     private let oeil = Entity(), paupiere: ModelEntity, r: Float
-    private var pattes: [ModelEntity] = [], cligne: Float = 2
+    private var pattes: [ModelEntity] = [], cligne: Float = 2, choc: Float = 0
+    /// Un coup reçu : elle s'écrase, puis reprend sa forme.
+    func cogner() { choc = 1 }
+    var sonnee = false
     var colere: Float = 0
-    init(rayon r: Float, couleur: UIColor, graine: Int, bete: Bool) {
-        self.r = r; let peau = Formes.matiere(couleur, rugueux: 0.6), noir = Formes.matiere(Formes.nuit, rugueux: 0.25), blanc = Formes.matiere(Formes.os, rugueux: 0.18)
+    init(rayon r: Float, couleur: UIColor, graine: Int, bete: Bool, yeux: Float = 0, metal: Float = 0) {
+        self.r = r; let peau = Formes.matiere(couleur, rugueux: metal > 0 ? 0.25 : 0.6, metal: metal, lueur: metal > 0 ? 0.8 : 0), noir = Formes.matiere(Formes.nuit, rugueux: 0.25), blanc = Formes.matiere(Formes.os, rugueux: 0.18)
         corps.position.y = r * 1.12; racine.addChild(Formes.ombre(r * 0.95)); racine.addChild(corps)
         corps.addChild(Formes.objet(Formes.herisson(r, pic: bete ? 0.42 : 0.34, graine: graine), peau))
         oeil.position = [0, r * 0.22, r * 0.5]; corps.addChild(oeil); oeil.addChild(Formes.objet(.generateSphere(radius: r * 0.5), blanc))
-        oeil.addChild(Formes.objet(.generateSphere(radius: r * 0.27), Formes.matiere(bete ? Formes.beurre : Formes.corail, rugueux: 0.2), [0, 0, r * 0.29])); oeil.addChild(Formes.objet(.generateSphere(radius: r * 0.17), noir, [0, 0, r * 0.42])); oeil.addChild(Formes.objet(.generateSphere(radius: r * 0.055), Formes.matiere(.white, lueur: 1), [r * 0.09, r * 0.1, r * 0.55]))
+        oeil.addChild(Formes.objet(.generateSphere(radius: r * 0.27), Formes.matiere(bete ? Formes.beurre : Formes.corail, rugueux: 0.2, lueur: yeux), [0, 0, r * 0.29])); oeil.addChild(Formes.objet(.generateSphere(radius: r * 0.17), noir, [0, 0, r * 0.42])); oeil.addChild(Formes.objet(.generateSphere(radius: r * 0.055), Formes.matiere(.white, lueur: 1), [r * 0.09, r * 0.1, r * 0.55]))
         paupiere = Formes.objet(.generateSphere(radius: r * 0.53), peau); paupiere.scale = [1, 1, 0.001]; paupiere.isEnabled = false; oeil.addChild(paupiere)
         let bouche = Formes.objet(.generateSphere(radius: r * 0.42), noir, [0, -r * 0.42, r * 0.66]); bouche.scale = [1.15, 0.42, 0.55]; corps.addChild(bouche)
         for k in 0..<(bete ? 6 : 3) { let n: Float = bete ? 5 : 2, u = Float(k) / n - 0.5, d = Formes.objet(Formes.cone(r * 0.085, r * 0.24), blanc, [u * r * 0.78, -r * 0.3, r * (0.89 - abs(u) * 0.22)]); d.orientation = simd_quatf(angle: .pi, axis: [1, 0, 0]); corps.addChild(d) }
@@ -96,7 +99,7 @@ import simd
     /// `cible` : ce que regarde l'œil, dans le même repère que `racine`. `marche` : sa vitesse.
     func vivre(_ t: Float, _ dt: Float, cap: Float, marche: Float, cible: SIMD3<Float>) {
         let v = min(1, marche * 1.8), saut = abs(sin(t * 11)) * v, tremble = colere * sin(t * 70) * 0.02
-        corps.position = [tremble, r * (1.12 + saut * 0.22 + 0.03 * sin(t * 2.6)), 0]; let e = 1 + 0.05 * sin(t * 2.6) * (1 - v) + colere * 0.18; corps.scale = [e, e * (1 + saut * 0.1), e]
+        corps.position = [tremble, r * (1.12 + saut * 0.22 + 0.03 * sin(t * 2.6)), 0]; let e = 1 + 0.05 * sin(t * 2.6) * (1 - v) + colere * 0.18; choc = max(0, choc - dt * 5); corps.scale = [e * (1 + choc * 0.22), e * (1 + saut * 0.1) * (1 - choc * 0.3), e * (1 + choc * 0.22)]; corps.orientation = sonnee ? simd_quatf(angle: 0.22 * sin(t * 3.4), axis: [0, 0, 1]) * simd_quatf(angle: 0.16 * cos(t * 2.7), axis: [1, 0, 0]) : simd_slerp(corps.orientation, simd_quatf(angle: 0, axis: [0, 1, 0]), min(1, dt * 8))
         racine.orientation = simd_slerp(racine.orientation, simd_quatf(angle: cap, axis: [0, 1, 0]), min(1, dt * 9))
         for (k, p) in pattes.enumerated() { let a = sin(t * 11 + Float(k) * .pi) * v; p.position.y = max(0, a) * r * 0.3; p.position.z = r * (0.12 + 0.24 * a) }
         // L'œil tourne seulement devant lui : il ne passe jamais à travers la tête.
@@ -124,6 +127,20 @@ import simd
     func vivre(_ t: Float, _ dt: Float) { butin.isEnabled = !mord && ouvert > 0.12; ouvert += (but - ouvert) * min(1, dt * 7); let claque = mord ? abs(sin(t * 13)) * 0.5 : 0; couvercle.orientation = simd_quatf(angle: -(ouvert * 1.7 - claque * ouvert), axis: [1, 0, 0]) }
 }
 
+/// Le filet : trois cercles et six fils qui s'ouvrent en volant, puis se referment sur le petit.
+@MainActor final class Filet {
+    let racine = Entity(); private var de = SIMD3<Float>.zero, vers = SIMD3<Float>.zero, t: Float = 9
+    init() {
+        let fil = Formes.matiere(Formes.beurre, rugueux: 0.4, lueur: 2)
+        for r: Float in [0.34, 0.23, 0.12] { racine.addChild(Formes.objet(Formes.tour([[r - 0.008, 0], [r, 0.008], [r + 0.008, 0], [r, -0.008], [r - 0.008, 0]], cotes: 28), fil, [0, (0.34 - r) * 0.45, 0])) }
+        for k in 0..<6 { let a = Float(k) * .pi / 3, e = Formes.objet(.generateBox(size: [0.008, 0.008, 0.36]), fil, [sin(a) * 0.17, 0.05, cos(a) * 0.17]); e.orientation = simd_quatf(angle: a, axis: [0, 1, 0]) * simd_quatf(angle: 0.29, axis: [1, 0, 0]); racine.addChild(e) }; racine.isEnabled = false
+    }
+    func lancer(_ a: SIMD3<Float>, _ b: SIMD3<Float>) { de = a; vers = b; t = 0; racine.isEnabled = true }
+    func vivre(_ dt: Float) {
+        guard racine.isEnabled else { return }; t += dt; let u = min(1, t / 0.22), f = max(0, (t - 0.22) / 0.4); if f >= 1 { racine.isEnabled = false; return }
+        racine.position = de + (vers - de) * u + [0, 0.25 * sin(u * .pi), 0]; racine.orientation = simd_quatf(angle: t * 9, axis: [0, 1, 0]); racine.scale = .init(repeating: (0.25 + 0.75 * u) * (1 - f))
+    }
+}
 /// Des éclats qui volent puis retombent : lave, confettis, plumes.
 @MainActor final class Eclats {
     let racine = Entity(); private var l: [(e: ModelEntity, v: SIMD3<Float>, t: Float)] = []

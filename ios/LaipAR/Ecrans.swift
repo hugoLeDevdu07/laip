@@ -220,7 +220,11 @@ struct Annonce: View {
     /// Trois règles au plus, chacune avec son image : on les lit debout, en deux secondes.
     private var regles: [(String, String)] {
         switch m.salon["jeu"].s {
-        case "traque": [("🎯", "Garde un petit monstre dans le cercle. Dès qu’il est plein, tape l’écran : +1."), ("👀", "La Bête gronde ? Tourne-toi vers elle et regarde-la : +1. Sinon elle te griffe : −1."), ("🛋️", "Tu n’as pas à te cacher. Ce sont eux qui filent sous les meubles.")]
+        case "traque": switch m.salon["monde"]["ambiance"].s {
+            case "nuit": [("🔦", "Il fait nuit. Ta lampe n’éclaire que le milieu de l’écran : cherche leurs yeux."), ("🔨", "La Bête repoussée reste sonnée. Vise-la et tape, tape, tape : +1."), ("🌟", "Un petit doré passe une seule fois. Il vaut 2 points.")]
+            case "rage": [("😡", "La Bête est enragée : elle attaque deux fois plus souvent."), ("👀", "Regarde-la en face : +1. Puis tape dessus tant qu’elle est sonnée : encore +1."), ("🕸️", "Filet coincé après une griffe ? Secoue le téléphone.")]
+            default: [("🎯", "Garde un petit monstre dans le cercle. Dès qu’il est plein, tape l’écran : +1."), ("👀", "La Bête gronde ? Tourne-toi vers elle et regarde-la : +1. Puis tape dessus. Sinon elle te griffe : −1."), ("🛋️", "Tu n’as pas à te cacher. Ce sont eux qui filent sous les meubles.")]
+            }
         case "tresor": m.salon["monde"]["moi"].s == "cache" ? [("🗝️", "C’est toi qui caches : un vrai coffre, puis un faux qui mord."), ("⏳", "Plus ils mettent de temps à trouver le vrai, plus tu gagnes.")] : [("🙈", "Retourne-toi pendant qu’on cache deux coffres."), ("📳", "Ensuite, suis les battements du détecteur. Devant un coffre, tape vite pour le forcer."), ("🦷", "Un des deux mord. Secoue le téléphone pour qu’il te lâche.")]
         default: [("👣", "Va sur la pierre de ton choix avant la fin du décompte. Tape l’écran pour la valider."), ("🌋", "Une des trois va sauter. Si ce n’est pas la tienne, tu gagnes son chiffre."), ("🔥", "Tu as pris feu ? Secoue le téléphone.")]
         }
@@ -281,17 +285,18 @@ struct Geste: View {
 struct JeuTraque: View {
     @EnvironmentObject var m: Modele; @Environment(\.echelle) private var k
     var body: some View {
-        let c = m.salon["monde"]["chasseurs"].l.firstIndex { $0.id == m.moi }.map { m.trame["c"][$0] } ?? J(nil), charge = c[5].d / 100, tient = c[4].i >= 0, bloque = c[6].i, coince = c[9].b, menace = m.fleche != nil, face = m.trame["b"][5].d / 100, plein = tient && charge >= 1 && !menace
+        let c = m.salon["monde"]["chasseurs"].l.firstIndex { $0.id == m.moi }.map { m.trame["c"][$0] } ?? J(nil), charge = c[5].d / 100, tient = !c[4].nul && c[4].i != -1, bloque = c[6].i, coince = c[9].b, sonnee = m.trame["b"][2].i == 3 && bloque == 0, menace = m.fleche != nil && m.trame["b"][2].i == 2, face = m.trame["b"][5].d / 100, plein = tient && charge >= 1 && !menace && !sonnee
         ZStack {
             // Le viseur : un cercle qui se referme pendant que le filet se tend.
             ZStack {
                 Circle().stroke(Color.nuit.opacity(0.55), lineWidth: 9); Circle().stroke(tient ? Color.corail : .os, lineWidth: 4)
                 Circle().trim(from: 0, to: charge).stroke(Color.beurre, style: .init(lineWidth: 11, lineCap: .round)).rotationEffect(.degrees(-90)); Circle().fill(tient ? Color.beurre : .os).frame(width: 7)
             }.frame(width: 150 * k * (1 - 0.22 * charge)).opacity(bloque > 0 ? 0.25 : 1)
-            if let f = m.fleche { Menace(angle: f, face: face) }
+            if let f = m.fleche { Menace(angle: f, face: menace ? face : 0) }
+            if sonnee, m.fleche == nil { Geste(icone: "hammer.fill", mot: "TAPE LA BÊTE !", reste: m.trame["b"][6].d / 100).offset(y: 185 * k) }
             if coince && !menace { Geste(icone: "iphone.radiowaves.left.and.right", mot: "SECOUE !", c: .corail, reste: Double(bloque) / 5) } else if plein { Geste(icone: "hand.tap.fill", mot: "TAPE !").offset(y: 165 * k) }
             VStack { Spacer(); if menace { VStack(spacing: 4) { Text("LA BÊTE ATTAQUE").texte(25, .black); Text(face > 0 ? "Oui, regarde-la encore !" : "Suis la flèche et regarde-la en face").texte(19, .bold); Text("\(max(0, Int(m.trame["b"][4].d.rounded(.up)))) s avant la griffe").texte(16, .heavy) }.multilineTextAlignment(.center).foregroundStyle(Color.nuit).padding(18).frame(maxWidth: .infinity).plaque(face > 0 ? .menthe : .corail) }
-                else { Consigne(t: coince ? "Ton filet est coincé" : bloque > 0 ? "Filet prêt dans \(bloque) s" : plein ? "Lance ton filet !" : tient ? "Garde-le dans le cercle…" : "Cherche un petit monstre, et regarde sous les meubles.") } }.padding(16)
+                else { Consigne(t: sonnee ? "Elle est sonnée ! Vise-la et tape vite" : coince ? "Ton filet est coincé" : bloque > 0 ? "Filet prêt dans \(bloque) s" : plein ? "Lance ton filet !" : tient ? "Garde-le dans le cercle…" : "Cherche un petit monstre, et regarde sous les meubles.") } }.padding(16)
         }
     }
 }

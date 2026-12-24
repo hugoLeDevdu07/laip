@@ -162,7 +162,7 @@ struct Contexte {
     func taper() {
         guard enJeu else { return }; let T = m.trame
         switch m.salon["jeu"].s {
-        case "traque": if let k = rang("chasseurs"), T["c"][k][5].i >= 100 { m.sons.toucher(1); geste("tape") }
+        case "traque": if let k = rang("chasseurs"), T["c"][k][5].i >= 100 || T["b"][2].i == 3 { m.sons.toucher(1); geste("tape") }
         case "tresor": if T["f"].b { m.sons.toucher(1); m.sons.jouer(.bois, volume: 0.6); geste("tape") }
         default: if T["e"].i == 1 { m.sons.toucher(); geste("tape") }
         }
@@ -185,8 +185,8 @@ struct Contexte {
         m.serveur.position(v)
     }
     private func petitVise() -> Any? {
-        let ids = m.salon["monde"]["petits"].l, l = m.trame["p"].l.enumerated().compactMap { i, p -> (n: Int, p: SIMD3<Float>, traverse: Bool)? in p[0].i < -5000 ? nil : (i, SIMD3(p[0].f / 100, 0.15, p[1].f / 100), p[3].b) }
-        guard let n = Regard.vise(oeil, regard, l, visible: { self.visible($0) }), n < ids.count else { return nil }; return ids[n][0].v
+        let ids = m.salon["monde"]["petits"].l, l = m.trame["p"].l.enumerated().compactMap { i, p -> (n: Int, p: SIMD3<Float>, traverse: Bool)? in p[0].i < -5000 ? nil : (i, SIMD3(p[0].f / 100, 0.15, p[1].f / 100), p[3].b) } + (m.trame["o"].nul ? [] : [(n: -2, p: SIMD3(m.trame["o"][0].f / 100, 0.15, m.trame["o"][1].f / 100), traverse: false)])
+        guard let n = Regard.vise(oeil, regard, l, visible: { self.visible($0) }) else { return nil }; if n == -2 { return "or" }; guard n < ids.count else { return nil }; return ids[n][0].v
     }
     private func envoyerPlan() {
         guard m.jeuAR, !m.salon["plan"].nul, m.fiche["cale"].b, !m.salon["demo"].b, !enEnvoi else { return }

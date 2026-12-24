@@ -32,7 +32,8 @@ import UIKit
         let T = c.trame, M = c.salon["monde"], tour: (SIMD3<Float>, Float) = (SIMD3(2 * sin(c.t * 0.25), 0.4, 2.4 + 1.5 * cos(c.t * 0.25)), 1); guard !T.nul else { return tour }
         switch c.salon["jeu"].s {
         case "traque":
-            let b = T["b"]; if b[2].i == 2, M["chasseurs"][b[3].i].id == c.moi { return ([b[0].f / 100, 0.5, b[1].f / 100], 1.4) }
+            let b = T["b"]; if b[2].i == 3 || b[2].i == 2 && M["chasseurs"][b[3].i].id == c.moi { return ([b[0].f / 100, 0.5, b[1].f / 100], 1.4) }
+            let o = T["o"]; if !o.nul { return ([o[0].f / 100, 0.15, o[1].f / 100], 1.7) }
             return T["p"].l.compactMap { p -> SIMD3<Float>? in let x = p[0].f / 100, z = p[1].f / 100; return p[0].i < -5000 || c.plan.en(x, z).0 == .meuble && !p[3].b ? nil : [x, 0.15, z] }.min { simd_distance($0, c.oeil) < simd_distance($1, c.oeil) }.map { ($0, 1.7) } ?? tour
         case "tresor":
             if M["moi"].s == "cache", T["e"].i == 0 { return T["n"].i == 0 ? ([1.2, 0, 1.6], 1.2) : ([-1.6, 0, 3], 1.2) }

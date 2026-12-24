@@ -4,8 +4,8 @@ import RealityKit
 /// La lumière des jeux, posée sur l'image finie : ce qui brille déborde en halo, l'air tremble au-dessus de la lave, les bords se teintent quand ça chauffe.
 /// Écrit en Metal et compilé au lancement. Si le téléphone refuse une étape, l'image passe telle quelle : on joue sans halo.
 final class Rendu: @unchecked Sendable {
-    struct Reglage { var halo: Float = 0.9, chaleur: Float = 0, bord = SIMD4<Float>(1, 0.25, 0.08, 0) }
-    private struct Donnees { var temps: Float, halo: Float, chaleur: Float, vide: Float = 0; var bord: SIMD4<Float>, pas: SIMD2<Float> = .zero, reste: SIMD2<Float> = .zero }
+    struct Reglage { var halo: Float = 0.9, chaleur: Float = 0, bord = SIMD4<Float>(1, 0.25, 0.08, 0), nuit: Float = 0 }
+    private struct Donnees { var temps: Float, halo: Float, chaleur: Float, nuit: Float; var bord: SIMD4<Float>, pas: SIMD2<Float> = .zero, reste: SIMD2<Float> = .zero }
     private let appareil: MTLDevice, clair: MTLComputePipelineState, flou: MTLComputePipelineState, melange: MTLComputePipelineState, verrou = NSLock()
     private var a: MTLTexture?, b: MTLTexture?, voulu = Reglage()
     var reglage: Reglage { get { verrou.withLock { voulu } } set { verrou.withLock { voulu = newValue } } }
@@ -24,7 +24,7 @@ final class Rendu: @unchecked Sendable {
             a = appareil.makeTexture(descriptor: d); b = appareil.makeTexture(descriptor: d)
         }
         guard cible.usage.contains(.shaderWrite), let a, let b, let e = tampon.makeComputeCommandEncoder() else { return recopier(tampon, source, cible) }
-        var d = Donnees(temps: temps, halo: r.halo, chaleur: r.chaleur, bord: r.bord)
+        var d = Donnees(temps: temps, halo: r.halo, chaleur: r.chaleur, nuit: r.nuit, bord: r.bord)
         func passe(_ p: MTLComputePipelineState, _ t: [MTLTexture], _ vers: MTLTexture, _ pas: SIMD2<Float> = .zero) {
             d.pas = pas; e.setComputePipelineState(p); for (i, x) in t.enumerated() { e.setTexture(x, index: i) }; e.setTexture(vers, index: t.count); e.setBytes(&d, length: MemoryLayout<Donnees>.stride, index: 0)
             let w = p.threadExecutionWidth, g = max(1, p.maxTotalThreadsPerThreadgroup / w); e.dispatchThreadgroups(MTLSize(width: (vers.width + w - 1) / w, height: (vers.height + g - 1) / g, depth: 1), threadsPerThreadgroup: MTLSize(width: w, height: g, depth: 1))
@@ -45,7 +45,7 @@ final class Rendu: @unchecked Sendable {
     private static let source = """
     #include <metal_stdlib>
     using namespace metal;
-    struct Donnees { float temps, halo, chaleur, vide; float4 bord; float2 pas, reste; };
+    struct Donnees { float temps, halo, chaleur, nuit; float4 bord; float2 pas, reste; };
     constexpr sampler lisse(filter::linear, address::clamp_to_edge);
     kernel void clair(texture2d<float> s [[texture(0)]], texture2d<float, access::write> c [[texture(1)]], constant Donnees &d [[buffer(0)]], uint2 p [[thread_position_in_grid]]) {
         if (p.x >= c.get_width() || p.y >= c.get_height()) return;
@@ -65,7 +65,10 @@ final class Rendu: @unchecked Sendable {
         float2 uv = (float2(p) + 0.5) / float2(c.get_width(), c.get_height()), o = uv - 0.5;
         // L'air chaud : une ondulation d'un ou deux millièmes de l'écran, plus forte vers le bas.
         float2 tremble = float2(sin(uv.y * 90.0 + d.temps * 7.0) + sin(uv.y * 47.0 - d.temps * 5.0), cos(uv.x * 60.0 + d.temps * 6.0)) * 0.0011 * d.chaleur * smoothstep(0.15, 0.9, uv.y);
-        float4 v = s.sample(lisse, uv + tremble); v.rgb += h.sample(lisse, uv + tremble).rgb * d.halo;
+        float4 v = s.sample(lisse, uv + tremble);
+        // La nuit : une lampe éclaire le milieu de l'écran, le reste bleuit. On garde un tiers de la lumière partout, pour voir où l'on marche.
+        float rayon = length(float2(o.x, o.y * float(c.get_height()) / float(c.get_width()))), lampe = 1.0 - smoothstep(0.24, 0.62, rayon); v.rgb = mix(v.rgb, v.rgb * mix(float3(0.26, 0.31, 0.42), float3(1.12, 1.05, 0.9), lampe), d.nuit);
+        v.rgb += h.sample(lisse, uv + tremble).rgb * d.halo;
         float bord = smoothstep(0.28, 0.75, length(o * float2(1.0, 0.9))); v.rgb = mix(v.rgb, d.bord.rgb, bord * d.bord.a);
         c.write(v, p);
     }
