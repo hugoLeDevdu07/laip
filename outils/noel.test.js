@@ -6,7 +6,7 @@ import { mkdtempSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { runInNewContext } from 'node:vm';
-import { EPREUVE, FUSEE, Monde, note, OBJET, OBJETS, POINTS, VENT } from '../lib/noel-monde.js';
+import { EPREUVE, FUSEE, Monde, note, OBJET, OBJETS, POINTS, POUSSE, VENT } from '../lib/noel-monde.js';
 import { FOIS } from '../lib/noel.js';
 import { tournee } from './noel-mesures.js';
 
@@ -40,6 +40,19 @@ test('objets, vent et fusées : chacun est prévenu et peut s’en sortir', () =
   const m = calme(2), [a, b] = m.g; tourner(m, 1); b.x = b.xt = 3; a.objet = 'neige'; m.utiliser(a); assert.equal(a.objet, null); tourner(m, OBJET.neige.vol + 0.1); assert.equal(b.chocs, 1, 'immobile, on la prend'); b.sonne = b.abri = 0; a.objet = 'neige'; m.utiliser(a); m.diriger(b, -1); tourner(m, OBJET.neige.vol + 0.1); assert.equal(b.chocs, 1, 'en bougeant, on l’évite');
   assert.ok(VENT.prevenir >= 1 && FUSEE.prevenir >= 1.2); for (const o of OBJETS) { a.objet = o; m.utiliser(a); assert.equal(a.objet, null); } m.diriger(a, NaN); m.diriger(a, 99); assert.equal(a.xt, P.DEMI);
 });
+test('pousser : on projette le plus proche, on vole à plus chargé que soi, on peut contrer, et rater coûte', () => {
+  const poser = (sa, sb) => { const m = calme(2), [a, b] = m.g; tourner(m, 1); a.x = a.xt = -2; b.x = b.xt = 2; a.vx = b.vx = 0; a.sac = sa; b.sac = sb; m.O = []; m.ev = []; return [m, a, b]; }, vu = (m, q) => m.ev.filter((e) => e[0] === q).length;
+  let [m, a, b] = poser(1, 3); m.pousser(a); tourner(m, 0.5); assert.deepEqual([a.sac, b.sac, vu(m, 'pousse')], [2, 2, 1]); assert.ok(b.x > 4, 'projeté : ' + b.x); m.pousser(a); tourner(m, 1); assert.equal(vu(m, 'elan'), 1, 'il faut attendre'); assert.equal(b.recharge, 0, 'l’autre peut se venger');
+  [m, a, b] = poser(3, 1); m.pousser(a); tourner(m, 0.5); assert.deepEqual([a.sac, b.sac, vu(m, 'pousse')], [3, 1, 1], 'rien à voler à moins chargé que soi');
+  [m, a, b] = poser(1, 3); m.pousser(a); m.pousser(b); tourner(m, 0.6); assert.deepEqual([a.sac, b.sac, vu(m, 'contre'), vu(m, 'pousse')], [1, 3, 1, 0]);
+  [m, a, b] = poser(1, 3); b.x = b.xt = 9; m.pousser(a); assert.equal(vu(m, 'seul'), 1); assert.equal(a.recharge, 0, 'personne à portée : rien n’est perdu');
+  [m, a, b] = poser(1, 3); b.x = 4; b.xt = 10; b.vx = 15; m.pousser(a); tourner(m, POUSSE.elan + 0.1); assert.equal(vu(m, 'loupe'), 1, 'qui fuit de loin échappe'); assert.ok(a.sonne > 0);
+  [m, a, b] = poser(1, 3); a.objet = 'cloche'; m.utiliser(a); tourner(m, 0.4); assert.equal(b.sac, 2); assert.ok(b.x > 4);
+});
+test('pile : une main humaine, lente et tremblante, la tient bien mieux que celui qui ne fait rien', () => {
+  const h = suite(77); let main = 0, rien = 0, chutes = 0; for (let k = 0; k < 30; k++) { const m = calme(2, 1), g = epreuve(m, 'pile'), vus = []; let p = 0; while (m.ep && m.ep.phase === 'jeu') { vus.push([g[0].e.a, g[0].e.va]); const [a, v] = vus[Math.max(0, vus.length - 9)]; p += (Math.max(-1, Math.min(1, -(a * 1.8 + v * 0.8) + (h() - 0.5) * 0.5)) - p) * 0.35; m.geste(g[0], { p }); m.pas(0.05); } main += g[0].e.p1 / 30; rien += g[1].e.p1 / 30; chutes += g[0].e.faux / 30; }
+  console.log('pile : main humaine', main.toFixed(1), ', rien', rien.toFixed(1), ', chutes', chutes.toFixed(1)); assert.ok(main > rien * 1.8); assert.ok(chutes < 2);
+});
 test('épreuves : le bon geste compte, le mauvais non', () => {
   let g = epreuve(calme(2, 0), 'givre'); let m = calme(2, 0); g = epreuve(m, 'givre'); for (let i = 0; i < 40; i++) { m.geste(g[0], { k: 1, q: i % 2 ? 's' : 't' }); m.pas(0.1); } assert.ok(g[0].e.p1 > 25); assert.equal(g[1].e.p1, 0);
   epreuve(m, 'cheminee'); for (let i = 0; i < 12; i++) { m.geste(g[0], { c: m.ep.cotes[g[0].e.i] }); m.geste(g[1], { c: 1 - m.ep.cotes[g[1].e.i] }); m.pas(0.15); } assert.equal(g[0].e.p1, 12); assert.equal(g[1].e.p1, 0); assert.ok(m.ev.some((e) => e[0] === 'tombe'));
@@ -49,7 +62,7 @@ test('épreuves : le bon geste compte, le mauvais non', () => {
 test('moteur : des gestes au hasard ne cassent jamais rien', () => {
   for (let k = 1; k < 19; k++) {
     const h = suite(k * 7919), m = new Monde({ lieu: k % 3, vol: 12, hasard: h, graine: k, joueurs: Array.from({ length: 1 + (k % 8) }, (_, id) => ({ id, ia: () => id % 2 === 1 })) }); let t = 0;
-    while (!m.fini && t < 200) { t += 0.05; const g = m.g[Math.floor(h() * m.g.length)]; switch (Math.floor(h() * 6)) { case 0: m.diriger(g, h() * 4 - 2); break; case 1: m.lacher(g); break; case 2: g.objet ||= OBJETS[Math.floor(h() * 4)]; m.utiliser(g); break; case 3: m.geste(g, { k: h() < 0.1 ? 1e9 : 2, q: h() < 0.5 ? 's' : 't', c: h() < 0.5 ? 0 : 1 }); break; case 4: m.geste(g, { b: h() * 3, p: h() * 4 - 2 }); break; default: m.geste(g, { b: NaN, p: 'x', k: -1, c: 7 }); } m.pas(0.05); m.ev = []; for (const x of m.g) assert.ok(Number.isFinite(x.x + x.z + x.score) && Math.abs(x.x) <= P.DEMI + 0.01 && x.sac >= 0 && x.sac <= P.PLACES && x.score >= 0, JSON.stringify(x)); }
+    while (!m.fini && t < 200) { t += 0.05; const g = m.g[Math.floor(h() * m.g.length)]; switch (Math.floor(h() * 7)) { case 6: m.pousser(g); break; case 0: m.diriger(g, h() * 4 - 2); break; case 1: m.lacher(g); break; case 2: g.objet ||= OBJETS[Math.floor(h() * 5)]; m.utiliser(g); break; case 3: m.geste(g, { k: h() < 0.1 ? 1e9 : 2, q: h() < 0.5 ? 's' : 't', c: h() < 0.5 ? 0 : 1 }); break; case 4: m.geste(g, { b: h() * 3, p: h() * 4 - 2 }); break; default: m.geste(g, { b: NaN, p: 'x', k: -1, c: 7 }); } m.pas(0.05); m.ev = []; for (const x of m.g) assert.ok(Number.isFinite(x.x + x.z + x.score) && Math.abs(x.x) <= P.DEMI + 0.01 && x.sac >= 0 && x.sac <= P.PLACES && x.score >= 0, JSON.stringify(x)); }
     assert.ok(m.fini); assert.ok(Math.abs(m.t - m.duree) < 1.5, 'la barre de temps dit vrai : ' + m.t.toFixed(1) + ' contre ' + m.duree.toFixed(1));
   }
 });
@@ -86,7 +99,7 @@ async function telephone(pseudo, mode, options = {}) {
   const jouer = (m) => {
     t.trame = m; for (const e of m.ev) t.ev[e[0]] = (t.ev[e[0]] || 0) + 1; const s = t.etat && t.etat.salon; if (mode !== 'bon' || !s || !s.monde || s.phase !== 'jeu' || ++tour % 2) return; const M = s.monde, i = M.lutins.indexOf(t.id), j = m.j[i]; if (!j) return; const v = (x) => doux({ type: 'jeu', v: x });
     if (m.e) { if (m.e.p !== 1) return; const g = M.graine + m.s, e = m.e.j[i], o = P.ordres(g)[Math.floor(m.e.t / 100 / P.ORDRE)]; return void ({ givre: () => v({ k: 2, q: 's' }), cheminee: () => v({ c: P.cotes(g)[e[4]] }), nez: () => v({ n: ++n, b: e[1] > 75 ? 0 : 1 }), pile: () => v({ n: ++n, p: Math.max(-1, Math.min(1, -e[1] / 25)) }), chat: () => P.chat(g, P.EPREUVES.chat.jeu).some(([r, , f]) => m.e.t / 100 > r - 0.3 && m.e.t / 100 < f + 0.2) || v({ k: 1, q: 't' }), sapin: () => v(o === 'secoue' ? { k: 4, q: 's' } : o === 'tape' ? { k: 4, q: 't' } : { n: ++n, p: o === 'gauche' ? -1 : o === 'droite' ? 1 : 0 }) })[m.e.y](); }
-    const D = m.D / 100, O = P.vol(M.graine, M.lieu, m.s, M.long[m.s], M.lutins.length), but = O.find((x) => !m.p.includes(x.i) && x.s > D + 0.5 && (j[2] ? ['cheminee', 'dore'] : ['cadeau']).includes(x.type)); if (but) v({ n: ++n, x: but.x / 10 }); if (j[4]) v({ o: 1 }); if (j[2] && O.some((x) => ['cheminee', 'dore'].includes(x.type) && Math.abs(x.s - D) < 3 && Math.abs(x.x - j[0] / 100) < 2)) v({ l: 1 });
+    const D = m.D / 100, O = P.vol(M.graine, M.lieu, m.s, M.long[m.s], M.lutins.length), but = O.find((x) => !m.p.includes(x.i) && x.s > D + 0.5 && (j[2] ? ['cheminee', 'dore'] : ['cadeau']).includes(x.type)); if (but) v({ n: ++n, x: but.x / 10 }); if (j[4]) v({ o: 1 }); if (!j[7]) v({ a: 1 }); if (j[2] && O.some((x) => ['cheminee', 'dore'].includes(x.type) && Math.abs(x.s - D) < 3 && Math.abs(x.x - j[0] / 100) < 2)) v({ l: 1 });
   };
   (async () => { let s = ''; const dec = new TextDecoder(); try { for await (const c of r.body) { s += dec.decode(c, { stream: true }); let i; while ((i = s.indexOf('\n\n')) >= 0) { const l = s.slice(0, i); s = s.slice(i + 2); if (!l.startsWith('data: ')) continue; const m = JSON.parse(l.slice(6)); if (m.type === 'etat') { t.etat = m; if (m.salon) etat(m.salon); } else if (m.type === 'trame' && !m.raz) jouer(m); } } } catch (e) { if (e.name !== 'AbortError') t.erreur = e; } })();
   t.jusqua = async (f, quoi, ms = 40000) => { for (const z = Date.now() + ms; Date.now() < z; await dors(10)) if (t.etat && t.etat.salon && f(t.etat.salon)) return t.etat.salon; assert.fail('attente trop longue : ' + quoi + ' ' + JSON.stringify(t.etat.salon).slice(0, 500) + journal.slice(-800)); };
