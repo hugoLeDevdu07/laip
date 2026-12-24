@@ -73,7 +73,48 @@ window.EvTrajet = function (L, H, murs) {
     var x = Math.floor(p[0]), y = Math.floor(p[1]), m = 9; for (var i = -1; i < 3; i++) for (var j = -1; j < 3; j++) { var a = x + i, b = y + j; if (a < 0 || b < 0 || a >= L || b >= H) continue; for (var d = 1; d < 3; d++) if (passe(b * L + a, d)) { var u = Math.max(0, Math.min(1, d === 1 ? p[0] - a : p[1] - b)); m = Math.min(m, Math.hypot(p[0] - a - (d === 1 ? u : 0), p[1] - b - (d === 2 ? u : 0))); } }
     return m;
   }
-  return { entre: entre, chemin: chemin, prevoir: prevoir, suivre: suivre, ou: ou, dedans: dedans };
+  return { L: L, passe: passe, entre: entre, chemin: chemin, prevoir: prevoir, suivre: suivre, ou: ou, dedans: dedans };
+};
+
+// Ce qu'un écran montre d'une manche : l'horloge du serveur, mes gestes en route, et la place de chacun (testé aussi sans navigateur).
+// je : mon rang parmi les personnages, -1 sur la télé ; monstres : qui est une chasseuse IA ; tele : montrer un léger différé.
+window.EvSuivi = function (T, je, monstres, tele) {
+  var cadres = [], ecarts = [], base = 0, retard = 90, trajet = 40, montre = [], gestes = [];
+  function vider() { cadres = []; ecarts = []; montre = []; gestes = []; }
+  function recevoir(t, ici) {
+    var e = ici - t.t; if (cadres.length && (Math.abs(e - base) > 500 || t.t < cadres[cadres.length - 1].t)) { cadres = []; ecarts = []; }
+    // Le meilleur trajet des deux dernières secondes sert d'horloge : si le PC a eu un trou, on se recale en deux secondes.
+    ecarts.push(e); if (ecarts.length > 40) ecarts.shift(); base = Math.min.apply(null, ecarts);
+    retard += (Math.max(70, Math.min(220, 60 + (e - base) * 1.6)) - retard) * (e - base > retard - 60 ? 0.5 : 0.02);
+    cadres.push(t); if (cadres.length > 14) cadres.shift();
+    var vus = je >= 0 ? t.e[je][10] : 0; gestes = gestes.filter(function (x) { return x.n > vus; });
+  }
+  function dernier() { return cadres[cadres.length - 1]; }
+  function pos(i, ici) {
+    var t = ici - base - retard, n = cadres.length, k = n - 1; if (!n) return [0, 0];
+    while (k > 0 && cadres[k].t > t) k--;
+    var a = cadres[k].e[i], b = k + 1 < n ? cadres[k + 1].e[i] : a, u = b === a ? 0 : Math.max(0, Math.min(1, (t - cadres[k].t) / (cadres[k + 1].t - cadres[k].t || 1)));
+    return T.entre([a[0] / 100, a[1] / 100], [b[0] / 100, b[1] / 100], u);
+  }
+  function avance(ici) { return Math.max(0, Math.min(350, ici - base - dernier().t + trajet)); }
+  function prevoir(i, ici) {
+    var d = dernier(), e = d.e[i], g = i === je ? gestes.map(function (x) { return { d: x.d, dans: x.a - base - d.t + trajet }; }) : null;
+    return T.prevoir(e, avance(ici), monstres[i], g);
+  }
+  // Sur un téléphone, tout le monde est dessiné au même instant : celui où mon geste arrivera au serveur. Mon personnage répond
+  // donc tout de suite, et une chasseuse qui me touche à l'écran me touche vraiment. La télé, elle, montre un léger différé.
+  function placer(ici, dt) {
+    if (!cadres.length) return [];
+    if (tele) return dernier().e.map(function (_, i) { return pos(i, ici); });
+    montre = dernier().e.map(function (e, i) {
+      if (e[11] && i !== je) return pos(i, ici); // joué par l'ordinateur : sa prochaine idée est imprévisible
+      return T.suivre(montre[i], prevoir(i, ici), dt);
+    });
+    return montre.slice();
+  }
+  function vouloir(d, n, ici) { var g = { d: d, n: n, a: ici }; gestes.push(g); if (gestes.length > 8) gestes.shift(); return g; }
+  function perdu(ici) { var g = gestes[gestes.length - 1]; if (!g || g.bis || ici - g.a < 350 + trajet) return null; g.bis = true; return g; } // renvoyé une seule fois
+  return { vider: vider, recevoir: recevoir, placer: placer, pos: pos, vouloir: vouloir, perdu: perdu, montre: function () { return montre; }, trajet: function (ms) { trajet += (Math.min(180, ms) - trajet) * 0.25; }, mesure: function () { return { trajet: Math.round(trajet), retard: Math.round(retard), base: base }; } };
 };
 
 Modules.evasion = (function () {
@@ -85,7 +126,7 @@ Modules.evasion = (function () {
   // ---------- le labyrinthe ----------
   // options : tele (tout le plan) ; sinon la caméra suit `moi`, ou un fuyard encore libre s'il est pris.
   function Scene(options) {
-    var toile = h('canvas.ev-toile'), g = toile.getContext('2d'), mini = options.tele ? null : h('canvas.ev-mini'), M = null, S = null, cadres = [], fond = null, cote = 0, vivante = true, sprites = {}, bulles = [], secoue = 0, pieces = [], base = null, retard = 90, manche = -1, cam = null, etat = null, voeu = -1, voeuA = 0, dpr = 1, larg = 0, haut = 0, rects = {}, T = null, montre = [], gestes = [], trajet = 40, dernierT = 0;
+    var toile = h('canvas.ev-toile'), g = toile.getContext('2d'), mini = options.tele ? null : h('canvas.ev-mini'), M = null, S = null, fond = null, cote = 0, vivante = true, sprites = {}, bulles = [], secoue = 0, pieces = [], monde = null, peint = null, cam = null, etat = null, voeu = -1, voeuA = 0, dpr = 1, larg = 0, haut = 0, rects = {}, T = null, suivi = null, dernierT = 0;
     function sprite(e, taille) { // un emoji dessiné une fois, recopié ensuite
       var t = Math.ceil(taille), k = e + t; if (sprites[k]) return sprites[k];
       var c = document.createElement('canvas'); c.width = c.height = Math.ceil(t * 1.4); var x = c.getContext('2d'); x.font = t + 'px system-ui, "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillStyle = OS; x.fillText(e, c.width / 2, c.height / 2 + t * 0.06); sprites[k] = c; return c;
@@ -103,54 +144,33 @@ Modules.evasion = (function () {
       dpr = Math.min(2, window.devicePixelRatio || 1); larg = toile.width = Math.round(r.width * dpr); haut = toile.height = Math.round(r.height * dpr);
       cote = Math.floor(options.tele ? Math.min(larg / (M.L + 1.7), haut / (M.H + 1.7)) : Math.max(Math.min(larg, haut) / 6.6, Math.min(larg / (M.L + 1.7), haut / (M.H + 1.7))));
       fond = document.createElement('canvas'); fond.width = (M.L + 2) * cote; fond.height = (M.H + 2) * cote; peindre(fond.getContext('2d'), cote, 1);
-      sprites = {}; cam = null;
+      sprites = {}; cam = null; peint = M;
       if (mini) { var k = 2 * Math.floor(Math.min(150 / (M.L + 1), 100 / (M.H + 1))); mini.width = (M.L + 1) * k; mini.height = (M.H + 1) * k; mini.k = k; mini.fond = document.createElement('canvas'); mini.fond.width = mini.width; mini.fond.height = mini.height; peindre(mini.fond.getContext('2d'), k, 0.5); }
     }
     function charger(s) {
       S = s; var m = s.monde; if (!m) return;
-      if (manche !== s.manche || !M) {
-        manche = s.manche; cadres = []; base = null; bulles = []; voeu = -1; montre = []; gestes = [];
+      if (monde !== m.n || !M) { // un numéro par labyrinthe : une partie relancée recommence à la manche 1
+        monde = m.n; bulles = []; voeu = -1; etat = null;
         M = { L: m.L, H: m.H, murs: m.murs.split('').map(function (x) { return parseInt(x, 16); }), sortie: m.sortie, cles: m.cles, bonus: m.bonus, persos: m.persos, ids: m.entites };
         M.par = m.entites.map(function (e) { var j = s.joueurs.filter(function (x) { return x.id === e.id; })[0]; return j ? { nom: j.nom, emoji: j.emoji, couleur: j.couleur, id: j.id } : { nom: e.monstre ? M.persos[e.perso].nom : '', emoji: '👤', couleur: e.monstre ? M.persos[e.perso].couleur : '#8fa39b', monstre: e.monstre, id: e.id }; });
-        T = window.EvTrajet(M.L, M.H, M.murs); preparer();
+        T = window.EvTrajet(M.L, M.H, M.murs); suivi = window.EvSuivi(T, options.tele ? -1 : moi(), M.par.map(function (p) { return !!p.monstre; }), options.tele); preparer();
       }
-      pieces = m.pieces.split(''); M.sortie = m.sortie; if (!etat || !cadres.length) recevoir(m.trame, true);
+      pieces = m.pieces.split(''); M.sortie = m.sortie; if (!etat) recevoir(m.trame, true);
     }
-    // Le temps du serveur, retardé juste assez pour absorber les à-coups du Wi-Fi.
+    // Rend false si la trame vient d'un autre labyrinthe que celui de l'écran.
     function recevoir(t, muet) {
-      if (t.raz) { cadres = []; base = null; montre = []; gestes = []; return; }
-      if (!M || t.m !== manche) return;
-      var ici = performance.now(), ecart = ici - t.t;
-      if (base === null || Math.abs(ecart - base) > 500) { base = ecart; cadres = []; } else base = Math.min(ecart, base + 1);
-      retard += (Math.max(70, Math.min(220, 60 + (ecart - base) * 1.6)) - retard) * (ecart - base > retard - 60 ? 0.5 : 0.02);
-      cadres.push(t); if (cadres.length > 14) cadres.shift(); etat = t;
-      var je = moi(), vus = je >= 0 ? t.e[je][10] : 0; gestes = gestes.filter(function (x) { return x.n > vus; });
-      // Un geste perdu en route est renvoyé, une seule fois, s'il est toujours le dernier voulu.
-      var der = gestes[gestes.length - 1]; if (der && !der.bis && ici - der.a > 350 + trajet) { der.bis = true; if (options.renvoyer) options.renvoyer(der); }
+      if (t.raz) { if (suivi) suivi.vider(); etat = null; return true; }
+      if (!M || t.m !== monde) return false;
+      suivi.recevoir(t, performance.now()); etat = t;
+      var g = suivi.perdu(performance.now()); if (g && options.renvoyer) options.renvoyer(g);
       if (!muet) t.ev.forEach(evenement);
+      return true;
     }
-    function pos(i) {
-      var t = performance.now() - base - retard, n = cadres.length, k = n - 1; if (!n) return [0, 0];
-      while (k > 0 && cadres[k].t > t) k--;
-      var a = cadres[k].e[i], b = k + 1 < n ? cadres[k + 1].e[i] : a, u = b === a ? 0 : Math.max(0, Math.min(1, (t - cadres[k].t) / (cadres[k + 1].t - cadres[k].t || 1)));
-      return T.entre([a[0] / 100, a[1] / 100], [b[0] / 100, b[1] / 100], u);
-    }
-    // Sur un téléphone, tout le monde est dessiné au même instant : celui où mon geste arrivera au serveur. Mon personnage répond
-    // donc tout de suite, et une chasseuse qui me touche à l'écran me touche vraiment. La télé, elle, montre un léger différé.
-    function placer(dt) {
-      if (options.tele || !cadres.length) return etat.e.map(function (_, i) { return pos(i); });
-      var je = moi(), ici = performance.now(), ms = Math.max(0, Math.min(350, ici - base - etat.t + trajet));
-      montre = etat.e.map(function (e, i) {
-        if (e[11] && i !== je) return pos(i); // joué par l'ordinateur : sa prochaine idée est imprévisible
-        var g = i === je ? gestes.map(function (x) { return { d: x.d, dans: x.a - base - etat.t + trajet }; }) : null;
-        return T.suivre(montre[i], T.prevoir(e, ms, M.par[i].monstre, g), dt);
-      });
-      return montre.slice();
-    }
+    function pos(i) { return suivi.montre()[i] || suivi.pos(i, performance.now()); }
     function bulle(texte, x, y, couleur, taille) { bulles.push({ texte: texte, x: x, y: y, c: couleur || OS, t: performance.now(), k: taille || 0.42 }); if (bulles.length > 24) bulles.shift(); }
     function moi() { for (var i = 0; M && i < M.par.length; i++) if (M.par[i].id === options.moi) return i; return -1; }
     function evenement(v) {
-      var type = v[0], i = v[1], p = i >= 0 ? montre[i] || pos(i) : [0, 0], mien = i >= 0 && i === moi(), P = i >= 0 ? M.par[i] : null, bruit = Son.actif && (options.tele || mien || options.seul);
+      var type = v[0], i = v[1], p = i >= 0 ? pos(i) : [0, 0], mien = i >= 0 && i === moi(), P = i >= 0 ? M.par[i] : null, bruit = Son.actif && (options.tele || mien || options.seul);
       if (type === 'piece') { pieces[v[2]] = '0'; if (bruit && (mien || Math.random() < 0.4)) Son.jouer([[880 + Math.random() * 60, 0, 0.05]], 'square'); return; }
       if (type === 'cle') { bulle('Clé !', p[0], p[1], BEURRE); if (Son.actif) Son.jouer([[784, 0, 0.12], [988, 0.08, 0.12], [1319, 0.16, 0.3]]); if (mien) vibrer(40); }
       if (type === 'porte') { if (Son.actif) { Son.souffle(1, 400, 0.6); Son.jouer([[392, 0], [523, 0.12], [659, 0.24], [784, 0.36, 0.7]]); } vibrer([60, 50, 60]); secoue = performance.now() + 350; }
@@ -182,12 +202,12 @@ Modules.evasion = (function () {
     function dessiner() {
       if (!vivante) return; requestAnimationFrame(dessiner);
       if (!M || !etat) return;
-      var r = toile.clientWidth; if (!fond || Math.abs(r * dpr - larg) > 2 || Math.abs(toile.clientHeight * dpr - haut) > 2) preparer(); if (!fond) return;
-      var t = performance.now(), k = cote, je = moi(), dt = Math.min(0.1, (t - (dernierT || t)) / 1000), P = placer(dt), suivi = je, ox, oy, glisse = 1 - Math.exp(-dt * 13); dernierT = t;
+      var r = toile.clientWidth; if (peint !== M || Math.abs(r * dpr - larg) > 2 || Math.abs(toile.clientHeight * dpr - haut) > 2) preparer(); if (peint !== M) return; // jamais les murs d'un autre labyrinthe : la toile était peut-être cachée quand il est arrivé
+      var t = performance.now(), k = cote, je = moi(), dt = Math.min(0.1, (t - (dernierT || t)) / 1000), P = suivi.placer(t, dt), vise = je, ox, oy, glisse = 1 - Math.exp(-dt * 13); dernierT = t;
       if (options.tele || (larg >= (M.L + 1.7) * k && haut >= (M.H + 1.7) * k)) { ox = (larg - (M.L + 2) * k) / 2; oy = (haut - (M.H + 2) * k) / 2; }
       else {
-        if (je < 0 || etat.e[je][3]) for (var q = 0; q < etat.e.length; q++) if (!etat.e[q][3] && !(etat.e[q][4] & CHASSE)) { suivi = q; break; }
-        var c = suivi >= 0 ? P[suivi] : [M.L / 2, M.H / 2]; if (!cam || Math.abs(cam[0] - c[0]) + Math.abs(cam[1] - c[1]) > 6) cam = c.slice(); cam[0] += (c[0] - cam[0]) * glisse; cam[1] += (c[1] - cam[1]) * glisse;
+        if (je < 0 || etat.e[je][3]) for (var q = 0; q < etat.e.length; q++) if (!etat.e[q][3] && !(etat.e[q][4] & CHASSE)) { vise = q; break; }
+        var c = vise >= 0 ? P[vise] : [M.L / 2, M.H / 2]; if (!cam || Math.abs(cam[0] - c[0]) + Math.abs(cam[1] - c[1]) > 6) cam = c.slice(); cam[0] += (c[0] - cam[0]) * glisse; cam[1] += (c[1] - cam[1]) * glisse;
         ox = larg / 2 - (cam[0] + 1.5) * k; oy = haut / 2 - (cam[1] + 1.5) * k;
         var mx = larg - (M.L + 2) * k, my = haut - (M.H + 2) * k; ox = mx > 0 ? mx / 2 : Math.max(mx, Math.min(0, ox)); oy = my > 0 ? my / 2 : Math.max(my, Math.min(0, oy));
       }
@@ -244,7 +264,7 @@ Modules.evasion = (function () {
       etat.e.forEach(function (e, i) { if (e[3] || cache(i, je)) return; var c = e[4] & CHASSE; if (i === je) point(P[i][0], P[i][1], k * 0.62, OS); point(P[i][0], P[i][1], k * (c ? 0.36 : 0.45), c ? '#ff5a5a' : i === je ? '#2f8fd0' : M.par[i].couleur); });
     }
     requestAnimationFrame(dessiner);
-    return { el: toile, mini: mini, charger: charger, recevoir: recevoir, etat: function () { return etat; }, moi: moi, vouloir: function (d, n) { voeu = d; voeuA = performance.now(); if (n) { gestes.push({ d: d, n: n, a: voeuA }); if (gestes.length > 8) gestes.shift(); } }, trajet: function (ms) { trajet += (Math.min(180, ms) - trajet) * 0.25; }, fin: function () { vivante = false; }, mesure: function () { return { trajet: Math.round(trajet), moi: montre[moi()], voeu: voeu, hors: T && !options.tele ? Math.max.apply(null, montre.map(T.dedans)) : 0, retard: Math.round(retard), cadres: cadres.length }; } };
+    return { el: toile, mini: mini, charger: charger, recevoir: recevoir, etat: function () { return etat; }, moi: moi, vouloir: function (d, n) { voeu = d; voeuA = performance.now(); return n && suivi && etat ? suivi.vouloir(d, n, voeuA) : null; }, trajet: function (ms) { if (suivi) suivi.trajet(ms); }, fin: function () { vivante = false; }, mesure: function () { return suivi && suivi.mesure(); } };
   }
 
   // En pleine manche, plus rien depuis 3 secondes alors que la connexion semble ouverte : on la relance.
@@ -271,10 +291,10 @@ Modules.evasion = (function () {
 
   // ---------- téléphone ----------
   function telephone(s0, live, outils) {
-    var moi = outils.moi, sc = Scene({ moi: moi.id, seul: !live.teles, renvoyer: function (x) { envoyer(x.d, x.n); } }), S = s0, n = Date.now() % 1e9, dernier = -1, cle = null, signeAction = null, incline = false, neutre = null, doigt = null;
+    var moi = outils.moi, sc = Scene({ moi: moi.id, seul: !live.teles, renvoyer: envoyer }), S = s0, n = Date.now() % 1e9, dernier = -1, cle = null, signeAction = null, incline = false, neutre = null, doigt = null;
     var haut = h('div.ev-cles'), statut = h('b.ev-statut'), action = h('button.ev-action', { type: 'button', 'aria-label': 'Utiliser' }), voile = h('div.ev-voile'), zone = h('div.ev-zone', {}, sc.el, Social.pave(moi, 'Glisse ton doigt pour tourner').el, voile);
-    function envoyer(d, n) { var a = performance.now(); geste({ d: d, n: n }).then(function () { sc.trajet(performance.now() - a); }); }
-    function tourner(d) { if (d === dernier && performance.now() - tourner.a < 250) return; dernier = d; tourner.a = performance.now(); if (S.phase !== 'jeu' || S.pause) return sc.vouloir(d); sc.vouloir(d, ++n); envoyer(d, n); }
+    function envoyer(g) { var a = performance.now(); geste({ d: g.d, n: g.n }).then(function () { sc.trajet(performance.now() - a); }); }
+    function tourner(d) { if (d === dernier && performance.now() - tourner.a < 250) return; dernier = d; tourner.a = performance.now(); if (S.phase !== 'jeu' || S.pause) return sc.vouloir(d); envoyer(sc.vouloir(d, ++n) || { d: d, n: n }); }
     // On glisse n'importe où sur l'écran ; sans lever le doigt, chaque nouveau glissement tourne.
     var el = h('main.ev-tel', {}, h('header.barre', {}, haut, statut, Pause.bouton(), h('button.croix', { type: 'button', 'aria-label': 'Menu de la partie', onclick: menu }, '≡')), sablier(), zone, h('div.ev-bas', {}, sc.mini, action));
     // Le pouce repose souvent sur le bouton : un glissement parti de là dirige aussi, un simple appui utilise le bonus.
@@ -344,7 +364,7 @@ Modules.evasion = (function () {
       if (k === signeAction) return; signeAction = k; situer(); action.classList.toggle('actif', actif); remplir(action, h('span.gros', {}, texte[0]), h('small', {}, texte[1]));
     }
     var garde = veilleur(function () { return S; });
-    return { el: el, trame: function (t) { garde.vu(); sc.recevoir(t); if (t.raz) return; var k = t.p; if (haut.n !== k) { haut.n = k; remplir(haut, cles(k, S.monde ? S.monde.cles : 0)); } var i = sc.moi(); if (i >= 0) statut.textContent = t.e[i][6] + ' pts'; bouton(); },
+    return { el: el, trame: function (t) { if (!sc.recevoir(t)) return; garde.vu(); if (t.raz) return; var k = t.p; if (haut.n !== k) { haut.n = k; remplir(haut, cles(k, S.monde ? S.monde.cles : 0)); } var i = sc.moi(); if (i >= 0) statut.textContent = t.e[i][6] + ' pts'; bouton(); },
       fin: function () { sc.fin(); garde.fin(); clearInterval(pente); outils.fermer(); if (plein) plein.remove(); document.body.removeAttribute('data-etat'); window.removeEventListener('pointermove', bouge); window.removeEventListener('pointerup', leve); window.removeEventListener('pointercancel', leve); window.removeEventListener('keydown', touche); },
       maj: function (s) {
         S = s; sc.charger(s); var k = s.phase + s.cle + s.pause + (s.phase === 'fin' ? JSON.stringify(s.classement) : ''); if (k !== cle) { cle = k; dernier = -1; doigt = null; signeAction = null; var c = couvrir(); voile.style.display = c ? '' : 'none'; remplir(voile, c); voile.scrollTop = 0; if (s.monde) { haut.n = s.monde.trame.p; remplir(haut, cles(haut.n, s.monde.cles)); } bouton(); }
@@ -368,7 +388,7 @@ Modules.evasion = (function () {
     }
     var garde = veilleur(function () { return S; });
     return { el: h('div.tv.ev-tv', {}, h('header', {}, h('b.logo', {}, 'LAIP'), clesEl, dit, sablier()), h('div.ev-plan', {}, sc.el), h('aside', {}, liste), voile), scene: sc,
-      trame: function (t) { garde.vu(); sc.recevoir(t); if (t.raz || !S.monde) return; if (clesEl.n !== t.p) { clesEl.n = t.p; remplir(clesEl, cles(t.p, S.monde.cles)); } t.e.forEach(function (e, i) { var x = liste['p' + i]; if (x && x.v !== e[6]) { x.v = e[6]; x.textContent = x.base + e[6]; } }); },
+      trame: function (t) { if (!sc.recevoir(t)) return; garde.vu(); if (t.raz || !S.monde) return; if (clesEl.n !== t.p) { clesEl.n = t.p; remplir(clesEl, cles(t.p, S.monde.cles)); } t.e.forEach(function (e, i) { var x = liste['p' + i]; if (x && x.v !== e[6]) { x.v = e[6]; x.textContent = x.base + e[6]; } }); },
       fin: function () { sc.fin(); garde.fin(); clearTimeout(crie); },
       maj: function (s) {
         S = s; sc.charger(s); if (s.monde) { clesEl.n = s.monde.trame.p; remplir(clesEl, cles(clesEl.n, s.monde.cles)); }
@@ -388,7 +408,7 @@ Modules.evasion = (function () {
     return h('div', {}, h('label', {}, hote ? 'Qui fuit, qui chasse ?' : 'Ton camp'), s.places ? h('p.note', {}, z + ' zombie' + (z > 1 ? 's' : '') + ' sur ' + s.places + ' possible' + (s.places > 1 ? 's' : '') + '. ' + (hote ? 'Chacun choisit sur son téléphone, tu peux tout changer ici.' : 'L’hôte peut changer les camps.')) : h('p.note', {}, 'À partir de 3 joueurs, on peut choisir d’être zombie et chasser les autres.'),
       s.places ? h('div', {}, s.joueurs.filter(function (j) { return hote || j.id === moi.id; }).map(camp)) : null,
       hote ? [h('label', {}, 'Chasseuses IA'), rang([0, 2, 3, 4].filter(function (n) { return n + z >= 3; }).map(function (n) { return { v: n, t: String(n) }; }), r.chasseurs, regler('chasseurs')),
-        h('label', {}, 'Leur niveau'), rang([{ v: 'doux', t: 'Doux' }, { v: 'normal', t: 'Normal' }, { v: 'feroce', t: 'Féroce' }, { v: 'adapte', t: 'S’adapte à vous' }], r.niveau, regler('niveau')),
+        h('label', {}, 'Leur niveau'), rang([{ v: 'tresdoux', t: 'Très doux' }, { v: 'doux', t: 'Doux' }, { v: 'normal', t: 'Normal' }, { v: 'feroce', t: 'Féroce' }, { v: 'adapte', t: 'S’adapte à vous' }], r.niveau, regler('niveau')),
         h('label', {}, 'Quand on est pris'), rang([{ v: false, t: 'On attend un ❤️' }, { v: true, t: 'On devient zombie' }], r.contagion, regler('contagion')),
         h('label', {}, 'Manches'), rang([{ v: 1, t: '1' }, { v: 3, t: '3' }, { v: 5, t: '5' }], r.tours, regler('tours')),
         z && r.tours > 1 ? [h('label', {}, 'Les zombies changent à chaque manche'), rang([{ v: false, t: 'Non' }, { v: true, t: 'Oui' }], r.tournent, regler('tournent'))] : null] : null);
