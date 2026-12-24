@@ -1,9 +1,11 @@
 .arene { position: fixed; top: 0; right: 0; bottom: 0; left: 0; overflow: hidden; background: #1a0c3a; }
-.monde, .voile, .pad { position: absolute; top: 0; right: 0; bottom: 0; left: 0; }
-.monde > .toile, .voile > .toile { width: 100%; height: 100%; max-width: none; border-radius: 0; }
+.monde, .pad { position: absolute; top: 0; right: 0; bottom: 0; left: 0; }
+.voile { position: absolute; top: 0; left: 0; right: 0; }
+.monde > .toile { width: 100%; height: 100%; max-width: none; border-radius: 0; }
+.voile > .toile { width: 100%; height: auto; max-width: none; border-radius: 0; }
 .voile { pointer-events: none; z-index: 2; }
 .voile > .toile { background: transparent; }
-.tele .voile > .toile { width: 100% !important; height: 100%; margin: 0; }
+.tele .voile > .toile { width: 100% !important; height: auto; margin: 0; }
 .tele .plein > .toile { border-radius: 0; }
 .tete { position: absolute; top: 10px; left: 12px; right: 12px; z-index: 3; pointer-events: none; }
 .infos { display: flex; justify-content: center; gap: 6px; margin-top: 8px; }
