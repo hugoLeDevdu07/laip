@@ -67,7 +67,7 @@ function envoyer(f) {
   const s = salonDe(f);
   const m = { type: 'etat', version: VERSION, profils: db.nombreJoueurs(), voix: voix.prete, timbres: voix.naturelle, maj: miseAJour, atelier: f.vue === 'tv' ? null : pf.atelier.resume(f.joueur), bete: { ...pf.bete.genes, generation: pf.bete.generation, parties: pf.bete.parties, regles: pf.bete.regles },
     connectes: connectes().map((id) => { const j = db.joueur(id); return j && { id, pseudo: j.pseudo, emoji: j.emoji, couleur: j.couleur }; }).filter(Boolean),
-    reactions: lireReactions(db), pc: f.ici, teles: [...pf.flux].filter((x) => x.vue === 'tv').length, ici: s ? pf.teles(s) : 0, salons: [...pf.salons.values()].map((x) => sans(() => x.resume())).filter(Boolean), salon: s ? sans(() => ({ ...s.vue(f.joueur), ...s.etatPause(), reagir: s.peutReagir(f.joueur) })) : null };
+    reactions: lireReactions(db), pc: f.ici, proposes: f.ici ? pf.atelier.proposes() : 0, teles: [...pf.flux].filter((x) => x.vue === 'tv').length, ici: s ? pf.teles(s) : 0, salons: [...pf.salons.values()].map((x) => sans(() => x.resume())).filter(Boolean), salon: s ? sans(() => ({ ...s.vue(f.joueur), ...s.etatPause(), reagir: s.peutReagir(f.joueur) })) : null };
   f.rep.write(`data: ${JSON.stringify(m)}\n\n`);
 }
 pf.evenement = (s, m, teleSeule) => { for (const f of pf.flux) if ((!teleSeule || f.vue === 'tv') && salonDe(f) === s) f.rep.write(`data: ${JSON.stringify(m)}\n\n`); };
@@ -204,6 +204,7 @@ const API = {
     if (b.ip) db.reglage('ip', String(b.ip));
     if (b.ia) pf.ia.regler(b.ia);
     if (b.atelier) pf.atelier.regler(b.atelier);
+    if (b.promouvoir) pf.atelier.promouvoir(b.promouvoir, b.oui === true);
     if (b.tester) await pf.ia.tester(b.tester);
     if (b.actualiser) reseau = await adresses();
     if ('supprimer' in b) supprimerJoueur(b.supprimer);

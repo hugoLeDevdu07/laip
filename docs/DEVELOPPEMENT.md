@@ -101,6 +101,8 @@ Tout est dans `public/effets.js` (téléphone et télé) et `lib/salon.js` (PC).
 
 **Versions d'un jeu.** Modifier un jeu, le sien, celui d'un autre ou un jeu livré, le fait évoluer lui-même : même nom, numéro de version interne (`version` : la plus récente, essayée par son créateur et par le `pilote`, le dernier à l'avoir modifiée ; `versionPublique` : celle de tous). Chaque entrée de `versions` garde règles, équilibre et nombre de joueurs, et se reprend depuis la fiche du jeu. Un jeu de `offerts/` porte `livree`, la version de LAIP reçue : pour livrer une évolution, augmente `version` dans son `jeu.json`. Elle prend la place si personne n'a modifié le jeu, sinon elle est proposée (`proposee`) sans rien écraser. Les copies d'avant la 0.7 (`inspire`) rejoignent leur jeu d'origine au démarrage quand elles sont parties de la version jouée.
 
+**Passer un jeu de l'atelier avec les jeux de LAIP.** Un auteur d'un jeu publié le propose depuis sa fiche (`proposer`, `promotion.etat` vaut `demande`). L'hôte accepte ou refuse dans `/hote`, sur le PC seulement (`POST /api/hote` avec `promouvoir` et `oui`). Accepté, le jeu porte `standard` et s'affiche dans le hall avec les autres. Il reste un jeu de l'atelier : mêmes versions, même bac à sable. L'hôte peut revenir en arrière ; retirer ou supprimer le jeu l'enlève aussi.
+
 **Jeux de l'atelier.** `kit.vibrer(ms, cle)` et `kit.cri(nom, cle)`. La pause y est automatique. En temps réel : `cadence: 20`, `kit.manche(cle, rappel, { flottant: true })`, et un canevas d'au moins 500 unités de large. `offerts/sumo-neon/ecran.js` montre comment glisser d'une vue à l'autre sans à-coups.
 
 Essais : `node --test outils/pause.test.js`.
