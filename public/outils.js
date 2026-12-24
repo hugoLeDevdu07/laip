@@ -399,4 +399,18 @@ function tracer(c, traits, part) {
     for (var i = 2; i < t.p.length && vus + i < but; i += 2) g.lineTo(t.p[i] * k, t.p[i + 1] * k); g.stroke(); vus += t.p.length;
   });
 }
+// Une feuille où dessiner au doigt, avec ses encres et son bouton Annuler. o.max : traits au plus ; o.points : nombres au plus ; o.encre : la seule permise ;
+// o.miroir : chaque trait se dédouble ; o.aveugle : rien ne se voit ; o.change(n, plein) : à chaque trait posé. Rend { el, traits, fermer }.
+function feuilleDessin(o) {
+  var c = h('canvas.feuille-dessin', { width: 600, height: 600 }), traits = [], cours = null, encre = o.encre || 0, n = 0, ferme = false, couleurs = h('div.encres'), max = o.max || 78, points = o.points || 2380;
+  function pt(e) { var r = c.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top].map(function (x) { return Math.max(0, Math.min(300, Math.round(x / r.width * 300))); }); }
+  function change() { tracer(c, o.aveugle ? [] : o.miroir ? traits.concat(refleter(traits)) : traits); if (o.change) o.change(n, traits.length >= max); }
+  c.addEventListener('pointerdown', function (e) { e.preventDefault(); if (ferme || cours || n > points || traits.length >= max) return; c.setPointerCapture(e.pointerId); cours = { c: encre, p: pt(e) }; cours.doigt = e.pointerId; n += 2; traits.push(cours); change(); });
+  c.addEventListener('pointermove', function (e) { if (!cours || ferme || e.pointerId !== cours.doigt || n > points) return; var q = pt(e), l = cours.p.length; if (Math.abs(q[0] - cours.p[l - 2]) + Math.abs(q[1] - cours.p[l - 1]) < 4) return; cours.p.push(q[0], q[1]); n += 2; change(); });
+  ['pointerup', 'pointercancel'].forEach(function (x) { c.addEventListener(x, function (e) { if (cours && e.pointerId === cours.doigt) cours = null; }); });
+  ENCRES.forEach(function (x, i) { if (o.encre !== undefined && o.encre !== i) return; couleurs.appendChild(h('button', { type: 'button', 'aria-label': 'Encre ' + (i + 1), 'aria-pressed': String(i === encre), style: 'background:' + x, onclick: function (e) { encre = i; [].forEach.call(couleurs.children, function (b) { b.setAttribute('aria-pressed', 'false'); }); e.currentTarget.setAttribute('aria-pressed', 'true'); } })); });
+  couleurs.appendChild(h('button.annuler', { type: 'button', 'aria-label': 'Annuler le dernier trait', onclick: function () { if (ferme) return; var t = traits.pop(); cours = null; if (t) n -= t.p.length; change(); } }, '↶'));
+  return { el: [c, couleurs], traits: function () { return traits.map(function (t) { return { c: t.c, p: t.p }; }); }, fermer: function (oui) { ferme = oui !== false; } };
+}
+function refleter(traits) { return traits.map(function (t) { return { c: t.c, p: t.p.map(function (v, i) { return i % 2 ? v : 300 - v; }) }; }); }
 function toile(traits, taille) { var c = h('canvas.dessin', { width: taille || 300, height: taille || 300 }); tracer(c, traits); return c; }

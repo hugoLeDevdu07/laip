@@ -43,7 +43,7 @@
 .mode-social .cw-tel .cw-troupes { flex: 1; min-height: 0; grid-template-columns: 1fr 1fr; } .mode-social .cw-tel .cw-actions button { min-height: 84px; } .mode-social .cw-tel .cw-caisse { height: 46px; }
 .mode-social .tz-tel .tz-enonce > *:not(.tz-paquet), .mode-social .tz-tel .tz-titre p, .mode-social .tz-tel .tz-deux, .mode-social .tz-tel .tz-duel, .mode-social .tz-tel .tz-voix, .mode-social .tz-tel .tz-regle { display: none; } .mode-social .tz-tel .tz-enonce::after { content: '📺 Regarde la télé'; display: block; font-weight: 700; font-size: 18px; color: var(--brume); padding: 6px 0; }
 .mode-social .tz-tel .tz-pile .lettre { display: inline; font-size: 44px; line-height: 1; } .mode-social .tz-tel .tz-pile span { display: none; } .mode-social .tz-tel .tz-pile { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; } .mode-social .tz-tel .tz-pile .tz-choix { min-height: 104px; text-align: center; margin: 0; } .mode-social .tz-tel .tz-petit .tz-choix { min-height: 72px; } .tz-tv .lettre { margin-right: .4em; }
-.mode-social .uc-tel .uc-liste, .mode-social .uc-tel .uc-votes, .mode-social .uc-tel .uc-mots, .mode-social .uc-tel .uc-remarque, .mode-social .uc-tel .uc-dits, .mode-social .uc-tel .uc-regles { display: none; }
+.mode-social .uc-tel .uc-liste, .mode-social .uc-tel .uc-votes, .mode-social .uc-tel .uc-mots, .mode-social .uc-tel .uc-remarque, .mode-social .uc-tel .uc-dits, .mode-social .uc-tel .uc-regles, .mode-social .uc-tel .uc-galerie, .mode-social .uc-tel .uc-montre { display: none; }
 @media (max-height: 640px) { .mode-social .tz-tel .tz-enonce::after { display: none; } .mode-social .cw-tel .cw-scene { height: 54px; } }
 
 /* Dompteur : le levier et son câble vers la télé. Le tube, lui, n'est que là-haut. */

@@ -437,16 +437,10 @@ var Manettes = (function () {
         d.public.dessins.forEach(function (x) { var mien = x.id === s.moi.id; g.appendChild(h('button.tableau', { type: 'button', disabled: mien, 'data-lettre': 'ABCDEFGHIJKL'.charAt(g.children.length), onclick: function (e) { if (fait) return; fait = true; e.currentTarget.classList.add('pris'); envoyer({ v: x.id }); } }, toile(x.traits), h('small', {}, mien ? 'le tien' : 'Je vote'))); });
         return { el: h('div', {}, h('h2.question', {}, 'Le meilleur : ' + d.public.mot), g) };
       }
-      var c = h('canvas.feuille-dessin', { width: 600, height: 600 }), traits = [], cours = null, encre = 0, n = 0, envoye = false, couleurs = h('div.encres'), fini = h('button.principal', { type: 'button', onclick: function () { rendre(); } }, 'J’ai fini');
-      function pt(e) { var r = c.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top].map(function (x) { return Math.max(0, Math.min(300, Math.round(x / r.width * 300))); }); }
-      c.addEventListener('pointerdown', function (e) { e.preventDefault(); if (envoye || n > 2380 || traits.length >= 78) return; c.setPointerCapture(e.pointerId); cours = { c: encre, p: pt(e) }; n += 2; traits.push(cours); tracer(c, traits); });
-      c.addEventListener('pointermove', function (e) { if (!cours || n > 2380) return; var q = pt(e), l = cours.p.length; if (Math.abs(q[0] - cours.p[l - 2]) + Math.abs(q[1] - cours.p[l - 1]) < 4) return; cours.p.push(q[0], q[1]); n += 2; tracer(c, traits); Direct.envoyer([Math.min(1, n / 600)]); });
-      ['pointerup', 'pointercancel'].forEach(function (x) { c.addEventListener(x, function () { cours = null; }); });
-      ENCRES.forEach(function (x, i) { couleurs.appendChild(h('button', { type: 'button', 'aria-label': 'Encre ' + (i + 1), 'aria-pressed': String(!i), style: 'background:' + x, onclick: function (e) { encre = i; [].forEach.call(couleurs.children, function (b) { b.setAttribute('aria-pressed', 'false'); }); e.currentTarget.setAttribute('aria-pressed', 'true'); } })); });
-      couleurs.appendChild(h('button.annuler', { type: 'button', 'aria-label': 'Annuler le dernier trait', onclick: function () { var t = traits.pop(); if (t) n -= t.p.length; tracer(c, traits); } }, '↶'));
-      function rendre() { if (envoye || !traits.length) return; envoye = true; fini.disabled = true; envoyer({ traits: traits }); }
+      var envoye = false, feuille = feuilleDessin({ change: function (n) { Direct.envoyer([Math.min(1, n / 600)]); } }), fini = h('button.principal', { type: 'button', onclick: function () { rendre(); } }, 'J’ai fini');
+      function rendre() { var t = feuille.traits(); if (envoye || !t.length) return; envoye = true; feuille.fermer(); fini.disabled = true; envoyer({ traits: t }); }
       var garde = setTimeout(rendre, Math.max(2000, s.reste - 1500)); // le dessin part tout seul juste avant la fin
-      return { el: h('div', {}, h('p.categorie', {}, d.public.ia ? 'Sujet inventé pour ce soir' : 'Dessine'), h('h2.question', {}, d.public.mot), c, couleurs, fini), fin: function () { clearTimeout(garde); } };
+      return { el: h('div', {}, h('p.categorie', {}, d.public.ia ? 'Sujet inventé pour ce soir' : 'Dessine'), h('h2.question', {}, d.public.mot), feuille.el, fini), fin: function () { clearTimeout(garde); } };
     },
 
     imposteur: function (d, envoyer, s) {

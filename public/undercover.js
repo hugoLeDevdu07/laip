@@ -8,10 +8,14 @@ Modules.undercover = (function () {
   function alaTable(s) { return s.ordre.map(function (id) { return trouver(s, id); }).filter(function (j) { return j && j.joue; }); }
   function infiltres(r) { return (r.imposteurs > 1 ? r.imposteurs + ' imposteurs' : 'Un imposteur') + (r.whites ? ' et Mr. White' : ''); }
   function glisses(r) { return r.imposteurs + r.whites > 1 ? 'Des imposteurs parmi vous' : 'Un imposteur parmi vous'; }
+  function galerie(s, combien) { // tous les dessins, un cadre par joueur
+    return h('div.uc-galerie', {}, alaTable(s).map(function (j) { return h('div.uc-cadre' + (j.vivant ? '' : '.parti') + (s.cibles && s.cibles.indexOf(j.id) >= 0 ? '.vise' : ''), {}, h('span.uc-feuilles', {}, j.indices.length ? j.indices.map(vignette) : null), h('span.uc-signe', {}, jetonJoueur(j, '.uc-petit'), h('b', {}, j.nom), j.role ? carteRole(j.role) : combien && j.aVote ? ' 🗳️' : null)); }));
+  }
+  function vignette(i) { return i.dessin.length ? toile(i.dessin, 300) : h('span.uc-blanche', {}, 'feuille blanche'); }
   function indice(i) { return i.texte ? '« ' + i.texte + ' »' : i.dit ? 'à voix haute' : 'est resté muet'; }
-  function indices(j, combien) { var l = combien ? j.indices.slice(-combien) : j.indices; return l.length ? h('span.uc-dits', {}, l.map(function (i) { return h('span.uc-dit' + (i.texte ? '' : '.uc-oral'), {}, indice(i)); })) : null; }
+  function indices(j, combien) { var l = combien ? j.indices.slice(-combien) : j.indices; return l.length ? h('span.uc-dits', {}, l.map(function (i) { return i.dessin ? h('span.uc-vignette', {}, vignette(i)) : h('span.uc-dit' + (i.texte ? '' : '.uc-oral'), {}, indice(i)); })) : null; }
   function caprice(s) { return s.caprice ? h('p.uc-caprice', {}, h('small', {}, s.verifie ? 'La Bête exige, et elle vérifie' : 'Caprice de la Bête'), h('b', {}, s.caprice)) : null; }
-  function avant(s) { return s.phase === 'indice' && s.avantVote > 1 && s.tour <= s.avantVote ? h('p.note.centre', {}, 'Tour ' + s.tour + ' sur ' + s.avantVote + ' avant le vote') : null; }
+  function avant(s) { return ['indice', 'dessin', 'expo'].indexOf(s.phase) >= 0 && s.avantVote > 1 && s.tour <= s.avantVote ? h('p.note.centre', {}, 'Tour ' + s.tour + ' sur ' + s.avantVote + ' avant le vote') : null; }
   function carteRole(role) { return h('span.uc-role.r-' + role, {}, ROLES[role][0] + ' ' + ROLES[role][1]); }
   function verres(s) { return s.verres.length ? h('div.verres', {}, s.verres.map(function (v) { var j = trouver(s, v.id); return j ? h('div.verre' + (v.boit ? '' : '.gage'), {}, h('span.icone', {}, v.boit ? '🍺' : '🎭'), jetonJoueur(j), h('div', {}, h('b', {}, v.boit ? j.nom + ' boit' : j.nom), h('span', {}, v.texte))) : null; })) : null; }
   function votes(s) {
@@ -28,19 +32,19 @@ Modules.undercover = (function () {
       s.prix && s.prix.length ? h('ul.uc-prix', {}, s.prix.map(function (p) { var j = trouver(s, p.id); return j ? h('li', {}, h('span', {}, p.icone), h('span', {}, h('b', {}, j.nom), ', ' + p.texte)) : null; })) : null);
   }
   function regles(s) {
-    return h('ul.uc-regles', {}, [['🥂', 'Les civils ont tous le même mot.'], ['👹', s.roles.imposteurs > 1 ? 'Les imposteurs ont un mot voisin, le même pour tous. Ils ne le savent pas.' : 'L’imposteur a un mot voisin. Il ne le sait pas.'], s.roles.whites ? ['🎩', 'Mr. White n’a pas de mot, et le sait. Démasqué, il peut encore gagner en devinant celui des civils.'] : ['🗳️', 'Un indice chacun, puis un vote. Les civils gagnent quand il n’y a plus d’imposteur.']].map(function (x) { return h('li', {}, h('span', {}, x[0]), h('span', {}, x[1])); }));
+    return h('ul.uc-regles', {}, [['🥂', 'Les civils ont tous le même mot.'], ['👹', s.roles.imposteurs > 1 ? 'Les imposteurs ont un mot voisin, le même pour tous. Ils ne le savent pas.' : 'L’imposteur a un mot voisin. Il ne le sait pas.'], s.roles.whites ? ['🎩', 'Mr. White n’a pas de mot, et le sait. Démasqué, il peut encore gagner en devinant celui des civils.'] : ['🗳️', (s.table.indices === 'dessin' ? 'Un dessin chacun' : 'Un indice chacun') + ', puis un vote. Les civils gagnent quand il n’y a plus d’imposteur.']].map(function (x) { return h('li', {}, h('span', {}, x[0]), h('span', {}, x[1])); }));
   }
 
   // ---------- téléphone ----------
   function telephone(s0, live, outils) {
-    var moi = outils.moi, S = s0, cle = null, vues = {}, plein = null, tourVu = null;
+    var garde = null, planche = null, epaule = h('div.uc-epaule'), compte = h('p.attente'), moi = outils.moi, S = s0, cle = null, vues = {}, plein = null, tourVu = null;
     var titre = h('div.uc-titre'), corps = h('div.corps'), etat = h('p.etat-jeu'), secret = h('div'), motVu = null;
     var el = h('main.jeu-tel.uc-tel', {}, h('header.barre', {}, titre, Pause.bouton(), h('button.croix', { type: 'button', 'aria-label': 'Menu de la partie', onclick: menu }, '≡')), sablier(), etat, corps, secret);
     function envoyer(v) { return agir({ type: 'jeu', v: v }); }
 
     // Le mot reste caché : il n'est même pas dans la page tant qu'on n'appuie pas.
     function carteSecrete(s) {
-      var k = !s.moi || !s.moi.vivant || ['mots', 'indice', 'debat', 'vote'].indexOf(s.phase) < 0 ? null : s.manche + '/' + s.moi.mot + s.moi.white; if (k === motVu) return; motVu = k; if (!k) return remplir(secret);
+      var k = !s.moi || !s.moi.vivant || ['mots', 'indice', 'dessin', 'expo', 'debat', 'vote'].indexOf(s.phase) < 0 ? null : s.manche + '/' + s.moi.mot + s.moi.white; if (k === motVu) return; motVu = k; if (!k) return remplir(secret);
       var dedans = h('span.uc-face'), b = h('button.uc-secret', { type: 'button', 'aria-label': 'Maintenir pour voir ton mot' }, dedans);
       function cacher() { b.classList.remove('ouvert'); remplir(dedans, h('b', {}, 'Maintiens pour voir ton mot'), h('small', {}, 'Cache l’écran avec ta main')); }
       function montrer(e) { if (e && e.preventDefault) e.preventDefault(); b.classList.add('ouvert'); if (s.moi.white) remplir(dedans, h('b', {}, '🎩 Tu es Mr. White'), h('small', {}, 'Pas de mot pour toi. Tu connais seulement le thème : ' + s.moi.theme + '. Écoute, et fais semblant.')); else remplir(dedans, h('b.uc-mot', {}, s.moi.mot)); }
@@ -55,8 +59,23 @@ Modules.undercover = (function () {
     }
     function tablee(s, avecEtat) { return h('ul.uc-liste', {}, alaTable(s).map(function (j) { return h('li' + (j.vivant ? '' : '.parti') + (s.parleur === j.id ? '.parle' : ''), {}, jetonJoueur(j), h('div', {}, h('b', {}, j.nom), j.role ? carteRole(j.role) : null, indices(j) || (avecEtat && s.parleur === j.id ? h('span.uc-dit.uc-oral', {}, 'cherche ses mots…') : null))); })); }
 
+    // Tout le monde dessine en même temps. Le dessin part tout seul juste avant la fin, même inachevé.
+    function dessiner(s, m) {
+      var r = s.regle || {}, plus = h('p.note.centre', {}), refus = h('p.uc-refus', { role: 'alert' }), envoye = false, fini = h('button.principal', { type: 'button', onclick: function () { rendre(); } }, 'J’ai fini');
+      var f = feuilleDessin({ max: r.traits, points: 1580, encre: r.encre, aveugle: r.aveugle, miroir: r.miroir, change: function (n, plein) { plus.textContent = r.traits && plein ? 'Plus de trait. ↶ pour en refaire un.' : r.aveugle ? 'Tu verras ton dessin après l’avoir envoyé.' : ''; } });
+      function rendre() { var t = f.traits(); if (envoye || !t.length) return; envoye = true; fini.disabled = true; f.fermer(); api('/api/action', { type: 'jeu', v: { dessin: t } }).catch(function (x) { envoye = false; fini.disabled = false; f.fermer(false); remplir(refus, x.code ? x.message : 'Le PC ne répond plus. Vérifie le Wi-Fi.'); }); }
+      planche = { rendre: rendre };
+      return h('div.uc-dessin', {}, avant(s), caprice(s) || (m.white ? null : h('p.centre', {}, 'Dessine ce que ton mot t’évoque. Ni lettres ni chiffres.')), m.white ? epaule : null, f.el, plus, refus, fini);
+    }
+    function suivreDessin(s) {
+      clearTimeout(garde); var m = s.moi || {}; if (s.phase !== 'dessin') { planche = null; return; }
+      if (s.rendus) compte.textContent = s.rendus[0] + ' sur ' + s.rendus[1] + ' ont fini';
+      if (planche && !m.dessin && !s.pause) garde = setTimeout(function () { if (planche) planche.rendre(); }, Math.max(200, s.reste - 1500));
+      if (m.epaule && epaule.n !== s.cle + '/' + m.epaule.length) { epaule.n = s.cle + '/' + m.epaule.length; remplir(epaule, m.epaule.length ? null : h('p.note.centre', {}, 'Pas de mot pour toi. Attends un peu : les dessins finis s’affichent ici, pour toi seul.'), h('span.uc-copies', {}, m.epaule.map(function (t) { return h('span.uc-vignette', {}, toile(t, 200)); }))); }
+    }
+
     function contenu(s) {
-      var m = s.moi || {}, ecrit = s.table.indices === 'ecrit';
+      var m = s.moi || {}, dessine = s.table.indices === 'dessin', ecrit = s.table.indices === 'ecrit';
       if (s.phase === 'fin') return [podium(s), s.hote === moi.id ? h('button.principal', { type: 'button', onclick: function () { agir({ type: 'rejouer' }); } }, 'Rejouer') : h('p.attente', {}, 'L’hôte peut relancer une partie.'), h('button.lien', { type: 'button', onclick: function () { agir({ type: 'quitter' }); } }, 'Retour au hall')];
       if (!m.joue && s.phase !== 'bilan') return [h('h2.question', {}, 'Tu entres à la prochaine manche'), tablee(s, true)];
       switch (s.phase) {
@@ -64,11 +83,15 @@ Modules.undercover = (function () {
         case 'indice':
           if (s.parleur === moi.id) return [h('h1', {}, 'À toi !'), avant(s), caprice(s) || h('p.centre', {}, m.white ? 'Donne un indice qui pourrait coller au mot des autres.' : 'Donne un indice sur ton mot. Ni trop clair, ni trop flou.'), ecrit ? champ('indice', 'Ton indice', 'Envoyer') : h('button.principal.uc-dire', { type: 'button', onclick: function (e) { e.currentTarget.disabled = true; envoyer({ dit: true }); } }, h('b', {}, 'C’est dit'), h('small', {}, 'Dis ton indice à voix haute, puis touche ici'))];
           return [h('h2.question', {}, nom(s, s.parleur) + (ecrit ? ' écrit son indice' : ' donne son indice')), avant(s), caprice(s), tablee(s, true)];
-        case 'debat': return [h('h1', {}, 'Qui sonne faux ?'), h('p.centre', {}, m.vivant ? 'Accusez, défendez-vous, mais ne dites jamais votre mot.' : 'Tu es éliminé : écoute, sans rien souffler.'), tablee(s), m.vivant ? pret('Prêt à voter') : null];
+        case 'dessin':
+          if (m.vivant && !m.dessin) return dessiner(s, m);
+          return [h('h2.question', {}, m.dessin ? 'Ton dessin est parti' : 'Ils dessinent'), avant(s), caprice(s), m.dessin ? h('div.uc-mien', {}, toile(m.dessin, 400)) : null, compte];
+        case 'expo': var a = trouver(s, s.parleur), d = a && a.indices[a.indices.length - 1]; return [h('h2.question', {}, a && a.id === moi.id ? 'Ton dessin' : 'Le dessin de ' + nom(s, s.parleur)), avant(s), d ? h('div.uc-mien.uc-montre', {}, vignette(d)) : null];
+        case 'debat': return [h('h1', {}, dessine ? 'Quel dessin sonne faux ?' : 'Qui sonne faux ?'), h('p.centre', {}, m.vivant ? 'Accusez, défendez-vous, mais ne dites jamais votre mot.' : 'Tu es éliminé : écoute, sans rien souffler.'), dessine ? galerie(s) : tablee(s), m.vivant ? pret('Prêt à voter') : null];
         case 'vote': return scrutin(s, m);
         case 'depart': var j = trouver(s, s.part); return [j ? h('div.uc-depart.r-' + j.role, {}, h('span.pion.grand', { style: '--c:' + j.couleur }, j.emoji), h('h1', {}, j.id === moi.id ? 'Tu quittes la table' : j.nom + ' quitte la table'), h('p.uc-revele', {}, 'C’était ' + ROLES[j.role][2])) : h('div.uc-depart', {}, h('h1', {}, s.parole), h('p', {}, s.blancs >= 2 ? '' : 'Encore un vote sans départ, et les imposteurs gagnent.')), votes(s), j && j.id === moi.id && j.role !== 'white' ? h('p.attente', {}, 'Tu peux encore marquer : à chaque vote, parie sur le prochain départ.') : null];
         case 'devine': return s.part === moi.id ? [h('h1', {}, 'Quel était leur mot ?'), h('p.centre', {}, 'Un seul essai. Si tu trouves, les imposteurs gagnent la manche.'), champ('devine', 'Le mot des civils', 'C’est ça')] : [h('div.centre.icone-geante', {}, '🎩'), h('h1', {}, nom(s, s.part) + ' cherche votre mot'), h('p.centre', {}, 'Une bonne réponse, et les imposteurs gagnent. Aucun visage ne doit bouger.')];
-        case 'bilan': var r = s.resultat; return [h('p.categorie', {}, 'Manche ' + s.manche + ' sur ' + s.total), h('h1', {}, r.titre), h('p.centre', {}, r.raison + '.'), mots(s), bilan(s), r.remarque ? h('p.uc-remarque', {}, '« ' + r.remarque + ' »') : null, pret(s.manche >= s.total ? 'Voir le classement' : 'Manche suivante')];
+        case 'bilan': var r = s.resultat; return [h('p.categorie', {}, 'Manche ' + s.manche + ' sur ' + s.total), h('h1', {}, r.titre), h('p.centre', {}, r.raison + '.'), mots(s), bilan(s), dessine ? galerie(s) : null, r.remarque ? h('p.uc-remarque', {}, '« ' + r.remarque + ' »') : null, pret(s.manche >= s.total ? 'Voir le classement' : 'Manche suivante')];
       }
       return null;
     }
@@ -93,18 +116,20 @@ Modules.undercover = (function () {
       var m = s.moi || {}, e = 'regarde', t = 'Regarde'; if (s.pause) { e = 'attend'; t = 'Pause'; }
       else if (s.phase === 'bilan') { var l = s.resultat.lignes[moi.id]; if (l) { e = l.ok ? 'gagne' : 'perd'; t = (l.ok ? 'Gagné' : 'Perdu') + ', +' + points(l.points); } }
       else if (s.phase === 'mots') { e = 'joue'; t = 'Regarde ton mot'; } else if (s.phase === 'indice') { e = s.parleur === moi.id ? 'joue' : 'attend'; t = s.parleur === moi.id ? 'À toi de parler' : 'Écoute bien'; }
+      else if (s.phase === 'dessin') { e = m.vivant && !m.dessin ? 'joue' : 'attend'; t = !m.vivant ? 'Regarde' : m.dessin ? 'Dessin envoyé' : 'Dessine'; } else if (s.phase === 'expo') t = 'Regarde bien';
       else if (s.phase === 'vote') { e = m.vote === null || m.vote === undefined ? 'joue' : 'attend'; t = !m.vivant ? 'Tu paries' : e === 'joue' ? 'Vote' : 'A voté'; } else if (s.phase === 'debat') { e = m.vivant ? 'joue' : 'regarde'; t = m.vivant ? 'Débattez' : 'Éliminé'; } else if (s.phase === 'depart' || s.phase === 'devine') { e = 'white'; t = s.phase === 'devine' && s.part === moi.id ? 'Dernière chance' : 'Verdict'; }
       document.body.setAttribute('data-etat', e); etat.textContent = t; etat.style.display = s.phase === 'fin' ? 'none' : '';
     }
-    return { el: el, fin: function () { outils.fermer(); if (plein) plein.remove(); document.body.removeAttribute('data-etat'); },
+    return { el: el, fin: function () { clearTimeout(garde); outils.fermer(); if (plein) plein.remove(); document.body.removeAttribute('data-etat'); },
       maj: function (s) {
         S = s; var j = trouver(s, moi.id), v = (s.moi || {}).vote;
         remplir(titre, h('b', {}, s.phase === 'fin' ? 'Undercover' : 'Manche ' + s.manche + ' sur ' + s.total), h('small', {}, j ? points(j.pos) + (j.fois > 1 ? ', pénalités ×' + j.fois : '') : ''));
         // Pendant qu'on écrit, rien ne bouge à l'écran, même si un autre joueur agit.
-        var k = [s.phase, s.cle, v, j && j.pret, s.hote, ['bilan', 'fin'].indexOf(s.phase) >= 0 ? 0 : s.joueurs.length].join() + (s.phase === 'fin' ? JSON.stringify(s.classement) : '');
+        var k = (s.phase === 'dessin' ? [s.phase, s.cle, !!(s.moi && s.moi.dessin), !!(s.moi && s.moi.vivant)] : [s.phase, s.cle, v, j && j.pret, s.hote, ['bilan', 'fin'].indexOf(s.phase) >= 0 ? 0 : s.joueurs.length]).join() + (s.phase === 'fin' ? JSON.stringify(s.classement) : '');
         if (k !== cle) { var neuf = !cle || cle.split(',')[1] !== String(s.cle); cle = k; remplir(corps, contenu(s)); if (neuf) window.scrollTo(0, 0); }
-        if (s.phase === 'indice' && s.parleur === moi.id && tourVu !== s.cle) { tourVu = s.cle; Effets.vibrer('alerte'); }
-        carteSecrete(s); situer(s); trinquer(s);
+        suivreDessin(s);
+        if ((s.phase === 'indice' && s.parleur === moi.id || s.phase === 'dessin' && planche) && tourVu !== s.cle) { tourVu = s.cle; Effets.vibrer('alerte'); }
+        el.classList.toggle('uc-main', s.phase === 'dessin'); carteSecrete(s); situer(s); trinquer(s);
       } };
   }
 
@@ -117,16 +142,28 @@ Modules.undercover = (function () {
     function place(i, n) { var L = 78, H = 60, haut = L, cote = H * 9 / 16, tour = 2 * (haut + cote), d = (tour * (i + 0.5) / n + (n < 5 ? 0 : haut * 0)) % tour; if (d < haut) return [50 - L / 2 + d, 18]; d -= haut; if (d < cote) return [50 + L / 2, 18 + d * 16 / 9]; d -= cote; if (d < haut) return [50 + L / 2 - d, 18 + H]; d -= haut; return [50 - L / 2, 18 + H - d * 16 / 9]; }
     function asseoir(s) {
       var l = alaTable(s), ids = l.map(function (j) { return j.id; }).join(); if (ids !== places) { places = ids; sieges = {}; remplir(salle, l.map(function (j, i) { var p = place(i, l.length), x = sieges[j.id] = { p: p, dits: h('div.uc-bulles'), marque: h('span.uc-marque') }; return (x.el = h('div.uc-siege', { style: 'left:' + p[0] + '%;top:' + p[1] + '%;--c:' + j.couleur }, h('div.uc-qui', {}, h('span.pion', { style: '--c:' + j.couleur }, j.emoji), h('b', {}, j.nom), x.marque), x.dits)); })); }
-      l.forEach(function (j) { var x = sieges[j.id]; x.el.className = 'uc-siege' + (j.vivant ? '' : ' parti') + (s.parleur === j.id ? ' parle' : '') + (s.cibles && s.cibles.indexOf(j.id) >= 0 ? ' vise' : ''); remplir(x.marque, j.role ? ROLES[j.role][0] : s.phase === 'vote' && j.aVote ? '🗳️' : s.phase === 'mots' && j.pret ? '✓' : null); remplir(x.dits, indices(j, l.length > 8 ? 2 : 3)); });
+      l.forEach(function (j) { var x = sieges[j.id]; x.el.className = 'uc-siege' + (j.vivant ? '' : ' parti') + (s.parleur === j.id ? ' parle' : '') + (s.cibles && s.cibles.indexOf(j.id) >= 0 ? ' vise' : ''); remplir(x.marque, j.role ? ROLES[j.role][0] : s.phase === 'vote' && j.aVote ? '🗳️' : s.phase === 'mots' && j.pret ? '✓' : null); remplir(x.dits, s.table.indices === 'dessin' ? null : indices(j, l.length > 8 ? 2 : 3)); });
       var r = sieges[s.parleur] || sieges[s.part]; bete.style.setProperty('--rx', r ? (r.p[0] - 50) / 6 + 'px' : 0); bete.style.setProperty('--ry', r ? (r.p[1] - 48) / 5 + 'px' : 0);
     }
     function centre(s) {
       if (s.phase === 'indice') return [h('h1', {}, nom(s, s.parleur)), s.caprice ? caprice(s) : h('p', {}, 'Un indice, ni trop clair, ni trop flou')];
+      if (s.phase === 'dessin') return [h('h1', {}, s.rendus[0] ? s.rendus[0] + ' sur ' + s.rendus[1] + ' ont fini' : 'Dessinez !'), s.caprice ? caprice(s) : h('p', {}, 'Ce que votre mot vous évoque, sans lettres ni chiffres')];
       if (s.phase === 'debat') return [h('h1', {}, 'Qui sonne faux ?'), h('p', {}, 'Débattez, puis touchez « Prêt à voter »')];
       if (s.phase === 'vote') return [h('h1', {}, s.cibles ? 'Égalité, on revote' : 'Votez'), h('p', {}, s.cibles ? 'Entre ' + s.cibles.map(function (i) { return nom(s, i); }).join(' et ') : 'Sur vos téléphones, en secret')];
       if (s.phase === 'devine') return [h('h1', {}, nom(s, s.part) + ' cherche votre mot'), h('p', {}, 'Une bonne réponse, et les imposteurs gagnent')]; return null;
     }
+    // Les cadres prennent toute la place que l'écran laisse, quel que soit le nombre de joueurs et de dessins.
+    function mur(s) {
+      var l = alaTable(s), g = galerie(s, s.phase === 'vote'), t = Math.max.apply(null, l.map(function (j) { return j.indices.length; }).concat(1)), large = innerWidth / innerHeight * 100 * 0.94, mieux = 0, c, taille; // en centièmes de la hauteur
+      for (c = 1; c <= l.length; c++) { taille = Math.min((large / c - 3) / t - 1, 76 / Math.ceil(l.length / c) - 8); if (taille > mieux) { mieux = taille; g.style.gridTemplateColumns = 'repeat(' + c + ', auto)'; } }
+      g.style.setProperty('--uc-f', mieux + 'vh'); return h('div.uc-mur', {}, h('h1', {}, s.phase === 'debat' ? 'Quel dessin sonne faux ?' : s.cibles ? 'Égalité, on revote' : 'Votez sur vos téléphones'), g);
+    }
+    function montrer(s) {
+      var j = trouver(s, s.parleur), d = j && j.indices[j.indices.length - 1]; if (!d) return null; var c = vignette(d), part = 0, m = d.dessin.length && setInterval(function () { part += 0.045; tracer(c, d.dessin, Math.min(1, part)); if (part >= 1 || !c.isConnected && part > 0.2) clearInterval(m); }, 60);
+      if (d.dessin.length) { c.width = c.height = 600; tracer(c, d.dessin, 0); } return h('div.uc-mur.uc-seul', {}, h('span.uc-feuilles', {}, c), h('h1', {}, h('span.pion', { style: '--c:' + j.couleur }, j.emoji), ' ', j.nom));
+    }
     function carte(s) {
+      if (s.phase === 'expo') return montrer(s); if (s.table.indices === 'dessin' && (s.phase === 'debat' || s.phase === 'vote')) return mur(s);
       if (s.phase === 'mots') return h('div.scene.uc-scene', { style: '--f:#ffc94a' }, h('h1', {}, s.manche === 1 ? glisses(s.roles) : 'Manche ' + s.manche + ', nouveaux rôles'), regles(s), h('p.consigne', {}, h('b', {}, infiltres(s.roles) + '.')), h('p', {}, 'Regardez votre mot sur votre téléphone, sans le montrer.'), h('p.reponses', {}, alaTable(s).map(function (j) { return jetonJoueur(j, j.pret || j.bot ? '.ok' : ''); })));
       if (s.phase === 'depart') { var j = trouver(s, s.part); return h('div.scene.uc-scene' + (j ? '.r-' + j.role : ''), { style: '--f:' + (j && j.role !== 'civil' ? '#4fe08a' : '#ff6a4d') }, j ? [h('div.uc-depart', {}, h('span.pion.grand', { style: '--c:' + j.couleur }, j.emoji), h('h1', {}, j.nom + ' quitte la table'), h('p.uc-revele', {}, 'C’était ' + ROLES[j.role][2]))] : [h('h1', {}, s.parole), h('p.consigne', {}, s.blancs >= 2 ? '' : 'Encore un vote sans départ, et les imposteurs gagnent.')], votes(s)); }
       if (s.phase === 'bilan') return h('div.scene.grande.uc-scene' + (s.joueurs.length > 6 || s.verres.length > 2 ? '.uc-serre' : ''), { style: '--f:' + (s.resultat.camp === 'civils' ? '#4fe08a' : '#ff6a4d') }, h('h1', {}, s.resultat.titre), h('p', {}, s.resultat.raison + '.'), mots(s), verres(s), bilan(s), s.resultat.remarque ? h('p.uc-remarque', {}, '« ' + s.resultat.remarque + ' »') : null);
@@ -134,18 +171,18 @@ Modules.undercover = (function () {
     }
     return { el: el, fin: function () {}, maj: function (s) {
       dit.textContent = s.pause ? 'Pause' : s.phase === 'fin' ? '' : 'Manche ' + s.manche + ' sur ' + s.total + (s.tour ? ', tour ' + s.tour + (s.tour < s.avantVote ? ' sur ' + s.avantVote + ' avant le vote' : '') : ''); asseoir(s);
-      var k = [s.phase, s.cle, s.phase === 'mots' ? s.joueurs.map(function (j) { return j.pret; }) : '', s.phase === 'bilan' ? JSON.stringify(s.verres) : ''].join(); el.classList.toggle('uc-plein', s.phase === 'fin'); if (k === cle) return; cle = k; remplir(milieu, centre(s)); remplir(voile, carte(s)); bete.classList.toggle('rugit', s.phase === 'depart');
+      var k = [s.phase, s.cle, s.phase === 'mots' ? s.joueurs.map(function (j) { return j.pret; }) : '', s.phase === 'bilan' ? JSON.stringify(s.verres) : '', s.rendus, s.phase === 'vote' && s.table.indices === 'dessin' ? s.joueurs.map(function (j) { return +j.aVote; }) : ''].join(); el.classList.toggle('uc-plein', s.phase === 'fin' || s.table.indices === 'dessin' && ['expo', 'debat', 'vote'].indexOf(s.phase) >= 0); if (k === cle) return; cle = k; remplir(milieu, centre(s)); remplir(voile, carte(s)); bete.classList.toggle('rugit', s.phase === 'depart');
     } };
   }
 
   // ---------- salle d'attente ----------
   function attente(s, moi, rang, regler) {
     var hote = s.hote === moi.id, r = s.table, assez = s.joueurs.length >= 3;
-    return h('div', {}, assez ? h('p', {}, h('b', {}, 'À ' + s.joueurs.length + ' : '), infiltres(s.roles).replace(/^U/, 'u') + ', ' + s.total + ' manche' + (s.total > 1 ? 's' : '') + ', environ ' + s.minutes + ' minutes.' + (s.avantVote > 1 ? ' Deux tours d’indices avant de voter.' : '')) : h('p', {}, 'Dès 3 joueurs, encore mieux à 5 ou plus.'),
-      hote ? [h('label', {}, 'Les indices'), rang([{ v: 'ecrit', t: '✍️ Écrits' }, { v: 'voix', t: '🗣️ À voix haute' }], r.indices, regler('indices')), h('p.note', {}, r.indices === 'ecrit' ? 'Chacun tape son indice, il reste affiché. Le PC refuse un mot déjà dit et vérifie les caprices de la Bête. Parfait à distance ou avec des joueurs IA, qui savent alors les lire.' : 'Plus vivant : le téléphone dit seulement à qui le tour. À vous de surveiller les répétitions et les caprices.'),
+    return h('div', {}, assez ? h('p', {}, h('b', {}, 'À ' + s.joueurs.length + ' : '), infiltres(s.roles).replace(/^U/, 'u') + ', ' + s.total + ' manche' + (s.total > 1 ? 's' : '') + ', environ ' + s.minutes + ' minutes.' + (s.avantVote > 1 ? ' Deux tours ' + (r.indices === 'dessin' ? 'de dessins' : 'd’indices') + ' avant de voter.' : '')) : h('p', {}, 'Dès 3 joueurs, encore mieux à 5 ou plus.'),
+      hote ? [h('label', {}, 'Les indices'), rang([{ v: 'ecrit', t: '✍️ Écrits' }, { v: 'dessin', t: '✏️ Dessinés' }, { v: 'voix', t: '🗣️ À voix haute' }], r.indices, regler('indices')), h('p.note', {}, r.indices === 'ecrit' ? 'Chacun tape son indice, il reste affiché. Le PC refuse un mot déjà dit et vérifie les caprices de la Bête. Parfait à distance ou avec des joueurs IA, qui savent alors les lire.' : r.indices === 'dessin' ? 'Tout le monde dessine en même temps ce que son mot lui évoque, puis les dessins se montrent un par un. Les joueurs IA dessinent aussi.' : 'Plus vivant : le téléphone dit seulement à qui le tour. À vous de surveiller les répétitions et les caprices.'),
         h('label', {}, 'Les deux mots'), rang([{ v: 'loin', t: 'Cousins' }, { v: 'proches', t: 'Proches' }, { v: 'jumeaux', t: 'Presque jumeaux' }, { v: 'adapte', t: 'S’adaptent à vous' }], r.mots, regler('mots')),
         h('label', {}, 'Mr. White'), rang([{ v: false, t: 'Sans' }, { v: true, t: '🎩 Avec' }], r.white, regler('white')), h('p.note', {}, r.white && s.joueurs.length < s.minWhite ? 'Il viendra à partir de ' + s.minWhite + ' joueurs.' : 'Il remplace un imposteur. Il n’a pas de mot et il le sait : à lui de faire semblant.'),
-        h('label', {}, 'Thème'), rang([{ v: 'tout', t: 'Mélange' }].concat(s.themes.map(function (t) { return { v: t, t: t }; })), r.theme, regler('theme'), '.uc-themes')] : h('p.note', {}, r.indices === 'ecrit' ? 'Les indices s’écrivent sur le téléphone.' : 'Les indices se donnent à voix haute.'));
+        h('label', {}, 'Thème'), rang([{ v: 'tout', t: 'Mélange' }].concat(s.themes.map(function (t) { return { v: t, t: t }; })), r.theme, regler('theme'), '.uc-themes')] : h('p.note', {}, r.indices === 'ecrit' ? 'Les indices s’écrivent sur le téléphone.' : r.indices === 'dessin' ? 'Les indices se dessinent sur le téléphone.' : 'Les indices se donnent à voix haute.'));
   }
 
   // ---------- image d'entrée ----------
