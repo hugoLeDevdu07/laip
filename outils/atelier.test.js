@@ -3,6 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync, spawn } from 'node:child_process';
 import { chmodSync, cpSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { request } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -11,6 +12,7 @@ import { compiler, jugerBilan, jugerPartie, jugerRoles, mesurerRoles } from '../
 import { creerAtelier } from '../lib/atelier/index.js';
 import { ajouterVersion, poserJeu } from './atelier-banc.js';
 import { creerIA } from '../lib/ia.js';
+import { lancerEnFond, nettoyerFond } from '../lib/ia-fond.js';
 import { Moteur } from '../lib/atelier/moteur.js';
 
 process.env.LAIP_NAVIGATEUR = ''; // les écrans se contrôlent avec outils/atelier-controle.js
@@ -125,6 +127,27 @@ test('un développeur trop lent recommence une seule fois, en plus simple', { ti
   await jusqua(() => a.dossierDe(id).etat === 'echec', 'échec'); assert.deepEqual(vus, [[true, 'high', 1500, false], [false, 'high', 3600, false], [false, 'medium', 3600, true]]); assert.match(a.dossierDe(id).echec, /30 minutes/); assert.equal(a.dossierDe(id).durees.length, 3);
 });
 
+test('une réponse pleine de réflexion laisse une trace, puis recommence une seule fois en écrivant tout de suite', { timeout: 60000, skip: process.platform === 'win32' }, async () => {
+  const d = mkdtempSync(join(tmpdir(), 'laip-pleine-')), f = join(d, 'claude'), avant = process.env.PARTY_CLAUDE, vus = [], notes = new Map(), db = { reglage: (k, v) => (v === undefined ? notes.get(k) ?? null : notes.set(k, v)) };
+  writeFileSync(f, `#!${process.execPath}\nprocess.stdin.resume();process.stdin.on('end',()=>console.log(JSON.stringify({type:'result',is_error:true,result:"API Error: Claude's response exceeded the "+process.env.CLAUDE_CODE_MAX_OUTPUT_TOKENS+" output token maximum. To configure this behavior, set the CLAUDE_CODE_MAX_OUTPUT_TOKENS environment variable."})));`); chmodSync(f, 0o755); process.env.PARTY_CLAUDE = f;
+  try {
+    const vrai = creerIA({ db }), pf = { db, diffuser() {}, ia: { claudeInstalle: () => true, claude: async (consigne, schema, o) => { if (schema) return { nom: 'X', regles: ['a', 'b'], min: 2, max: 4, minutes: 2, plan: 'p', equilibre: 'e', questions: [] }; vus.push([o.effort, /réflexion avait pris toute la place/.test(consigne)]); return vrai.claude(consigne, schema, o); } } };
+    const a = creerAtelier(pf, d), { id } = a.agir({ id: 1, pseudo: 'Zoé', emoji: '🦊' }, { quoi: 'creer', demande: 'Une course de tortues', style: 'arcade', ambiance: 'neon' });
+    await jusqua(() => a.dossierDe(id).etat === 'echec', 'échec'); const j = a.dossierDe(id);
+    assert.deepEqual(vus, [['high', false], ['medium', true]]); assert.match(j.echec, /longueur maximale/); assert.equal(j.refus.length, 2); assert.match(j.refus[0].detail, /128000 output token maximum/);
+  } finally { if (avant === undefined) delete process.env.PARTY_CLAUDE; else process.env.PARTY_CLAUDE = avant; }
+});
+
+test('un appel fini dont le numéro sert à un autre programme rend sa réponse et ne l’arrête pas', { timeout: 20000 }, async () => {
+  const d = join(mkdtempSync(join(tmpdir(), 'laip-numero-')), 'appels'), autre = spawn(process.execPath, ['-e', 'setTimeout(()=>{},15000)'], { detached: true, stdio: 'ignore' });
+  const demande = { dossier: d, cle: 'x', exe: process.execPath, args: ['-e', "console.log(JSON.stringify({type:'result',result:'ok'}))"], options: {}, entree: '', delai: 5 };
+  try {
+    await lancerEnFond(demande); const f = join(d, readdirSync(d).find((x) => x.endsWith('.json'))); writeFileSync(f, JSON.stringify({ pid: autre.pid, debut: Date.now() }));
+    const t = Date.now(); assert.equal(JSON.parse((await lancerEnFond(demande)).sortie).result, 'ok'); assert.ok(Date.now() - t < 2000, 'la réponse déjà écrite est rendue tout de suite');
+    nettoyerFond(d); await dormir(700); assert.equal(autre.exitCode ?? autre.signalCode, null, 'l’autre programme tourne toujours');
+  } finally { autre.kill(); }
+});
+
 test('une réponse coupée est refusée, un bloc absent garde l’ancien', () => {
   assert.throws(() => decouper('===LOGIQUE===\nabc')); assert.deepEqual(decouper('===LOGIQUE===\nabc\n===FIN===', { logique: 'x', ecran: 'y', css: 'z' }), { logique: 'abc', ecran: 'y', css: 'z' });
 });
@@ -179,6 +202,20 @@ test('de l’idée à la partie, puis redémarrage', { timeout: 180000 }, async 
   assert.equal((await appel('/api/accueil', b.jeton)).crees.length, OFFERTS + 1, 'le jeu créé survit au redémarrage');
 });
 
+test('un jeu publié rejoint les jeux de LAIP si le PC l’accepte, et peut en repartir', { timeout: 60000 }, async () => {
+  const x = await appel('/api/joueurs', '', { pseudo: 'Uma', emoji: '🦉', couleur: '#ffc94a' }), id = 'sumo-neon', dire = (b, code) => appel('/api/atelier', x.jeton, { id, ...b }, code), hote = (b, code) => appel('/api/hote', '', b, code);
+  const hall = async () => (await appel('/api/accueil', x.jeton)).crees.find((j) => j.id === 'cree:' + id), pc = async () => (await appel('/api/hote', '')).atelier.jeux.find((j) => j.id === id);
+  assert.equal((await hall()).standard, false); await dire({ quoi: 'promouvoir' }, 400); await dire({ quoi: 'proposer' });
+  assert.equal((await hall()).standard, false, 'proposer ne suffit pas'); assert.deepEqual([(await pc()).promotion.etat, (await pc()).promotion.par], ['demande', 'Uma']);
+  await hote({ promouvoir: id, oui: false }); assert.equal((await pc()).promotion.etat, 'refus'); assert.equal((await hall()).standard, false);
+  await dire({ quoi: 'proposer' }); await dire({ quoi: 'deproposer' }); assert.equal((await pc()).promotion, null);
+  await dire({ quoi: 'proposer' }); await hote({ promouvoir: id, oui: true }); assert.equal((await hall()).standard, true); assert.equal((await pc()).promotion, null); await dire({ quoi: 'proposer' }, 400);
+  await hote({ promouvoir: id, oui: false }); assert.equal((await hall()).standard, false, 'réversible'); assert.equal((await pc()).promotion, null);
+  await hote({ promouvoir: 'inconnu', oui: true }, 400);
+  const code = await new Promise((oui) => { const r = request(base + '/api/hote', { method: 'POST', headers: { host: '192.0.2.7:7777', 'content-type': 'application/json' } }, (y) => { y.resume(); oui(y.statusCode); }); r.end(JSON.stringify({ promouvoir: id, oui: true })); });
+  assert.equal(code, 403, 'un téléphone ne peut pas décider'); assert.equal((await hall()).standard, false);
+});
+
 test('modifier un jeu le fait évoluer lui-même : essai par le demandeur, publication, retour en arrière', { timeout: 120000 }, async () => {
   const [c, x] = await Promise.all([['Nils', '🐻'], ['Ola', '🐸']].map(([pseudo, emoji]) => appel('/api/joueurs', '', { pseudo, emoji, couleur: '#ffc94a' }))), id = 'sumo-neon', dire = (b, code) => appel('/api/atelier', c.jeton, { id, ...b }, code);
   const fiche = async (q = c) => { const d = await appel('/api/atelier', q.jeton); return [...d.miens, ...d.autres].find((j) => j.id === id); }, public_ = async () => (await appel('/api/accueil', x.jeton)).crees.find((j) => j.id === 'cree:' + id);
@@ -192,7 +229,7 @@ test('modifier un jeu le fait évoluer lui-même : essai par le demandeur, publi
 });
 
 test('une mise à jour de LAIP n’écrase pas les évolutions, et une ancienne copie peut rejoindre son jeu', () => {
-  const d = mkdtempSync(join(tmpdir(), 'laip-versions-')), pf = { db: { reglage: () => null, joueur: () => ({}) }, diffuser() {}, ia: { claudeInstalle: () => false } }, dir = join(d, 'jeux', 'sumo-neon'), f = join(dir, 'jeu.json'), lire = () => JSON.parse(readFileSync(f, 'utf8')), ecrire = (j) => writeFileSync(f, JSON.stringify(j));
+  const d = mkdtempSync(join(tmpdir(), 'laip-versions-')), suivies = [], pf = { db: { reglage: () => null, joueur: () => ({}), fondreNotes: (de, vers) => suivies.push(de + ' ' + vers) }, diffuser() {}, ia: { claudeInstalle: () => false } }, dir = join(d, 'jeux', 'sumo-neon'), f = join(dir, 'jeu.json'), lire = () => JSON.parse(readFileSync(f, 'utf8')), ecrire = (j) => writeFileSync(f, JSON.stringify(j));
   const ouvrir = () => creerAtelier(pf, d), qui = { id: 7, pseudo: 'Zoé', emoji: '🦊' }, trouver = (a) => { const v = a.vue(7); return [...v.miens, ...v.autres].find((j) => j.id === 'sumo-neon'); };
   ouvrir(); let j = lire(); assert.equal(j.version, 2); assert.equal(j.versions.length, 1, 'seule la version livrée avec ses fichiers est proposée');
   // Installation d'avant la 0.7, restée en version 1, jamais modifiée : elle suit LAIP.
@@ -215,6 +252,7 @@ test('une mise à jour de LAIP n’écrase pas les évolutions, et une ancienne 
     assert.deepEqual([v, y.versionPublique, y.questions.length, y.regles], [6, 6, 1, ['Pousse.', 'Reste dedans.']]); assert.deepEqual(y.versions.find((x) => x.v === 4).regles, ['bananes']); assert.equal(readFileSync(join(e, 'jeux', 'sumo-neon', 'v6', 'logique.js'), 'utf8'), '// retouche c1c1'); }
   a.agir(qui, { quoi: 'revenir', id: 'sumo-neon', v: 5 }); assert.equal(a.fiche('cree:sumo-neon', 99).version, 4); a.agir(qui, { quoi: 'publier', id: 'sumo-neon' }); assert.equal(trouver(a).proposee, null); assert.notEqual(a.fiche('cree:sumo-neon', 99).code.logique, '// copie');
   assert.throws(() => a.agir(qui, { quoi: 'modifier', id: 'sumo-neon', demande: 'Plus rapide' }), /Claude Code/); assert.equal(trouver(a).retouche, lire().retouche ?? undefined, 'une demande refusée ne change rien');
+  assert.ok(suivies.some((x) => /^cree:.+ cree:sumo-neon$/.test(x)), 'les étoiles de la copie rejoignent le jeu');
 });
 
 test('Un jeu fabriqué à part se pose dans LAIP, à l’essai, pour son seul créateur', () => {
