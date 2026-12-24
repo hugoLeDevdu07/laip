@@ -318,6 +318,7 @@ var Musique = (function () {
   return {
     STYLES: STYLES,
     jouer: function (h, s) {
+      if (h && !STYLES.maison.tempo[h]) h = 'plateau'; // une humeur inconnue n'a pas de tempo : la musique s'arrêtait sur une erreur
       if (h && s !== 'surprise' && !Object.prototype.hasOwnProperty.call(STYLES, s || '')) s = 'maison';
       if (h === humeur && (!h || s === choix)) return;
       if (!Son.actif) { humeur = null; return; }
