@@ -28,7 +28,8 @@ try {
   let etat = null, trame = null; const coupe = new AbortController(), r = await fetch(`${base}/api/flux?t=${jeton}`, { signal: coupe.signal });
   (async () => { let s = ''; const dec = new TextDecoder(); try { for await (const c of r.body) { s += dec.decode(c, { stream: true }); let i; while ((i = s.indexOf('\n\n')) >= 0) { const l = s.slice(0, i); s = s.slice(i + 2); if (!l.startsWith('data: ')) continue; const m = JSON.parse(l.slice(6)); if (m.type === 'etat') etat = m; if (m.type === 'trame') trame = m.raz ? null : m; } } } catch { /* fin */ } })();
   const jusqua = async (f, s, quoi) => { for (let i = 0; i < s * 10; i++) { if (f()) return true; await dors(100); } verifier(false, `attente trop longue : ${quoi}, phase ${etat?.salon?.phase}`); return false; };
-  const lancer = (...a) => simctl('launch', '--terminate-running-process', appareil, 'laip.ar', ...a);
+  // Un simulateur tout juste démarré peut mettre plus d'une minute à ouvrir sa première application.
+  const lancer = (...a) => { for (let k = 0; ; k++) try { return simctl('launch', '--terminate-running-process', appareil, 'laip.ar', ...a); } catch (e) { if (e.code !== 'ETIMEDOUT' || k === 2) throw e; console.log('  simulateur lent, on relance'); } };
   lancer(); await dors(6000); image('0-connexion'); lancer('-serveur', base, '-jeton', jeton); await jusqua(() => etat, 10, 'état'); await dors(4000); image('0-attente');
   for (const jeu of voulus.split(',')) {
     console.log(jeu); await agir({ type: 'creer', jeu }); await jusqua(() => etat.salon?.jeu === jeu, 10, 'salon'); await agir({ type: 'regler', duree: 'court' }); await agir({ type: 'bot' }); await agir({ type: 'bot' });
