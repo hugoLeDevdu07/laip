@@ -108,6 +108,9 @@ test('un calcul ralenti par un PC chargé ne finit pas la partie', { timeout: 60
 test('les jeux offerts sont installés, se simulent, et ne reviennent pas une fois supprimés', { timeout: 120000 }, async () => {
   const d = mkdtempSync(join(tmpdir(), 'laip-offerts-')), pf = { db: { reglage: () => null }, diffuser() {}, ia: { claudeInstalle: () => false } }, a = creerAtelier(pf, d);
   assert.equal(a.publics().length, OFFERTS);
+  // Une partie joue la version publique : ses fichiers doivent être là dès la première installation, et revenir si une ancienne LAIP a annoncé une version sans la poser.
+  const publiques = () => { for (const id of readdirSync(join(d, 'jeux'))) { const v = JSON.parse(readFileSync(join(d, 'jeux', id, 'jeu.json'), 'utf8')).versionPublique; assert.ok(v && readFileSync(join(d, 'jeux', id, 'v' + v, 'logique.js'), 'utf8').length > 1000, `${id} : version publique ${v} sans code`); } };
+  publiques(); for (const id of readdirSync(join(d, 'jeux'))) { const f = join(d, 'jeux', id, 'jeu.json'); writeFileSync(f, JSON.stringify({ ...JSON.parse(readFileSync(f, 'utf8')), versionPublique: 99 })); } creerAtelier(pf, d); publiques();
   for (const x of a.publics()) { const id = x.id.slice(5), r = await a.simuler(JSON.parse(readFileSync(join(d, 'jeux', id, 'jeu.json'), 'utf8')), a.code(id)); assert.deepEqual(r.erreurs, [], x.nom); a.agir({ id: -1 }, { quoi: 'supprimer', id }, true); }
   assert.equal(creerAtelier(pf, d).publics().length, 0);
 });

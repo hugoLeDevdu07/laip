@@ -29,9 +29,11 @@ Télécharge l'application, ouvre-la, et la page de LAIP s'affiche. Rien d'autre
 | --- | --- | --- |
 | Windows 10 ou 11 | [LAIP-Windows.exe](https://github.com/hugoLeDevdu07/laip/releases/latest/download/LAIP-Windows.exe) | « Windows a protégé votre ordinateur » : **Informations complémentaires**, puis **Exécuter quand même**. Accepte ensuite les droits administrateur, ils servent à ouvrir le pare-feu aux téléphones. |
 | Mac, macOS 13.5 ou plus | [LAIP-Mac.dmg](https://github.com/hugoLeDevdu07/laip/releases/latest/download/LAIP-Mac.dmg) | Glisse LAIP dans Applications et ouvre-la. macOS refuse la première fois : va dans **Réglages Système**, **Confidentialité et sécurité**, touche **Ouvrir quand même**, puis relance LAIP. C'est à faire une seule fois. |
-| Linux, PC 64 bits | [LAIP-Linux.AppImage](https://github.com/hugoLeDevdu07/laip/releases/latest/download/LAIP-Linux.AppImage) | Clic droit, **Propriétés**, autorise l'exécution, puis double-clique. |
+| Linux, PC 64 bits | [LAIP-Linux.AppImage](https://github.com/hugoLeDevdu07/laip/releases/latest/download/LAIP-Linux.AppImage) | N'ouvre pas le fichier tout de suite : clic droit, **Propriétés**, active **Exécutable comme un programme** (ou « Autoriser l'exécution »), ferme, puis double-clique. Si une fenêtre parle de disque, de partition ou de restauration, ferme-la sans rien valider : le fichier n'est pas encore exécutable. |
 
-Ces avertissements viennent de l'absence de signature payante. Le code est ici, et GitHub fabrique les fichiers à partir de lui. Si Windows ou un Mac d'entreprise refuse sans proposer de continuer, passe par les sources, plus bas.
+Sous Linux, le terminal fait la même chose : `cd ~/Téléchargements && chmod +x LAIP-Linux.AppImage && ./LAIP-Linux.AppImage`.
+
+Les avertissements de Windows et du Mac viennent de l'absence de signature payante. Le code est ici, et GitHub fabrique les fichiers à partir de lui. Si Windows ou un Mac d'entreprise refuse sans proposer de continuer, passe par les sources, plus bas.
 
 Au lancement, l'ordinateur ouvre l'écran télé, avec le QR code à scanner et deux boutons, **Accueil** et **Réglages**. Une autre télé ouvre la même adresse suivie de `/tv`. Pour arrêter : ferme la fenêtre noire sous Windows, quitte l'application sur Mac, ou utilise **Arrêter LAIP** en bas de <http://localhost:7777/hote>, la seule façon sous Linux.
 
