@@ -12,9 +12,9 @@ export function traque(ch, pe, n = 40, duree = 90, tenir, doigts = false, ambian
   for (let k = 0; k < n; k++) { const m = new Traque({ plan, chasseurs: liste(ch, 'c', { gestes: doigts }), petits: liste(pe, 'p'), duree, tenir, ambiance }); while (!m.fini) { m.pas(pas); if (doigts) for (const c of m.chasseurs) { c.pret = c.vise !== null && c.charge >= m.faut(c) ? (c.pret || 0) + pas : 0; if (c.pret > 0.35) m.geste(c.id, 'tape'); c.choc = c.coince ? (c.choc || 0) + pas : 0; if (c.choc > 0.6 && Math.random() < 4 * pas) m.geste(c.id, 'secoue'); } } C.push(...m.chasseurs.map((c) => c.points)); P.push(...m.petits.map((p) => p.points)); for (const c of m.chasseurs) { charges[0] += c.repousses; charges[1] += c.griffures; } }
   return { chasseur: r2(moy(C)), petit: r2(moy(P)), parades: r2(charges[0] / Math.max(1, charges[0] + charges[1])) };
 }
-export function tresor(ar, web, n = 60) {
+export function tresor(ar, web, n = 60, duree = 50) {
   const A = [], W = [], H = [], T = [], TA = [], TW = [];
-  for (let k = 0; k < n; k++) { const m = new Tresor({ plan, cacheur: null, chercheurs: [...liste(ar, 'a', { ar: true }), ...liste(web, 'w')] }); while (!m.fini) m.pas(0.1); const b = m.bilan(); H.push(b.cacheur); for (const c of m.chercheurs) { (c.ar ? A : W).push(b.pts[c.id]); T.push(+(c.trouve !== null)); (c.ar ? TA : TW).push(c.trouve ?? m.duree); } }
+  for (let k = 0; k < n; k++) { const m = new Tresor({ plan, cacheur: null, duree, chercheurs: [...liste(ar, 'a', { ar: true }), ...liste(web, 'w')] }); while (!m.fini) m.pas(0.1); const b = m.bilan(); H.push(b.cacheur); for (const c of m.chercheurs) { (c.ar ? A : W).push(b.pts[c.id]); T.push(+(c.trouve !== null)); (c.ar ? TA : TW).push(c.trouve ?? m.duree); } }
   return { iphone: r2(moy(A)), plan: r2(moy(W)), cacheur: r2(moy(H)), trouve: r2(moy(T)), secondes: [r2(moy(TA)), r2(moy(TW))] };
 }
 // Une vague double compte pour deux : on ramène tout au point de base.
