@@ -187,6 +187,10 @@ const ECHELLES = {
   chrono: (d) => [20, -30, 600, -2500].map((e) => ({ ms: d.public.cible * 1000 + e })), boussole: (d) => [1, -2, 40, -80].map((e) => ({ deg: d.public.cible + e })),
   memoire: (d, id) => { const x = d.prive[id].suite, faux = (k) => x.slice(0, k + 1).map((c, i) => (i === k ? (c + 1) % 4 : c)); return [{ suite: x, t: 6000 }, { suite: x, t: 6500 }, { suite: faux(2), t: 3000 }, { suite: faux(1), t: 1000 }]; },
   intrus: (d) => [[d.secret.i, 900], [d.secret.i, 1500], [d.secret.i, 8000], [(d.secret.i + 1) % 25, 300]].map(([i, t]) => ({ i, t })),
+  // Sur l'île, le PC tient les comptes : le téléphone dit seulement qu'il a fini.
+  ile: (d, id) => [[80, 30000], [80, 31000], [50, 20000], [0, 0]].map(([n, ms]) => ({ get fini() { d.public.points[id] = n; d.quand[id] = ms; return true; } })),
+  peche: () => [{ n: 80, k: 5, ms: 30000 }, { n: 80, k: 4, ms: 33000 }, { n: 70, k: 7, ms: 20000 }, { n: 0, k: 0, ms: 0 }], biere: () => [{ n: 200, v: 8, ms: 38000 }, { n: 199, v: 9, ms: 30000 }, { n: 60, v: 9, ms: 39000 }, { n: 0, v: 3, ms: 39000 }],
+  ballon: () => [{ n: 95, c: 1, r: 3, ms: 25000 }, { n: 95, c: 0, r: 0, ms: 29000 }, { n: 60, c: 0, r: 0, ms: 9000 }, { n: 0, c: 8, r: 0, ms: 2000 }], gobelets: (d) => [900, 1000, 6000, 100].map((t, k) => ({ c: k < 3 ? d.secret.bonne : (d.secret.bonne + 1) % d.secret.n, t: d.secret.fin * 1000 + t })),
   couleur: () => [{ ok: true, ms: 2000 }, { ok: true, ms: 2100 }, { ok: true, ms: 20000 }, { ok: false, ms: 500 }], coffre: () => [{ n: 3, ms: 9000 }, { n: 3, ms: 9100 }, { n: 2, ms: 34000 }, { n: 1, ms: 34000 }],
 };
 test('le classement suit la performance de chaque mini-jeu, quel que soit le passé des joueurs', () => {

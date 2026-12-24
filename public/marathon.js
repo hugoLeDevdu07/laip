@@ -111,7 +111,7 @@ Modules.marathon = (function () {
     }
     // Le classement prend le bas de l'écran : une scène trop haute est réduite, en gardant sa largeur, pour que rien ne soit coupé.
     function ajuster() {
-      var e = zone.firstElementChild, z = +(e && e.dataset.z || 1); if (!e || !zone.clientHeight) return;
+      var e = zone.firstElementChild, z = +(e && e.dataset.z || 1); if (!e || !zone.clientHeight || e.classList.contains('ep-pleine')) return;
       while (z > 0.5 && e.scrollHeight > e.clientHeight + 3) { z = Math.round((z - 0.06) * 100) / 100; e.dataset.z = z; e.style.zoom = z; e.style.width = 84 / z + 'vw'; e.style.maxHeight = zone.clientHeight / z + 'px'; }
     }
     var el = h('div.tv.partie.ma-tv', {}, h('header', {}, h('b.logo', {}, 'LAIP'), h('div.ma-titre', {}, titre, fait, h('div.ma-avance', {}, trait)), sablier()), zone, pied);
