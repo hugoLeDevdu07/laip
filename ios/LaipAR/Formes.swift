@@ -4,7 +4,7 @@ import simd
 
 /// Les objets et les bestioles, fabriqués par le code : aucun modèle 3D à charger.
 @MainActor enum Formes {
-    static let nuit = UIColor(red: 0.063, green: 0.137, blue: 0.122, alpha: 1), os = UIColor(red: 0.965, green: 0.937, blue: 0.863, alpha: 1), corail = UIColor(red: 1, green: 0.416, blue: 0.302, alpha: 1), beurre = UIColor(red: 1, green: 0.788, blue: 0.29, alpha: 1), menthe = UIColor(red: 0.498, green: 0.847, blue: 0.706, alpha: 1)
+    nonisolated static let nuit = UIColor(red: 0.063, green: 0.137, blue: 0.122, alpha: 1), os = UIColor(red: 0.965, green: 0.937, blue: 0.863, alpha: 1), corail = UIColor(red: 1, green: 0.416, blue: 0.302, alpha: 1), beurre = UIColor(red: 1, green: 0.788, blue: 0.29, alpha: 1), menthe = UIColor(red: 0.498, green: 0.847, blue: 0.706, alpha: 1)
     /// Les mêmes couleurs que sur la maquette de la télé (public/ar-dessin.js).
     static let petits: [UIColor] = [beurre, menthe, UIColor(red: 0.557, green: 0.773, blue: 1, alpha: 1), UIColor(red: 1, green: 0.604, blue: 0.835, alpha: 1), UIColor(red: 0.851, green: 0.651, blue: 1, alpha: 1), UIColor(red: 1, green: 0.702, blue: 0.478, alpha: 1), UIColor(red: 0.722, green: 0.914, blue: 0.525, alpha: 1), os]
     static let pierres: [UIColor] = [UIColor(red: 0.56, green: 0.64, blue: 0.608, alpha: 1), petits[2], beurre]

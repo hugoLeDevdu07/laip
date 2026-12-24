@@ -39,7 +39,11 @@ struct Accueil: View {
 }
 struct Connexion: View {
     @EnvironmentObject var m: Modele
-    @State private var adresse = UserDefaults.standard.string(forKey: "serveur").flatMap { URL(string: $0)?.host } ?? "", joueurs: [J] = [], choisi: J?, code = "", cherche = false
+    @State private var adresse = UserDefaults.standard.string(forKey: "serveur").flatMap { URL(string: $0)?.host } ?? ""
+    @State private var joueurs: [J] = []
+    @State private var choisi: J?
+    @State private var code = ""
+    @State private var cherche = false
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 18) {

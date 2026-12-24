@@ -233,5 +233,7 @@ struct Contexte {
     }
     #endif
 
+    /// Là où le cacheur vise, si l'endroit est permis.
+    var cachette: [Double]? { (scene as? SceneTresor)?.cachette }
     func recaler() { oublierPiece(); m.calage.lidar = lidar; Task { try? await m.serveur.jouer(["cale": false, "lidar": lidar]) } }
 }
