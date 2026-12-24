@@ -13,6 +13,7 @@ import { creerVoix, TIMBRES } from './lib/voix.js';
 import { adresses, certificat } from './lib/reseau.js';
 import { ouvrirPage } from './lib/navigateur.js';
 import { portrait, TRAITS } from './lib/memoire.js';
+import { bilan as bilanParis } from './lib/paris.js';
 import { CARTES, JEUX, Salon } from './lib/salon.js';
 import { changerReactions, lireReactions, smiley } from './lib/reactions.js';
 import './lib/evasion.js';
@@ -314,7 +315,7 @@ async function traiter(req, rep) {
     if (profil && req.method === 'GET') {
       const j = db.joueur(+profil[1]); if (!j) throw new Refus('Joueur introuvable.', 404);
       const m = j.memoire;
-      return json(rep, { ...fiche(j), traits: Object.entries(TRAITS).map(([k, [bas, haut]]) => ({ id: k, bas, haut, v: m.traits[k].v, n: m.traits[k].n })), journal: m.journal, categories: m.categories, familles: m.familles, choix: m.choix.length, historique: db.historique(10, j.id) });
+      return json(rep, { ...fiche(j), traits: Object.entries(TRAITS).map(([k, [bas, haut]]) => ({ id: k, bas, haut, v: m.traits[k].v, n: m.traits[k].n })), journal: m.journal, categories: m.categories, familles: m.familles, choix: m.choix.length, paris: bilanParis(db.parisDe(j.id)), historique: db.historique(10, j.id) });
     }
     const route = API[`${req.method} ${url.pathname}`];
     if (route) return json(rep, await route(req, url));

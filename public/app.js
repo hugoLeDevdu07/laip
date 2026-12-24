@@ -223,6 +223,15 @@
       h('p', {}, 'Le son et l’image sont analysés dans ton téléphone et n’en sortent jamais.'), h('p', {}, 'Ne le fais que sur le Wi-Fi de la maison où vous jouez.'), h('a.principal', { href: u + '/#t=' + encodeURIComponent(Jeton.lire() || '') }, 'Continuer')] : h('p', {}, 'Le mode sécurisé n’a pas pu démarrer sur ce PC. Tous les défis restent jouables avec les doigts.'), retour()) };
   }
 
+  // Les paris secrets de la Bête : son taux de réussite face au hasard, jamais les habitudes qu'elle a repérées.
+  function parisDe(b) {
+    if (!b) return null;
+    var dit = { peu: 'Encore trop peu de choix pour savoir si elle te devine : ' + b.n + ' sur ' + b.assez + '.', hasard: 'Pour l’instant, elle ne fait pas mieux que le hasard.', mieux: 'Elle devine mieux que le hasard.' };
+    return [h('h2', {}, 'Les paris secrets de la Bête'), h('p', {}, b.n ? dit[b.verdict] : 'Elle parie en secret sur chaque vrai choix, dans les jeux. Rien encore ici.'),
+      b.verdict === 'peu' ? null : h('div.paris', {}, [{ nom: 'Tous les choix', n: b.n, taux: b.taux, hasard: b.hasard }].concat(b.detail).map(function (x) {
+        return h('div.pari', {}, h('div', {}, h('b', {}, x.nom), h('small', {}, pluriel(x.n, 'pari'))), h('div.reussite', { role: 'img', 'aria-label': x.taux + ' % de paris justes, ' + x.hasard + ' % au hasard' }, h('i', { style: 'width:' + x.taux + '%' }), h('s', { style: 'left:' + x.hasard + '%' })), h('small', {}, x.taux + ' % justes, ' + x.hasard + ' % au hasard'));
+      }))];
+  }
   function ecranProfil(id) {
     var corps = h('div', {}, h('p', {}, 'Chargement…')), v = { majeur: moi.majeur, boit: moi.boit, limite: moi.limite };
     api('/api/joueurs/' + id).then(function (p) {
@@ -230,6 +239,7 @@
       remplir(corps, h('div.identite', {}, jetonJoueur(p, '.grand'), h('div', {}, h('h1', {}, p.pseudo), h('p', {}, p.portrait), h('small', {}, pluriel(p.parties, 'partie') + ', ' + pluriel(p.victoires, 'victoire')))),
         id === moi.id ? h('button.secondaire', { type: 'button', onclick: renommer }, '✏️ Changer de nom, d’animal ou de couleur') : null,
         h('h2', {}, 'Ce que la Bête a compris'), connus.length ? h('div.traits', {}, connus.map(function (t) { return h('div.trait', {}, h('span', {}, t.bas), h('div.jauge', { role: 'img', 'aria-label': Math.round(t.v * 100) + ' sur 100 vers ' + t.haut }, h('i', { style: 'left:' + (t.v * 100) + '%' })), h('span', {}, t.haut)); })) : h('p.vide', {}, 'Rien encore. Joue une partie, elle prendra des notes.'),
+        parisDe(p.paris),
         p.journal.length ? [h('h2', {}, 'Son carnet'), h('ul.historique', {}, p.journal.slice(0, 8).map(function (j) { return h('li', {}, h('div', {}, j.texte), h('small', {}, quand(j.quand) + ', ' + nomJeu(j.jeu))); }))] : null, historique(p.historique),
         id === moi.id ? [h('h2', {}, 'Ce téléphone'), formTelephone(), h('h2', {}, 'Mes limites'), limitesForm(v), h('button.secondaire', { type: 'button', onclick: function () { api('/api/moi', v).then(function (m) { moi = m; dire('C’est noté.'); }).catch(function (e) { dire(e.message); }); } }, 'Enregistrer'),
           h('div.rang', {}, h('button.lien', { type: 'button', onclick: function (e) { var b = e.currentTarget; if (!b.dataset.sur) { b.dataset.sur = 1; b.textContent = 'Touche encore pour tout effacer'; return; } api('/api/oublier', {}).then(function () { dire('La Bête a tout oublié de toi.'); charger().then(rafraichirEcran); }).catch(function (x) { dire(x.message); }); } }, 'Effacer ma mémoire'),
