@@ -111,9 +111,9 @@ struct Attente: View {
 struct Camera: UIViewRepresentable {
     let m: Modele
     func makeCoordinator() -> Modele { m }
-    func makeUIView(context: Context) -> ARView { m.monde.ouvrirVue() }
-    func updateUIView(_ v: ARView, context: Context) {}
-    static func dismantleUIView(_ v: ARView, coordinator: Modele) { Task { @MainActor in coordinator.monde.fermerVue(v) } }
+    func makeUIView(context: Context) -> UIView { m.monde.ouvrirVue() }
+    func updateUIView(_ v: UIView, context: Context) {}
+    static func dismantleUIView(_ v: UIView, coordinator: Modele) { Task { @MainActor in coordinator.monde.fermerVue(v) } }
 }
 struct Partie: View {
     @EnvironmentObject var m: Modele

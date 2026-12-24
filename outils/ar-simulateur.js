@@ -45,6 +45,15 @@ try {
     verifier(n > 0 && vides <= n * 0.2, `on voit le jeu (${n - vides} images sur ${n})`); verifier(etat.salon.phase === 'fin', 'la partie va au bout'); verifier(bouge.size > 2, `l’iPhone bouge sur le plan (${bouge.size} colonnes)`); verifier(jeu === 'tresor' ? caches > 0 : points > 0, jeu === 'tresor' ? 'il cache lui-même le trésor' : `il marque des points (${points})`);
     await dors(1000); image(jeu + '-6-podium'); verifier(simctl('spawn', appareil, 'launchctl', 'list').includes('laip.ar'), 'l’application tourne encore'); await agir({ type: 'quitter' }); await jusqua(() => !etat.salon, 10, 'sortie'); trame = null;
   }
+  // Fermer et rouvrir sans attendre : la pièce doit se voir à chaque fois. Une ouverture sur quatre restait vide avec une vue neuve par partie.
+  if (voulus.includes('traque')) {
+    let vides = 0, n = 0; console.log('réouvertures');
+    for (let k = 0; k < 10; k++) {
+      await agir({ type: 'creer', jeu: 'traque' }); await agir({ type: 'bot' }); if (!await jusqua(() => etat.salon?.joueurs.some((j) => j.id === moi.id && j.cale), 30, 'calé')) break; await agir({ type: 'demarrer' }); if (!await jusqua(() => etat.salon.pretAJouer, 30, 'plan')) break;
+      await dors(1500); const nom = `rouvre-${k}`; image(nom); n++; if (vide(nom)) vides++; await agir({ type: 'quitter' }); await jusqua(() => !etat.salon, 10, 'sortie');
+    }
+    verifier(n === 10 && !vides, `la pièce se voit à chaque ouverture (${n - vides} sur 10)`);
+  }
   verifier(!/Erreur dans la partie/.test(journal), 'aucune erreur sur le serveur'); coupe.abort();
 } catch (e) { console.error(e); echecs++; } finally { serveur.kill(); }
 if (echecs) console.log(journal.slice(-3000)); process.exit(echecs ? 1 : 0);

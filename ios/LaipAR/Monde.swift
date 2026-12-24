@@ -21,7 +21,9 @@ struct Contexte {
 /// Rien de ce que voit la caméra ne sort du téléphone : le PC ne reçoit qu'une position et un plan en cases de 20 cm.
 @MainActor final class Monde {
     private unowned let m: Modele
+    /// La vue du jeu ouvert, ou rien. C'est toujours `uneVue` : ouvrir une deuxième ARView pendant que la première se ferme donnait parfois un jeu invisible.
     private(set) var vue: ARView?
+    private var uneVue: ARView?, cadre: UIView?
     private var racine = AnchorEntity(world: matrix_identity_float4x4)
     private var abonnement: Cancellable?, scene: SceneDeJeu?, sceneDe = "", temps: Float = 0
     private(set) var repere: Repere?
@@ -49,25 +51,26 @@ struct Contexte {
     }
 
     // ---------- la vue ----------
-    func ouvrirVue() -> ARView {
-        // Tout est neuf à chaque partie : une vue qui se ferme en retard emporte ses objets, et viderait la suivante.
+    func ouvrirVue() -> UIView {
+        // Les objets sont neufs à chaque partie, la vue reste : seul son cadre change.
         detacher(); racine = AnchorEntity(world: matrix_identity_float4x4)
         #if targetEnvironment(simulator)
-        simu = Simulation(); let v = ARView(frame: .zero); simu.installer(v, racine)
+        simu = Simulation(); let v = uneVue ?? ARView(frame: .zero); simu.installer(v, racine)
         #else
-        let v = ARView(frame: .zero, cameraMode: .ar, automaticallyConfigureSession: false)
+        let v = uneVue ?? ARView(frame: .zero, cameraMode: .ar, automaticallyConfigureSession: false)
         v.renderOptions = [.disableMotionBlur, .disableDepthOfField, .disableHDR]
         mouvement.deviceMotionUpdateInterval = 0.02; mouvement.startDeviceMotionUpdates()
         if let rendu { v.renderCallbacks.postProcess = rendu.rappel() }
         if lidar { v.environment.sceneUnderstanding.options.insert(.occlusion) }
         #endif
+        let c = UIView(); v.removeFromSuperview(); v.frame = c.bounds; v.autoresizingMask = [.flexibleWidth, .flexibleHeight]; c.addSubview(v); cadre = c; uneVue = v
         v.scene.addAnchor(racine); vue = v; UIApplication.shared.isIdleTimerDisabled = true; m.sons.demarrer()
         abonnement = v.scene.subscribe(to: SceneEvents.Update.self) { [weak self] e in self?.battre(Float(e.deltaTime)) }
         Task { oublierPiece(); demarrerCamera(); changer() } // pas pendant que SwiftUI dessine
-        return v
+        return c
     }
-    /// SwiftUI peut fermer l'ancienne vue après avoir ouvert la nouvelle : on ne touche alors à rien.
-    func fermerVue(_ v: ARView) { guard v === vue else { return }; detacher(); oublierPiece(); UIApplication.shared.isIdleTimerDisabled = false; m.alerte = nil; m.fleche = nil; m.feu = 0 }
+    /// SwiftUI peut fermer l'ancien cadre après avoir ouvert le nouveau : on ne touche alors à rien.
+    func fermerVue(_ c: UIView) { guard c === cadre else { return }; detacher(); uneVue?.removeFromSuperview(); cadre = nil; oublierPiece(); UIApplication.shared.isIdleTimerDisabled = false; m.alerte = nil; m.fleche = nil; m.feu = 0 }
     private func detacher() {
         abonnement?.cancel(); abonnement = nil; scene = nil; sceneDe = ""; image = nil; chargeImage = false; guard let v = vue else { return }
         #if !targetEnvironment(simulator)
