@@ -242,3 +242,14 @@ Safari sur iPhone n'a pas WebXR : `ios/` contient une application native (SwiftU
 - **Sécurité** : personne ne grimpe (coffre à 1,3 m au plus), courir annule la vague, la lave reste transparente pendant qu'on marche, et l'application prévient d'un obstacle ou d'un joueur trop proche.
 - **Équilibre** : `node outils/ar-mesures.js`. **Essais** : `outils/ar.test.js` joue avec un faux iPhone ; `outils/ar-simulateur.js`, sur un Mac, fait jouer la vraie application dans le simulateur. La caméra et le lidar ne s'essaient que sur un vrai iPhone.
 - **Installer** : `ios/installer.sh`. L'équipe Apple et l'identifiant vont dans `ios/Local.xcconfig`, ignoré par git. Avec un compte Apple gratuit : 3 iPhone, 7 jours.
+
+## Les paris secrets de la Bête (depuis la 0.6.36)
+
+À chaque vrai choix d'un joueur, la Bête a parié d'avance sur ce qu'il allait faire (`lib/paris.js`). La table `decisions` garde le choix, les options, le contexte (rang, jeu, manche…) et le pari. Elle reste dans la base du PC : aucune IA ne la reçoit et aucune adresse ne la montre. Le profil n'affiche que des taux de réussite, à côté de ceux du hasard. « Effacer ma mémoire » et la suppression d'un joueur l'effacent.
+
+- **Noter un choix** : `decider(salon, joueur, quoi, options, choix, contexte)`, `deciderQui` pour désigner quelqu'un, `deciderTendance` en temps réel (un choix par manche). À appeler quand le choix est définitif et avant de payer, pour que le rang soit celui que le joueur voyait. Un texte du contexte sert à deviner, un nombre est seulement gardé.
+- **Ce qu'on ne note pas** : les joueurs IA, ce qu'une minuterie fait à la place d'un absent, l'adresse, et les réponses intimes (Je n'ai jamais, Tu préfères, les questions de Grillé !).
+- **Deviner** (`pronostic`) : plusieurs avis (hasard, table, favori, suite du dernier choix, même situation), pesés par leurs succès passés chez ce joueur.
+- **Conclure** (`verdict`) : rien avant 20 choix, puis il faut dépasser le hasard de deux écarts-types.
+- Les paris ne changent encore rien aux jeux. `node outils/paris-bilan.js <dossier des données>` dit, sans aucun nom, quels choix se devinent mieux qu'au hasard : ce sont les seuls dont un jeu devrait se servir. `node outils/paris-mesures.js` mesure le devin sur des joueurs simulés.
+- Un jeu de l'atelier note ses choix par `ctx.noterChoix`. Ceux d'avant la 0.6.36 ne le font pas : il faut les retoucher.
