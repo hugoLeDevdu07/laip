@@ -43,7 +43,8 @@ test('le joystick : tout le cercle marche, on court en sortant, et trembler sur 
 });
 
 test('les règles : morsure, secours, antidote, transformation, vapeur, fusibles, sortie', () => {
-  const pose = (o = {}, f = 3) => { const m = new Monde({ joueurs: robots(f).map((j) => ({ ...j, ia: () => false })), chasseursIA: 1, ...o }); for (const e of m.entites) { e.sonne = 0; if (f > 2) e.objet = null; } const z = m.entites[f]; z.ia = () => false; const [x, y] = [z.x, z.y]; return { m, F: m.entites.slice(0, f), z, loin: () => { z.x = x; z.y = y; z.sonne = 0; } }; };
+  // le zombie ne doit pas être né devant la grille, où l'on pose les fuyards : il les mordrait
+  const pose = (o = {}, f = 3) => { let m; do m = new Monde({ joueurs: robots(f).map((j) => ({ ...j, ia: () => false })), chasseursIA: 1, ...o }); while (Math.hypot(m.entites[f].x - m.lieu.porte.x, m.entites[f].y - m.lieu.porte.y) < 2); for (const e of m.entites) { e.sonne = 0; if (f > 2) e.objet = null; } const z = m.entites[f]; z.ia = () => false; const [x, y] = [z.x, z.y]; return { m, F: m.entites.slice(0, f), z, loin: () => { z.x = x; z.y = y; z.sonne = 0; } }; };
   const mord = ({ m, z }, e) => { z.x = e.x; z.y = e.y; z.sonne = 0; m.pas(0.01); };
   let k = pose(); mord(k, k.F[0]); assert.equal(k.F[0].etat, 'terre'); assert.ok(k.z.sonne > 1, 'le zombie savoure'); k.loin(); assert.equal(k.m.fini, null);
   k.F[1].x = k.F[0].x; k.F[1].y = k.F[0].y; for (let i = 0; i < 60; i++) k.m.pas(0.05); assert.equal(k.F[0].etat, 'actif', 'relevé'); assert.equal(k.F[1].bilan.releves, 1);
