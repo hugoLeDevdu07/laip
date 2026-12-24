@@ -69,6 +69,24 @@ test('affichage : jamais à travers un mur, et le téléphone prévoit comme le 
   assert.ok(justes / prevus > 0.97, `prévisions justes : ${justes} sur ${prevus}`);
 });
 
+test('mauvais Wi-Fi : horloge, pertes, trou du PC, jamais dans un mur et retour sur la position du serveur', () => {
+  const page = {}; page.window = page; vm.runInNewContext(readFileSync(new URL('../public/evasion.js', import.meta.url), 'utf8'), page);
+  for (let k = 0; k < 10; k++) {
+    const m = new Monde({ chasseursIA: 0, joueurs: robots(2).map((j) => ({ ...j, ia: () => false })) }), T = page.EvTrajet(m.carte.L, m.carte.H, m.carte.ouvert), S = page.EvSuivi(T, 0, [false, false], false), a = (x) => Math.round(x * 100);
+    m.clesTotal = 999; const bas = [], haut = []; let der = 0, derH = 0, n = 0, trou = 0, p;
+    for (let t = 0; t < 20000; t += 10) {
+      while (haut.length && haut[0].t <= t) { const { g } = haut.shift(); m.diriger(0, g.d, g.n); }
+      if (t === 8000) trou = 8400; // le PC se fige 400 ms : son horloge prend du retard sur celle du téléphone
+      if (t % 50 === 0 && t >= trou) { m.pas(0.05); if (Math.random() > 0.3 || t > 18500) { der = Math.max(der, t + 30 + Math.random() * 90, t > 12000 && t < 13500 ? 13500 : 0); bas.push({ t: der, x: { t: Math.round(m.t * 1000), e: m.entites.map((e) => { const [x, y] = m.xy(e); return [a(x), a(y), e.dir, 0, 0, 0, 0, 0, e.voeu, a(m.vitesse(e)), e.n, 0]; }) } }); } }
+      while (bas.length && bas[0].t <= t) S.recevoir(bas.shift().x, t);
+      if (t % 20 || t < 300) continue;
+      p = S.placer(t, 0.02)[0]; assert.ok(T.dedans(p) < 0.011, 'dans un mur');
+      if (Math.random() < 0.06 && t < 17000) { const g = S.vouloir(Math.floor(Math.random() * 4), ++n, t); derH = Math.max(derH, t + 30 + Math.random() * 90); haut.push({ t: derH, g }); }
+    }
+    const [x, y] = m.xy(m.entites[0]), ecart = T.chemin(p, [x, y], 9); assert.ok(ecart && ecart.l < 1, 'écart avec le serveur : ' + (ecart && ecart.l)); // au plus le chemin fait pendant un aller-retour
+  }
+});
+
 // ---------- réseau ----------
 const PORT = 21770 + Math.floor(Math.random() * 200) * 10, base = `http://127.0.0.1:${PORT}`; let serveur, journal = '';
 test.before(async () => {
@@ -90,7 +108,7 @@ async function telephone(pseudo, options = {}) {
     try { for await (const c of r.body) { s += dec.decode(c, { stream: true }); let i; while ((i = s.indexOf('\n\n')) >= 0) {
       const l = s.slice(0, i); s = s.slice(i + 2); if (!l.startsWith('data: ')) continue; const m = JSON.parse(l.slice(6));
       if (m.type === 'trame' && m.e) { t.trames++; m.ev.forEach((v) => t.ev.add(v[0])); if (t.trames % 4 === 0) { t.agir({ type: 'jeu', v: { d: Math.floor(Math.random() * 4), n: ++n } }).catch((e) => (t.erreur = e)); if (t.trames % 20 === 0) t.agir({ type: 'jeu', v: { u: 1 } }).catch((e) => (t.erreur = e)); } }
-      if (m.type === 'etat') { t.etat = m; const x = m.salon; if (x) { t.phases.add(x.phase); if (['annonce', 'bilan'].includes(x.phase) && vu !== x.cle && !t.passif) { vu = x.cle; t.agir({ type: 'pret' }).catch((e) => (t.erreur = e)); } } }
+      if (m.type === 'etat') { t.etat = m; const x = m.salon; if (x && x.monde && x.monde.n) t.monde = x.monde.n; if (x) { t.phases.add(x.phase); if (['annonce', 'bilan'].includes(x.phase) && vu !== x.cle && !t.passif) { vu = x.cle; t.agir({ type: 'pret' }).catch((e) => (t.erreur = e)); } } }
     } } } catch (e) { if (e.name !== 'AbortError') t.erreur = e; }
   })();
   t.jusqua = async (f, quoi) => { for (let i = 0; i < 1500; i++) { if (t.etat && f(t.etat)) return t.etat; await new Promise((o) => setTimeout(o, 30)); } assert.fail('attente trop longue : ' + quoi + ' ' + (t.etat.salon && t.etat.salon.phase) + journal.slice(-800)); };
@@ -117,8 +135,8 @@ test('8 téléphones, camps choisis, manches, gages, historique, changement de j
   for (const p of ['annonce', 'jeu', 'arret', 'bilan', 'fin']) assert.ok(a.phases.has(p), p); assert.ok(a.ev.has('piece')); assert.ok(a.trames > 60, 'trames : ' + a.trames);
   const p = await (await fetch(base + '/api/joueurs/' + a.moi.id)).json(); assert.equal(p.parties, 1); assert.equal(p.historique[0].jeu, 'evasion'); assert.equal((await (await fetch(base + '/api/accueil')).json()).jeux.find((j) => j.id === 'evasion').nom, 'Labyrinthe');
   // Rejouer avec contagion, un joueur IA, puis retour à la Bête sans changer de salon.
-  await a.agir({ type: 'rejouer' }); await a.agir({ type: 'regler', contagion: true, tours: 1, niveau: 'feroce' }); await a.agir({ type: 'demarrer' });
-  await a.jusqua((x) => x.salon.phase === 'jeu', 'jeu 2'); await a.jusqua((x) => x.salon.phase === 'fin', 'fin 2');
+  const vieux = a.monde; await a.agir({ type: 'rejouer' }); await a.agir({ type: 'regler', contagion: true, tours: 1, niveau: 'tresdoux' }); await a.agir({ type: 'demarrer' });
+  await a.jusqua((x) => x.salon.phase === 'jeu', 'jeu 2'); assert.equal(a.etat.salon.evasion.niveau, 'tresdoux'); assert.ok(vieux && a.monde !== vieux, 'un nouveau labyrinthe a un nouveau numéro'); await a.jusqua((x) => x.salon.phase === 'fin', 'fin 2');
   await a.agir({ type: 'rejouer' }); await a.agir({ type: 'regler', jeu: 'bete' }); await a.agir({ type: 'demarrer' }); await a.jusqua((x) => x.salon.phase === 'tour' && x.salon.jeu === 'bete', 'la Bête');
   for (const x of T.slice(0, 6)) assert.equal(x.erreur, null); for (const x of T) x.fermer();
   assert.ok(!/Erreur dans la partie|TypeError|ReferenceError/.test(journal), journal);
