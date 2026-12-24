@@ -202,3 +202,11 @@ Un jeu créé porte `contrat: 2` ; ceux d'avant gardent leurs anciens contrôles
 - `node outils/atelier-creer.js reprendre <dossier du jeu> "<retouche>" <dossier>` : fait évoluer un jeu déjà rendu, 3 à 6 appels.
 - `node outils/atelier-poser.js <dossier du jeu> <données> <numéro du profil>` : le met dans LAIP, à l'essai, pour son seul créateur.
 - Nouveau défaut vu en soirée : une ligne dans la fiche, et un contrôle si une machine peut le voir, avec son essai.
+
+## Les étoiles des jeux
+
+Chaque joueur note un jeu de 1 à 5 étoiles et peut changer ou retirer sa note (`POST /api/note`, 0 pour retirer). Une seule note par joueur et par jeu, dans la table `notes`, sous l'identifiant du jeu sans numéro de version (`bete`, `cree:…`) : elle suit le jeu quand il évolue. Si un jeu en remplace un autre, `db.fondreNotes(ancien, nouveau)` déplace les avis.
+
+- L'état envoyé aux écrans porte `notes` (`{ jeu: [moyenne, nombre d'avis] }`) et `miennes`. `public/etoiles.js` affiche tout : `Etoiles.ligne(jeu)` sous une affiche, `Etoiles.reglage` et `Etoiles.trier` pour une liste.
+- « Mieux notés » suit la moyenne affichée, au dixième, puis le nombre d'avis. « Mes préférés » suit ses propres étoiles, puis la moyenne. Les jeux sans note ferment la liste. Le choix est gardé sur chaque téléphone.
+- En fin de partie, `app.js` pose la demande de note sous le podium. Un nouveau jeu n'a rien à faire, sauf garder la classe `podium` sur son classement final.
