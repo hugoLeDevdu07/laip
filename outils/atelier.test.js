@@ -12,6 +12,7 @@ import { compiler, jugerBilan, jugerPartie, jugerRoles, mesurerRoles } from '../
 import { creerAtelier } from '../lib/atelier/index.js';
 import { ajouterVersion, poserJeu } from './atelier-banc.js';
 import { creerIA } from '../lib/ia.js';
+import { lancerEnFond, nettoyerFond } from '../lib/ia-fond.js';
 import { Moteur } from '../lib/atelier/moteur.js';
 
 process.env.LAIP_NAVIGATEUR = ''; // les écrans se contrôlent avec outils/atelier-controle.js
@@ -135,6 +136,16 @@ test('une réponse pleine de réflexion laisse une trace, puis recommence une se
     await jusqua(() => a.dossierDe(id).etat === 'echec', 'échec'); const j = a.dossierDe(id);
     assert.deepEqual(vus, [['high', false], ['medium', true]]); assert.match(j.echec, /longueur maximale/); assert.equal(j.refus.length, 2); assert.match(j.refus[0].detail, /128000 output token maximum/);
   } finally { if (avant === undefined) delete process.env.PARTY_CLAUDE; else process.env.PARTY_CLAUDE = avant; }
+});
+
+test('un appel fini dont le numéro sert à un autre programme rend sa réponse et ne l’arrête pas', { timeout: 20000 }, async () => {
+  const d = join(mkdtempSync(join(tmpdir(), 'laip-numero-')), 'appels'), autre = spawn(process.execPath, ['-e', 'setTimeout(()=>{},15000)'], { detached: true, stdio: 'ignore' });
+  const demande = { dossier: d, cle: 'x', exe: process.execPath, args: ['-e', "console.log(JSON.stringify({type:'result',result:'ok'}))"], options: {}, entree: '', delai: 5 };
+  try {
+    await lancerEnFond(demande); const f = join(d, readdirSync(d).find((x) => x.endsWith('.json'))); writeFileSync(f, JSON.stringify({ pid: autre.pid, debut: Date.now() }));
+    const t = Date.now(); assert.equal(JSON.parse((await lancerEnFond(demande)).sortie).result, 'ok'); assert.ok(Date.now() - t < 2000, 'la réponse déjà écrite est rendue tout de suite');
+    nettoyerFond(d); await dormir(700); assert.equal(autre.exitCode ?? autre.signalCode, null, 'l’autre programme tourne toujours');
+  } finally { autre.kill(); }
 });
 
 test('une réponse coupée est refusée, un bloc absent garde l’ancien', () => {
