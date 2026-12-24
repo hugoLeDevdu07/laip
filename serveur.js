@@ -69,7 +69,7 @@ function envoyer(f) {
   const s = salonDe(f);
   const m = { type: 'etat', version: VERSION, profils: db.nombreJoueurs(), voix: voix.prete, timbres: voix.naturelle, maj: miseAJour, atelier: f.vue === 'tv' ? null : pf.atelier.resume(f.joueur), bete: vueBete(pf.bete),
     connectes: connectes().map((id) => { const j = db.joueur(id); return j && { id, pseudo: j.pseudo, emoji: j.emoji, couleur: j.couleur }; }).filter(Boolean),
-    reactions: lireReactions(db), pc: f.ici, proposes: f.ici ? pf.atelier.proposes() : 0, teles: [...pf.flux].filter((x) => x.vue === 'tv').length, ici: s ? pf.teles(s) : 0, salons: [...pf.salons.values()].map((x) => sans(() => x.resume())).filter(Boolean), salon: s ? sans(() => ({ ...s.vue(f.joueur), ...s.etatPause(), reagir: s.peutReagir(f.joueur) })) : null };
+    notes: db.notes(), miennes: db.notesDe(f.joueur), reactions: lireReactions(db), pc: f.ici, proposes: f.ici ? pf.atelier.proposes() : 0, teles: [...pf.flux].filter((x) => x.vue === 'tv').length, ici: s ? pf.teles(s) : 0, salons: [...pf.salons.values()].map((x) => sans(() => x.resume())).filter(Boolean), salon: s ? sans(() => ({ ...s.vue(f.joueur), ...s.etatPause(), reagir: s.peutReagir(f.joueur) })) : null };
   f.rep.write(`data: ${JSON.stringify(m)}\n\n`);
 }
 pf.evenement = (s, m, teleSeule) => { for (const f of pf.flux) if ((!teleSeule || f.vue === 'tv') && salonDe(f) === s) f.rep.write(`data: ${JSON.stringify(m)}\n\n`); };
@@ -179,6 +179,12 @@ const API = {
   'POST /api/erreur': async (req) => { const b = await corps(req); noter(req, 'ERREUR ' + String(b.texte).replace(/\s+/g, ' ').slice(0, 500)); return {}; },
   'POST /api/action': async (req, url) => { const id = moi(req, url); agir(id, await corps(req)); return {}; },
   'POST /api/reactions': async (req, url) => { moi(req, url); const b = await corps(req); try { changerReactions(db, b.liste); } catch (e) { throw new Refus(e.message); } pf.diffuser(); return {}; },
+  'POST /api/note': async (req, url) => { // de 1 à 5 étoiles, 0 pour retirer sa note
+    const id = moi(req, url), b = await corps(req);
+    if (typeof b.jeu !== 'string' || !Object.hasOwn(JEUX, b.jeu) && !pf.atelier.fiche(b.jeu, id)) throw new Refus('Jeu inconnu.', 404);
+    if (![0, 1, 2, 3, 4, 5].includes(b.etoiles)) throw new Refus('Une note va de 1 à 5 étoiles.');
+    db.noter(id, b.jeu, b.etoiles); pf.diffuser(); return { notes: db.notes(), miennes: db.notesDe(id) };
+  },
   // ---------- atelier ----------
   'GET /api/atelier': (req, url) => pf.atelier.vue(moi(req, url)),
   'POST /api/atelier': async (req, url) => { const id = moi(req, url), j = db.joueur(id); return pf.atelier.agir({ id, pseudo: j.pseudo, emoji: j.emoji }, await corps(req), surLePC(req)) || {}; },
