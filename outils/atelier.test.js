@@ -219,21 +219,22 @@ test('un jeu publié rejoint les jeux de LAIP si le PC l’accepte, et peut en r
 test('modifier un jeu le fait évoluer lui-même : essai par le demandeur, publication, retour en arrière', { timeout: 120000 }, async () => {
   const [c, x] = await Promise.all([['Nils', '🐻'], ['Ola', '🐸']].map(([pseudo, emoji]) => appel('/api/joueurs', '', { pseudo, emoji, couleur: '#ffc94a' }))), id = 'sumo-neon', dire = (b, code) => appel('/api/atelier', c.jeton, { id, ...b }, code);
   const fiche = async (q = c) => { const d = await appel('/api/atelier', q.jeton); return [...d.miens, ...d.autres].find((j) => j.id === id); }, public_ = async () => (await appel('/api/accueil', x.jeton)).crees.find((j) => j.id === 'cree:' + id);
-  const pret = (v) => jusqua(async () => { const j = await fiche(); return j.etat === 'essai' && j.version === v && j; }, 'version ' + v), avant = await public_(), nb = (await appel('/api/accueil', x.jeton)).crees.length;
+  const pret = (v) => jusqua(async () => { const j = await fiche(); return j.etat === 'essai' && j.version === v && j; }, 'version ' + v), avant = await public_(), L = avant.version, nb = (await appel('/api/accueil', x.jeton)).crees.length;
   await dire({ quoi: 'modifier', demande: 'x' }, 400); assert.equal((await appel('/api/atelier', c.jeton)).miens.length, 0, 'une demande refusée ne laisse rien');
-  assert.equal((await dire({ quoi: 'modifier', demande: 'Plus rapide' })).id, id); const j = await pret(3);
+  assert.equal((await dire({ quoi: 'modifier', demande: 'Plus rapide' })).id, id); const j = await pret(L + 1);
   assert.equal(j.echec, null); assert.equal(j.nom, 'Sumo Néon', 'pas de numéro dans le nom'); assert.equal(j.versions.at(-1).quoi, 'Plus rapide'); assert.deepEqual(await public_(), avant, 'les autres gardent la version publiée pendant l’essai');
-  await dire({ quoi: 'publier' }); assert.equal((await public_()).version, 3); assert.equal((await appel('/api/accueil', x.jeton)).crees.length, nb, 'toujours un seul jeu');
-  await dire({ quoi: 'modifier', demande: 'Encore plus rapide' }); await pret(4); await appel('/api/atelier', x.jeton, { quoi: 'modifier', id, demande: 'Plus lent' }); const y = await pret(5); assert.equal(y.versionPublique, 3);
-  await dire({ quoi: 'revenir', v: 2 }); await dire({ quoi: 'publier' }); assert.deepEqual(await public_(), avant, 'retour à la version livrée'); await dire({ quoi: 'revenir', v: 99 }, 400);
+  await dire({ quoi: 'publier' }); assert.equal((await public_()).version, L + 1); assert.equal((await appel('/api/accueil', x.jeton)).crees.length, nb, 'toujours un seul jeu');
+  await dire({ quoi: 'modifier', demande: 'Encore plus rapide' }); await pret(L + 2); await appel('/api/atelier', x.jeton, { quoi: 'modifier', id, demande: 'Plus lent' }); const y = await pret(L + 3); assert.equal(y.versionPublique, L + 1);
+  await dire({ quoi: 'revenir', v: L }); await dire({ quoi: 'publier' }); assert.deepEqual(await public_(), avant, 'retour à la version livrée'); await dire({ quoi: 'revenir', v: 99 }, 400);
 });
 
 test('une mise à jour de LAIP n’écrase pas les évolutions, et une ancienne copie peut rejoindre son jeu', () => {
   const d = mkdtempSync(join(tmpdir(), 'laip-versions-')), suivies = [], pf = { db: { reglage: () => null, joueur: () => ({}), fondreNotes: (de, vers) => suivies.push(de + ' ' + vers) }, diffuser() {}, ia: { claudeInstalle: () => false } }, dir = join(d, 'jeux', 'sumo-neon'), f = join(dir, 'jeu.json'), lire = () => JSON.parse(readFileSync(f, 'utf8')), ecrire = (j) => writeFileSync(f, JSON.stringify(j));
   const ouvrir = () => creerAtelier(pf, d), qui = { id: 7, pseudo: 'Zoé', emoji: '🦊' }, trouver = (a) => { const v = a.vue(7); return [...v.miens, ...v.autres].find((j) => j.id === 'sumo-neon'); };
-  ouvrir(); let j = lire(); assert.equal(j.version, 2); assert.equal(j.versions.length, 1, 'seule la version livrée avec ses fichiers est proposée');
+  const L = JSON.parse(readFileSync(new URL('../lib/atelier/offerts/sumo-neon/jeu.json', import.meta.url), 'utf8')).version;
+  ouvrir(); let j = lire(); assert.equal(j.version, L); assert.equal(j.versions.length, 1, 'seule la version livrée avec ses fichiers est proposée');
   // Installation d'avant la 0.7, restée en version 1, jamais modifiée : elle suit LAIP.
-  j = lire(); delete j.livree; Object.assign(j, { version: 1, versionPublique: 1, versions: [{ v: 1, t: 1, quoi: 'Première version', regles: ['a'] }] }); ecrire(j); ouvrir(); j = lire(); assert.deepEqual([j.version, j.versionPublique, j.livree, j.proposee], [2, 2, 2, undefined]);
+  j = lire(); delete j.livree; Object.assign(j, { version: 1, versionPublique: 1, versions: [{ v: 1, t: 1, quoi: 'Première version', regles: ['a'] }] }); ecrire(j); ouvrir(); j = lire(); assert.deepEqual([j.version, j.versionPublique, j.livree, j.proposee], [2, 2, L, undefined]);
   // Une copie d'avant la 0.7, ajoutée au jeu d'origine : version 3, publiée, et plus qu'un seul jeu.
   const copie = { ...j, id: 'c0c0', nom: 'Sumo Néon 2', createur: qui, inspire: { id: 'sumo-neon', nom: 'Sumo Néon', pseudo: 'LAIP' }, publie: 0, version: 1, versions: [{ v: 1, t: 1, quoi: 'Avec des bananes', regles: ['bananes'] }], regles: ['bananes'], livree: undefined }, dc = join(d, 'jeux', 'c0c0', 'v1');
   mkdirSync(dc, { recursive: true }); writeFileSync(join(d, 'jeux', 'c0c0', 'jeu.json'), JSON.stringify(copie)); for (const x of ['logique.js', 'ecran.js', 'style.css']) writeFileSync(join(dc, x), '// copie');
@@ -244,7 +245,7 @@ test('une mise à jour de LAIP n’écrase pas les évolutions, et une ancienne 
   a = ouvrir(); let z = trouver(a); assert.deepEqual([z.version, z.versionPublique, z.versions.at(-1).quoi, z.questions.length], [4, 4, 'Barre réparée', 1]); assert.equal(a.code('sumo-neon').logique, '// retouche c1c1'); assert.equal(a.code('sumo-neon', 3).logique, '// copie');
   assert.deepEqual(a.vue(7).miens.map((j) => j.id).sort(), ['c2c2', 'sumo-neon']); assert.equal(a.noms()['cree:c1c1'], 'Sumo Néon'); a.agir(qui, { quoi: 'supprimer', id: 'c2c2' });
   // Une copie reprise par la 0.6.11 n'avait pas noté la version livrée : elle est retrouvée, sans quoi la prochaine livraison serait ignorée.
-  j = lire(); delete j.livree; for (const y of j.versions) delete y.livree; ecrire(j); ouvrir(); j = lire(); assert.deepEqual([j.livree, j.version, j.versionPublique, j.versions.find((y) => y.v === 2).livree], [2, 4, 4, 2]);
+  const garde = lire(); j = lire(); delete j.livree; for (const y of j.versions) delete y.livree; ecrire(j); ouvrir(); j = lire(); assert.deepEqual([j.livree, j.version, j.versionPublique, j.versions.find((y) => y.v === 2).livree], [L, 4, 4, 2]); ecrire(garde);
   // LAIP livre une version plus récente (ici, l'installation croit n'avoir reçu que la 1) : la version évoluée reste, l'autre est proposée.
   j = lire(); j.livree = 1; ecrire(j); a = ouvrir(); let x = trouver(a); assert.deepEqual([x.version, x.versionPublique, x.proposee], [4, 4, 5]); assert.equal(a.code('sumo-neon', 3).logique, '// copie');
   { const e = mkdtempSync(join(tmpdir(), 'laip-regles-')); cpSync(d, e, { recursive: true }); const t = join(e, 'r.txt'), g = () => JSON.parse(readFileSync(join(e, 'jeux', 'sumo-neon', 'jeu.json'), 'utf8')); writeFileSync(t, 'Pousse.\r\nReste dedans.\r\n');

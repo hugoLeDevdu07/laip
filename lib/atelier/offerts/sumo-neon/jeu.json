@@ -1,6 +1,6 @@
 {
  "id": "sumo-neon",
- "demande": "Des sumos qui se poussent hors d'un ring qui rétrécit. On charge sa poussée en gardant le doigt appuyé, mais trop charger fait glisser. Des tambours, un taureau et des bonus à double tranchant s'invitent dans l'arène.",
+ "demande": "Des sumos qui se poussent hors d'un ring qui rétrécit. On charge sa poussée en gardant le doigt appuyé, mais trop charger fait glisser. Cinq lieux en 3D, chacun avec ses pièges : tambours, taureau, vent, dalles qui tombent, mammouth, crabe géant.",
  "style": "arcade",
  "ambiance": "neon",
  "createur": {
@@ -10,16 +10,14 @@
  },
  "nom": "Sumo Néon",
  "regles": [
-  "On joue 3 manches de 65 s au plus. Une manche s'arrête dès qu'il ne reste qu'un sumo debout. La 3e compte double.",
-  "Pose le pouce gauche n'importe où à gauche pour marcher. Garde POUSSE appuyé, puis lâche : l'idéal est entre 1,0 et 1,3 s, quand l'anneau devient blanc. Au-delà, tu dérapes.",
-  "Le ring rétrécit. À 40 s, le néon devient glacé : tout glisse et le bord se referme vite. Si le centre de ton sumo dépasse le bord, tu es sorti.",
-  "Manche 1, des tambours tournent et te renvoient. Manche 2, un couloir rouge s'allume : un taureau y passe 1,6 s plus tard. Manche 3, les deux.",
-  "Bonus à ramasser, chacun a un revers : 🗿 Colosse, lourd mais lent. ⚡ Éclair, charge plus vite mais le blanc dure moins. 🌀 Tournis, poussée énorme mais la visée tangue.",
-  "Une fois sorti, tu deviens un esprit au bord du ring : toutes les 4 s, tu peux souffler une onde qui bouscule ceux qui restent.",
-  "Points : 0 pour le premier sorti, puis 1 de plus par place. Chaque sumo éjecté vaut 2 points, ou 1 au souffle. Sortir tout seul vaut une pénalité, une fois par manche au plus."
+  "Éjecte les autres sumos du ring, en 3 manches dans 3 lieux différents. La dernière compte double.",
+  "Marche avec le pouce gauche. Garde POUSSE appuyé et lâche quand l'anneau devient blanc : trop tôt, c'est mou, trop tard, tu dérapes.",
+  "Une poussée arrive ? Touche CONTRE juste avant : elle repart dans l'autre sens.",
+  "Le ring rétrécit. Méfie-toi du couloir rouge, du vent et des dalles qui rougissent.",
+  "Chaque place gagnée vaut 1 point, chaque éjection 2, le dernier 0. Une fois sorti, souffle sur les autres."
  ],
  "reponses": [],
- "version": 2,
+ "version": 3,
  "cree": 1797980653371,
  "etat": "essai",
  "quoi": "fabriquer",
@@ -30,7 +28,7 @@
  "min": 2,
  "max": 12,
  "minutes": 2,
- "equilibre": "Mesuré sur 220 parties simulées par réglage. Lâcher au blanc rapporte environ 16 % de plus qu'une petite poussée à quatre joueurs, 32 % de plus en duel, et bien plus que trop charger. Une place vaut 1 point et une éjection 2, car on risque sa place en attaquant ; un souffle vaut 1, car un esprit ne risque plus rien. Les bonus ne donnent aucun point : chacun se paie par un défaut, et même gardé toute la partie il change le score de 1,5 point au plus en moyenne. Le taureau passe au hasard, sans viser personne. La dernière manche vaut autant que les deux premières réunies.",
+ "equilibre": "Mesuré avec des robots, de 2 à 12 joueurs. Lâcher au blanc rapporte 41 % de plus qu'une petite poussée en duel, 14 à 15 % à quatre ou huit joueurs, 3 % à douze, et de 30 à 91 % de plus que trop charger. Contrer change peu le score moyen (de −4 à +9 % selon la table) : un contre raté te met en déséquilibre. Le dernier d'une manche ne marque rien. Plus de 8 sorties sur 10 viennent d'un autre joueur, dans tous les lieux. Les bonus ne donnent aucun point : même reçus toute la partie, ils changent le score de −1,9 à +1,0 point en moyenne. La 3e manche, doublée, vaut autant que les deux premières réunies.",
  "adultes": false,
  "plan": "",
  "questions": [],
@@ -62,6 +60,19 @@
     "Une fois sorti, tu deviens un esprit au bord du ring : toutes les 4 s, tu peux souffler une onde qui bouscule ceux qui restent.",
     "Points : 0 pour le premier sorti, puis 1 de plus par place. Chaque sumo éjecté vaut 2 points, ou 1 au souffle. Sortir tout seul vaut une pénalité, une fois par manche au plus."
    ]
+  },
+  {
+   "v": 3,
+   "t": 1798113600000,
+   "quoi": "Cinq lieux en 3D, vrais animaux, contre, vent et dalles qui tombent ; le taureau n'éjecte plus d'office sur la glace",
+   "regles": [
+    "Éjecte les autres sumos du ring, en 3 manches dans 3 lieux différents. La dernière compte double.",
+    "Marche avec le pouce gauche. Garde POUSSE appuyé et lâche quand l'anneau devient blanc : trop tôt, c'est mou, trop tard, tu dérapes.",
+    "Une poussée arrive ? Touche CONTRE juste avant : elle repart dans l'autre sens.",
+    "Le ring rétrécit. Méfie-toi du couloir rouge, du vent et des dalles qui rougissent.",
+    "Chaque place gagnée vaut 1 point, chaque éjection 2, le dernier 0. Une fois sorti, souffle sur les autres."
+   ],
+   "equilibre": "Mesuré avec des robots, de 2 à 12 joueurs. Lâcher au blanc rapporte 41 % de plus qu'une petite poussée en duel, 14 à 15 % à quatre ou huit joueurs, 3 % à douze, et de 30 à 91 % de plus que trop charger. Contrer change peu le score moyen (de −4 à +9 % selon la table) : un contre raté te met en déséquilibre. Le dernier d'une manche ne marque rien. Plus de 8 sorties sur 10 viennent d'un autre joueur, dans tous les lieux. Les bonus ne donnent aucun point : même reçus toute la partie, ils changent le score de −1,9 à +1,0 point en moyenne. La 3e manche, doublée, vaut autant que les deux premières réunies."
   }
  ],
  "verifie": {
@@ -71,6 +82,6 @@
   "minutes": 2
  },
  "publie": 1797989000000,
- "versionPublique": 2,
+ "versionPublique": 3,
  "plaintes": []
 }
