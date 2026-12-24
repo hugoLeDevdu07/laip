@@ -91,6 +91,6 @@ test('un jeu de l’atelier note des choix par ctx.noterChoix, avec une limite',
 
 test('chaque jeu livré note au moins un choix', () => {
   const lire = (f) => readFileSync(new URL('../lib/' + f, import.meta.url), 'utf8');
-  for (const f of ['salon', 'defis', 'evasion', 'zombies', 'ascenseur', 'spiritueux', 'toz', 'undercover', 'comptoirs', 'colosse']) assert.match(lire(f + '.js'), /^import \{[^}]*decider[^}]*\} from '.\/paris.js'/m, f), assert.match(lire(f + '.js'), /\bdecider(?:Qui|Tendance)?\((?:s|this), /, f);
+  for (const f of ['salon', 'defis', 'evasion', 'zombies', 'ascenseur', 'spiritueux', 'toz', 'undercover', 'comptoirs', 'colosse', 'noel']) assert.match(lire(f + '.js'), /^import \{[^}]*decider[^}]*\} from '.\/paris.js'/m, f), assert.match(lire(f + '.js'), /\bdecider(?:Qui|Tendance)?\((?:s|this), /, f);
   assert.ok(Object.keys(JEUX).length >= 3);
 });

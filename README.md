@@ -8,6 +8,7 @@ Des jeux de soirée qui tournent sur ton PC. Les téléphones du même Wi-Fi ser
 - **Marathon** : les mini-jeux à la suite, de cinq épreuves à deux heures.
 - **Undercover**, **Grillé !** et **Spiritueux** : mots secrets, questions et séance de spiritisme.
 - **La Guerre des comptoirs** : deux bars s'affrontent à travers les époques.
+- **Minuit moins cinq** : de 2 à 8, le jeu de Noël en 3D. Le Père Noël ronfle, volez ses traîneaux et livrez les cheminées. On penche, on secoue, on tape, on souffle, et on ne réveille pas le chat.
 - **Colosse** : de 2 à 8, grimpez en même temps sur un géant vivant, en 3D. Le premier en haut prend la couronne et le conduit pour faire tomber les autres.
 - **La Traque**, **Le Trésor** et **Sol en lave** : ton vrai salon devient le terrain, en réalité augmentée. Il faut au moins un iPhone avec l'application [LAIP AR](ios/) ; les autres joueurs ont un vrai rôle sur leur téléphone habituel. Sans iPhone, on peut les essayer dans un salon imaginaire.
 - **Labyrinthe**, **Évasion** et **L'ascenseur** : sortir avant de se faire attraper.
