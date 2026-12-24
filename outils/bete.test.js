@@ -1,7 +1,7 @@
 // Ce que la Bête fait aux joueurs : chaque caprice, chaque règle, les bons prénoms, et des commentaires partagés entre tous.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { beteVierge, CIBLES, DECLENCHEURS, EFFETS, FILTRES, observer, validerRegle } from '../lib/bete.js';
+import { beteVierge, corps, corpsNeuf, cout, FOLIES, folie, grandir, stade, STADES, CIBLES, DECLENCHEURS, EFFETS, FILTRES, observer, validerRegle } from '../lib/bete.js';
 import { DEFIS } from '../lib/defis.js';
 import { choisirSujets, creerIA } from '../lib/ia.js';
 import { profilVierge } from '../lib/memoire.js';
@@ -100,4 +100,15 @@ test('la Bête commente tout le monde, pas surtout l’hôte', async () => {
 test('les plus surprenants d’abord, puis les autres', () => {
   const s = partie(4); s.manche = 6; s.faits = [{ id: 3, manche: 6, force: 1.4, texte: '{nom} a gagné.', bon: true }]; let n = 0; for (let i = 0; i < 200; i++) if (choisirSujets(s, 1)[0].id === 3) n++; assert.equal(n, 200); s.joueur(3).commente = 4; n = 0; for (let i = 0; i < 200; i++) if (choisirSujets(s, 1)[0].id === 3) n++; assert.equal(n, 0);
   const o = observer(s.joueurs, 40, s.faits); assert.ok(o.texte);
+});
+
+test('la Bête grandit lentement, sans rien perdre, et passe par les sept stades', () => {
+  const b = beteVierge(), arrivees = [], total = (g) => g.yeux + g.cornes + g.tentacules + g.piquants + g.dents + g.taches; let avant = total(b.genes), gouttes = 0;
+  while (stade(b) < STADES.length - 1) { const k = stade(b), c = cout(b.generation), r = grandir(b); gouttes++; assert.ok(total(b.genes) >= avant); avant = total(b.genes); assert.equal(!!r, b.seve === 0); assert.ok(b.seve < c); if (stade(b) > k) { assert.equal(r.stade, STADES[stade(b)].nom); arrivees.push(gouttes); } }
+  assert.deepEqual(arrivees, [6, 19, 39, 75, 123, 183]); for (let i = 0; i < 600; i++) grandir(b); assert.equal(total(b.genes), 50); assert.equal(stade(b), 6);
+  const neuf = corpsNeuf(b), garde = corps(b), g = { a: 1 }; Object.assign(b, { gouts: g, parties: 12, vus: ['x'] }, neuf); assert.equal(stade(b), 0); assert.equal(b.parties, 12); assert.equal(b.gouts, g); assert.deepEqual(b.vus, ['x']); Object.assign(b, garde); assert.equal(stade(b), 6); assert.equal(total(b.genes), 50);
+});
+test('chaque règle apporte une folie, jamais deux fois la même en neuf règles', () => {
+  const vues = [], suite = Array.from({ length: 300 }, () => folie(vues)); suite.forEach((f, i) => { assert.ok(f in FOLIES); assert.ok(!suite.slice(Math.max(0, i - 8), i).includes(f)); });
+  const s = partie(4); s.mutation = { votes: {}, choix: [validerRegle({ nom: 'r', quand: 'gagne', filtre: 'toujours', cible: 'lui', effet: 'avance', valeur: 1 }), null], ia: false }; s.mutation.choix[1] = s.mutation.choix[0]; s.adopter(); assert.equal(s.phase, 'regle'); assert.ok(s.vue(1).folie in FOLIES); assert.equal(s.vue(1).nouvelle.folie.length, 2);
 });

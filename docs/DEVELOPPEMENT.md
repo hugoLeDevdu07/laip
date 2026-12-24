@@ -165,6 +165,13 @@ Côté téléphone, `body.mode-social` est posé tant que le mode est actif, et 
 
 Pour voter, le PC montre les dessins à Claude en images, sans aucun nom (`jury`, `lib/ia.js`), un appel par vote. Les joueurs IA l'attendent 16 secondes au plus (`bot` rend `ATTENDS`), puis choisissent d'après ces notes, avec un peu de goût personnel. Sans Claude, `noter` juge le soin : longueur de trait, détails, couleurs, place occupée. Il ne sait pas ce que le dessin représente.
 
+## Le corps de la Bête
+
+- **Ce qui reste.** À chaque règle adoptée, une goutte de sève (`grandir`, `lib/bete.js`) ; `cout(n)` gouttes font pousser un organe, jamais perdu. `STADES` donne les sept âges. Une partie normale à quatre donne 4,5 gouttes : 1, 4, 9, 17, 27 puis 41 parties environ pour passer au stade suivant.
+- **Ce qui passe.** Chaque règle déguise aussi la Bête (`FOLIES`) jusqu'à la règle suivante. Ajouter une folie : une ligne dans `FOLIES` et son dessin dans `public/bete.js`. Purement visuel, sans effet sur les gains.
+- Les tics (`TICS`, `public/tv.js`) l'occupent pendant qu'un joueur choisit son dé.
+- `/hote`, sur le PC : la remettre bébé (`corpsNeuf`), ou lui rendre son ancien corps, gardé dans le réglage `bete-avant`. Les goûts, les parties et les profils ne bougent pas.
+
 ## Le classement d'un mini-jeu
 
 `perf` donne une note à la réponse, et cette note seule fait la place. Elle suit ce que le joueur voit : millisecondes, pourcentage, nombre de clics, écart à la cible, bonne réponse puis temps. Le passé du joueur n'y entre pas : la difficulté se règle sur le niveau moyen de la table (`niveau` dans `lib/defis.js`), et tout le monde joue la même épreuve. À plusieurs manches, on additionne les places, puis la performance départage. Les ex æquo se partagent les gains de leurs places.
