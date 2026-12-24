@@ -64,7 +64,8 @@ var NoelModeles = (function () {
   function etoile(R, r, e) { var s = new T.Shape(), i; for (i = 0; i < 10; i++) { var a = i * Math.PI / 5 + Math.PI / 2, q = i % 2 ? r : R; if (i) s.lineTo(Math.cos(a) * q, Math.sin(a) * q); else s.moveTo(Math.cos(a) * q, Math.sin(a) * q); } s.closePath(); return new T.ExtrudeGeometry(s, { depth: e, bevelEnabled: true, bevelSize: e * 0.4, bevelThickness: e * 0.5, bevelSegments: 1 }).translate(0, 0, -e / 2); }
   var OR = '#ffc14a', NEIGE = '#eef4ff', CHAUD = '#ffb052', BRIQUE = '#a8493a', BOIS = '#5a3a28';
 
-  function cheminee(f, x, y, z) { f.a(b(0.95, 1.7, 0.95), BRIQUE, x, y + 0.5, z).a(b(1.18, 0.24, 1.18), '#8a3a30', x, y + 1.36, z).a(b(1.0, 0.16, 0.36), NEIGE, x, y + 1.54, z + 0.4).a(b(0.3, 0.16, 1.0), NEIGE, x - 0.42, y + 1.54, z).a(b(0.66, 0.05, 0.66), '#1c0d0a', x, y + 1.49, z); return f; }
+  // Large : c'est la cible, on doit la voir de loin et avoir envie de viser dedans.
+  function cheminee(f, x, y, z) { f.a(b(1.9, 1.7, 1.9), BRIQUE, x, y + 0.5, z).a(b(2.3, 0.3, 2.3), '#8a3a30', x, y + 1.36, z).a(b(2.1, 0.18, 0.5), NEIGE, x, y + 1.58, z + 0.88).a(b(0.5, 0.18, 2.1), NEIGE, x - 0.88, y + 1.58, z).a(b(1.4, 0.06, 1.4), '#1c0d0a', x, y + 1.53, z); return f; }
   // Une maison à colombages, face à nous. v : la variante, avec sa couleur.
   function maison(v, avecCheminee) {
     var f = F(), mur = ['#f0dcb8', '#e8a27a', '#b9cfa8', '#e6c56a'][v % 4], l = 3.3, h = 3.1 + (v % 3) * 0.25, p = 5, i, y;

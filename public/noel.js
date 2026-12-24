@@ -1,7 +1,7 @@
 // Minuit moins cinq, côté écrans : la conduite et les épreuves au téléphone, la tournée sur la télé. La 3D est dans noel-dessin.js.
 var Modules = window.Modules || {};
 Modules.noel = (function () {
-  var D = NoelDessin, P = NoelPiste, OBJETS = [['⛄', 'Boule de neige', 'Vise un rival. Il a presque une seconde pour s’écarter'], ['🌶️', 'Piment', 'Le renne fonce devant et traverse tout, mais il tourne mal'], ['🧲', 'Aimant', 'Les paquets viennent à toi, mais tu passes derrière les autres'], ['🍷', 'Vin chaud', 'Tes livraisons valent une fois et demie, mais le renne zigzague']];
+  var D = NoelDessin, P = NoelPiste, OBJETS = [['⛄', 'Boule de neige', 'Vise un rival. Il a presque une seconde pour s’écarter'], ['🌶️', 'Piment', 'Le renne fonce devant et traverse tout, mais il tourne mal'], ['🧲', 'Aimant', 'Les paquets viennent à toi, mais tu passes derrière les autres'], ['🍷', 'Vin chaud', 'Tes livraisons valent une fois et demie, mais le renne zigzague'], ['🔔', 'Grosse cloche', 'Repousse tous ceux qui t’entourent, et chacun perd un paquet']];
   // Sans alcool dans la partie, le vin chaud devient du chocolat : mêmes effets.
   function boisson(s) { var v = s.options && s.options.alcool; OBJETS[3][0] = v ? '🍷' : '☕'; OBJETS[3][1] = v ? 'Vin chaud' : 'Chocolat chaud'; }
   // Chaque épreuve : un signe, un nom, ce qu'il faut faire avec les capteurs, et sans.
@@ -28,9 +28,10 @@ Modules.noel = (function () {
   var dernier = {};
   function bruiter(v, tele, moi) {
     var q = v[0], t = performance.now(), son = Son.actif, crie = son || !tele, mien = tele || v[1] === moi; function rare(ms) { if (t - (dernier[q] || -1e9) < ms) return false; dernier[q] = t; return true; }
-    if ((q === 'choc' || q === 'epaule' && (tele || v[2] === moi)) && mien && crie && rare(250)) Effets.cri('impact', 0.5); if (q === 'fusee' && crie && rare(700)) Effets.cri('explosion', 0.35); if (q === 'ecroule' && mien && crie && rare(400)) Effets.cri('impact', 0.7);
+    if ((q === 'choc' || (q === 'epaule' || q === 'pousse') && (tele || v[2] === moi || v[1] === moi)) && (mien || v[2] === moi) && crie && rare(250)) Effets.cri('impact', 0.5); if (q === 'fusee' && crie && rare(700)) Effets.cri('explosion', 0.35); if (q === 'ecroule' && mien && crie && rare(400)) Effets.cri('impact', 0.7);
     if (!son) return;
     if (q === 'livre' && mien) Son.jouer(v[3] >= 2 ? [[784, 0, 0.09], [1047, 0.08, 0.09], [1319, 0.16, 0.09], [1568, 0.24, 0.3]] : [[1047, 0, 0.08], [1568, 0.07, 0.2]]); if (q === 'prend' && mien && rare(60)) Son.jouer([[660, 0, 0.05], [880, 0.04, 0.08]], 'triangle'); if (q === 'objet' && mien) Son.jouer([[784, 0, 0.07], [988, 0.06, 0.07], [1175, 0.12, 0.16]]);
+    if (q === 'cloche') Son.jouer([[392, 0, 0.5], [784, 0, 0.35], [1175, 0.02, 0.6]]); if (q === 'elan' && (mien || v[2] === moi)) Son.souffle(0.35, 1800, 0.5); if (q === 'contre') Son.jouer([[1200, 0, 0.05], [1600, 0.04, 0.12]], 'square');
     if (q === 'brule' && mien) Son.souffle(0.5, 1500, 0.5); if (q === 'rate' && mien && rare(150)) Son.jouer([[330, 0, 0.1], [220, 0.09, 0.18]], 'triangle'); if (q === 'vent') Son.souffle(2.6, 700, 0.5); if (q === 'piment' && mien) Son.souffle(1, 1200, 0.6); if (q === 'lance') Son.jouer([[400, 0, 0.06], [900, 0.05, 0.1]], 'triangle');
     if (q === 'epreuve' || q === 'envol') { Son.souffle(0.9, 2400, 0.4); Son.jouer([[523, 0.15, 0.1], [659, 0.25, 0.1], [784, 0.35, 0.25]]); } if (q === 'go') Son.jouer([[988, 0, 0.12], [1319, 0.1, 0.3]]); if (q === 'classe') Son.jouer([[784, 0, 0.12], [784, 0.13, 0.12], [1047, 0.26, 0.45]]);
     if (q === 'craque') { Son.souffle(0.35, 5000, 0.5); Son.jouer([[1800, 0, 0.05], [2400, 0.04, 0.09]], 'triangle'); } if (q === 'tombe' && mien) Son.jouer([[600, 0, 0.08], [300, 0.08, 0.1], [1047, 0.2, 0.2]]); if ((q === 'monte' || q === 'croque') && mien && rare(70)) Son.jouer([[880, 0, 0.06], [1319, 0.05, 0.12]]);
@@ -40,7 +41,7 @@ Modules.noel = (function () {
   // ---------- morceaux communs ----------
   function signe(t, sens) { return h('span.no-geste.' + sens, { 'aria-hidden': 'true' }, t); }
   function regles(capteur) {
-    var l = [[signe('📱', 'penche'), capteur === false ? 'Glisse le doigt pour diriger' : 'Penche ton téléphone pour diriger', 'Le doigt marche aussi : pose-le et glisse.'], [h('span', {}, '🎁'), 'Attrape les paquets', 'Cinq au plus dans le traîneau.'], [h('span.no-toit'), 'Lâche au-dessus du vert', 'Une livraison. La cheminée dorée en vaut deux, la rouge brûle le paquet.'], [signe('🛷', 'pousse'), 'Un coup d’épaule vole un paquet', 'Fonce sur un rival, de côté.'], [signe('🎄', 'secoue'), 'En route, deux épreuves', 'Le premier y gagne 5 livraisons, le dernier rien.']];
+    var l = [[signe('📱', 'penche'), capteur === false ? 'Glisse le doigt pour diriger' : 'Penche ton téléphone pour diriger', 'Le doigt marche aussi : pose-le et glisse.'], [h('span', {}, '🎁'), 'Attrape les paquets', 'Cinq au plus dans le traîneau.'], [h('span.no-toit'), 'Lâche au-dessus du vert', 'Une livraison. La cheminée dorée en vaut deux, la rouge brûle le paquet.'], [signe('🛷', 'pousse'), 'Pousse tes rivaux', 'Le bouton te jette sur le plus proche. S’il a plus de paquets que toi, tu lui en voles un. S’il te fonce dessus, pousse aussi pour contrer.'], [signe('🎄', 'secoue'), 'En route, deux épreuves', 'Le premier y gagne 5 livraisons, le dernier rien.']];
     return h('ul.no-regles', {}, l.map(function (x) { return h('li', {}, x[0], h('div', {}, h('b', {}, x[1]), h('small', {}, x[2]))); }));
   }
   function resultats(s) {
@@ -52,44 +53,60 @@ Modules.noel = (function () {
   function double(f) { return f > 1 ? h('span.no-double', {}, 'compte double') : null; }
 
   // L'angle du téléphone, de -1 (à gauche) à 1 (à droite), qu'il soit tenu droit ou presque à plat. Rien sans capteur.
+  // Le zéro suit la main : chacun tient son téléphone un peu de travers. On le règle avant de partir et avant chaque épreuve, de 12 degrés au plus.
+  var zero = 0, doux = 0; function regler() { var a = angle(); if (a !== null) zero += (borne(a, -12, 12) - zero) * 0.25; }
   function penchant(plein) {
+    var a = angle(); if (a === null) return null; a -= zero; var s = a < 0 ? -1 : 1, u = borne((Math.abs(a) - 2) / plein, 0, 1); return s * u * (0.65 + 0.35 * u);
+  }
+  // En vol : la main tremble, on lisse ; et tout ce qui se prend ou se livre est sur sept voies, alors le traîneau se cale doucement dessus.
+  function voler(plein) { var p = penchant(plein); if (p === null) return null; doux += (p - doux) * 0.4; return doux; }
+  function caler(x) { var v = Math.round(x * P.DEMI / 3), d = (x * P.DEMI - v * 3) / 1.5; if (Math.abs(v) > 3) return x; return borne((v * 3 + 1.5 * d * Math.abs(d)) / P.DEMI, -1, 1); }
+  function angle() {
     if (!Capteurs.actif || !Capteurs.incline) return null; var r = Math.PI / 180, b = Capteurs.beta * r, c = (Capteurs.gamma || 0) * r, x = Math.cos(b) * Math.sin(c), droit = Math.sqrt(x * x + Math.sin(b) * Math.sin(b)), a;
     if (droit < 0.4 || Capteurs.roulis === null) a = Math.asin(borne(x, -1, 1)) / r; else { a = ((Capteurs.roulis + 180) % 360 + 360) % 360 - 180; if (Math.abs(a) > 90) a -= a > 0 ? 180 : -180; }
-    var s = a < 0 ? -1 : 1, u = Math.max(0, Math.abs(a) - 1.5); return s * Math.min(1, u / plein);
+    return a;
   }
 
   // ---------- téléphone ----------
   function telephone(s0, live, outils) {
     var moi = outils.moi, S = s0, T = null, Ta = 0, sc = null, cle = null, vues = {}, plein = null, compte = null, annoncer = null, n = Date.now() % 1e9, doigt = null, cible = 0, envoye = 9, envoyeA = 0, ep = null, conseilA = '', fond = 0.2, chaud = '';
     var bandeau = h('div.no-bandeau', { role: 'status' }), zone = h('div.no-zone'), score = h('b.no-score'), rang = h('small'), sac = h('div.no-sac', { role: 'img' }), SAC = [0, 1, 2, 3, 4].map(function () { var e = h('i', {}, '🎁'); sac.appendChild(e); return e; }), alerte = h('div.no-alerte'), consigne = h('p.no-consigne');
-    var objet = h('button.no-objet', { type: 'button', 'aria-label': 'Objet' }), lacher = h('button.no-lacher', { type: 'button' }, h('span', { 'aria-hidden': 'true' }, '🎁'), h('b', {}, 'LÂCHER')), pion = h('span.pion', { style: '--c:' + moi.couleur }, moi.emoji), pointe = h('i.no-pointe'), rail = h('div.no-rail', { 'aria-hidden': 'true' }, h('div.no-piste', {}, pointe, pion), h('p', {}, ''));
-    var vol = h('div.no-vol', {}, rail, consigne, h('div.no-boutons', {}, objet, lacher)), pupitre = h('div.no-ep'), voile = h('div.no-voile');
+    var objet = h('button.no-objet', { type: 'button', 'aria-label': 'Objet' }), lacher = h('button.no-lacher', { type: 'button' }, h('span', { 'aria-hidden': 'true' }, '🎁'), h('b', {}, 'LÂCHER')), jaugeP = h('i'), motP = h('b', {}, 'POUSSER'), pousser = h('button.no-pousser', { type: 'button', 'aria-label': 'Pousser le rival le plus proche' }, jaugeP, h('span', { 'aria-hidden': 'true' }, '💥'), motP), pion = h('span.pion', { style: '--c:' + moi.couleur }, moi.emoji), pointe = h('i.no-pointe'), rail = h('div.no-rail', { 'aria-hidden': 'true' }, h('div.no-piste', {}, pointe, pion), h('p', {}, ''));
+    var vol = h('div.no-vol', {}, rail, consigne, h('div.no-boutons', {}, objet, lacher, pousser)), pupitre = h('div.no-ep'), voile = h('div.no-voile');
     var terrain = h('div.no-terrain', {}, zone, alerte, bandeau, vol), el = h('main.no-tel', {}, h('div.no-tete', {}, h('div.no-moi', {}, score, rang), sac, Pause.bouton(), h('button.croix', { type: 'button', 'aria-label': 'Menu de la partie', onclick: menu }, '≡')), sablier(), terrain, pupitre, voile);
     function toucher(e, f) { if (window.PointerEvent) e.addEventListener('pointerdown', function (x) { x.preventDefault(); x.stopPropagation(); f(x); }); else e.addEventListener('click', f); e.addEventListener('keydown', function (x) { if ((x.key === 'Enter' || x.key === ' ') && !x.repeat) { x.preventDefault(); x.stopPropagation(); f(x); } }); return e; }
     function rangMoi() { return S.monde ? S.monde.lutins.indexOf(moi.id) : -1; }
     function mien() { var i = rangMoi(); return T && i >= 0 ? T.j[i] : null; }
     function joue() { return S.phase === 'jeu' && !S.pause && !!mien(); }
     function enVol() { return joue() && !T.e; }
-    toucher(lacher, larguer); toucher(objet, servir);
+    toucher(lacher, larguer); toucher(objet, servir); toucher(pousser, foncer);
+    function foncer() { if (enVol() && !(mien()[7] > 0)) { Effets.vibrer('touche'); geste({ a: 1 }); } }
     function larguer() { if (!enVol()) return; geste({ l: 1 }); lacher.classList.remove('part'); void lacher.offsetWidth; lacher.classList.add('part'); Effets.vibrer('touche'); }
     function servir() { if (enVol() && mien()[4]) { Effets.vibrer('touche'); geste({ o: 1 }); } }
 
     // ----- la conduite : pencher, ou glisser le doigt n'importe où. Le doigt posé passe avant. -----
     terrain.addEventListener('pointerdown', function (e) { if (!enVol() || doigt) return; e.preventDefault(); doigt = { id: e.pointerId, x: e.clientX, d: cible }; try { terrain.setPointerCapture(e.pointerId); } catch (x) { /* vieux navigateur */ } });
-    terrain.addEventListener('pointermove', function (e) { if (!doigt || e.pointerId !== doigt.id) return; var l = terrain.clientWidth * 0.34, v = doigt.d + (e.clientX - doigt.x) / l; cible = borne(v, -1, 1); if (cible !== v) { doigt.d = cible; doigt.x = e.clientX; } });
+    terrain.addEventListener('pointermove', function (e) { if (!doigt || e.pointerId !== doigt.id) return; var l = terrain.clientWidth * 0.42, v = doigt.d + (e.clientX - doigt.x) / l; cible = borne(v, -1, 1); if (cible !== v) { doigt.d = cible; doigt.x = e.clientX; } });
     function lever(e) { if (doigt && e.pointerId === doigt.id) doigt = null; } terrain.addEventListener('pointerup', lever); terrain.addEventListener('pointercancel', lever);
     var touches = {}; function clavier(e) {
       if (!joue() || document.querySelector('.feuille')) return; var bas = e.type === 'keydown', k = e.key; if (k === 'ArrowLeft' || k === 'ArrowRight') { e.preventDefault(); touches[k] = bas; if (ep && ep.cote && bas && !e.repeat) ep.cote(k === 'ArrowLeft' ? 0 : 1); return; }
-      if (k === ' ' || k === 'ArrowDown') { e.preventDefault(); if (ep && ep.appuyer) return ep.appuyer(bas); if (bas && !e.repeat) { if (ep && ep.taper) ep.taper(); else larguer(); } } if ((k === 'ArrowUp' || k === 'Enter') && bas && !e.repeat) { if (ep && ep.secouer) ep.secouer(); else servir(); }
+      if ((k === 'e' || k === 'E' || k === 'p' || k === 'P') && bas && !e.repeat) { foncer(); return; } if (k === ' ' || k === 'ArrowDown') { e.preventDefault(); if (ep && ep.appuyer) return ep.appuyer(bas); if (bas && !e.repeat) { if (ep && ep.taper) ep.taper(); else larguer(); } } if ((k === 'ArrowUp' || k === 'Enter') && bas && !e.repeat) { if (ep && ep.secouer) ep.secouer(); else servir(); }
     }
     window.addEventListener('keydown', clavier); window.addEventListener('keyup', clavier);
     // Quinze fois par seconde : où l'on va, et ce que l'épreuve demande en continu.
     var tic = setInterval(function () {
-      if (!joue()) return; var t = performance.now(), cl = (touches.ArrowRight ? 1 : 0) - (touches.ArrowLeft ? 1 : 0);
-      if (T.e) { if (ep && ep.tic) ep.tic(cl); return; } if (cl) cible = borne(cible + cl * 0.14, -1, 1); else if (!doigt) { var p = penchant(24); if (p !== null) cible = p; }
-      if (Math.abs(cible - envoye) > 0.02 || t - envoyeA > 900) { envoye = cible; envoyeA = t; geste({ n: ++n, x: Math.round(cible * 100) / 100 }); } situer();
+      if (S.phase === 'decompte' || T && T.e && T.e.p !== 1) regler(); if (!joue()) return; var t = performance.now(), cl = (touches.ArrowRight ? 1 : 0) - (touches.ArrowLeft ? 1 : 0);
+      if (T.e) { if (ep && ep.tic) ep.tic(cl); return; } if (cl) cible = borne(cible + cl * 0.1, -1, 1); else if (!doigt) { var p = voler(28); if (p !== null) cible = p; }
+      var va = caler(cible); if (Math.abs(va - envoye) > 0.015 || t - envoyeA > 900) { envoye = va; envoyeA = t; geste({ n: ++n, x: Math.round(va * 100) / 100 }); } situer(); armer();
     }, 66);
-    function situer() { var m = mien(); if (sc || !m) return; pion.style.left = 50 + m[0] / 100 / P.DEMI * 43 + '%'; pointe.style.left = 50 + cible * 43 + '%'; }
+    function situer() { var m = mien(); if (sc || !m) return; pion.style.left = 50 + m[0] / 100 / P.DEMI * 43 + '%'; pointe.style.left = 50 + caler(cible) * 43 + '%'; }
+    // Le bouton s'allume quand un paquet lâché maintenant tomberait dans une cheminée.
+    var toits = null; function armer() {
+      var m = mien(), k = ''; if (m && enVol() && m[2]) { var c = S.monde.graine + '.' + T.s; if (!toits || toits.c !== c) toits = { c: c, l: P.vol(S.monde.graine, S.monde.lieu, T.s, S.monde.long[T.s], S.monde.lutins.length).filter(function (q) { return q.type === 'cheminee' || q.type === 'dore'; }) }; var V = T.V / 100, s = T.D / 100 + m[1] / 100 + V * Math.min(0.25, (performance.now() - Ta) / 1000), x = m[0] / 100;
+        toits.l.forEach(function (q) { if (T.p.indexOf(q.i) < 0 && Math.abs(q.x - x) < P.VISE.toit - 0.15 && q.s > s - V * P.VISE.apres * 0.6 && q.s < s + V * P.VISE.avant * 0.95) k = k === 'dore' ? k : q.type; }); }
+      if (lacher.vise !== k) { lacher.vise = k; lacher.classList.toggle('vise', !!k); lacher.classList.toggle('dore', k === 'dore'); }
+      var r = m ? m[7] || 0 : 0, pres = null, dp = 650; if (m && enVol()) T.j.forEach(function (q) { var e = Math.abs(q[0] - m[0]); if (q !== m && e < dp && !(q[5] & 65)) { dp = e; pres = q; } }); var mp = pres && pres[2] > m[2] ? 'VOLER' : 'POUSSER'; if (motP.textContent !== mp) motP.textContent = mp; pousser.classList.toggle('rien', r > 0 || !pres); jaugeP.style.transform = 'scaleY(' + borne(r / 50, 0, 1) + ')';
+    }
 
     // ----- les épreuves -----
     function envoyeur(q) { var k = 0, m = null; return function () { k++; if (!m) m = setTimeout(function () { m = null; var x = k; k = 0; geste({ k: Math.min(6, x), q: q }); }, 90); }; }
@@ -121,9 +138,9 @@ Modules.noel = (function () {
       },
       pile: function () {
         var g = null, val = 0, dit = 9, envoi = 0, l = [], tour = h('div.no-tour', { 'aria-hidden': 'true' }), k, nb = h('b.no-nb'), fl = h('b.no-fl', {}, ''); for (k = 0; k < 10; k++) { var c = h('i', { style: '--c:' + ['#e2352b', '#1f8a5a', '#2f62d0', '#ffd23f', '#b04fd0'][k % 5] }); l.push(c); tour.appendChild(c); }
-        var boite = h('div.no-pad.no-pile', {}, tour, h('p', {}, nb, ' paquets'), fl); boite.addEventListener('pointerdown', function (e) { e.preventDefault(); g = { id: e.pointerId, x: e.clientX }; val = 0; try { boite.setPointerCapture(e.pointerId); } catch (x) { /* vieux navigateur */ } }); boite.addEventListener('pointermove', function (e) { if (g && e.pointerId === g.id) val = borne((e.clientX - g.x) / (boite.clientWidth * 0.28), -1, 1); }); ['pointerup', 'pointercancel'].forEach(function (x) { boite.addEventListener(x, function () { g = null; val = 0; }); });
-        return { el: boite, tic: function (cl) { var p = g ? val : cl ? cl * 0.8 : penchant(22) || 0, t = performance.now(); if (enJeu() && (Math.abs(p - dit) > 0.03 || t - envoi > 600)) { dit = p; envoi = t; geste({ n: ++n, p: Math.round(p * 100) / 100 }); } },
-          maj: function (m) { var a = m[1] / 100, q = Math.min(10, Math.floor(m[2] / 10)), y = 0, x = 0; nb.textContent = Math.floor(m[2] / 10); l.forEach(function (e, i) { var b = a * (0.4 + i * 0.11); e.style.opacity = i < q ? 1 : 0; e.style.transform = 'translate(' + x.toFixed(1) + 'px,' + (-y).toFixed(1) + 'px) rotate(' + b.toFixed(3) + 'rad)'; x += Math.sin(b) * 17; y += Math.cos(b) * 17; }); fl.textContent = m[3] ? 'Patatras !' : a > 0.22 ? '◀ PENCHE' : a < -0.22 ? 'PENCHE ▶' : 'TIENS BON'; boite.classList.toggle('mal', !!m[3]); boite.classList.toggle('chaud', Math.abs(a) > 0.45); } };
+        var boite = h('div.no-pad.no-pile', {}, tour, h('p', {}, nb, ' paquets'), fl); boite.addEventListener('pointerdown', function (e) { e.preventDefault(); g = { id: e.pointerId, x: e.clientX }; val = 0; try { boite.setPointerCapture(e.pointerId); } catch (x) { /* vieux navigateur */ } }); boite.addEventListener('pointermove', function (e) { if (g && e.pointerId === g.id) val = borne((e.clientX - g.x) / (boite.clientWidth * 0.4), -1, 1); }); ['pointerup', 'pointercancel'].forEach(function (x) { boite.addEventListener(x, function () { g = null; val = 0; }); });
+        return { el: boite, tic: function (cl) { var p = g ? val : cl ? cl * 0.55 : (penchant(26) || 0), t = performance.now(); if (enJeu() && (Math.abs(p - dit) > 0.03 || t - envoi > 600)) { dit = p; envoi = t; geste({ n: ++n, p: Math.round(p * 100) / 100 }); } },
+          maj: function (m) { var a = m[1] / 100, q = Math.min(10, Math.floor(m[2] / 10)), y = 0, x = 0; nb.textContent = Math.floor(m[2] / 10); l.forEach(function (e, i) { var b = a * (0.4 + i * 0.11); e.style.opacity = i < q ? 1 : 0; e.style.transform = 'translate(' + x.toFixed(1) + 'px,' + (-y).toFixed(1) + 'px) rotate(' + b.toFixed(3) + 'rad)'; x += Math.sin(b) * 17; y += Math.cos(b) * 17; }); fl.textContent = m[3] ? 'Patatras !' : a > 0.22 ? '◀ À GAUCHE' : a < -0.22 ? 'À DROITE ▶' : 'TIENS BON'; boite.classList.toggle('mal', !!m[3]); boite.classList.toggle('chaud', Math.abs(a) > 0.45); } };
       },
       chat: function () {
         var g = envoyeur('t'), W = P.chat(graine(), P.EPREUVES.chat.jeu), bis = h('span.no-biscuit', { 'aria-hidden': 'true' }, '🍪'), mot = h('b', {}, 'TAPE !'), petit = h('small', {}, ''), pad = h('button.no-pad.no-chat', { type: 'button' }, bis, mot, petit), a = 0, etat = '';
@@ -154,7 +171,7 @@ Modules.noel = (function () {
     // ----- ce qu'il faut savoir, là, maintenant -----
     function conseil(m) {
       if (!enVol()) return ['', '']; if (m[5] & 8) return ['Aïe !', 'rouge']; var x = m[0] / 100, i = rangMoi(); if (T.f.some(function (f) { return Math.abs(f[0] - x) < 3 && f[1] > T.D / 100 - 6; })) return ['Fusée ! Écarte-toi', 'rouge']; if (T.b.some(function (b) { return b[2] === i && Math.abs(b[3] / 100 - x) < 2.8; })) return ['Boule de neige ! Écarte-toi', 'rouge'];
-      if (T.w) return [T.w[0] < 0 ? '◀◀ Le vent pousse à gauche' : 'Le vent pousse à droite ▶▶', 'eau']; if (!m[2]) return ['Attrape des paquets', '']; if (T.D < 6000 && !T.s) return [penchant(24) === null ? 'Glisse le doigt pour diriger' : 'Penche pour diriger', '']; if (T.D < 12000 && !T.s) return ['Lâche au-dessus du vert', 'bien']; return ['', ''];
+      if (T.w) return [T.w[0] < 0 ? '◀◀ Le vent pousse à gauche' : 'Le vent pousse à droite ▶▶', 'eau']; if (!m[2]) return ['Attrape des paquets', '']; if (T.D < 6000 && !T.s) return [penchant(24) === null ? 'Glisse le doigt pour diriger' : 'Penche pour diriger', '']; if (T.D < 12000 && !T.s) return ['Lâche quand le bouton est vert', 'bien']; return ['', ''];
     }
     function peindre() {
       var m = mien(), i = rangMoi(), c = m ? conseil(m) : ['', ''], k = c.join(), k2; if (k !== conseilA) { conseilA = k; consigne.textContent = c[0]; consigne.className = 'no-consigne ' + c[1]; alerte.className = 'no-alerte ' + c[1]; if (c[1] === 'rouge') Effets.vibrer('alerte'); }
@@ -167,7 +184,9 @@ Modules.noel = (function () {
     function quand(v) {
       bruiter(v, false, moi.id); var q = v[0], a = v[1] === moi.id, nom = function (id) { var j = joueurDe(S, id); return j ? j.nom : 'Quelqu’un'; };
       if (q === 'livre' && a) { Effets.vibrer('bien'); if (v[3] >= 2 || !sc) proclamer('+' + virgule(v[3]) + (v[3] >= 2 ? ' ! Cheminée dorée' : ''), v[3] >= 2 ? 'or' : 'bien', 1000); } if (q === 'prend' && a) Effets.vibrer(18); if (q === 'rate' && a && !sc) proclamer('Dans la neige…', '', 900); if (q === 'brule' && a) { Effets.vibrer('rate'); proclamer('Brûlé ! Rouge, on ne lâche pas', 'rouge'); } if (q === 'vide' && a) proclamer('Traîneau vide', '', 900);
-      if (q === 'choc' && a) { Effets.vibrer('choc'); if (v[2] === 'neige') proclamer('Boule de neige de ' + nom(v[3]), 'rouge'); } if (q === 'objet' && a) { var o = OBJETS[['neige', 'piment', 'aimant', 'vin'].indexOf(v[3])]; if (o) proclamer(o[0] + ' ' + o[2], 'bien', 2600); Effets.vibrer('touche'); }
+      if (q === 'choc' && a) { Effets.vibrer('choc'); if (v[2] === 'neige') proclamer('Boule de neige de ' + nom(v[3]), 'rouge'); } if (q === 'objet' && a) { var o = OBJETS[['neige', 'piment', 'aimant', 'vin', 'cloche'].indexOf(v[3])]; if (o) proclamer(o[0] + ' ' + o[2], 'bien', 2600); Effets.vibrer('touche'); }
+      if (q === 'elan' && v[2] === moi.id) { Effets.vibrer('alerte'); proclamer(nom(v[1]) + ' fonce sur toi !', 'rouge', 700); } if (q === 'pousse' && a) { Effets.vibrer('choc'); proclamer(v[3] ? 'Paquet volé à ' + nom(v[2]) : nom(v[2]) + ' valse !', 'or', 1200); } if (q === 'pousse' && v[2] === moi.id) { Effets.vibrer('choc'); proclamer(nom(v[1]) + (v[3] ? ' te vole un paquet' : ' te pousse'), 'rouge', 1200); }
+      if (q === 'contre' && (a || v[2] === moi.id)) { Effets.vibrer('choc'); proclamer('Contre !', 'bien', 900); } if (q === 'loupe' && a) { Effets.vibrer('rate'); proclamer('Loupé', '', 700); } if (q === 'seul' && a) proclamer('Personne à côté', '', 700); if (q === 'souffle' && a) { Effets.vibrer('choc'); proclamer('La cloche de ' + nom(v[2]) + ' !', 'rouge', 1200); }
       if (q === 'epaule') { if (a) { Effets.vibrer('bien'); if (v[3]) proclamer('Paquet volé à ' + nom(v[2]), 'or'); } if (v[2] === moi.id) { Effets.vibrer('choc'); if (v[3]) proclamer(nom(v[1]) + ' te vole un paquet', 'rouge'); } } if (q === 'lance' && v[2] === moi.id) proclamer(nom(v[1]) + ' te vise !', 'rouge', 1000); if (q === 'esquive' && a) proclamer('Esquivé !', 'bien', 900);
       if (['craque', 'tombe', 'monte'].indexOf(q) >= 0 && a) Effets.vibrer('bien'); if (['atchoum', 'vu', 'ecroule'].indexOf(q) >= 0 && a) Effets.vibrer('choc'); if (q === 'envol') proclamer('On repart !', 'or');
     }
@@ -223,7 +242,7 @@ Modules.noel = (function () {
     function nom(id) { var j = joueurDe(S, id); return j ? j.nom : 'Quelqu’un'; }
     function hurler(t, ton, ms) { clearTimeout(crie); remplir(gros, h('b' + (ton ? '.' + ton : ''), {}, t)); crie = setTimeout(function () { remplir(gros); }, ms || 1500); }
     function quand(v) {
-      bruiter(v, true); var q = v[0]; if (q === 'vent') hurler(v[1] < 0 ? '◀◀ Le vent pousse à gauche !' : 'Le vent pousse à droite ! ▶▶', 'eau', 1900); if (q === 'epaule' && v[3]) hurler(nom(v[1]) + ' vole un paquet à ' + nom(v[2]), '', 1400); if (q === 'livre' && v[3] >= 2) hurler('🌟 ' + nom(v[1]) + ' livre la cheminée dorée', 'or', 1400); if (q === 'lance') hurler('⛄ ' + nom(v[1]) + ' vise ' + nom(v[2]), '', 1200);
+      bruiter(v, true); var q = v[0]; if (q === 'vent') hurler(v[1] < 0 ? '◀◀ Le vent pousse à gauche !' : 'Le vent pousse à droite ! ▶▶', 'eau', 1900); if ((q === 'epaule' || q === 'pousse') && v[3]) hurler(nom(v[1]) + ' vole un paquet à ' + nom(v[2]), '', 1400); if (q === 'livre' && v[3] >= 2) hurler('🌟 ' + nom(v[1]) + ' livre la cheminée dorée', 'or', 1400); if (q === 'lance') hurler('⛄ ' + nom(v[1]) + ' vise ' + nom(v[2]), '', 1200);
       if (q === 'epreuve' && S.options.voix) Voix.dire(JEU[v[1]][1] + '. ' + JEU[v[1]][4] + '.');
     }
     function peindre() {

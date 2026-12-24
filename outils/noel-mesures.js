@@ -7,7 +7,7 @@ if (process.argv[1] && process.argv[1].endsWith('noel-mesures.js')) {
   const N = +process.argv[2] || 200;
   for (const l of [0, 1, 2]) for (const n of [2, 4, 8]) {
     const c = {}, G = []; let d = 0; for (let i = 0; i < N; i++) { const m = tournee(Array(n).fill(0.45), l, { ev: (e) => { const k = e[0] === 'choc' ? 'choc ' + e[2] : e[0]; c[k] = (c[k] || 0) + 1; } }); d = m.duree; G.push(...m.g); }
-    console.log(`lieu ${l}, ${n} joueurs, ${f(d, 0)} s : ${f(moy(G.map(note)), 1)} livraisons, dont ${f(moy(G.map((g) => g.epreuves)), 1)} aux épreuves. Par joueur : ${['livre', 'rate', 'brule', 'prend', 'vide', 'objet', 'epaule', 'choc clocher', 'choc neige', 'choc fusee', 'esquive'].map((k) => k + ' ' + f((c[k] || 0) / N / n, 1)).join(', ')}`);
+    console.log(`lieu ${l}, ${n} joueurs, ${f(d, 0)} s : ${f(moy(G.map(note)), 1)} livraisons, dont ${f(moy(G.map((g) => g.epreuves)), 1)} aux épreuves. Par joueur : ${['livre', 'rate', 'brule', 'prend', 'vide', 'objet', 'epaule', 'elan', 'pousse', 'contre', 'loupe', 'choc clocher', 'choc neige', 'choc fusee', 'esquive'].map((k) => k + ' ' + f((c[k] || 0) / N / n, 1)).join(', ')}`);
   }
   for (const n of [2, 4, 8]) { let g = 0; const M = N * 3; for (let i = 0; i < M; i++) { const v = Array(n).fill(0.35); v[i % n] = 0.9; const x = tournee(v, i % 3).g.map(note); g += x[i % n] === Math.max(...x); } console.log(`un habile parmi ${n - 1} moyens gagne ${f(g / M * 100, 0)} % des tournées (${f(100 / n, 0)} % au hasard)`); }
   // La valeur d'un objet : le même joueur en reçoit un toutes les 9 secondes de vol, contre trois joueurs qui n'en ont pas.

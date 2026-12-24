@@ -8,6 +8,8 @@ var NoelPiste = (function () {
     { cle: 'banquise', nom: 'Le bout du monde', v: [20, 23], epreuves: ['nez', 'pile'] },
     { cle: 'ville', nom: 'La grande ville', v: [21, 25], epreuves: ['chat', 'sapin'] },
   ];
+  // Au-dessus d'une cheminée : à combien de mètres de côté, et combien de secondes avant ou après, le paquet tombe dedans. Le téléphone allume le bouton avec les mêmes nombres.
+  var VISE = { toit: 2.2, avant: 0.5, apres: 0.36 };
   // Combien de temps dure une épreuve : l'annonce, le jeu, le résultat.
   var EPREUVES = {
     givre: { avant: 3, jeu: 9, apres: 2.2 }, cheminee: { avant: 3, jeu: 11, apres: 2.2 }, nez: { avant: 3.4, jeu: 12, apres: 2.2 },
@@ -44,6 +46,6 @@ var NoelPiste = (function () {
   function ordres(graine) { var h = suite(graine * 13 + 11), l = melanger(['secoue', 'tape', 'gauche', 'droite', 'stop', 'secoue', 'tape', ['stop', 'gauche', 'droite'][Math.floor(h() * 3)]], h), i, k; for (k = 0; k < 40; k++) for (i = 1; i < 8; i++) if (l[i] === l[i - 1]) { var j = Math.floor(h() * 8), t = l[i]; l[i] = l[j]; l[j] = t; } return l; }
   // La cheminée bouchée : quel côté taper, coup après coup. Jamais plus de trois fois le même de suite.
   function cotes(graine) { var h = suite(graine * 19 + 29), l = [], i; for (i = 0; i < 260; i++) { var c = h() < 0.5 ? 0 : 1; if (i > 2 && l[i - 1] === c && l[i - 2] === c && l[i - 3] === c) c = 1 - c; l.push(c); } return l; }
-  return { DEMI: DEMI, VOIES: VOIES, PLACES: PLACES, LIEUX: LIEUX, EPREUVES: EPREUVES, ORDRE: ORDRE, suite: suite, melanger: melanger, vol: vol, chat: chat, ordres: ordres, cotes: cotes, HAUT: 7.6 };
+  return { DEMI: DEMI, VOIES: VOIES, PLACES: PLACES, VISE: VISE, LIEUX: LIEUX, EPREUVES: EPREUVES, ORDRE: ORDRE, suite: suite, melanger: melanger, vol: vol, chat: chat, ordres: ordres, cotes: cotes, HAUT: 7.6 };
 })();
 if (typeof globalThis !== 'undefined') globalThis.NoelPiste = NoelPiste;
