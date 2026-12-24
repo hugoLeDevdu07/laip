@@ -31,7 +31,7 @@ import UIKit
         etape = T["e"].i; if T["g"].i != vague, etape != 2 { vague = T["g"].i; semer(M, T, c) }
         // Pendant la marche la lave reste transparente, pour voir où l'on met les pieds. Elle ne devient épaisse que lorsque tout le monde s'est arrêté.
         let voulu: (Float, Float) = etape == 2 ? (0.075, 0.82) : etape == 1 ? (0.045, 0.5) : (0.03, 0.26); niveau += (voulu.0 - niveau) * min(1, c.dt * 3); voile += (voulu.1 - voile) * min(1, c.dt * 3)
-        sol.position.y = niveau + 0.006 * sin(c.t * 1.7); matiere.blending = .transparent(opacity: .init(floatLiteral: voile)); matiere.textureCoordinateTransform = .init(offset: [sin(c.t * 0.13) * 0.4, c.t * 0.035]); if sol.model != nil { sol.model!.materials = [matiere] }
+        sol.position.y = niveau + 0.006 * sin(c.t * 1.7); matiere.blending = .transparent(opacity: .init(floatLiteral: voile)); if #available(iOS 18.0, *) { matiere.textureCoordinateTransform = .init(offset: [sin(c.t * 0.13) * 0.4, c.t * 0.035]) }; if sol.model != nil { sol.model!.materials = [matiere] }
         for i in pierres.indices {
             let p = pierres[i]; let but: Float = p.saute ? -0.4 : 0.03; p.e.position.y += (but + 0.008 * sin(c.t * 1.4 + Float(i)) - p.e.position.y) * min(1, c.dt * (p.saute ? 5 : 3))
             if let x = p.texte { let d = SIMD2(c.oeil.x - p.e.position.x, c.oeil.z - p.e.position.z); x.isEnabled = simd_length(d) > 0.4 && !p.saute; x.orientation = simd_quatf(angle: atan2(d.x, d.y), axis: [0, 1, 0]); x.position.y = 0.34 + 0.02 * sin(c.t * 2.2 + Float(i)) }

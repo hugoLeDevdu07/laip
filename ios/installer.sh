@@ -7,14 +7,24 @@ dire() { printf '\n%s\n' "$*"; }
 arret() { dire "✋ $*"; exit 1; }
 
 [ "$(uname)" = Darwin ] || arret "Ce script se lance sur un Mac."
+# Xcode est là, mais les outils en ligne de commande pointent ailleurs : on le vise pour ce script seulement.
+if ! xcodebuild -version >/dev/null 2>&1 && [ -d /Applications/Xcode.app ]; then export DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer; fi
 xcodebuild -version >/dev/null 2>&1 || arret "Xcode manque. Installe-le depuis l'App Store, ouvre-le une fois, puis : sudo xcode-select -s /Applications/Xcode.app"
 [ "$(xcodebuild -version | sed -n 's/^Xcode \([0-9]*\).*/\1/p')" -ge 16 ] || arret "Il faut Xcode 16 ou plus récent."
 
 # L'équipe Apple et l'identifiant restent sur ce Mac, dans un fichier que git ignore.
 if [ ! -f Local.xcconfig ]; then
-  equipe=$( { defaults read com.apple.dt.Xcode IDEProvisioningTeamByIdentifier 2>/dev/null || defaults read com.apple.dt.Xcode IDEProvisioningTeams 2>/dev/null || true; } | sed -n 's/.*teamID = "\{0,1\}\([A-Z0-9]\{10\}\).*/\1/p' | sort -u)
-  [ -n "$equipe" ] || arret "Aucun compte Apple dans Xcode. Xcode, Réglages, Comptes, bouton +, puis relance ce script."
-  [ "$(wc -l <<<"$equipe")" -eq 1 ] || arret "Plusieurs équipes Apple : $(tr '\n' ' ' <<<"$equipe"). Relance avec : echo 'DEVELOPMENT_TEAM = LETIENNE' > ios/Local.xcconfig"
+  # Seulement les équipes gratuites, personnelles : jamais celle d'un employeur sans le demander.
+  equipe=$(defaults export com.apple.dt.Xcode - | xcrun python3 -c '
+import plistlib, sys
+d, l = plistlib.loads(sys.stdin.buffer.read()), {}
+for cle in ("IDEProvisioningTeamByIdentifier", "IDEProvisioningTeams"):
+    for v in (d.get(cle) or {}).values():
+        for e in v if isinstance(v, list) else [v]:
+            if isinstance(e, dict) and e.get("isFreeProvisioningTeam") and e.get("teamID"): l[e["teamID"]] = 1
+print("\n".join(l))')
+  [ -n "$equipe" ] || arret "Aucun compte Apple gratuit dans Xcode. Xcode, Réglages, Comptes, bouton +, puis relance ce script. Pour une équipe payante : echo 'DEVELOPMENT_TEAM = LETIENNE' > ios/Local.xcconfig"
+  if [ "$(wc -l <<<"$equipe")" -gt 1 ]; then dire "Plusieurs comptes gratuits, j'essaie le premier. Pour changer : efface ios/Local.xcconfig et écris DEVELOPMENT_TEAM = une de ces équipes : $(tr '\n' ' ' <<<"$equipe")"; equipe=$(head -1 <<<"$equipe"); fi
   echo "DEVELOPMENT_TEAM = $equipe" > Local.xcconfig
 fi
 # Apple veut un identifiant unique au monde. Il ne doit plus changer ensuite : un compte gratuit n'en a que dix par semaine.

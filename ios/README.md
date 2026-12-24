@@ -1,6 +1,6 @@
 # LAIP AR, l'application iPhone
 
-Il faut un Mac avec Xcode 16 ou plus récent, un compte Apple (gratuit) et un iPhone sous iOS 18 ou plus récent. Le lidar (modèles Pro) rend le plan et les cachettes plus précis ; sans lui, l'application joue avec les surfaces planes.
+Il faut un Mac avec Xcode 16 ou plus récent, un compte Apple (gratuit) et un iPhone sous iOS 17 ou plus récent. Le lidar (modèles Pro) rend le plan et les cachettes plus précis ; sans lui, l'application joue avec les surfaces planes.
 
 ## La première fois
 
