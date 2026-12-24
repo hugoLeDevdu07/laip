@@ -275,6 +275,7 @@ var Tele = (function () {
     var d = s.defi, r = s.resultat.revele, p = d.public; if (!r) return null;
     if (d.fam === 'dessin' && p.dessins) return h('div.galerie.petite', {}, p.dessins.slice().sort(function (a, b) { return r.voix[b.id] - r.voix[a.id]; }).slice(0, 4).map(function (x) { return h('div.tableau', {}, toile(x.traits, 300), h('small', {}, nom(s, x.id) + ' · ' + pluriel(r.voix[x.id], 'vote'))); }));
     if (d.fam === 'bluff') return h('div.carteajouer.' + r.sorte, {}, h('b', {}, r.carte), h('small', {}, 'carte ' + r.sorte));
+    if (d.fam === 'gobelets') return EpreuvesJeu.perle(d);
     if (d.fam === 'intrus') return h('div.pastille.emoji', { svg: Intrus.svg(p.grille[r.i]) });
     return null;
   }
@@ -294,7 +295,7 @@ var Tele = (function () {
   }
   function presentation(s) {
     var d = s.defi, dehors = s.joueurs.length - d.participants.length;
-    return h('div.scene.presentation' + (d.piege ? '.piege' : ''), { style: '--f:' + FAM[d.fam][1] }, etiquetteType(d), h('div.titre-mini', {}, h('span.icone', {}, d.icone), h('h1', {}, d.nom)), affiche(s), h('p.consigne', {}, d.consigne),
+    return h('div.scene.presentation' + (d.piege ? '.piege' : ''), { style: '--f:' + FAM[d.fam][1] }, etiquetteType(d), h('div.titre-mini', {}, h('span.icone', {}, d.icone), h('h1', {}, d.nom)), d.equipes || d.format === 'duel' ? affiche(s) : EpreuvesJeu.demo(d.fam) || affiche(s), h('p.consigne', {}, d.consigne),
       h('div.faits', {}, d.enjeu ? h('span', {}, '🏁 ' + d.enjeu) : null, d.total > 1 ? h('span', {}, '🔁 ' + d.total + ' manches') : null, dehors ? h('span', {}, '🎟️ ' + (dehors > 1 ? 'Les autres parient' : 'Le dernier parie')) : null, COTES.indexOf(d.fam) >= 0 && d.format === 'tous' ? cotes(s) : null));
   }
   function cotes(s) { var l = s.joueurs.filter(function (j) { return j.cote === 3; }); return l.length ? h('span', {}, '🃏 La Bête ne croit pas en ' + l.map(function (j) { return j.nom; }).join(', ') + ' : une carte à qui la fait mentir') : null; }
@@ -314,8 +315,8 @@ var Tele = (function () {
     if (s.phase === 'depart') return { el: decompte(s) };
     if (s.phase === 'retour') return { el: h('div.bandeau.retour', {}, h('span.icone', {}, d.icone), h('div', {}, h('h2', {}, 'Retour au plateau'), h('p', {}, s.joueurs.filter(function (j) { return s.resultat.lignes[j.id] && s.resultat.lignes[j.id].total; }).map(function (j) { var t = s.resultat.lignes[j.id].total; return h('span.puce' + (t > 0 ? '.plus' : '.moins'), {}, j.emoji + ' ' + signer(t)); })))) };
     if (s.phase === 'defi') {
-      var v = d.social && Social.vivants[d.fam] ? Social.vivants[d.fam](s, live, Vivants[d.fam]) : Vivants[d.fam](s, live), rep = h('div.reponses', {}, participants(s).map(function (j) { return h('span.pion' + (j.repondu ? '.ok' : ''), { style: '--c:' + j.couleur, 'data-id': j.id }, j.emoji); }));
-      return { el: h('div.scene.grande', { style: '--f:' + f }, entete(s), d.direct ? h('p.consigne.petite', {}, d.consigne) : null, v.el, v.direct || d.fam === 'boss' || d.fam === 'bombe' ? null : rep), direct: v.direct, maj: function (s) { if (v.maj) v.maj(s); s.joueurs.forEach(function (j) { var e = rep.querySelector('[data-id="' + j.id + '"]'); if (e) e.classList.toggle('ok', j.repondu); }); } };
+      var v = d.social && Social.vivants[d.fam] ? Social.vivants[d.fam](s, live, Vivants[d.fam]) : (Vivants[d.fam] || EpreuvesJeu.vivants[d.fam])(s, live), rep = h('div.reponses', {}, participants(s).map(function (j) { return h('span.pion' + (j.repondu ? '.ok' : ''), { style: '--c:' + j.couleur, 'data-id': j.id }, j.emoji); }));
+      return { el: h('div.scene.grande' + (EpreuvesJeu.vivants[d.fam] ? '.ep-pleine' : ''), { style: '--f:' + f }, entete(s), d.direct ? h('p.consigne.petite', {}, d.consigne) : null, v.el, v.direct || d.fam === 'boss' || d.fam === 'bombe' ? null : rep), direct: v.direct, maj: function (s) { if (v.maj) v.maj(s); s.joueurs.forEach(function (j) { var e = rep.querySelector('[data-id="' + j.id + '"]'); if (e) e.classList.toggle('ok', j.repondu); }); } };
     }
     if (s.phase === 'manche') return { el: h('div.scene', { style: '--f:' + f }, entete(s), h('h1', {}, s.resultat.titre), rappels(s), corrige(s) || revele(s), lignes(s), d.monte ? h('p.monte', {}, '🔥 Manche ' + (d.manche + 1) + ', plus dure. ' + d.monte) : null) };
     if (s.phase === 'resultat') {

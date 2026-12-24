@@ -18,8 +18,8 @@ var Cree = (function () {
     var o = location.origin, a = (AMBIANCES[c.ambiance] || AMBIANCES.nuit)[1];
     return '<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src \'none\'; script-src \'unsafe-inline\'; style-src \'unsafe-inline\'; img-src data:; font-src ' + o + '"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">' +
       '<style>@font-face{font-family:Bricolage;src:url(' + o + '/polices/bricolage.woff2) format("woff2");font-weight:200 800;font-stretch:75% 100%;font-display:swap}:root{' + a + '}' + css + sans(c.css || '', 'style') + '</style></head><body><div id="jeu"></div>' + (trois ? '<script>' + sans(trois, 'script') + '</scr' + 'ipt>' : '') + '<script>' + sans(kit, 'script') + '</scr' + 'ipt>' +
-      // Le code du jeu ne voit que kit : les noms qui mènent ailleurs sont masqués.
-      '<script>try{KIT.brancher((function(window,self,top,parent,frames,document,location,history,navigator,fetch,XMLHttpRequest,WebSocket,EventSource,localStorage,sessionStorage,indexedDB,open,postMessage,KIT){"use strict";\n' + sans(c.ecran, 'script') + '\n;return typeof ecran==="function"?ecran:null})())}catch(e){KIT.plainte("écran",e)}</scr' + 'ipt></body></html>';
+      // Le code du jeu ne voit que kit : les noms qui mènent ailleurs sont masqués. Il a sa propre fonction à l'intérieur : il peut appeler une variable KIT, top ou open sans gêner personne.
+      '<script>try{KIT.brancher((function(window,self,top,parent,frames,document,location,history,navigator,fetch,XMLHttpRequest,WebSocket,EventSource,localStorage,sessionStorage,indexedDB,open,postMessage,KIT){"use strict";return (function(){\n' + sans(c.ecran, 'script') + '\n;return typeof ecran==="function"?ecran:null})()})())}catch(e){KIT.plainte("écran",e)}</scr' + 'ipt></body></html>';
   }
   // o : { surAction, surErreur, surPret, surInspection, code }
   function cadre(jeu, o) {
