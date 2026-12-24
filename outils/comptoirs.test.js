@@ -83,7 +83,7 @@ async function poster(chemin, corps, jeton, code = 200) {
 // Un téléphone simulé. mode : 'bon' joue, 'muet' laisse faire. Tous sont prêts, parient et votent, sauf t.lent.
 async function telephone(pseudo, mode, options = {}) {
   const { jeton, moi } = await poster('/api/joueurs', { pseudo, emoji: '🦊', couleur: '#ff6a4d', ...options }), t = { jeton, id: moi.id, etat: null, trame: null, erreur: null, bilans: new Map(), votes: 0, secrets: 0, offres: 0 }, coupe = new AbortController(); let fait = '';
-  t.agir = (a, code) => poster('/api/action', a, jeton, code); t.fermer = () => coupe.abort(); const doux = (a) => t.agir(a).catch((x) => (t.erreur ||= x));
+  t.agir = (a, code) => poster('/api/action', a, jeton, code); t.fermer = () => coupe.abort(); const doux = (a) => t.agir(a).catch((x) => { if (!t.parti || !/dans aucune partie/.test(x.message)) t.erreur ||= x; }); // un ordre peut croiser le départ de son joueur
   const r = await fetch(base + '/api/flux?t=' + jeton, { signal: coupe.signal });
   const etat = (s) => {
     if (s.phase === 'bilan') t.bilans.set(s.manche, s.resultat); if (s.phase === 'bilan' && s.offre && s.offre.id === t.id && !s.offre.cible) { t.offres++; const c = s.joueurs.find((j) => !j.bot && j.id !== t.id); if (c) doux({ type: 'offrir', cible: c.id }); }
@@ -131,5 +131,5 @@ test('tournoi : autant de duels chacun, paris, votes, offre, joueurs IA, retarda
   assert.ok(a.votes + b.votes + c.votes + d.votes > 0, 'le public a voté'); assert.ok(a.offres + b.offres + c.offres + d.offres > 0, 'une pénalité offerte');
   // Deuxième partie : un joueur s'en va en plein duel, l'ordinateur finit pour lui.
   await a.agir({ type: 'rejouer' }); await a.agir({ type: 'regler', passages: 1 }); await a.agir({ type: 'demarrer' }); const e = await a.jusqua((x) => x.phase === 'jeu', 'jeu'), T = [a, b, c, d], part = T.find((x) => x !== a && e.duel.camps.some((k) => k.id === x.id)) || d;
-  await part.agir({ type: 'quitter' }); const f = await a.jusqua((x) => x.phase === 'fin', 'fin sans lui', 60000); assert.ok(!f.classement.some((x) => x.id === part.id)); assert.equal(f.classement.length, 5); propre(a, b, c, d);
+  part.parti = true; await part.agir({ type: 'quitter' }); const f = await a.jusqua((x) => x.phase === 'fin', 'fin sans lui', 60000); assert.ok(!f.classement.some((x) => x.id === part.id)); assert.equal(f.classement.length, 5); propre(a, b, c, d);
 });
