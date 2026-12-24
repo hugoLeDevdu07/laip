@@ -31,7 +31,7 @@ import simd
     }
     /// Une dalle de roche : le bord est cassé irrégulièrement, le dessus reste plat pour qu'on y lise la valeur.
     static func dalle(_ r: Float, _ h: Float, graine: Int) -> MeshResource {
-        let n = 26; var g = UInt64(graine * 104729 + 31); func alea() -> Float { g = (g &* 48271) % 2147483647; return Float(g) / 2147483647 }
+        let n = 26; var g = UInt64(graine * 104729 + 31); func alea() -> Float { g = (g &* 48271) % 2147483647; return Float(Double(g) / 2147483647) }
         let bord = (0..<n).map { _ in 0.93 + 0.1 * alea() }, casse = (0..<n).map { _ in 0.86 + 0.07 * alea() }
         func anneau(_ k: [Float], _ y: Float) -> [SIMD3<Float>] { (0..<n).map { let a = Float($0) / Float(n) * 2 * .pi; return [cos(a) * r * k[$0], y, sin(a) * r * k[$0]] } }
         let etages = [anneau(bord.map { $0 * 0.8 }, -0.06), anneau(bord, h * 0.45), anneau(casse, h)]; var p: [SIMD3<Float>] = [], t: [UInt32] = []
@@ -48,7 +48,7 @@ import simd
     }
     /// Une boule hérissée : une sphère dont un point sur trois environ sort en piquant.
     static func herisson(_ r: Float, pic: Float, graine: Int) -> MeshResource {
-        let (S, T) = boule(2); var g = UInt64(graine * 7919 + 17); func alea() -> Float { g = (g &* 48271) % 2147483647; return Float(g) / 2147483647 }
+        let (S, T) = boule(2); var g = UInt64(graine * 7919 + 17); func alea() -> Float { g = (g &* 48271) % 2147483647; return Float(Double(g) / 2147483647) }
         var pris = Set<Int>(), voisins = [Int: Set<Int>](); for k in stride(from: 0, to: T.count, by: 3) { let v = [Int(T[k]), Int(T[k + 1]), Int(T[k + 2])]; for a in v { voisins[a, default: []].formUnion(v) } }
         var p = S.map { $0 * r * 0.94 }; for i in S.indices.sorted(by: { S[$0].y > S[$1].y }) where voisins[i]!.isDisjoint(with: pris) && S[i].y > -0.75 && S[i].z < 0.62 { pris.insert(i); p[i] = S[i] * r * (1 + pic * (0.75 + 0.5 * alea())) } // le visage, vers +z, reste lisse
         var q: [SIMD3<Float>] = [], t: [UInt32] = []; for k in T { t.append(UInt32(q.count)); q.append(p[Int(k)]) }

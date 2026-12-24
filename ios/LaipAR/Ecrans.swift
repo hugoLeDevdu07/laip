@@ -38,6 +38,16 @@ struct Accueil: View {
         .alert(m.message ?? "", isPresented: Binding(get: { m.message != nil }, set: { if !$0 { m.message = nil } })) { Button("D’accord") {} }
     }
 }
+/// La Bête, dans son viseur, au-dessus du nom.
+struct Enseigne: View {
+    @Environment(\.echelle) private var k; @State private var souffle = false
+    var body: some View {
+        VStack(spacing: 14) {
+            Image("Bete").resizable().frame(width: 210 * k, height: 210 * k).scaleEffect(souffle ? 1.04 : 0.98).accessibilityHidden(true).onAppear { withAnimation(.easeInOut(duration: 1.7).repeatForever(autoreverses: true)) { souffle = true } }
+            Text("LAIP AR").texte(46, .black).foregroundStyle(Color.beurre)
+        }.frame(maxWidth: .infinity)
+    }
+}
 struct Connexion: View {
     @EnvironmentObject var m: Modele
     @State private var adresse = UserDefaults.standard.string(forKey: "serveur").flatMap { URL(string: $0)?.host } ?? ""
@@ -48,7 +58,7 @@ struct Connexion: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 18) {
-                Text("LAIP AR").texte(46, .black).foregroundStyle(Color.beurre)
+                Enseigne()
                 Text("Le plus simple : dans Safari, ouvre la page LAIP du PC, choisis un jeu en réalité augmentée, et touche « Ouvrir LAIP AR ».").texte(18, .medium)
                 VStack(alignment: .leading, spacing: 12) {
                     Text("Ou écris l’adresse du PC").texte(17, .heavy)
@@ -82,7 +92,7 @@ struct Attente: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
-                Text("LAIP AR").texte(40, .black).foregroundStyle(Color.beurre)
+                Enseigne()
                 if !m.salon.nul { Text("« \(m.salon["nomJeu"].s) » se joue sur la page LAIP, pas ici.").texte(19, .bold) }
                 if ouverts.isEmpty { Text("Aucune partie en réalité augmentée pour l’instant. Lance La Traque, Le Trésor ou Sol en lave depuis la page LAIP : elle apparaîtra ici.").texte(18, .medium) }
                 ForEach(ouverts.indices, id: \.self) { i in let s = ouverts[i]
