@@ -1,0 +1,80 @@
+.tele #jeu { padding: 14px 32px; }
+.tv { height: calc(100vh - 28px); display: flex; flex-direction: column; gap: 8px; box-sizing: border-box; overflow: hidden; }
+.tele .tv { gap: 8px; }
+.tv > * { flex-shrink: 0; }
+.tv .tete { justify-content: space-between; font-size: 26px; line-height: 1.2; }
+.tv > .scene { flex: 1 1 0; min-height: 0; display: flex; align-items: center; justify-content: center; overflow: hidden; }
+.tele .tv .scene .toile { width: 100% !important; height: 100%; max-width: 100%; max-height: 100%; object-fit: contain; background: none; border-radius: 0; }
+.tv .pied { display: flex; flex-wrap: nowrap; align-items: center; justify-content: center; min-height: 40px; white-space: nowrap; overflow: hidden; }
+.tv .pied h1 { font-size: 32px; margin: 0; line-height: 1.2; }
+.tv .pied .infos { flex-wrap: nowrap; gap: 28px; }
+.tv .pied .sous { font-size: 26px; margin: 0; }
+/* Téléphone : une colonne à la hauteur de l'écran, dont les grands éléments prennent la place libre. */
+.tel { gap: 8px; min-width: 0; max-width: 100%; position: relative; }
+.tel > * { flex: none; }
+.tel .tete { display: flex; flex-direction: column; gap: 0; }
+.tel .tete b { font-size: 20px; line-height: 1.2; }
+.tel .bouton { min-height: 46px; }
+.tel .attente { font-size: 15px; line-height: 1.25; }
+.serre { min-width: 0; max-width: 100%; }
+.serre * { min-width: 0; box-sizing: border-box; }
+.serre .choix { gap: 6px; height: 100%; }
+.serre .bouton { white-space: normal; overflow-wrap: anywhere; padding: 4px 6px; line-height: 1.1; gap: 6px; font-size: 17px; }
+.gens { flex: 1 1 auto !important; display: flex; flex-direction: column; }
+.gens .choix { flex: 1 1 auto; height: auto; grid-auto-rows: 1fr; }
+.peu .bouton { flex-direction: column; gap: 2px; min-height: 62px; }
+.peu .icone { font-size: 30px; }
+.foule .bouton { font-size: 14px; flex-direction: column; gap: 1px; padding: 3px 2px; }
+.foule .icone { font-size: 22px; }
+.social .foule .icone { font-size: 30px; }
+.social .peu .icone { font-size: 46px; }
+.social .peu .bouton { font-size: 20px; }
+.verres .bouton { font-size: 15px; flex-direction: column; gap: 2px; min-height: 60px; }
+.mises .bouton { font-size: 16px; min-height: 60px; }
+.social .verres .bouton, .social .mises .bouton { min-height: 76px; }
+.secret { flex: 1 1 auto !important; min-height: 200px; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; gap: 4px; border: 3px solid transparent; }
+.secret p { margin: 2px 0; }
+.secret .enorme { font-size: 72px; }
+.secret.ouvert { border-color: var(--accent); }
+.tel .tenir { min-height: 84px; font-size: 22px; }
+.social .tenir { min-height: 120px; }
+.pointe { flex: 1 1 auto !important; position: relative; display: flex; flex-direction: column; gap: 6px; min-height: 216px; }
+.carnet { position: absolute; top: 0; right: 0; bottom: 0; left: 0; min-height: 0; padding: 8px 12px; font-size: 18px; line-height: 1.3; overflow: auto; z-index: 2; }
+.carnet p { margin: 0; }
+.tel .duo { gap: 8px; }
+.tel .duo > * { min-height: 62px; min-width: 0; }
+.flash { position: fixed; top: 0; left: 0; right: 0; bottom: 0; pointer-events: none; background: #ff6f61; opacity: 0; animation: flash .8s ease-out; z-index: 9; }
+@keyframes flash { 0% { opacity: .65; } 100% { opacity: 0; } }
+.revel { flex: 1 1 auto !important; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; gap: 6px; }
+.revel p, .revel h2 { margin: 0; }
+.revel .geant { font-size: 34px; line-height: 1.15; overflow-wrap: anywhere; }
+.revel .enorme { font-size: 72px; }
+.verdict { font-family: var(--titre); font-weight: 800; font-size: 54px; line-height: 1; text-align: center; }
+.social .revel .geant { font-size: 46px; } .social .revel .enorme, .social .revel .verdict { font-size: 96px; }
+/* La petite table : toujours entière, réduite si la place manque. */
+.mini { flex: 1 1 150px !important; min-height: 120px; position: relative; }
+.mini .toile { position: absolute; top: 0; left: 0; width: 100%; height: 100%; object-fit: contain; background: none; border-radius: 0; }
+@media (max-height: 640px) { .mini.cmd { display: none; } .secret { min-height: 170px; padding: 10px; } .secret .enorme { font-size: 44px; } .tel .tenir { min-height: 62px; } .carnet { font-size: 15px; } .revel { gap: 2px; } .revel .enorme { font-size: 48px; } .revel .geant { font-size: 28px; } .verdict { font-size: 44px; } }
+.mabilan { display: flex; align-items: center; justify-content: center; gap: 18px; padding: 10px 14px; border: 3px solid var(--accent2); }
+.mabilan p { margin: 0; line-height: 1.3; } .mabilan .sous { font-size: 15px; }
+.bilan-tel .rappel-tel { font-size: 15px; line-height: 1.3; } .legende { font-size: 13px; text-align: right; margin-bottom: -6px; }
+.tel .autres { flex: 1 1 auto; } .autres { display: grid; grid-template-columns: 1fr 1fr; gap: 5px; grid-auto-rows: minmax(34px, auto); } .autres.peu { grid-template-columns: 1fr; }
+.autre { display: flex; align-items: center; gap: 4px; min-width: 0; padding: 2px 6px; border-radius: 10px; background: var(--surface); font-size: 13px; line-height: 1.15; }
+.autre .tete-j { font-size: 18px; } .autre .rg { font-size: 12px; min-width: 9px; } .autre .qui { flex: 1; min-width: 0; overflow-wrap: anywhere; } .autre .qui b, .autre .qui span { display: block; } .autre .qui span { font-size: 13px; }
+.autre .tot { min-width: 16px; text-align: right; } .autres.peu .autre { font-size: 17px; gap: 10px; }
+.tel.social.bilan-tel { justify-content: center; } .social .mabilan { flex: 1 1 auto; flex-direction: column; text-align: center; font-size: 20px; } .social .mabilan .verdict { font-size: 130px; } .social .mabilan .sous, .social .rappel-tel { font-size: 18px; }
+@media (min-height: 641px) { .peu .icone { font-size: 42px; } .peu .bouton { font-size: 19px; } .foule .icone { font-size: 28px; } .social .peu .icone { font-size: 64px; } .social .foule .icone { font-size: 38px; } .carnet { font-size: 20px; } }
+@media (max-width: 370px) { .autres:not(.peu) .autre { font-size: 12px; gap: 3px; padding: 2px 4px; } }
+
+.mabilan .verdict.sous { font-size: 54px; } .social .mabilan .verdict.sous { font-size: 130px; }
+/* Le but du jeu, en grand : deux camps côte à côte sur la télé, une ligne sur la carte du téléphone. */
+.tv > .scene { position: relative; }
+.but { position: absolute; left: 3%; right: 3%; top: 3%; display: grid; grid-template-columns: 1fr 1fr; gap: 24px; }
+.camp { display: flex; align-items: center; gap: 20px; min-width: 0; padding: 16px 24px; border-radius: 22px; background: rgba(6, 22, 16, .94); border: 3px solid var(--accent2); }
+.camp .enorme { font-size: 76px; line-height: 1; } .camp h2 { margin: 0 0 6px; font-size: 38px; line-height: 1.1; } .camp p { margin: 0; font-size: 28px; line-height: 1.2; }
+.secret .butmoi { font-size: 24px; font-weight: 800; line-height: 1.15; }
+.tel .etape { display: flex; align-items: center; gap: 8px; margin: 0; font-size: 18px; line-height: 1.1; }
+.tel .etape b { flex: none; width: 24px; height: 24px; border-radius: 50%; background: var(--accent); color: #14211d; font-size: 16px; line-height: 24px; text-align: center; }
+.tel .effet { margin: 0; font-size: 15px; line-height: 1.2; min-height: 2.4em; display: flex; align-items: center; justify-content: center; }
+@media (max-height: 640px) { .tel .etape { font-size: 15px; } .tel .etape b { width: 20px; height: 20px; line-height: 20px; font-size: 13px; } .tel .effet { font-size: 13px; } .secret .butmoi { font-size: 19px; } .peu .bouton { min-height: 44px; } .tel { gap: 6px; } .tel .tete b { font-size: 18px; } .tel .tete .sous { font-size: 14px; line-height: 1.2; } .tel .effet { min-height: 1.2em; } .pointe { min-height: 200px; } .social .verres .bouton, .social .mises .bouton { min-height: 66px; } .bilan-tel .rappel-tel { font-size: 14px; line-height: 1.2; } .autres { gap: 4px; } }
+.mises .icone { font-size: 24px; }

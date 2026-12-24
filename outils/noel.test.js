@@ -2,9 +2,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
-import { mkdtempSync } from 'node:fs';
+import { mkdtempSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { runInNewContext } from 'node:vm';
 import { EPREUVE, FUSEE, Monde, note, OBJET, OBJETS, POINTS, VENT } from '../lib/noel-monde.js';
 import { FOIS } from '../lib/noel.js';
 import { tournee } from './noel-mesures.js';
@@ -58,6 +59,14 @@ test('équilibre : l’adroit gagne plus souvent, aucun siège n’est avantagé
   const e = Math.max(...siege) / Math.min(...siege); console.log('habile parmi 3 moyens', fort, '/', N, ', sièges', siege.map((x) => (x / N).toFixed(1)).join(' ')); assert.ok(fort / N > 0.33, 'le hasard donnerait 0,25'); assert.ok(e < 1.2, 'sièges');
   for (let i = 0; i < 24; i++) assert.ok(tournee(Array(2 + (i % 7)).fill(0.5), i % 3, { ev: (x, w) => { if (x[0] !== 'classe') return; const l = Object.values(w.ep.gains); assert.ok(l.every((q) => q[2] <= 0 && q[1] === 0) || Math.abs(moy(l.map((q) => q[1])) - EPREUVE / 2) < 0.1, 'la moitié du premier prix en moyenne : ' + JSON.stringify(l)); } }).fini);
   assert.deepEqual(FOIS, [1, 1, 2]);
+});
+
+test('image : un écran à 30 Hz avec des à-coups garde sa finesse, un appareil lent s’allège, et l’image remonte au calme', () => {
+  const { Rythme } = runInNewContext(`${readFileSync(new URL('../public/noel-dessin.js', import.meta.url), 'utf8')};NoelDessin`, { NoelPiste: P, NoelModeles: {} }), jouer = (n, ms) => { const r = Rythme(), v = []; for (let i = 0; i < n; i++) { const x = r(ms(i) / 1000); if (x) v.push(x); } return v; };
+  // Un à-coup de 233 ms toutes les dix secondes, puis deux images serrées : ce qui a été mesuré sur une télé à 30 Hz.
+  assert.ok(!jouer(6000, (i) => (i % 300 === 150 ? 233 : i % 300 > 150 && i % 300 < 153 ? 14 : 33.4)).includes(-1)); assert.ok(!jouer(6000, () => 16.7).includes(-1));
+  assert.ok(jouer(600, (i) => (i < 60 ? 16.7 : 30)).includes(-1), '33 images sur un écran à 60 Hz'); assert.ok(jouer(600, () => 55).includes(-1)); assert.ok(!jouer(200, (i) => (i < 100 ? 16.7 : i < 150 ? 40 : 16.7)).includes(-1), 'un passage lent isolé');
+  assert.deepEqual(jouer(1200, (i) => (i < 60 ? 16.7 : i < 210 ? 40 : 16.7)).slice(0, 2), [-1, 1]);
 });
 
 // ---------- réseau ----------
