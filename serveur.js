@@ -233,6 +233,7 @@ function supprimerJoueur(id) {
   for (const f of pf.flux) if (f.joueur === id) { f.joueur = null; f.rep.write('data: {"type":"dehors"}\n\n'); } // ses écrans reviennent à l'entrée
 }
 
+const GESTES_JOUEUR = new Set(['de', 'reponse', 'geste', 'direct', 'pari', 'carte', 'vote', 'offrir']); // ce qui prouve qu'un joueur joue, et pas seulement que son téléphone est resté ouvert
 function agir(id, a) {
   const j = db.joueur(id); let s = [...pf.salons.values()].find((x) => x.joueur(id));
   if (a.type === 'creer' || a.type === 'rejoindre') {
@@ -248,6 +249,7 @@ function agir(id, a) {
   }
   if (!s) throw new Refus('Tu n’es dans aucune partie.');
   const chef = () => { if (s.hote !== id) throw new Refus('Seul l’hôte de la partie peut faire ça.', 403); };
+  if (GESTES_JOUEUR.has(a.type) && s.present && [...pf.flux].some((f) => f.joueur === id)) s.present();
   switch (a.type) {
     case 'quitter': return s.sortir(id);
     case 'regler': chef(); return s.regler(a);
