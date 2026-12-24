@@ -66,7 +66,7 @@ var Modules = window.Modules || {};
     if (k === 'pris') return [n(v[2]) + ' attrape ' + n(v[1]) + ' !', 'filet']; if (k === 'miam') return [null, 'miam']; if (k === 'gratte') return [null, 'gratte'];
     if (k === 'gronde') return ['La Bête gronde derrière ' + n(v[1]) + '. Tourne-toi !', 'gronde']; if (k === 'repousse') return [n(v[1]) + ' fait reculer la Bête', 'bien']; if (k === 'griffe') return ['La Bête a griffé ' + n(v[1]), 'griffe'];
     if (k === 'pose') return [v[1] === 1 ? 'Le trésor est caché. Reste le coffre qui mord.' : 'Les deux coffres sont posés.', 'bois']; if (k === 'chasse') return ['Cherchez !', 'gong']; if (k === 'mordu') return [n(v[1]) + ' a ouvert celui qui mord', 'griffe']; if (k === 'trouve') return [n(v[1]) + ' a trouvé le trésor !', 'bien']; if (k === 'trou') return [null, 'bois'];
-    if (k === 'visee') return ['Vague ' + T.g + ' sur ' + S.monde.vagues + '. Les volcans choisissent.', 'bois']; if (k === 'marche') return ['Marchez jusqu’à votre pierre !', 'gong']; if (k === 'lave') return [null, 'lave']; if (k === 'court') return [n(v[1]) + ' court : cette vague ne compte pas', 'griffe'];
+    if (k === 'visee') return ['Vague ' + (T.g + 1) + ' sur ' + S.monde.vagues + '. Les volcans choisissent en secret.', 'bois']; if (k === 'marche') return ['Vague ' + T.g + ' sur ' + S.monde.vagues + '. Marchez sur la pierre de votre choix !', 'gong']; if (k === 'lave') return [null, 'lave']; if (k === 'court') return [n(v[1]) + ' court : cette vague ne compte pas', 'griffe'];
     if (k === 'attention') return [n(v[1]) + ' et ' + n(v[2]) + ', attention, vous allez vous toucher', 'gong']; return [null, null];
   }
   function bruiter(q, tele) {
@@ -117,8 +117,7 @@ var Modules = window.Modules || {};
     function dansLaPiece() { var j = qui(S, moi.id); return !!j && j.ar; }
     function parler(t, c) { mot.textContent = t; mot.style.color = c || ''; }
     sc.el.addEventListener('pointerdown', function (e) {
-      if (S.phase !== 'jeu' || S.pause || dansLaPiece()) return; e.preventDefault(); var p = sc.point(e), T = sc.trameDe(); if (S.jeu === 'traque') geste({ va: p }); if (S.jeu === 'tresor') geste(S.monde.moi === 'cache' ? { cache: p } : { creuse: p });
-      if (S.jeu === 'lave' && T) { var i = S.monde.volcans.indexOf(moi.id), w = i >= 0 && T.w[T.v[i][1]]; if (w) w[6].forEach(function (q) { if (Math.abs(q[0] / 100 - p[0]) < 0.42 && Math.abs(q[1] / 100 - p[1]) < 0.5) choisir(q[2]); }); }
+      if (S.phase !== 'jeu' || S.pause || dansLaPiece()) return; e.preventDefault(); var p = sc.point(e); if (S.jeu === 'traque') geste({ va: p }); if (S.jeu === 'tresor') geste(S.monde.moi === 'cache' ? { cache: p } : { creuse: p });
     });
     function choisir(i) { Effets.vibrer('touche'); geste({ pierre: i }); }
     function consigne(T) {
@@ -145,7 +144,7 @@ var Modules = window.Modules || {};
     }
     function role(j) {
       if (j && j.ar) return 'Tu joues dans la pièce, avec LAIP AR.';
-      return { traque: 'Tu es un petit de la Bête. Touche le plan pour courir : +1 par croquette. Sous un meuble, on ne te voit pas, pendant 4 secondes. Chaque prise te coûte 1 point.', tresor: S.monde && S.monde.moi === 'cache' ? 'C’est toi qui caches. Touche le plan : le trésor d’abord, puis le coffre qui mord.' : 'Tu creuses sur le plan. Les traces des chercheurs disent s’ils brûlent. Un trou vide te fait attendre 4 secondes.', lave: 'Tu es un volcan. À chaque vague, devine la pierre où ira ton marcheur et fais-la sauter : +6 si c’est juste. Il ne sait pas laquelle.' }[S.jeu];
+      return { traque: 'Tu es un petit de la Bête. Touche le plan pour courir : +1 par croquette. Sous un meuble, on ne te voit pas, pendant 4 secondes. Chaque prise te coûte 1 point.', tresor: S.monde && S.monde.moi === 'cache' ? 'C’est toi qui caches. Touche le plan : le trésor d’abord, puis le coffre qui mord.' : 'Tu creuses sur le plan. Les traces des chercheurs disent s’ils brûlent. Un trou vide te fait attendre 4 secondes.', lave: 'Tu es un volcan. À chaque vague, avant que les pierres sortent, devine laquelle choisira ton marcheur : 2, 3 ou 6. Elle saute, et tu gagnes 6 points si c’est juste. Il ne sait pas laquelle.' }[S.jeu];
     }
     function menu() {
       var hote = S.hote === moi.id; outils.feuille('La partie', h('div', {}, h('p', {}, S.regle), hote ? outils.ambiance(S.options, function (k) { return function (v) { var a = { type: 'regler' }; a[k] = v; agir(a); }; }) : null, h('div.rang', {}, hote && S.phase !== 'fin' ? h('button.secondaire', { type: 'button', onclick: function () { outils.fermer(); agir({ type: 'terminer' }); } }, 'Finir maintenant') : null, h('button.lien', { type: 'button', onclick: function () { outils.fermer(); agir({ type: 'quitter' }); } }, 'Quitter la partie'))));

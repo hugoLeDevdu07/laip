@@ -217,11 +217,12 @@ struct PlanDessin: View {
 }
 struct Annonce: View {
     @EnvironmentObject var m: Modele
-    private var role: String {
+    /// Trois règles au plus, chacune avec son image : on les lit debout, en deux secondes.
+    private var regles: [(String, String)] {
         switch m.salon["jeu"].s {
-        case "traque": "Garde un petit au centre du viseur jusqu’à l’attraper. Si la Bête gronde, tourne-toi vers elle."
-        case "tresor": m.salon["monde"]["moi"].s == "cache" ? "C’est toi qui caches : un vrai coffre, puis un faux qui mord." : "Retourne-toi pendant qu’on cache. Ensuite, suis les battements du détecteur."
-        default: "Trois pierres sortent près de toi. Au gong, marche jusqu’à l’une d’elles et restes-y. Une des trois va sauter."
+        case "traque": [("🎯", "Garde un petit monstre dans le cercle. Dès qu’il est plein, tape l’écran : +1."), ("👀", "La Bête gronde ? Tourne-toi vers elle et regarde-la : +1. Sinon elle te griffe : −1."), ("🛋️", "Tu n’as pas à te cacher. Ce sont eux qui filent sous les meubles.")]
+        case "tresor": m.salon["monde"]["moi"].s == "cache" ? [("🗝️", "C’est toi qui caches : un vrai coffre, puis un faux qui mord."), ("⏳", "Plus ils mettent de temps à trouver le vrai, plus tu gagnes.")] : [("🙈", "Retourne-toi pendant qu’on cache deux coffres."), ("📳", "Ensuite, suis les battements du détecteur. Devant un coffre, tape vite pour le forcer."), ("🦷", "Un des deux mord. Secoue le téléphone pour qu’il te lâche.")]
+        default: [("👣", "Va sur la pierre de ton choix avant la fin du décompte. Tape l’écran pour la valider."), ("🌋", "Une des trois va sauter. Si ce n’est pas la tienne, tu gagnes son chiffre."), ("🔥", "Tu as pris feu ? Secoue le téléphone.")]
         }
     }
     var body: some View {
@@ -229,7 +230,7 @@ struct Annonce: View {
             Sortie(); Spacer()
             VStack(spacing: 14) {
                 if m.salon["total"].i > 1 { Text("Manche \(m.salon["manche"].i) sur \(m.salon["total"].i)").texte(16, .heavy).foregroundStyle(Color.beurre) }
-                Text(m.salon["parole"].s).texte(28, .black).fixedSize(horizontal: false, vertical: true); Text(role).texte(18, .semibold).fixedSize(horizontal: false, vertical: true)
+                Text(m.salon["parole"].s).texte(26, .black).fixedSize(horizontal: false, vertical: true); VStack(alignment: .leading, spacing: 11) { ForEach(regles.indices, id: \.self) { i in HStack(alignment: .top, spacing: 12) { Text(regles[i].0).texte(26); Text(regles[i].1).texte(17, .semibold).multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true) } } }.frame(maxWidth: .infinity, alignment: .leading)
                 Label(m.salon["prudence"].s, systemImage: "figure.walk").texte(15, .semibold).fixedSize(horizontal: false, vertical: true).foregroundStyle(Color.nuit).padding(12).frame(maxWidth: .infinity).plaque(.beurre, rayon: 14)
                 PretBouton(texte: "Je suis prêt")
             }.multilineTextAlignment(.center).padding(20).frame(maxWidth: .infinity).plaque()
@@ -254,45 +255,61 @@ struct Jeu: View {
             switch m.salon["jeu"].s { case "traque": JeuTraque(); case "tresor": JeuTresor(); default: JeuLave() }
             VStack(spacing: 12) {
                 HStack(alignment: .center) {
-                    Text("\(Int(m.trame["t"].d.rounded(.up)))").texte(34, .black).monospacedDigit().frame(minWidth: 60).padding(.horizontal, 12).padding(.vertical, 4).plaque()
+                    if m.salon["jeu"].s != "lave" || m.trame["e"].i == 1 { Text("\(Int(m.trame["t"].d.rounded(.up)))").texte(34, .black).monospacedDigit().frame(minWidth: 60).padding(.horizontal, 12).padding(.vertical, 4).plaque() }
                     Text("\(points) pt\(points > 1 ? "s" : "")").texte(22, .black).foregroundStyle(Color.beurre).padding(.horizontal, 14).padding(.vertical, 10).plaque(); Spacer(); Sortie().frame(width: 50)
                 }
                 if let b = m.bulle { Text(b.texte).texte(27, .black).foregroundStyle(Color.nuit).padding(.horizontal, 20).padding(.vertical, 10).plaque(b.bien ? .menthe : .corail).transition(.scale.combined(with: .opacity)).id(b.n) }
                 Spacer()
             }.padding(.horizontal, 16).padding(.top, 6)
-        }
+        }.contentShape(Rectangle()).onTapGesture { m.monde.taper() }
     }
 }
 struct Consigne: View { let t: String; var c = Color.os; var body: some View { Text(t).texte(20, .heavy).foregroundStyle(c).multilineTextAlignment(.center).padding(.horizontal, 20).padding(.vertical, 14).plaque() } }
 
+/// Un geste à faire tout de suite : le mot remplit le milieu de l'écran et bat au rythme voulu.
+struct Geste: View {
+    let icone: String, mot: String; var c = Color.beurre, reste: Double?
+    @Environment(\.echelle) private var k; @State private var bat = false
+    var body: some View {
+        VStack(spacing: 8) {
+            Image(systemName: icone).font(.system(size: 54 * k, weight: .heavy)); Text(mot).texte(40, .black)
+            if let reste { Capsule().fill(Color.nuit.opacity(0.3)).frame(width: 190 * k, height: 14).overlay(alignment: .leading) { Capsule().fill(Color.nuit).frame(width: 190 * k * max(0, min(1, reste))) } }
+        }.foregroundStyle(Color.nuit).padding(.horizontal, 26).padding(.vertical, 18).background(c, in: RoundedRectangle(cornerRadius: 30, style: .continuous)).shadow(color: .nuit.opacity(0.5), radius: 10)
+            .scaleEffect(bat ? 1.07 : 0.96).onAppear { withAnimation(.easeInOut(duration: 0.17).repeatForever(autoreverses: true)) { bat = true } }.allowsHitTesting(false)
+    }
+}
 struct JeuTraque: View {
     @EnvironmentObject var m: Modele; @Environment(\.echelle) private var k
     var body: some View {
-        let c = m.salon["monde"]["chasseurs"].l.firstIndex { $0.id == m.moi }.map { m.trame["c"][$0] } ?? J(nil), charge = c[5].d / 100, tient = c[4].i >= 0, bloque = c[6].i
+        let c = m.salon["monde"]["chasseurs"].l.firstIndex { $0.id == m.moi }.map { m.trame["c"][$0] } ?? J(nil), charge = c[5].d / 100, tient = c[4].i >= 0, bloque = c[6].i, coince = c[9].b, menace = m.fleche != nil, face = m.trame["b"][5].d / 100, plein = tient && charge >= 1 && !menace
         ZStack {
             // Le viseur : un cercle qui se referme pendant que le filet se tend.
             ZStack {
                 Circle().stroke(Color.nuit.opacity(0.55), lineWidth: 9); Circle().stroke(tient ? Color.corail : .os, lineWidth: 4)
                 Circle().trim(from: 0, to: charge).stroke(Color.beurre, style: .init(lineWidth: 11, lineCap: .round)).rotationEffect(.degrees(-90)); Circle().fill(tient ? Color.beurre : .os).frame(width: 7)
             }.frame(width: 150 * k * (1 - 0.22 * charge)).opacity(bloque > 0 ? 0.25 : 1)
-            if let f = m.fleche { Menace(angle: f, t: m.trame["b"][4].d) }
-            VStack { Spacer(); Consigne(t: m.fleche != nil ? "La Bête ! Tourne-toi vers elle" : bloque > 0 ? "Filet prêt dans \(bloque) s" : tient ? "Garde-le au centre…" : "Trouve un petit. Regarde sous les meubles, sans courir.", c: m.fleche != nil ? .corail : .os) }.padding(16)
+            if let f = m.fleche { Menace(angle: f, face: face) }
+            if coince && !menace { Geste(icone: "iphone.radiowaves.left.and.right", mot: "SECOUE !", c: .corail, reste: Double(bloque) / 5) } else if plein { Geste(icone: "hand.tap.fill", mot: "TAPE !").offset(y: 165 * k) }
+            VStack { Spacer(); if menace { VStack(spacing: 4) { Text("LA BÊTE ATTAQUE").texte(25, .black); Text(face > 0 ? "Oui, regarde-la encore !" : "Suis la flèche et regarde-la en face").texte(19, .bold); Text("\(max(0, Int(m.trame["b"][4].d.rounded(.up)))) s avant la griffe").texte(16, .heavy) }.multilineTextAlignment(.center).foregroundStyle(Color.nuit).padding(18).frame(maxWidth: .infinity).plaque(face > 0 ? .menthe : .corail) }
+                else { Consigne(t: coince ? "Ton filet est coincé" : bloque > 0 ? "Filet prêt dans \(bloque) s" : plein ? "Lance ton filet !" : tient ? "Garde-le dans le cercle…" : "Cherche un petit monstre, et regarde sous les meubles.") } }.padding(16)
         }
     }
 }
+/// Où est la Bête, et depuis combien de temps on lui fait face : le cercle vert se remplit, elle recule.
 struct Menace: View {
-    @Environment(\.echelle) private var k; let angle: Float, t: Double
+    @Environment(\.echelle) private var k; let angle: Float, face: Double
     var body: some View {
         ZStack {
-            Rectangle().strokeBorder(Color.corail.opacity(0.75), lineWidth: 12).ignoresSafeArea()
-            Image(systemName: "arrowtriangle.up.fill").font(.system(size: 58 * k)).foregroundStyle(Color.corail).shadow(color: .nuit, radius: 5).offset(y: -128 * k).rotationEffect(.radians(Double(angle)))
+            Rectangle().strokeBorder((face > 0 ? Color.menthe : .corail).opacity(0.8), lineWidth: 14).ignoresSafeArea()
+            Circle().trim(from: 0, to: face).stroke(Color.menthe, style: .init(lineWidth: 16, lineCap: .round)).rotationEffect(.degrees(-90)).frame(width: 180 * k)
+            if face <= 0 { Image(systemName: "arrowtriangle.up.fill").font(.system(size: 76 * k)).foregroundStyle(Color.corail).shadow(color: .nuit, radius: 6).offset(y: -128 * k).rotationEffect(.radians(Double(angle))) }
         }.allowsHitTesting(false)
     }
 }
 struct JeuTresor: View {
     @EnvironmentObject var m: Modele; @Environment(\.echelle) private var k
     var body: some View {
-        let T = m.trame, M = m.salon["monde"], cache = M["moi"].s == "cache", i = M["chercheurs"].l.firstIndex { $0[0].id == m.moi }, moi = i.map { T["k"][$0] } ?? J(nil), h = T["h"].d / 100, ouvre = T["l"].d / 100
+        let T = m.trame, M = m.salon["monde"], cache = M["moi"].s == "cache", i = M["chercheurs"].l.firstIndex { $0[0].id == m.moi }, moi = i.map { T["k"][$0] } ?? J(nil), h = T["h"].d / 100, ouvre = T["l"].d / 100, devant = T["f"].b, mordu = moi[4].i
         ZStack {
             if cache, T["e"].i == 0 {
                 VStack { Spacer(); Button(m.pose.texte) { if let s = m.monde.cachette { m.agir(["type": "jeu", "v": ["cache": s]]) } }.buttonStyle(Bouton(couleur: m.pose.ok ? .beurre : .corail)).disabled(!m.pose.ok) }.padding(16)
@@ -302,8 +319,9 @@ struct JeuTresor: View {
             else if !moi[3].nul { VStack { Spacer(); Consigne(t: "Trouvé en \(moi[3].d.virgule) s. Ne dis rien aux autres !", c: .menthe) }.padding(16) }
             else {
                 if ouvre > 0 { ZStack { Circle().stroke(Color.nuit.opacity(0.6), lineWidth: 12); Circle().trim(from: 0, to: ouvre).stroke(Color.beurre, style: .init(lineWidth: 12, lineCap: .round)).rotationEffect(.degrees(-90)) }.frame(width: 130 * k) }
+                if mordu > 0 { Geste(icone: "iphone.radiowaves.left.and.right", mot: "SECOUE !", c: .corail, reste: Double(mordu) / 9) } else if devant { Geste(icone: "hand.tap.fill", mot: "TAPE VITE !").offset(y: 150 * k) }
                 VStack(spacing: 12) {
-                    Spacer(); Consigne(t: moi[4].i > 0 ? "Mordu ! Encore \(moi[4].i) s" : ouvre > 0 ? "Ne bouge plus, ça s’ouvre…" : T["x"].l.isEmpty ? chaleur(h) : T["x"].l.count > 1 ? "Deux coffres. Lequel mord ?" : "Un coffre ! Est-ce le vrai ? Vise-le de près.", c: moi[4].i > 0 ? .corail : .os)
+                    Spacer(); Consigne(t: mordu > 0 ? "Il te tient ! Secoue pour qu’il lâche." : devant ? "Force la serrure" : T["x"].l.isEmpty ? chaleur(h) : T["x"].l.count > 1 ? "Deux coffres. Lequel mord ?" : "Un coffre ! Est-ce le vrai ? Approche-toi et vise-le.", c: mordu > 0 ? .corail : .os)
                     HStack(spacing: 5) { ForEach(0..<12, id: \.self) { n in Capsule().fill(Double(n) / 12 < h ? Color(hue: 0.55 - 0.55 * Double(n) / 11, saturation: 0.75, brightness: 1) : .nuit.opacity(0.7)).frame(height: (16 + CGFloat(n) * 3) * k) } }.frame(height: 54 * k, alignment: .bottom).accessibilityLabel("Détecteur")
                 }.padding(16)
             }
@@ -314,14 +332,43 @@ struct JeuTresor: View {
 struct JeuLave: View {
     @EnvironmentObject var m: Modele
     var body: some View {
-        let T = m.trame, M = m.salon["monde"], w = M["marcheurs"].l.firstIndex { $0.id == m.moi }.map { T["w"][$0] } ?? J(nil), e = T["e"].i, ici = w[6].l.first { hypot($0[0].d - w[0].d, $0[1].d - w[1].d) < M["rayon"].d * 100 }, vaut = ici.map { M["valeurs"][$0[2].i].i }
-        VStack(spacing: 10) {
-            Spacer(); Text("Vague \(max(1, T["g"].i)) sur \(M["vagues"].i)").texte(15, .heavy).padding(.horizontal, 14).padding(.vertical, 7).plaque(.nuit.opacity(0.7))
-            if w[6].l.isEmpty && e < 2 { Consigne(t: "Recule un peu vers le centre : la prochaine vague t’attend.") }
-            else if e == 0 { Consigne(t: "Choisis ta pierre, sans rien dire. Une des trois va sauter.") }
-            else if e == 1 { Consigne(t: w[5].b ? "Trop vite ! Cette vague ne compte plus." : vaut != nil ? "Reste là : cette pierre vaut \(vaut!)" : "Marche jusqu’à ta pierre", c: w[5].b ? .corail : vaut != nil ? .menthe : .os) }
-            else { Consigne(t: "Ne bouge plus…") }
-        }.padding(16)
+        let T = m.trame, M = m.salon["monde"], w = M["marcheurs"].l.firstIndex { $0.id == m.moi }.map { T["w"][$0] } ?? J(nil), e = T["e"].i, ici = w[6].l.first { hypot($0[0].d - w[0].d, $0[1].d - w[1].d) < M["rayon"].d * 100 }, valeur = { (i: Int) in M["valeurs"][i].i }, valide = ici != nil && !w[8].nul && w[8].i == ici![2].i
+        ZStack {
+            if m.feu > 0 { Flammes(force: Double(m.feu)).ignoresSafeArea(); Geste(icone: "iphone.radiowaves.left.and.right", mot: "SECOUE !", c: .beurre, reste: Double(m.feu)) }
+            VStack(spacing: 10) {
+                Spacer(); Text("Vague \(min(M["vagues"].i, max(1, T["g"].i + (e == 0 ? 1 : 0)))) sur \(M["vagues"].i)").texte(15, .heavy).padding(.horizontal, 14).padding(.vertical, 7).plaque(.nuit.opacity(0.7))
+                if e == 0 { Consigne(t: "Les volcans choisissent en secret la pierre qui va sauter. Les tiennes arrivent.") }
+                else if e == 1 {
+                    if w[6].l.isEmpty { Consigne(t: "Recule un peu vers le centre : la prochaine vague t’attend.") }
+                    else if w[5].b { Consigne(t: "Trop vite ! Cette vague ne compte plus.", c: .corail) }
+                    else if let ici { Consigne(t: valide ? "Pierre à \(valeur(ici[2].i)) validée. Reste dessus !" : "Tu es sur la pierre à \(valeur(ici[2].i)). Tape l’écran pour la valider.", c: valide ? .menthe : .beurre) }
+                    else { Consigne(t: "Va sur la pierre de ton choix") }
+                } else if !w[7].nul { Consigne(t: resume(w[7], valeur), c: w[7][1].i > 0 ? .menthe : .corail) }
+            }.padding(16)
+        }
+    }
+    private func resume(_ r: J, _ valeur: (Int) -> Int) -> String {
+        let saute = "La pierre à \(valeur(max(0, r[2].i))) a sauté.", sur = r[3].i
+        return switch r[0].s { case "sec": saute + " Tu étais sur la \(valeur(sur)) : +\(r[1].i)"; case "brule": "Ta pierre à \(valeur(sur)) a sauté : 0 point"; case "court": "Tu as couru : 0 point"; case "absent": "Reviens vers le centre pour la prochaine vague."; default: saute + " Tu n’étais sur aucune : 0 point" }
+    }
+}
+/// Des langues de feu montent du bas de l'écran. Plus on secoue, plus elles baissent.
+struct Flammes: View {
+    let force: Double
+    var body: some View {
+        TimelineView(.animation) { h in
+            Canvas { g, t in
+                let s = h.date.timeIntervalSinceReferenceDate, couches: [(Color, Double)] = [(.corail, 1), (Color(red: 1, green: 0.6, blue: 0.18), 0.72), (.beurre, 0.42)]
+                for (c, part) in couches {
+                    var p = Path(); p.move(to: CGPoint(x: 0, y: t.height)); let n = 9, l = t.width / Double(n)
+                    for i in 0..<n {
+                        let bord = 0.75 + 0.5 * abs(Double(i) - Double(n - 1) / 2) / (Double(n) / 2), haut = t.height * 0.42 * force * part * bord * (0.72 + 0.28 * sin(s * 7 + Double(i) * 2.1 + part * 3)), x = Double(i) * l, pointe = x + l / 2 + l * 0.35 * sin(s * 5 + Double(i) * 1.7), creux = t.height - haut * 0.35
+                        p.addLine(to: CGPoint(x: x, y: creux)); p.addQuadCurve(to: CGPoint(x: pointe, y: t.height - haut), control: CGPoint(x: x - l * 0.1, y: t.height - haut * 0.7)); p.addQuadCurve(to: CGPoint(x: x + l, y: creux), control: CGPoint(x: x + l * 1.1, y: t.height - haut * 0.7))
+                    }
+                    p.addLine(to: CGPoint(x: t.width, y: t.height)); p.closeSubpath(); g.fill(p, with: .color(c.opacity(0.85)))
+                }
+            }
+        }.allowsHitTesting(false).accessibilityHidden(true)
     }
 }
 
