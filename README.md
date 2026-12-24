@@ -15,6 +15,7 @@ Des jeux de soirée qui tournent sur ton PC. Les téléphones du même Wi-Fi ser
 - **Sumo Néon** : pousser les autres hors du ring, dans cinq lieux en 3D.
 - **Sprint Hurlant** : de 2 à 12, crier dans le micro pour courir, secouer pour grimper, se taire sous l'Œil rouge. Six lieux en 3D.
 - **Tortues Turbo** : de 2 à 12, une course de tortues vers la mer en 3D, avec dix objets à ramasser et à lancer.
+- **Plume contre Gomme** : de 2 à 12, deux équipes en classe, six épreuves de culture générale, des voleurs et une finale qui compte double.
 - **Pas une goutte** : de 5 à 12, un humain se cache à la table des vampires. Son verre plein le trahit.
 - **L'atelier** : décris un jeu en une phrase, Claude Code le programme sur ton PC, LAIP l'essaie, et tu y joues.
 
