@@ -11,3 +11,4 @@ C'est une règle du projet. Chaque dé, carte, mise, bonus et récompense se jus
 - Le nombre de manches vient du jeu : une épreuve qui se joue seul et ne surprend qu'une fois, une manche ; des questions ou des duels rapides, plusieurs. On ne répète que ce qui change.
 - Les derniers gardent une chance : la fin vaut davantage (le dernier cinquième compte double, par exemple), sans annuler ce qui précède.
 - Les effets fous sont bienvenus, si leur prix ou leur rareté les équilibre.
+- Contre la machine, régler la difficulté avec des joueurs simulés maladroits (ils réagissent en retard, ne voient que leur écran, oublient leurs objets), jamais avec des joueurs IA parfaits : un jeu « à une chance sur deux » pour des robots se perd presque toujours entre amis. Annoncer la part de réussite visée, et corriger vraiment d'une manche à l'autre (un adversaire de moins vaut mieux qu'un adversaire un peu plus lent).
