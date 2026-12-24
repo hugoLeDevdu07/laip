@@ -11,7 +11,7 @@ Des jeux de soirée qui tournent sur ton PC. Les téléphones du même Wi-Fi ser
 - **Colosse** : de 2 à 8, grimpez en même temps sur un géant vivant, en 3D. Le premier en haut prend la couronne et le conduit pour faire tomber les autres.
 - **La Traque**, **Le Trésor** et **Sol en lave** : ton vrai salon devient le terrain, en réalité augmentée. Il faut au moins un iPhone avec l'application [LAIP AR](ios/) ; les autres joueurs ont un vrai rôle sur leur téléphone habituel. Sans iPhone, on peut les essayer dans un salon imaginaire.
 - **Labyrinthe**, **Évasion** et **L'ascenseur** : sortir avant de se faire attraper.
-- **Sumo Néon** : pousser les autres hors du ring.
+- **Sumo Néon** : pousser les autres hors du ring, dans cinq lieux en 3D.
 - **L'atelier** : décris un jeu en une phrase, Claude Code le programme sur ton PC, LAIP l'essaie, et tu y joues.
 
 Des joueurs IA complètent la table. Chaque hasard et chaque récompense est mesuré par simulation.
