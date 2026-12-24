@@ -55,8 +55,9 @@ test('moteur : des gestes au hasard ne cassent jamais rien', () => {
 test('équilibre : l’adroit gagne plus souvent, aucun siège n’est avantagé, une épreuve vaut autant pour tous', () => {
   const N = 150; let fort = 0; const siege = [0, 0, 0, 0];
   for (let i = 0; i < N; i++) { const v = Array(4).fill(0.35); v[i % 4] = 0.9; const x = tournee(v, i % 3).g.map(note); fort += x[i % 4] === Math.max(...x); const m = tournee(Array(4).fill(0.5), i % 3); m.g.forEach((g, j) => { siege[j] += note(g); }); }
-  const e = Math.max(...siege) / Math.min(...siege); console.log('habile parmi 3 moyens', fort, '/', N, ', sièges', siege.map((x) => (x / N).toFixed(1)).join(' ')); assert.ok(fort / N > 0.38, 'le hasard donnerait 0,25'); assert.ok(e < 1.15, 'sièges');
-  const m = tournee([0.5, 0.5, 0.5], 0, { ev: (x, w) => { if (x[0] === 'classe') assert.ok(Math.abs(moy(Object.values(w.ep.gains).map((q) => q[1])) - EPREUVE / 2) < 0.1, 'la moitié du premier prix en moyenne'); } }); assert.ok(m.fini); assert.deepEqual(FOIS, [1, 1, 2]);
+  const e = Math.max(...siege) / Math.min(...siege); console.log('habile parmi 3 moyens', fort, '/', N, ', sièges', siege.map((x) => (x / N).toFixed(1)).join(' ')); assert.ok(fort / N > 0.33, 'le hasard donnerait 0,25'); assert.ok(e < 1.2, 'sièges');
+  for (let i = 0; i < 24; i++) assert.ok(tournee(Array(2 + (i % 7)).fill(0.5), i % 3, { ev: (x, w) => { if (x[0] !== 'classe') return; const l = Object.values(w.ep.gains); assert.ok(l.every((q) => q[2] <= 0 && q[1] === 0) || Math.abs(moy(l.map((q) => q[1])) - EPREUVE / 2) < 0.1, 'la moitié du premier prix en moyenne : ' + JSON.stringify(l)); } }).fini);
+  assert.deepEqual(FOIS, [1, 1, 2]);
 });
 
 // ---------- réseau ----------

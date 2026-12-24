@@ -10,8 +10,9 @@
   if (location.hash.slice(0, 3) === '#t=') { Jeton.ecrire(decodeURIComponent(location.hash.slice(3))); history.replaceState(null, '', page); }
 
   function monter(cle, fabriquer) {
-    if (!ecran || ecran.cle !== cle) { if (ecran && ecran.fin) ecran.fin(); ecran = fabriquer(); ecran.cle = cle; remplir(racine, ecran.el); window.scrollTo(0, 0); }
+    if (!ecran || ecran.cle !== cle) { if (ecran && ecran.fin) ecran.fin(); ecran = fabriquer(); ecran.cle = cle; remplir(racine, ecran.el); window.scrollTo(0, 0); var neuf = true; }
     if (ecran.maj) ecran.maj(live && live.salon, live);
+    if (neuf && ecran.monte) ecran.monte(); if (neuf && live && live.salon) Accueil.arriver(racine);
     if (page === '/' && moi) Etoiles.fin(racine, live && live.salon);
   }
   // Le geste « retour » du téléphone ramène à l'écran précédent de LAIP, au lieu de quitter l'application.
@@ -77,8 +78,11 @@
 
   // La télé vient de s'éteindre : chaque téléphone redevient complet, sans rien perdre de la partie.
   Social.change = function () { var s = live && live.salon; if (s && page === '/' && s.options.ecran === 'social' && ['attente', 'fin'].indexOf(s.phase) < 0 && Social.permis(s)) dire('La télé ne répond plus : tout est maintenant sur ton téléphone.', 5000); rafraichir(); };
-  function rafraichir() {
-    if (!live || !accueil) return;
+  // Les parties ouvertes restent sous le pouce sur tous les écrans hors partie, et la barre du bas dans le hall.
+  function rafraichir() { if (!live || !accueil) return; dessiner(); if (page === '/') Accueil.suivre(live, moi, !!moi && !live.salon, !local); }
+  Accueil.brancher({ aller: aller, agir: tenter, affiche: function (s) { return Affiches.de(accueil.jeux.concat(accueil.crees).filter(function (j) { return j.id === s.jeu; })[0] || { id: s.jeu, nom: s.nomJeu, icone: s.icone, ambiance: s.ambianceJeu }, live.bete); } });
+  function tenter(a) { return agir(a).then(function (r) { if (r === undefined) Accueil.refuser(); return r; }); }
+  function dessiner() {
     document.body.classList.toggle('mode-social', page === '/' && !!live.salon && live.salon.phase !== 'attente' && Social.actif(live.salon));
     Reactions.montrer(page === '/' && !!moi && !!live.salon && live.salon.reagir);
     var s = live.salon; document.body.className = document.body.className.replace(/\bvue-\w+/g, '') + ' vue-' + (page === '/tv' ? 'tv' : 'tel');
@@ -173,28 +177,29 @@
   }
   function nomJeu(id) { var j = accueil.jeux.filter(function (x) { return x.id === id; })[0]; return j ? j.nom : accueil.noms[id] || 'un jeu disparu'; }
   function redemarrer() { api('/api/redemarrer', {}).then(function () { dire('LAIP redémarre, la page revient toute seule dans quelques secondes.', 6000); }).catch(function (e) { dire(e.message, 5000); }); }
-  function carteJeu(j, plus) { return h('div.carte-notee', {}, h('button.carte-jeu', { type: 'button', onclick: function () { agir({ type: 'creer', jeu: j.id }); } }, h('div.affiche-jeu', { svg: Affiches.de(j, live.bete) }), h('div', {}, h('b', {}, j.nom), h('span', {}, j.accroche), h('small', {}, plus))), Etoiles.ligne(j)); }
+  function carteJeu(j, plus) { return h('div.carte-notee', {}, h('button.carte-jeu', { type: 'button', onclick: function (e) { Accueil.partir(e.currentTarget.firstChild); tenter({ type: 'creer', jeu: j.id }); } }, h('div.affiche-jeu', { svg: Affiches.de(j, live.bete) }), h('div', {}, h('b', {}, j.nom), h('span', {}, j.accroche), h('small', {}, plus))), Etoiles.ligne(j)); }
+  // Trois étages, atteints par la barre du bas : les jeux, l'atelier, les joueurs. En revenant d'un profil ou de l'atelier, on retrouve sa place.
+  var hauteur = 0;
   function ecranHall() {
-    var ouvertes = h('div'), enligne = h('div'), hist = h('div'), jeux = h('div'), maj = h('div'), signe = null,
-      atelier = h('button.creer-jeu', { type: 'button', onclick: function () { aller({ type: 'atelier' }); } }, h('span.gros', {}, '✨'), h('span', {}, h('b', {}, 'Créer un nouveau jeu'), h('small')));
+    var enligne = h('div'), hist = h('div'), jeux = h('div'), ici = h('div'), maj = h('div'), signe = null, chantiers = Accueil.coinAtelier(),
+      atelier = h('button.creer-jeu', { type: 'button', onclick: function () { aller({ type: 'atelier' }); } }, h('span.gros', {}, '✨'), h('span', {}, h('b', {}, 'Créer un nouveau jeu'), h('small', {}, 'Décris-le, Claude le programme')));
     function carte(j) { return carteJeu(j, j.createur ? (j.standard ? '' : 'Par ' + j.createur.pseudo + ', ') + j.duree + (j.adultes ? ', +18' : '') : j.duree + (j.min > 1 ? '' : ', seul ou à plusieurs')); }
     // Rangés par étoiles, les jeux de LAIP et ceux créés ici se mélangent : c'est un seul classement.
     function vitrines() {
       var k = JSON.stringify(accueil.crees) + Etoiles.signature(); if (k === signe) return; signe = k;
-      if (Etoiles.range()) return remplir(jeux, h('div.vitrine', {}, Etoiles.trier(accueil.jeux.concat(accueil.crees)).map(carte)));
-      var ici = accueil.crees.filter(function (j) { return !j.standard; });
-      remplir(jeux, h('div.vitrine', {}, accueil.jeux.concat(accueil.crees.filter(function (j) { return j.standard; }).reverse()).map(carte)), ici.length ? [h('h2', {}, 'Créés ici'), h('div.vitrine', {}, ici.map(carte))] : null);
+      var crees = accueil.crees.filter(function (j) { return !j.standard; }); remplir(ici, crees.length ? [h('h3', {}, 'Créés ici'), h('div.vitrine', {}, Etoiles.trier(crees).map(carte))] : null);
+      remplir(jeux, h('div.vitrine', {}, (Etoiles.range() ? Etoiles.trier(accueil.jeux.concat(accueil.crees)) : accueil.jeux.concat(accueil.crees.filter(function (j) { return j.standard; }).reverse())).map(carte))); vue.cartes();
     }
-    return { el: h('main.hall', {}, h('header.barre', {}, h('b.logo', {}, 'LAIP'), Son.bouton(), h('button.moi', { type: 'button', onclick: function () { aller({ type: 'profil', id: moi.id }); } }, jetonJoueur(moi), h('span', {}, moi.pseudo))),
-      maj, ouvertes, h('h2', {}, 'Choisis un jeu'), Etoiles.reglage(rang, vitrines), jeux, atelier, boutonCapteurs(), Reactions.entree(), enligne, hist, h('div.qr-invite', {}, h('p', {}, 'Fais scanner ce code pour inviter quelqu’un.'), Tele.qr(live)),
-      h('p.note.centre', {}, 'LAIP ' + String(window.LAIP_version).split('-')[0] + ' · ', h('button.lien', { type: 'button', onclick: function () { Fraicheur.essai = ''; Fraicheur.recharger('main' + Date.now()); } }, 'Recharger l’application'))),
+    var taniere = Accueil.taniere(h('header.barre', {}, h('b.logo', {}, 'LAIP'), Son.bouton(), h('button.moi', { type: 'button', onclick: function () { aller({ type: 'profil', id: moi.id }); } }, jetonJoueur(moi), h('span', {}, moi.pseudo))), live), el = h('main.hall', {}, taniere.el, maj,
+      h('section', { 'data-coin': 'jeux' }, h('h2', {}, 'Choisis un jeu'), Etoiles.reglage(rang, vitrines), jeux),
+      h('section.ac-atelier', { 'data-coin': 'atelier' }, h('h2', {}, 'L’atelier'), chantiers.el, atelier, ici),
+      h('section', { 'data-coin': 'joueurs' }, enligne, h('div.qr-invite', {}, h('p', {}, 'Fais scanner ce code pour inviter quelqu’un.'), Tele.qr(live)), boutonCapteurs(), Reactions.entree(), hist),
+      h('p.note.centre', {}, 'LAIP ' + String(window.LAIP_version).split('-')[0] + ' · ', h('button.lien', { type: 'button', onclick: function () { Fraicheur.essai = ''; Fraicheur.recharger('main' + Date.now()); } }, 'Recharger l’application'))), vue = Accueil.observer(el);
+    return { el: el, monte: function () { if (hauteur) window.scrollTo(0, hauteur); else Accueil.situer('jeux', true); hauteur = 0; }, fin: function () { hauteur = live && live.salon || !moi ? 0 : window.scrollY; vue.fin(); taniere.fin(); },
       maj: function () {
+        taniere.maj(live, moi); chantiers.maj(live.atelier);
         remplir(maj, live.maj ? h('div.bandeau-maj', {}, 'LAIP ' + live.maj + ' est prête.', h('button', { type: 'button', onclick: redemarrer }, 'Redémarrer')) : null);
-        var a = live.atelier || {}, q = (a.miens || []).filter(function (j) { return j.etat === 'questions'; }).length; atelier.querySelector('small').textContent = q ? 'Claude a des questions pour toi' : a.travail ? 'En fabrication : ' + a.travail.nom : 'Décris-le, Claude le programme';
         vitrines();
-        remplir(ouvertes, live.salons.length ? h('h2', {}, 'Parties en cours') : null, live.salons.map(function (s) {
-          return h('button.salon', { type: 'button', disabled: s.phase === 'fin', onclick: function () { agir({ type: 'rejoindre', salon: s.id }); } }, h('span', {}, h('b', {}, s.nomJeu + ' de ' + s.hote), h('small', {}, s.joueurs.map(function (j) { return j.emoji; }).join(' ') + (s.ambiance === 2 ? ' · +18' : ''))), h('span.rejoindre', {}, s.phase === 'fin' ? 'Finie' : s.phase === 'attente' ? 'Rejoindre' : 'Entrer en route'));
-        }));
         remplir(enligne, h('h2', {}, pluriel(live.connectes.length, 'joueur') + ' en ligne'), h('div.grille', {}, accueil.joueurs.map(function (j) {
           var la = live.connectes.some(function (c) { return c.id === j.id; });
           return h('button.profil' + (la ? '' : '.absent'), { type: 'button', onclick: function () { aller({ type: 'profil', id: j.id }); } }, jetonJoueur(j), h('b', {}, j.pseudo), h('small', {}, j.portrait));
