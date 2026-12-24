@@ -14,6 +14,18 @@ var ColosseDessin = (function () {
   // Distance au joint entre deux blocs de pierre (pavage de Voronoï) : 0 dans la fissure.
   function blocs(x, y, z) { var i = Math.floor(x), j = Math.floor(y), k = Math.floor(z), a, b, c, m = 9, n = 9; for (a = -1; a < 2; a++) for (b = -1; b < 2; b++) for (c = -1; c < 2; c++) { var u = i + a, v = j + b, w = k + c, dx = u + hash3(u, v, w) - x, dy = v + hash3(u + 31, v, w) - y, dz = w + hash3(u, v + 17, w) - z, d = Math.sqrt(dx * dx + dy * dy + dz * dz); if (d < m) { n = m; m = d; } else if (d < n) n = d; } return n - m; }
 
+  // ---------- la cadence ----------
+  // Dit quand l'image rame, par paquets de 70. Les pires images (un géant qu'on sculpte, un à-coup) ne comptent pas. Un écran réglé à 30 Hz n'est pas une carte lente :
+  // tant qu'on n'a jamais vu cinq images rapides de suite, 33 ms par image est peut-être le rythme de l'écran, et le seuil monte. L'attente avant la 3D, légère, sert aussi à le savoir.
+  function Cadence() {
+    var l = [], suite = 0, rapide = false;
+    return {
+      voir: function (dt) { suite = dt > 0 && dt < 0.025 ? suite + 1 : 0; if (suite >= 5) rapide = true; },
+      lente: function (dt) { l.push(dt); if (l.length < 70) return false; var t = l.sort(function (a, b) { return a - b; }).slice(0, 60), m = 0; l = []; t.forEach(function (x) { m += x / 60; }); return m > (rapide ? 0.035 : 0.042); },
+      oublier: function () { l = []; }
+    };
+  }
+
   // ---------- les palettes ----------
   var LIEUX = [
     { ciel: ['#2f5f9e', '#ffc48a', '#ffe9c4'], brume: '#c3b6cf', loin: 190, soleil: '#ffd9a0', force: 3.1, place: [26, 26, 26], haut: '#cfe3ff', bas: '#6d6a3c', ambiant: 1.5, contre: '#ff9a4a', contreF: 2.2, astre: ['#fff4cf', -0.42, 0.13, 0.052], peau: ['#98948a', '#5f5b58', '#4f8a33', '#7db03c'], oeil: '#ffd23f', expo: 1.0, eclat: '#c9b48a' },
@@ -218,7 +230,7 @@ var ColosseDessin = (function () {
   // ---------- la scène ----------
   // o : { tele, moi, qualite } ; qualite 2 (télé), 1 (téléphone), 0 (petit téléphone). Elle baisse d'elle-même si l'image ne suit pas.
   function Scene(o) {
-    var el = document.createElement('canvas'), attente = h('p.co-charge', {}, 'Le géant se réveille…'), boite = h('div.co-scene', {}, el, attente), S = null, F = null, vivante = true, pret = false, R = null, sc = null, cam = null, geant = -1, G = null, gr = {}, U = { uT: { value: 0 }, uZone: { value: null }, uColere: { value: 0 }, uLisere: { value: null } }, q = o.qualite === undefined ? o.tele ? 2 : 1 : o.qualite, larg = 0, haut = 0, avant = 0, tt = 0, lent = 0, nb = 0, decor = null, lum = null, contre = null, hemi = null, ciel = null, post = null, anim = [], secoue = 0, choc = 0, reveil = 0, phaseA = 0, phaseVue = null, vise = null, camP = null, essais = o.essai, humeur = 0, colere = 0, cligne = 3, plan = null;
+    var el = document.createElement('canvas'), attente = h('p.co-charge', {}, 'Le géant se réveille…'), boite = h('div.co-scene', {}, el, attente), S = null, F = null, vivante = true, pret = false, R = null, sc = null, cam = null, geant = -1, G = null, gr = {}, U = { uT: { value: 0 }, uZone: { value: null }, uColere: { value: 0 }, uLisere: { value: null } }, q = o.qualite === undefined ? o.tele ? 2 : 1 : o.qualite, larg = 0, haut = 0, avant = 0, tt = 0, cadence = Cadence(), decor = null, lum = null, contre = null, hemi = null, ciel = null, post = null, anim = [], secoue = 0, choc = 0, reveil = 0, phaseA = 0, phaseVue = null, vise = null, camP = null, essais = o.essai, humeur = 0, colere = 0, cligne = 3, plan = null;
     var A = null, B = null, C = null, Q1 = null, Q2 = null, part = null, points = null, anneaux = [], prises = null, cibles = null, objets = {}, tonneaux = {}, trav = null, chaud = {}, vagueM = null, debris = null, libreM = null, prev = null;
     function rendre2d() { var g = el.getContext('2d'); plan = { g: g }; attente.style.display = 'none'; } // un écran sans 3D garde le jeu : une carte des prises, tout de même jouable
     function ouvrir() {
@@ -230,7 +242,7 @@ var ColosseDessin = (function () {
 
     // ----- monter un géant et son lieu -----
     function monter(c) {
-      vider(); geant = c; var L = LIEUX[c]; sc = new T.Scene(); sc.fog = new T.Fog(L.brume, 48, L.loin); ciel = voute(sc, L); U.uLisere.value.set(L.contre).multiplyScalar(c === 2 ? 0.5 : 0.34); mats = {};
+      vider(); geant = c; cadence.oublier(); var L = LIEUX[c]; sc = new T.Scene(); sc.fog = new T.Fog(L.brume, 48, L.loin); ciel = voute(sc, L); U.uLisere.value.set(L.contre).multiplyScalar(c === 2 ? 0.5 : 0.34); mats = {};
       hemi = new T.HemisphereLight(L.haut, L.bas, L.ambiant); sc.add(hemi); lum = new T.DirectionalLight(L.soleil, L.force); lum.position.set(L.place[0], L.place[1], L.place[2]); lum.target.position.set(0, 7, 0); sc.add(lum, lum.target);
       if (q > 0) { lum.castShadow = true; lum.shadow.mapSize.setScalar(q > 1 ? 2048 : 1024); var k = lum.shadow.camera; k.left = -21; k.right = 21; k.top = 17; k.bottom = -15; k.near = 4; k.far = 90; lum.shadow.bias = -0.0006; lum.shadow.normalBias = 0.07; }
       contre = new T.DirectionalLight(L.contre, L.contreF); contre.position.set(-18, 16, -24); sc.add(contre); decor = DECORS[c](sc, L, q, U);
@@ -402,9 +414,9 @@ var ColosseDessin = (function () {
       if (decor) decor(tt, dt, { eclair: function (f) { ciel.e.value = f; hemi.intensity = G.L.ambiant + f * 2.6; }, maree: sc.co || 0 }); ciel.t.value = tt; cadrer(tt, dt); if (muette) return; if (post && q > 1) post.rendre(G.L.expo, choc); else R.render(sc, cam);
     }
     function boucle() {
-      if (!vivante) return; requestAnimationFrame(boucle); if (essais) return; var t = performance.now(), dt = Math.min(0.1, (t - (avant || t)) / 1000); avant = t; if (plan) return dessinerPlan(); if (!sc || !S || document.hidden) return; if (S.pause) dt = 0; image(dt);
+      if (!vivante) return; requestAnimationFrame(boucle); if (essais) return; var t = performance.now(), dt = Math.min(0.1, (t - (avant || t)) / 1000); avant = t; cadence.voir(dt); if (plan) return dessinerPlan(); if (!sc || !S || document.hidden) return; if (S.pause) dt = 0; image(dt);
       // Trop lent plusieurs secondes de suite : on allège, sans jamais revenir en arrière.
-      if (dt) { lent += dt; if (++nb >= 70) { var m = lent / nb; nb = 0; lent = 0; if (m > 0.034 && !window.LAIP_fixe && tt > 5 && (q > 0 || larg > 500)) { if (q > 1) { q = 1; if (post) { post.fin(); post = null; } } else if (q === 1) { q = 0; R.shadowMap.enabled = false; lum.castShadow = false; sc.traverse(function (x) { if (x.material) x.material.needsUpdate = true; }); } larg = 0; } } }
+      if (dt && cadence.lente(dt) && !window.LAIP_fixe && tt > 5 && (q > 0 || larg > 500)) { if (q > 1) { q = 1; if (post) { post.fin(); post = null; } } else if (q === 1) { q = 0; R.shadowMap.enabled = false; lum.castShadow = false; sc.traverse(function (x) { if (x.material) x.material.needsUpdate = true; }); } larg = 0; }
     }
     function dessinerPlan() { // sans 3D : la silhouette, les prises et les jetons, à plat
       var g = plan.g, w = boite.clientWidth, k = boite.clientHeight; if (!w || !S || !F || !prev) return; if (el.width !== w || el.height !== k) { el.width = w; el.height = k; } var L = LIEUX[F.geant], e = Math.min(w / 34, k / 22), P = K.PRISES[F.geant]; function X(x) { return w / 2 + x * e; } function Y(y) { return k - (y + 1) * e; } g.fillStyle = L.ciel[1]; g.fillRect(0, 0, w, k); g.fillStyle = L.peau[0]; K.FORMES[F.geant].forEach(function (f) { g.beginPath(); if (f[0] === 'e') { g.ellipse(X(f[2]), Y(f[3]), f[5] * e, f[6] * e, 0, 0, 7); g.fill(); } else { g.lineCap = 'round'; g.lineWidth = f[8] * 2 * e; g.strokeStyle = L.peau[0]; g.moveTo(X(f[2]), Y(f[3])); g.lineTo(X(f[5]), Y(f[6])); g.stroke(); } });
@@ -425,5 +437,5 @@ var ColosseDessin = (function () {
     s += '<g transform="translate(163 -1)" stroke="#1a1220" stroke-width="2" stroke-linejoin="round"><rect x="-6" y="6" width="12" height="13" rx="5" fill="#ffc94a"/><circle cy="3" r="6" fill="#ffe0c0"/><path d="M-9 8L-15 1M9 8L15 1" stroke-width="4" stroke-linecap="round"/></g>'; p('M155 0L153 -7L159 -3L163 -9L167 -3L173 -7L171 0Z', '#ffd23f', ' stroke="#1a1220" stroke-width="1.6" transform="translate(0 9) scale(1 .9)"'); s += '</g>';
     return '<svg viewBox="0 0 320 150" preserveAspectRatio="xMidYMid slice" xmlns="http://www.w3.org/2000/svg">' + s + '</svg>';
   }
-  return { Scene: Scene, affiche: affiche, LIEUX: LIEUX };
+  return { Scene: Scene, affiche: affiche, LIEUX: LIEUX, Cadence: Cadence };
 })();

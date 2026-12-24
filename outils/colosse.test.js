@@ -2,9 +2,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
-import { mkdtempSync } from 'node:fs';
+import { mkdtempSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { runInNewContext } from 'node:vm';
 import { BRAISE, GIFLE, MAREE, Monde, note, OBJETS, POIGNE, REGNE, SECOUSSE } from '../lib/colosse-monde.js';
 import { FOIS } from '../lib/colosse.js';
 import { manche } from './colosse-mesures.js';
@@ -93,6 +94,19 @@ async function table(...t) { await t[0].agir({ type: 'creer', jeu: 'colosse' });
 const propre = (...t) => { for (const x of t) { assert.equal(x.erreur, null); x.fermer(); } assert.ok(!/Erreur dans la partie|TypeError|ReferenceError/.test(journal), journal); };
 // Le classement affiché, les points et la somme de la partie disent la même chose.
 function verifier(t, fin) { const total = {}; for (const s of t.bilans.values()) { const l = Object.entries(s.resultat.lignes).filter(([, x]) => !x.neutre).sort((a, b) => a[1].place - b[1].place); for (let i = 1; i < l.length; i++) { assert.ok(l[i - 1][1].points >= l[i][1].points, 'les gains suivent le classement'); assert.ok(l[i - 1][1].regne >= l[i][1].regne, 'le classement suit le règne'); } if (l[0][1].points) assert.ok(Math.abs(moy(l.map((x) => x[1].points)) - 2 * s.resultat.fois) < 0.12 * s.resultat.fois, 'deux points en moyenne'); for (const [id, x] of l) total[id] = Math.round(((total[id] || 0) + x.points) * 10) / 10; } for (const c of fin.classement) assert.equal(c.pos, total[c.id] || 0); }
+
+test('image : un écran à 30 Hz garde ses effets, un appareil qui rame les perd', () => {
+  const { Cadence } = runInNewContext(`${readFileSync(new URL('../public/colosse-dessin.js', import.meta.url), 'utf8')};ColosseDessin`, { ColosseCorps: K });
+  // Quelques images pendant l'attente, puis trente secondes de jeu ; l'image numéro i dure ms(i) millisecondes.
+  const baisse = (attente, ms) => { const c = Cadence(); let n = 0; for (let i = 0; i < 40; i++) c.voir(attente / 1000); for (let i = 0; i < 900; i++) { c.voir(ms(i) / 1000); if (c.lente(ms(i) / 1000)) n++; } return n; };
+  const bouge = (i) => ((i * 7) % 5 - 2) * 0.6;
+  assert.equal(baisse(33.3, (i) => 33.3 + bouge(i)), 0, 'écran à 30 Hz');
+  assert.equal(baisse(33.3, (i) => (i % 300 < 4 ? 100 : i % 20 === 0 ? 66.6 : 33.3 + bouge(i))), 0, '30 Hz, avec la sculpture et des à-coups');
+  assert.equal(baisse(16.7, (i) => (i % 300 < 4 ? 100 : 16.7)), 0, 'écran à 60 Hz');
+  assert.ok(baisse(16.7, (i) => (i % 3 ? 33.3 : 50)) > 0, '60 Hz, 26 images par seconde');
+  assert.ok(baisse(33.3, () => 66.6) > 0, '30 Hz, 15 images par seconde');
+  assert.ok(baisse(100, () => 100) > 0, 'dix images par seconde');
+});
 
 test('à deux : trois géants, la pause fige tout, un seul verre par manche', { timeout: 90000 }, async () => {
   const adulte = { majeur: true, boit: true }, a = await telephone('Actif', 'bon', adulte), b = await telephone('Absent', 'muet', adulte); await table(a, b); await a.agir({ type: 'regler', duree: 'court', alcool: true, corse: true }); await a.agir({ type: 'demarrer' });
