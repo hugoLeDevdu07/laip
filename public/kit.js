@@ -266,10 +266,20 @@ var KIT = (function () {
     s._peindre = function (dt) { s.t += dt; gerbes = gerbes.filter(function (e) { var a = e.m.geometry.attributes.position, i; e.t += dt; for (i = 0; i < e.v.length; i++) { e.v[i][1] -= 14 * dt; a.setXYZ(i, a.getX(i) + e.v[i][0] * dt, Math.max(0.05, a.getY(i) + e.v[i][1] * dt), a.getZ(i) + e.v[i][2] * dt); } a.needsUpdate = true; e.m.material.opacity = Math.max(0, 1 - e.t / 0.9); if (e.t < 0.9) return true; s.scene.remove(e.m); e.m.geometry.dispose(); e.m.material.dispose(); return false; }); rendu3.render(s.scene, s.camera); };
     return s;
   }
+  // Un appareil qui peine dessine moins fin, puis sans ombres, puis encore moins fin. Un palier toutes les trois secondes au plus ; un jeu qui règle lui-même sa taille garde la main.
+  // Une télé réglée à 30 Hz ne dépasse jamais 30 images par seconde sans peiner pour autant : tant qu'aucune suite d'images rapides n'a été vue, on juge à 24.
+  var vite3 = 0, rapide3 = false;
+  function alleger(c, s, dt) {
+    vite3 = dt > 0 && dt < 0.025 ? vite3 + 1 : 0; if (vite3 >= 5) rapide3 = true;
+    if (dt <= 0 || c._palier >= 4 || s.rendu.domElement.width !== c._w) return;
+    c._lent = (c._lent || 0) + ((dt > (rapide3 ? 1 / 36 : 1 / 24) ? 1 : 0) - (c._lent || 0)) * (1 - Math.exp(-dt)); c._depuis = (c._depuis || 0) + dt; if (c._depuis < 3 || c._lent < 0.6) return;
+    c._depuis = c._lent = 0; c._palier = (c._palier || 0) + 1; if (c._palier !== 2) c._fin = (c._fin || 1) * 0.8; else s.scene.traverse(function (x) { if (x.isLight) x.castShadow = false; });
+  }
   function image3d(c) {
     var s = c._s, t = performance.now(), l = c.clientWidth; if (!s || !l || !c._d3 || essai && c._t0 && t - c._t0 < 350) return; // pendant les essais, le navigateur dessine sans carte graphique : trois images par seconde suffisent
-    var q = Math.min(window.devicePixelRatio || 1, 1.75), w = Math.round(Math.min(l * q, 1920)), ht = Math.round(w * c._h / c._l), dt = Math.min(essai ? 0.5 : 0.1, (t - (c._t0 || t)) / 1000); c._t0 = t;
+    var q = Math.min(window.devicePixelRatio || 1, 1.75), w = Math.round(Math.min(l * q, 1920) * (c._fin || 1)), ht = Math.round(w * c._h / c._l), dt = Math.min(essai ? 0.5 : 0.1, (t - (c._t0 || t)) / 1000); c._t0 = t;
     if (c._w !== w || c._ht !== ht) { c._w = w; c._ht = ht; s.rendu.setPixelRatio(1); s.rendu.setSize(w, ht, false); s.camera.aspect = w / ht; s.camera.updateProjectionMatrix(); }
+    if (!essai) alleger(c, s, dt);
     try { c._d3(c._o, s, dt); s._peindre(dt); c._info = [s.rendu.info.render.calls, s.rendu.info.render.triangles]; } catch (e) { plainte('monde 3D', e); c._d3 = null; }
   }
   function compter(e) { var r = e._compte.fin - performance.now(), n = r > 0 ? String(Math.min(9, Math.ceil(r / 1000))) : 'GO'; if (e.textContent !== n) { e.textContent = n; return true; } }

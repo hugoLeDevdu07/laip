@@ -333,3 +333,11 @@ test('un redémarrage de LAIP n’interrompt pas Claude : la même réponse est 
     await post('/api/atelier', jeton, { quoi: 'annuler', id: deux }); await jusqua(() => { try { process.kill(pid, 0); return false; } catch { return true; } }, 'arrêter un jeu arrête bien son Claude');
   } finally { s.kill(); }
 });
+
+test('une scène 3D qui peine s’allège, une télé à 30 Hz garde tout', () => {
+  const source = readFileSync(new URL('../public/kit.js', import.meta.url), 'utf8').match(/  var vite3 = 0[\s\S]*?\n  }\n/)[0];
+  const palier = (ms, secondes = 60) => { const c = { _w: 100 }, s = { rendu: { domElement: { width: 100 } }, scene: { traverse() {} } }, f = new Function(source + 'return alleger;')(); for (let t = 0, i = 0; t < secondes * 1000; i++) { const d = ms(i, t); f(c, s, d / 1000); t += d; } return c._palier || 0; };
+  const bouge = (i) => ((i * 7) % 5 - 2) * 0.6;
+  assert.equal(palier((i) => 33.3 + bouge(i)), 0, 'télé à 30 Hz'); assert.equal(palier((i) => (i % 20 ? 33.3 : 66.6)), 0, '30 Hz avec des à-coups'); assert.equal(palier(() => 16.7), 0, 'écran à 60 Hz');
+  assert.equal(palier((i, t) => (t < 1000 ? 16.7 : 33.3)), 4, 'un écran rapide tombé à 30 images par seconde'); assert.equal(palier(() => 60), 4, 'un appareil lent');
+});
