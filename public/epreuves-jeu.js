@@ -190,11 +190,12 @@ var EpreuvesJeu = (function () {
     S.doigt(function (p) { if (!pose || !pret) return; var i = Math.round((p[0] - pose.x0) / pose.pas); if (i >= 0 && i < G.n) repondre(i); });
     function repondre(i) { if (fait || h1() < G.fin) return; fait = true; choisi = i; Effets.vibrer('touche'); notes(SONS.tic); [].forEach.call(lettres.children, function (b, k) { b.classList.toggle('ep-vif', k === i); }); setTimeout(function () { envoyer({ c: i }); }, 180); }
     function peindre(g, L, H, t) {
-      var sec = h1(); if (!pret && sec >= G.fin) { pret = true; el.classList.add('pret'); dit.textContent = 'Où est la perle ?'; Effets.vibrer(60); notes(SONS.bien); }
-      var n = G.tours.filter(function (o) { return sec >= o.t; }).length; if (n !== tours) { tours = n; if (!(d.social && Social.ici)) notes([[240 + n % 2 * 60, 0, 0.05]], 'triangle'); }
+      var sec = h1(), n = G.tours.filter(function (o) { return sec >= o.t; }).length; if (n !== tours) { tours = n; if (!(d.social && Social.ici)) notes([[240 + n % 2 * 60, 0, 0.05]], 'triangle'); }
       pose = D.cabaret(g, L, H, t, { G: G, s: sec, montre: null, choisi: choisi }); if (sec < 3.4 || sec >= G.fin) D.texte(g, sec < 1.8 ? 'La perle est là' : sec < G.fin ? 'Ne la quitte pas des yeux' : 'Où est la perle ?', L / 2, H * 0.27, Math.min(L * 0.075, H * 0.06), '#fff5c4', '#4a0815', L * 0.92);
     }
-    return { el: el, fin: function () { fait = true; S.fin(); } };
+    // À part du dessin, qui ne tourne pas quand la télé montre les gobelets.
+    var veille = Pause.setInterval(function () { if (pret || h1() < G.fin) return; pret = true; Pause.clearInterval(veille); el.classList.add('pret'); dit.textContent = 'Où est la perle ?'; Effets.vibrer(60); notes(SONS.bien); }, 40);
+    return { el: el, fin: function () { fait = true; Pause.clearInterval(veille); S.fin(); } };
   };
 
   // ---------- les scènes de la télé ----------
@@ -243,7 +244,7 @@ var EpreuvesJeu = (function () {
   V.gobelets = function (s) {
     var G = E.gobelets(s.defi.public.graine, s.defi.public.palier), h1 = depuis(s.defi.ecoule), tours = 0, S = scene({}, function (g, L, H, t) {
       var sec = h1(), n = G.tours.filter(function (o) { return sec >= o.t; }).length; if (n !== tours) { tours = n; notes([[240 + n % 2 * 60, 0, 0.05]], 'triangle'); }
-      D.cabaret(g, L, H, t, { G: G, s: sec, montre: null, lettres: true }); if (sec < 3.4 || sec >= G.fin) D.texte(g, sec < 1.8 ? 'La perle est là' : sec < G.fin ? 'Ne la quittez pas des yeux' : 'Sous quel gobelet ?', L / 2, H * 0.24, H * 0.075, '#fff5c4', '#4a0815');
+      D.cabaret(g, L, H, t, { G: G, s: sec, montre: null, lettres: true }); if (sec < 3.4 || sec >= G.fin) D.texte(g, sec < 1.8 ? 'La perle est là' : sec < G.fin ? 'Ne la quittez pas des yeux' : 'Sous quel gobelet ?', L / 2, H * 0.29, H * 0.075, '#fff5c4', '#4a0815');
     });
     return { el: h('div.ep-tele', {}, S.el) };
   };
