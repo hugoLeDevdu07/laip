@@ -267,9 +267,12 @@ var KIT = (function () {
     return s;
   }
   // Un appareil qui peine dessine moins fin, puis sans ombres, puis encore moins fin. Un palier toutes les trois secondes au plus ; un jeu qui règle lui-même sa taille garde la main.
+  // Une télé réglée à 30 Hz ne dépasse jamais 30 images par seconde sans peiner pour autant : tant qu'aucune suite d'images rapides n'a été vue, on juge à 24.
+  var vite3 = 0, rapide3 = false;
   function alleger(c, s, dt) {
+    vite3 = dt > 0 && dt < 0.025 ? vite3 + 1 : 0; if (vite3 >= 5) rapide3 = true;
     if (dt <= 0 || c._palier >= 4 || s.rendu.domElement.width !== c._w) return;
-    c._lent = (c._lent || 0) + ((dt > 1 / 36 ? 1 : 0) - (c._lent || 0)) * (1 - Math.exp(-dt)); c._depuis = (c._depuis || 0) + dt; if (c._depuis < 3 || c._lent < 0.6) return;
+    c._lent = (c._lent || 0) + ((dt > (rapide3 ? 1 / 36 : 1 / 24) ? 1 : 0) - (c._lent || 0)) * (1 - Math.exp(-dt)); c._depuis = (c._depuis || 0) + dt; if (c._depuis < 3 || c._lent < 0.6) return;
     c._depuis = c._lent = 0; c._palier = (c._palier || 0) + 1; if (c._palier !== 2) c._fin = (c._fin || 1) * 0.8; else s.scene.traverse(function (x) { if (x.isLight) x.castShadow = false; });
   }
   function image3d(c) {
