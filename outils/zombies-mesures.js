@@ -1,22 +1,27 @@
-// Les mesures derrière les réglages d'Évasion (la distillerie). À relancer après tout changement de vitesse, d'objet ou de points.
-//   node outils/zombies-mesures.js objets      ce que vaut un exemplaire de chaque objet
-//   node outils/zombies-mesures.js equilibre   chances d'évasion et points moyens par camp, pour chaque configuration
-// « objets », « equilibre » et « calage » acceptent aussi un niveau ou une paire : EFFETS=orage ou EFFETS=orage+dame.
-//   EFFETS=orage node outils/zombies-mesures.js ecarts   ce que cette nouveauté ajoute à la pression, par nombre de zombies humains
-//   node outils/zombies-mesures.js calage      la pression qui donne une chance sur deux, pour chaque configuration
-import { Monde, OBJETS, pressionJuste } from '../lib/zombies-monde.js';
+// Les mesures derrière les réglages d'Évasion. À relancer après tout changement de vitesse, d'objet, de mode ou de points.
+// Les fuyards simulés jouent comme de vrais humains (GAUCHE dans zombies-modes.js) ; ADRESSE=0 donne des joueurs IA parfaits.
+//   node outils/zombies-mesures.js objets       ce que vaut un exemplaire de chaque objet (joueurs IA)
+//   node outils/zombies-mesures.js equilibre    par mode, fuyards et zombies humains : part de fuyards dehors et points par camp
+//   node outils/zombies-mesures.js modes        la pression qui atteint la cible de chaque mode, par nombre de fuyards (« juste »)
+//   node outils/zombies-mesures.js humains      ce qu'il faut y ajouter par nombre de zombies humains (« humain »)
+//   node outils/zombies-mesures.js ecarts       ce que chaque nouveauté des lieux y ajoute (ECARTS)
+// Ensuite : nombre de manches, puis part et parts pour répartir le travail (… modes 240 0 4). MODE=feroce ne mesure que lui.
+// EFFETS=orage ou EFFETS=orage+dame place « objets » et « equilibre » dans un lieu ou une Nuit folle.
+import { Monde, OBJETS } from '../lib/zombies-monde.js';
+import { GAUCHE, manche, MODES, placesDe } from '../lib/zombies-modes.js';
+import { NIVEAUX } from '../lib/zombies-niveaux.js';
 const [quoi = 'equilibre', essais = 200, part = 0, parts = 1] = process.argv.slice(2).map((x, i) => (i ? +x : x));
-const effets = process.env.EFFETS ? process.env.EFFETS.split('+') : [];
-const joueurs = (f, z) => Array.from({ length: f + z }, (_, id) => ({ id, role: id < f ? 'fuyard' : 'chasseur', ia: () => true }));
+const effets = process.env.EFFETS ? process.env.EFFETS.split('+') : [], gauche = +(process.env.ADRESSE ?? GAUCHE), cles = process.env.MODE ? [process.env.MODE] : Object.keys(MODES);
+const joueurs = (f, z, g = gauche) => Array.from({ length: f + z }, (_, id) => ({ id, role: id < f ? 'fuyard' : 'chasseur', gauche: id < f ? g : 0, ia: () => true }));
 export function jouer(o, duree = 180) { const m = new Monde(o); while (!m.fini && m.t < duree) { m.pas(0.05); m.ev = []; } if (!m.fini) m.conclure(true); return m; }
-export function serie(f, z, ia, o = {}, n = essais) {
-  const r = { e: 0, t: 0, temps: 0, sauves: 0, pf: 0, pz: 0, pris: 0, chutes: 0, releves: 0, places: 0, carre: 0 };
-  for (let i = 0; i < n; i++) { const m = jouer({ joueurs: joueurs(f, z), chasseursIA: ia, effets, pression: pressionJuste(f, z, effets), ...o }); r.e += m.fini === 'evasion'; r.temps += m.fini === 'temps'; r.t += m.t; r.sauves += m.sauves; r.pris += m.objetsPris || 0; r.places += m.places / m.fusibles; for (const e of m.entites) { if (e.humain) r[e.dit === 'fuyard' ? 'pf' : 'pz'] += e.points; r.chutes += e.bilan.chutes; r.releves += e.bilan.releves; } }
-  return { evasion: r.e / n * 100, sauves: r.sauves / n / f * 100, temps: r.temps / n * 100, duree: r.t / n, pris: r.pris / n, chutes: r.chutes / n, releves: r.releves / n, fusibles: r.places / n * 100, fuyard: r.pf / n / f, zombie: z ? r.pz / n / z : null };
-}
-const cas = []; for (let z = 0; z <= 4; z++) for (let f = 2; f + z <= 8; f++) for (const ia of z ? [Math.max(0, 4 - z)] : [4]) cas.push([f, z, ia]);
-if (quoi === 'objets') { const seul = process.env.SEUL;
-  const p = { pression: +(process.env.P || pressionJuste(4, 0, effets)) }; for (const k of ['', ...Object.keys(OBJETS)].filter((x, i) => (seul === undefined ? i % parts === part : x === seul))) { const r = serie(4, 0, 4, { ...p, seuls: k ? [k] : [] }); console.log((k || 'aucun').padEnd(10), 'évadés', r.sauves.toFixed(1), '% évasions', r.evasion.toFixed(1), '% objets', r.pris.toFixed(1)); }
-} else if (quoi === 'equilibre') for (const [f, z, ia] of cas.filter((_, i) => i % parts === part)) { const r = serie(f, z, ia); console.log(`${f} fuyards, ${z} zombies humains, ${ia} IA : ` + Object.entries(r).map(([k, v]) => k + ' ' + (v === null ? '-' : v.toFixed(k === 'chutes' || k === 'releves' || k === 'pris' ? 1 : 0))).join(', ')); }
-else if (quoi === 'calage') for (const [f, z, ia] of cas.filter((_, i) => i % parts === part)) { let p = pressionJuste(f, z, effets), s = 0, k = 0; for (let i = 0; i < essais; i++) { const m = jouer({ joueurs: joueurs(f, z), chasseursIA: ia, effets, pression: p }); p = Math.max(-4, Math.min(5, p + (m.sauves / f - 0.5) * (i < essais / 3 ? 0.7 : 0.25))); if (i > essais / 3) { s += p; k++; } } console.log(f, z, ia, (s / k).toFixed(2)); }
-else if (quoi === 'ecarts') for (const z of [0, 1, 2, 3, 4].filter((_, i) => i % parts === part)) { let d = pressionJuste(2, z, effets) - pressionJuste(2, z), s = 0, k = 0; for (let i = 0; i < essais; i++) { const f = 2 + i % (7 - z), m = jouer({ joueurs: joueurs(f, z), chasseursIA: 4 - z, effets, pression: pressionJuste(f, z) + d }); d = Math.max(-5, Math.min(5, d + (m.sauves / f - 0.5) * (i < essais / 3 ? 0.5 : 0.15))); if (i > essais / 3) { s += d; k++; } } console.log(effets.join('+'), z, (s / k).toFixed(2)); }
+const miens = (l) => l.filter((_, i) => i % parts === part), fuyards = (z) => Array.from({ length: 7 - z }, (_, i) => i + 2);
+// Cherche l'écart de pression qui amène la part de fuyards dehors sur la cible du mode, en corrigeant après chaque manche.
+function caler(cas) { let d = 0, s = 0, k = 0; for (let i = 0; i < essais; i++) { const { cle, f, z = 0, ef = [] } = cas(i), m = jouer({ joueurs: joueurs(f, z), ...manche(cle, f, z, ef, d) }); d = Math.max(-6, Math.min(6, d + (m.sauves / f - MODES[cle].cible) * (i < essais / 3 ? 1 : 0.35))); if (i > essais / 3) { s += d; k++; } } return s / k; }
+if (quoi === 'objets') for (const k of miens(['', ...Object.keys(OBJETS)])) {
+  let s = 0, p = 0; for (let i = 0; i < essais; i++) { const m = jouer({ joueurs: joueurs(4, 0, 0), chasseursIA: 4, effets, seuls: k ? [k] : [], antidotes: false }); s += m.sauves / 4; p += m.objetsPris || 0; } console.log((k || 'aucun').padEnd(10), 'évadés', (s / essais * 100).toFixed(1), '% objets', (p / essais).toFixed(1));
+} else if (quoi === 'equilibre') {
+  const cas = []; for (const cle of cles) for (let z = 0; z <= MODES[cle].places; z++) for (const f of fuyards(z)) cas.push([cle, f, z]);
+  for (const [cle, f, z] of miens(cas)) { let s = 0, t = 0, pf = 0, pz = 0; for (let i = 0; i < essais; i++) { const m = jouer({ joueurs: joueurs(f, z), ...manche(cle, f, z, effets) }); s += m.sauves / f; t += m.t; for (const e of m.entites) if (e.humain) e.dit === 'fuyard' ? (pf += e.points / f) : (pz += e.points / z); } console.log(cle.padEnd(11), f, 'fuyards', z, 'zombies humains : dehors', Math.round(s / essais * 100), '% durée', Math.round(t / essais), 's points', Math.round(pf / essais), z ? 'contre ' + Math.round(pz / essais) : ''); }
+} else if (quoi === 'modes') for (const [cle, f] of miens(cles.flatMap((c) => fuyards(0).map((n) => [c, n])))) console.log(cle, f, (MODES[cle].juste[f - 2] + caler(() => ({ cle, f }))).toFixed(1));
+else if (quoi === 'humains') for (const [cle, z] of miens(cles.flatMap((c) => Array.from({ length: placesDe(c, 8) }, (_, i) => [c, i + 1])))) console.log(cle, z, (MODES[cle].humain[z] + caler((i) => ({ cle, z, f: 2 + i % (7 - z) }))).toFixed(1));
+else if (quoi === 'ecarts') for (const [n, h] of miens(NIVEAUX.filter((x) => x.effets.length).flatMap((x) => [[x, 0], [x, 1]]))) console.log(n.cle, h, caler((i) => { const z = h ? 1 + i % 3 : 0; return { cle: 'equilibre', z, f: 2 + i % (7 - z), ef: n.effets }; }).toFixed(2), '(à ajouter à la valeur actuelle)');
