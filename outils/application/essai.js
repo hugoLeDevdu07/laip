@@ -26,6 +26,12 @@ await attendre('les règles', () => salon && salon.phase === 'regles', 20); awai
 await attendre('un jeu créé qui tourne', () => salon && salon.phase === 'cree' && trames > 20, 40);
 console.log('Jeu créé :', cree.nom, 'tourne,', trames, 'images');
 
+// Les dix voix, installées comme d'un clic dans les réglages : un vrai téléchargement, puis une vraie phrase.
+await json('/api/voix/installer', {});
+await attendre('les voix naturelles', async () => { const { pose } = (await json('/api/hote')).voix; assert.ok(!pose.erreur, pose.erreur); if (pose.etat === 'impossible') { console.error('Le moteur des voix ne démarre pas.'); process.exit(1); } return pose.etat === 'prete'; }, 300);
+const son = await fetch(L + '/api/voix?v=2&d=1&g=0&t=' + encodeURIComponent('Bonsoir, la Bête a faim.')), wav = Buffer.from(await son.arrayBuffer()); assert.ok(son.ok && wav.length > 40000 && wav.toString('latin1', 0, 4) === 'RIFF', 'une phrase dite');
+console.log('Voix naturelles installées, une phrase de', Math.round((wav.length - 44) / 2 / wav.readUInt32LE(24) * 10) / 10, 's');
+
 await json('/api/arreter', {});
 await attendre('l’arrêt', () => fetch(L).then(() => false, () => true), 15);
 console.log('Arrêté par le bouton.');

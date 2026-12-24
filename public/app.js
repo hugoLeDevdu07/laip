@@ -311,7 +311,7 @@
         var assez = s.joueurs.length >= min; remplir(pied, h('button.principal.colle', { type: 'button', disabled: !assez, onclick: function () { agir({ type: 'demarrer' }); } }, !assez ? 'Il faut être au moins ' + min : M ? M.depart : 'Réveiller la Bête'));
       } };
   }
-  function nomVoix(o) { return (live.timbres && o.timbre >= 0 ? accueil.timbres[o.timbre].nom : 'Voix de Windows') + { 0.85: ', lente', 1: '', 1.15: ', rapide' }[o.debit]; }
+  function nomVoix(o) { return (live.timbres && o.timbre >= 0 ? accueil.timbres[o.timbre].nom : live.voix ? 'Voix de Windows' : 'Voix du navigateur') + { 0.85: ', lente', 1: '', 1.15: ', rapide' }[o.debit]; }
   // Choisir la voix en l'écoutant : toucher un prénom la fait parler tout de suite.
   function formVoix(regler) {
     var o = Object.assign({}, live.salon.options), el = h('div');
@@ -319,7 +319,7 @@
     var EXTRAITS = [['Annonce', function (n) { return 'Bonsoir ' + moi.pseudo + ', moi c’est ' + n + '. Ce soir, la Bête a faim. À toi de lancer le dé !'; }], ['Question', function () { return 'Tu préfères… parler en rimes pendant une heure, ou ne plus jamais manger de fromage ?'; }], ['La Bête', function () { return 'Je vous observe depuis le début. Et l’un de vous ment très mal.'; }]], extrait = 0, parle = null, tour = 0;
     function jouer(t, suite) {
       if (Son.refuse()) return; Son.ouvrir(true); parle = t ? t.v : -1; voir(); var moment = ++tour;
-      Voix.dire(EXTRAITS[extrait][1](t ? t.nom : 'la voix de Windows'), extrait === 2, { timbre: t ? t.v : -1, debit: o.debit }, function (ok) { if (moment !== tour) return; parle = null; if (!sonore()) Son.actif = false; if (el.isConnected) voir(); if (!ok) dire('La voix n’a pas pu être jouée. Vérifie le volume de ce téléphone.'); else if (suite) suite(); });
+      Voix.dire(EXTRAITS[extrait][1](t ? t.nom : live.voix ? 'la voix de Windows' : 'la voix du navigateur'), extrait === 2, { timbre: t ? t.v : -1, debit: o.debit }, function (ok) { if (moment !== tour) return; parle = null; if (!sonore()) Son.actif = false; if (el.isConnected) voir(); if (!ok) dire('La voix n’a pas pu être jouée. Vérifie le volume de ce téléphone.'); else if (suite) suite(); });
     }
     function arreter() { tour++; parle = null; Voix.taire(); if (!sonore()) Son.actif = false; voir(); }
     function toutes(i) { var t = accueil.timbres[i]; if (t && el.isConnected) jouer(t, function () { setTimeout(function () { toutes(i + 1); }, 350); }); }
@@ -328,9 +328,19 @@
     function liste(g) { return h('div', { role: 'group' }, accueil.timbres.filter(function (t) { return t.genre === g; }).map(function (t) { var la = parle === t.v, pris = t.v === o.timbre; return h('div.voix-ligne' + (la ? '.parle' : ''), {}, h('button.ecoute', { type: 'button', 'aria-label': (la ? 'Arrêter ' : 'Écouter ') + t.nom, onclick: function () { if (la) arreter(); else jouer(t); } }, la ? '■' : '▶'), h('button.prend', { type: 'button', 'aria-pressed': String(pris), onclick: function () { mettre('timbre', t.v, true); voir(); } }, h('span', {}, t.nom), h('small', {}, pris ? 'choisie' : 'choisir'))); })); }
     function voir() {
       remplir(el, rang([{ v: true, t: 'Lit les textes' }, { v: false, t: 'Silence' }], o.voix, function (v) { mettre('voix', v, true); voir(); }),
-        !o.voix ? null : [live.timbres ? [h('label', {}, 'Extrait à écouter'), rang(EXTRAITS.map(function (x, i) { return { v: i, t: x[0] }; }), extrait, function (v) { extrait = v; jouer(actuelle()); }), h('div.rang.essais', {}, parle === null ? h('button.secondaire', { type: 'button', onclick: function () { toutes(0); } }, '▶ Écouter les dix voix à la suite') : h('button.secondaire', { type: 'button', onclick: arreter }, '■ Arrêter')), h('label', {}, 'Voix de femme'), liste('f'), h('label', {}, 'Voix d’homme'), liste('h')] : [h('p', {}, 'Les voix naturelles ne sont pas installées sur ce PC : c’est celle de Windows qui parle.'), h('button.secondaire', { type: 'button', onclick: function () { jouer(null); } }, '▶ Écouter')],
+        !o.voix ? null : [live.timbres ? [h('label', {}, 'Extrait à écouter'), rang(EXTRAITS.map(function (x, i) { return { v: i, t: x[0] }; }), extrait, function (v) { extrait = v; jouer(actuelle()); }), h('div.rang.essais', {}, parle === null ? h('button.secondaire', { type: 'button', onclick: function () { toutes(0); } }, '▶ Écouter les dix voix à la suite') : h('button.secondaire', { type: 'button', onclick: arreter }, '■ Arrêter')), h('label', {}, 'Voix de femme'), liste('f'), h('label', {}, 'Voix d’homme'), liste('h')] : [h('p', {}, 'En ce moment, c’est la voix ' + (live.voix ? 'de Windows' : 'du navigateur') + ' qui parle.'), h('button.secondaire', { type: 'button', onclick: function () { jouer(null); } }, '▶ Écouter'), poseVoix(live.poseVoix)],
           h('label', {}, 'Vitesse'), rang([{ v: 0.85, t: 'Lente' }, { v: 1, t: 'Naturelle' }, { v: 1.15, t: 'Rapide' }], o.debit, function (v) { mettre('debit', v); }), h('p.note', {}, 'La Bête parle avec la même voix, en plus grave. Ton choix est gardé pour les prochaines parties.')]);
-    } voir(); return el;
+    } voir();
+    // L'installation avance, puis les dix voix arrivent : le panneau ouvert le montre tout seul.
+    var su = '', vu = false, veille = setInterval(function () { if (el.isConnected) vu = true; else if (vu) return clearInterval(veille); var k = JSON.stringify([live.timbres, live.voix, live.poseVoix]); if (k !== su) { if (su) voir(); su = k; } }, 500); return el;
+  }
+  // Les dix voix ne sont pas dans l'application : leur éditeur les donne, sous sa propre licence. x : { etat, part, erreur, mo }.
+  function poseVoix(x) {
+    if (!x || x.etat === 'prete' || x.etat === 'impossible') return null;
+    if (x.etat === 'demarre') return h('p.note', {}, 'Les dix voix se préparent…');
+    if (x.etat === 'cours') return h('div.pose-voix', {}, h('p', {}, x.part < 100 ? 'Téléchargement des voix : ' + x.part + ' %' : 'Encore quelques secondes…'), h('div.reussite', { role: 'progressbar', 'aria-label': 'Téléchargement des voix', 'aria-valuenow': x.part }, h('i', { style: 'width:' + x.part + '%' })));
+    return h('div.pose-voix', {}, h('button.principal', { type: 'button', onclick: function (e) { e.currentTarget.disabled = true; api('/api/voix/installer', {}).catch(function (er) { dire(er.message); }); } }, x.erreur ? 'Réessayer' : 'Installer les dix voix naturelles'), x.erreur ? h('p.uc-refus', { role: 'alert' }, x.erreur) : null,
+      h('p.note', {}, 'Un seul téléchargement de ' + x.mo + ' Mo sur l’ordinateur qui héberge LAIP ; ensuite, tout marche sans Internet. Voix Supertonic 3 de Supertone, ', h('a', { href: 'https://huggingface.co/Supertone/supertonic-3/blob/main/LICENSE', target: '_blank', rel: 'noopener' }, 'licence OpenRAIL-M'), ' : pas d’usage illégal, trompeur ou nuisible.'));
   }
   function formRythme(o, regler) { return h('div', {}, h('label', {}, 'Temps de lecture et de réponse'), rang([{ v: 'pose', t: 'Posé' }, { v: 'normal', t: 'Normal' }, { v: 'vif', t: 'Vif' }], o.rythme, regler('rythme')), live.salon && ['bete', 'blitz', 'masques'].indexOf(live.salon.jeu) >= 0 ? [h('label', {}, 'Plateau sur la télé'), rang([{ v: true, t: 'En relief' }, { v: false, t: 'À plat' }], o.relief !== false, regler('relief'))] : null, Musique.reglage(o, rang, regler)); }
   function formCris(o, regler) {
@@ -481,6 +491,10 @@
       var r = x.ia.reglages, u = accueil.urls, cl = h('input', { type: 'checkbox', checked: r.claude }), lo = h('input', { type: 'checkbox', checked: r.local }), url = h('input', { value: r.url, placeholder: 'Détection automatique (Ollama, LM Studio, llama.cpp)', 'aria-label': 'Adresse du modèle local' }), mod = h('input', { value: r.modeleLocal, placeholder: x.ia.local ? x.ia.local.modele : 'Premier modèle Qwen trouvé', 'aria-label': 'Nom du modèle local' }), modele = r.modele, ra = x.atelier.reglages, at = h('input', { type: 'checkbox', checked: ra.actif }), nb = h('input', { value: ra.parJour, inputmode: 'numeric', 'aria-label': 'Fabrications par jour' }), ens = h('input', { value: ra.ensemble, inputmode: 'numeric', 'aria-label': 'Fabrications en même temps' });
       // La liste se met à jour seule : redessiner toute la page effacerait les réglages pas encore enregistrés.
       var joueurs = h('div'); listerJoueurs(x.joueurs);
+      var voixPC = h('div'); (function voirVoix(v, pareil) {
+        if (!pareil) remplir(voixPC, h('p', {}, v.pose.etat === 'prete' ? 'Les dix voix naturelles sont installées. L’hôte choisit la sienne dans chaque partie.' : v.prete ? 'C’est la voix de Windows qui parle.' : 'C’est la voix du navigateur qui parle.'), poseVoix(v.pose));
+        if (['prete', 'impossible'].indexOf(v.pose.etat) < 0) setTimeout(function () { if (voixPC.isConnected) api('/api/hote').then(function (y) { voirVoix(y.voix, JSON.stringify(y.voix) === JSON.stringify(v)); }).catch(function () { voirVoix(v, true); }); }, 1500);
+      })(x.voix);
       function listerJoueurs(l) {
         remplir(joueurs, l.length ? l.map(function (j) {
           return h('div.ligne-joueur', {}, jetonJoueur(j), h('div', {}, h('b', {}, j.pseudo), h('small', {}, pluriel(j.parties, 'partie') + ', vu ' + quand(j.vu))), h('button.lien', { type: 'button', 'aria-label': 'Supprimer ' + j.pseudo, onclick: function () { confirmer(j); } }, 'Supprimer'));
@@ -507,6 +521,7 @@
         h('h2', {}, 'Joueurs'), joueurs,
         h('h2', {}, 'La Bête'), h('p', {}, x.bete.nomStade + ', stade ' + (x.bete.stade + 1) + ' sur ' + x.bete.stades + '. Elle grandit un peu à chaque partie.'),
         h('div.rang', {}, h('button.secondaire', { type: 'button', disabled: x.bete.generation < 2, onclick: rajeunir }, 'La remettre bébé'), x.bete.avant ? h('button.secondaire', { type: 'button', onclick: function () { poster({ ancienCorps: true }); } }, 'Lui rendre son ancien corps') : null),
+        h('h2', {}, 'Voix'), voixPC,
         h('h2', {}, 'Claude, avec ton abonnement'), h('label.case-a-cocher', {}, cl, ' Invente les règles et les questions de culture'), h('p', {}, x.ia.claudeTrouve ? 'Claude Code est installé sur ce PC. LAIP utilise le compte déjà connecté et les limites de ton abonnement.' : 'La commande « claude » est introuvable. Installe Claude Code, lance « claude » une fois dans un terminal pour te connecter, puis reviens ici.'),
         rang([{ v: 'haiku', t: 'Haiku, léger' }, { v: 'sonnet', t: 'Sonnet, équilibré' }, { v: 'opus', t: 'Opus, inventif' }], modele, function (v) { modele = v; }), etat('claude'), test('claude', 'Claude'),
         h('h2', {}, 'Modèle local, sur ta carte graphique'), h('label.case-a-cocher', {}, lo, ' Invente les votes, les gages et le mot de la fin'), h('label', {}, 'Adresse', url), h('label', {}, 'Nom du modèle', mod), x.ia.local ? h('p', {}, 'Modèles trouvés : ' + x.ia.local.noms.join(', ')) : null, etat('local'), test('local', 'le modèle local'),

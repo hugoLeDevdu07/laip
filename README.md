@@ -65,7 +65,7 @@ Les profils, les souvenirs et l'historique restent sur le PC, dans `%LOCALAPPDAT
 
 ## Voix naturelles, en option
 
-Sans rien installer, LAIP utilise la voix de Windows ou du navigateur. Pour dix voix françaises locales, voir « Voix » dans le [guide de développement](docs/DEVELOPPEMENT.md).
+Sans rien installer, LAIP utilise la voix de Windows ou du navigateur. Pour dix voix françaises naturelles, avec un exemple de chacune, touche **Installer les dix voix naturelles** dans les réglages de la voix d'une partie, ou sur <http://localhost:7777/hote>. L'ordinateur télécharge 129 Mo une seule fois, puis tout marche sans Internet. Le modèle est Supertonic 3, de Supertone ([licence OpenRAIL-M](https://huggingface.co/Supertone/supertonic-3/blob/main/LICENSE), avec des usages interdits), et le moteur est [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx) (Apache 2.0).
 
 ## Alcool et contenu adulte
 

@@ -43,7 +43,7 @@ Variables : `PARTY_PORT` (7777 ; le HTTPS prend le suivant), `PARTY_DONNEES` (do
 
 ## Voix
 
-`lib/voix.js` choisit le moteur : Supertonic 3 (local, dix voix, licence dans l'archive du modèle) si le paquet facultatif `sherpa-onnx-node` et le modèle sont là, sinon la voix française de Windows, sinon celle du navigateur. Le modèle (129 Mo) se décompresse dans `voix/`, à la racine du projet ou à côté, ou ailleurs avec `LAIP_VOIX=<dossier>` : <https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/sherpa-onnx-supertonic-3-tts-int8-2026-05-11.tar.bz2>. Les nombres sont écrits en lettres avant la lecture (`prononcer`).
+`lib/voix.js` choisit le moteur : Supertonic 3 (local, dix voix) si le paquet facultatif `sherpa-onnx-node` et le modèle sont là, sinon la voix française de Windows, sinon celle du navigateur. L'application contient le moteur ; le modèle (129 Mo) s'installe d'un clic, dans `voix/` du dossier des données (`lib/voix-modele.js` : adresse et empreinte). Il n'est pas livré avec LAIP : sa licence OpenRAIL-M impose des usages interdits à transmettre à chaque destinataire, que l'on accepte ici directement auprès de l'éditeur. On peut aussi le décompresser dans `voix/`, à la racine du projet ou à côté, ou ailleurs avec `LAIP_VOIX=<dossier>`, qui passe avant tout ; `LAIP_VOIX=` (vide) coupe les voix naturelles. Les nombres sont écrits en lettres avant la lecture (`prononcer`).
 
 ## Pages périmées
 

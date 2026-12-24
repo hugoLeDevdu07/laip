@@ -21,8 +21,8 @@ const APPIMAGE = [
 ];
 const faire = (exe, args, options = {}) => execFileSync(exe, args, { stdio: 'inherit', ...options });
 
-async function telecharger(url, empreinte) {
-  const f = join(CACHE, url.split('/').pop()), bon = () => createHash('sha256').update(readFileSync(f)).digest('hex') === empreinte;
+async function telecharger(url, empreinte, somme = (f) => createHash('sha256').update(readFileSync(f)).digest('hex')) {
+  const f = join(CACHE, url.split('/').pop()), bon = () => somme(f) === empreinte;
   if (existsSync(f) && bon()) return f;
   const r = await fetch(url); if (!r.ok) throw new Error(`${url} : ${r.status}`);
   writeFileSync(f, Buffer.from(await r.arrayBuffer()));
@@ -44,8 +44,18 @@ function application(vers) {
   faire('npm', ['ci', '--omit=dev', '--omit=optional', '--ignore-scripts', '--no-audit', '--no-fund'], { cwd: vers, shell: process.platform === 'win32' });
 }
 
+// Le moteur des voix naturelles (sherpa-onnx, licence Apache 2.0), pour les processeurs du système. Mêmes versions et empreintes que package-lock.json.
+// Le modèle, lui, se télécharge depuis LAIP, chez son éditeur : voir lib/voix-modele.js.
+async function moteurVoix(vers, ...sortes) {
+  const l = JSON.parse(readFileSync(join(RACINE, 'package-lock.json'), 'utf8')).packages;
+  for (const nom of ['node', ...sortes].map((x) => 'sherpa-onnx-' + x)) {
+    const p = l['node_modules/' + nom], d = join(vers, 'node_modules', nom), f = await telecharger(p.resolved, p.integrity, (x) => 'sha512-' + createHash('sha512').update(readFileSync(x)).digest('base64'));
+    mkdirSync(d, { recursive: true }); faire(process.platform === 'win32' ? join(process.env.SystemRoot, 'System32', 'tar.exe') : 'tar', ['-xzf', f, '-C', d, '--strip-components=1']);
+  }
+}
+
 async function windows() {
-  application(join(SCENE, 'app')); await node('win-x64.zip', join(SCENE, 'runtime')); copyFileSync(join(ICI, 'laip.ico'), join(SCENE, 'laip.ico'));
+  application(join(SCENE, 'app')); await moteurVoix(join(SCENE, 'app'), 'win-x64'); await node('win-x64.zip', join(SCENE, 'runtime')); copyFileSync(join(ICI, 'laip.ico'), join(SCENE, 'laip.ico'));
   const iscc = [process.env.ISCC, 'C:\\Program Files (x86)\\Inno Setup 6\\ISCC.exe', 'C:\\Program Files\\Inno Setup 6\\ISCC.exe'].find((f) => f && existsSync(f));
   if (!iscc) throw new Error('Inno Setup 6 est introuvable : https://jrsoftware.org/isdl.php');
   faire(iscc, ['/Qp', `/DVersion=${VERSION}`, `/DScene=${SCENE}`, `/O${DIST}`, join(ICI, 'windows.iss')]);
@@ -53,7 +63,7 @@ async function windows() {
 async function mac() {
   const app = join(SCENE, 'LAIP.app'), dedans = join(app, 'Contents', 'Resources'), plist = join(app, 'Contents', 'Info.plist'), icones = join(CACHE, 'laip.iconset');
   faire('osacompile', ['-s', '-o', app, join(ICI, 'mac.applescript')]); // -s : reste ouverte, avec son icône dans le Dock
-  application(join(dedans, 'app')); copyFileSync(join(ICI, 'mac.sh'), join(dedans, 'laip.sh')); chmodSync(join(dedans, 'laip.sh'), 0o755);
+  application(join(dedans, 'app')); await moteurVoix(join(dedans, 'app'), 'darwin-arm64', 'darwin-x64'); copyFileSync(join(ICI, 'mac.sh'), join(dedans, 'laip.sh')); chmodSync(join(dedans, 'laip.sh'), 0o755);
   for (const p of ['arm64', 'x64']) await node(`darwin-${p}.tar.gz`, join(dedans, `node-${p}`));
   rmSync(icones, { recursive: true, force: true }); mkdirSync(icones);
   for (const t of [16, 32, 128, 256]) for (const x of [1, 2]) faire('sips', ['-z', String(t * x), String(t * x), join(ICI, 'laip.png'), '--out', join(icones, `icon_${t}x${t}${x > 1 ? '@2x' : ''}.png`)], { stdio: 'ignore' });
@@ -67,7 +77,7 @@ async function mac() {
   faire('hdiutil', ['create', '-volname', 'LAIP', '-srcfolder', SCENE, '-format', 'UDZO', '-ov', join(DIST, 'LAIP-Mac.dmg')]);
 }
 async function linux() {
-  application(join(SCENE, 'app')); await node('linux-x64.tar.xz', join(SCENE, 'runtime'));
+  application(join(SCENE, 'app')); await moteurVoix(join(SCENE, 'app'), 'linux-x64'); await node('linux-x64.tar.xz', join(SCENE, 'runtime'));
   for (const f of ['AppRun', 'laip.desktop']) copyFileSync(join(ICI, 'linux', f), join(SCENE, f));
   copyFileSync(join(ICI, 'laip.png'), join(SCENE, 'laip.png')); chmodSync(join(SCENE, 'AppRun'), 0o755);
   const [outil, moteur] = await Promise.all(APPIMAGE.map((x) => telecharger(...x))); chmodSync(outil, 0o755);

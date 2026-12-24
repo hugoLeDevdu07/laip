@@ -38,7 +38,7 @@ const PORT = +process.env.PARTY_PORT || 7777;
 const versionSurDisque = () => { try { return JSON.parse(readFileSync(join(ICI, 'package.json'), 'utf8')).version; } catch { return NUMERO; } }, NUMERO = JSON.parse(readFileSync(join(ICI, 'package.json'), 'utf8')).version;
 let pf = null;
 const VERSION = NUMERO + '-' + readdirSync(PUBLIC).filter((f) => /\.(js|css|html)$/.test(f)).sort().reduce((x, f) => x.update(readFileSync(join(PUBLIC, f))), createHash('sha1')).digest('hex').slice(0, 8);
-const voix = creerVoix(() => { if (pf && pf.diffuser) pf.diffuser(); });
+const voix = creerVoix(() => { if (pf && pf.diffuser) pf.diffuser(); }, DONNEES);
 
 const db = ouvrir(DONNEES);
 pf = { db, bete: db.bete(), salons: new Map(), flux: new Set() };
@@ -74,7 +74,7 @@ pf.ar = (id) => [...pf.flux].some((x) => x.vue === 'ar' && x.joueur === id) || D
 pf.teles = (s) => [...pf.flux].filter((x) => x.vue === 'tv' && salonDe(x) === s).length;
 function envoyer(f) {
   const s = salonDe(f);
-  const m = { type: 'etat', version: VERSION, profils: db.nombreJoueurs(), voix: voix.prete, timbres: voix.naturelle, maj: miseAJour, atelier: f.vue === 'tv' ? null : pf.atelier.resume(f.joueur), bete: vueBete(pf.bete),
+  const m = { type: 'etat', version: VERSION, profils: db.nombreJoueurs(), voix: voix.prete, timbres: voix.naturelle, poseVoix: voix.pose, maj: miseAJour, atelier: f.vue === 'tv' ? null : pf.atelier.resume(f.joueur), bete: vueBete(pf.bete),
     connectes: connectes().map((id) => { const j = db.joueur(id); return j && { id, pseudo: j.pseudo, emoji: j.emoji, couleur: j.couleur }; }).filter(Boolean),
     notes: db.notes(), miennes: db.notesDe(f.joueur), reactions: lireReactions(db), pc: f.ici, proposes: f.ici ? pf.atelier.proposes() : 0, teles: [...pf.flux].filter((x) => x.vue === 'tv').length, ici: s ? pf.teles(s) : 0, salons: [...pf.salons.values()].map((x) => sans(() => x.resume())).filter(Boolean), salon: s ? sans(() => ({ ...s.vue(f.joueur), ...s.etatPause(), reagir: s.peutReagir(f.joueur) })) : null };
   f.rep.write(`data: ${JSON.stringify(m)}\n\n`);
@@ -203,6 +203,11 @@ const API = {
   // Le contrôle automatique des écrans : une page à usage unique, ouverte sur ce PC dans un navigateur invisible.
   'GET /api/atelier/essai': (req, url) => { const e = pf.atelier.essais.get(url.searchParams.get('c')); if (!e) throw new Refus('Essai terminé.', 404); return e.donnees; },
   'POST /api/atelier/essai': async (req) => { const b = await corps(req, 2e6), e = pf.atelier.essais.get(b.c); if (!e) throw new Refus('Essai terminé.', 404); e.rendre(b); return {}; },
+  // Les dix voix se téléchargent une fois (129 Mo), à la demande de l'hôte d'une partie ou du PC.
+  'POST /api/voix/installer': async (req, url) => {
+    if (!surLePC(req)) { const id = moi(req, url); if (![...pf.salons.values()].some((s) => s.hote === id)) throw new Refus('Seul l’hôte de la partie peut installer les voix.', 403); }
+    await corps(req); try { voix.installer(); } catch (e) { throw new Refus(e.message); } return {};
+  },
   'POST /api/redemarrer': async (req, url) => {
     if (!surLePC(req)) moi(req, url); await corps(req);
     if (!miseAJour && !surLePC(req)) throw new Refus('Il n’y a pas de mise à jour à charger.');
@@ -234,7 +239,7 @@ const API = {
   },
 };
 
-const vueHote = () => ({ reseau, ip: ip(), ports, ia: pf.ia.etat(), atelier: pf.atelier.etatPC(), maj: miseAJour, joueurs: db.joueurs().map(fiche), bete: { ...vueBete(pf.bete), avant: !!db.reglage('bete-avant') } });
+const vueHote = () => ({ reseau, ip: ip(), ports, ia: pf.ia.etat(), atelier: pf.atelier.etatPC(), maj: miseAJour, voix: { prete: voix.prete, pose: voix.pose }, joueurs: db.joueurs().map(fiche), bete: { ...vueBete(pf.bete), avant: !!db.reglage('bete-avant') } });
 function supprimerJoueur(id) {
   const j = Number.isInteger(id) && db.joueur(id); if (!j) throw new Refus('Joueur introuvable.', 404);
   const salons = [...pf.salons.values()].filter((s) => s.joueur(id));
