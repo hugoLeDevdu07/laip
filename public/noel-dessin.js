@@ -72,9 +72,13 @@ var NoelDessin = (function () {
       horizon(l); quartiers = [0, 1, 2].map(function (k) { var g = new T.Group(); quartier(l, k, g); sc.add(g); return g; });
       var nf = q > 1 ? 1500 : 650, ng = new T.BufferGeometry(), a = new Float32Array(nf * 3), i; for (i = 0; i < nf * 3; i++) a[i] = Math.random(); ng.setAttribute('position', new T.BufferAttribute(a, 3));
       neige = new T.Points(ng, new T.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { t: { value: 0 }, d: { value: 0 }, w: { value: 0 }, f: { value: L.flocons }, h: UP.h, m: { value: rond() }, c: { value: new T.Vector3() } }, vertexShader: 'uniform float t,d,w,h,f; uniform vec3 c; varying float a; void main(){ vec3 p = position*vec3(56.,34.,70.); p.y = mod(p.y-t*(2.2+position.x*1.8),34.)-9.; p.x = mod(p.x+w+sin(t*.8+position.z*40.)*1.2,56.)-28.; p.z = mod(p.z+d,70.)-56.; p += vec3(c.x,c.y*.6,c.z-8.); vec4 v = viewMatrix*vec4(p,1.); gl_Position = projectionMatrix*v; gl_PointSize = min(26.,(.09+.1*position.y)*h*f/max(1.,-v.z)); a = smoothstep(.6,3.5,-v.z)*.85; }', fragmentShader: 'uniform sampler2D m; varying float a; void main(){ gl_FragColor = vec4(.94,.97,1.,texture2D(m,gl_PointCoord).a*a); }' })); neige.frustumCulled = false; neige.renderOrder = 5; sc.add(neige);
-      etincelles(); A = {}; liste = ''; graineVue = null; volVu = -1; plateau = null; plateauNom = ''; chutes = []; fusees = {}; neiges = {}; larg = 0; if (q > 1 && !post) post = Post(); attente.style.display = 'none';
+      etincelles(); A = {}; liste = ''; graineVue = null; volVu = -1; plateau = null; plateauNom = ''; chutes = []; fusees = {}; neiges = {}; larg = 0; if (q > 1 && !post) post = Post(); amorcer(); attente.style.display = 'none';
     }
-    function vider() { if (!sc) return; sc.traverse(function (x) { if (x.isInstancedMesh) x.dispose(); if (x.geometry) x.geometry.dispose(); if (x.material) { if (x.material.map && x.material.map !== rondT) x.material.map.dispose(); x.material.dispose(); } }); sc = null; UF = null; M.charger(T); remplir(textes); etiq = {}; vols = []; }
+    function fusee() { var gr = new T.Group(); maille(new T.TorusGeometry(2.1, 0.13, 6, 36).rotateX(Math.PI / 2), M.courber(new T.MeshBasicMaterial({ color: new T.Color('#ff2a18').multiplyScalar(1.9), transparent: true }), 'rouge'), gr, 0, H, 0); maille(new T.CylinderGeometry(2, 2, 7, 24, 1, true), M.courber(new T.MeshBasicMaterial({ color: '#ff3018', transparent: true, opacity: 0.22, side: T.DoubleSide, depthWrite: false, blending: T.AdditiveBlending }), 'rouge2'), gr, 0, H - 1, 0); gr.fu = maille(M.F().a(new T.CylinderGeometry(0.22, 0.22, 1.2, 8), '#ff4a3d', 0, 0, 0, { l: 0.8 }).a(new T.ConeGeometry(0.3, 0.5, 8), '#ffe08a', 0, 0.8, 0, { l: 0.8 }).fin(), null, gr); gr.children.forEach(function (x) { x.castShadow = false; }); sc.add(gr); return gr; }
+    function flocon() { return maille(new T.SphereGeometry(0.55, 12, 9), new T.MeshStandardMaterial({ color: '#ffffff', emissive: '#a8c0ff', emissiveIntensity: 0.5 }), sc); }
+    // La première fusée et la première boule de neige demandaient au processeur graphique de nouveaux programmes en plein vol : on les dessine, minuscules, dès les premières images du lieu.
+    var amorce = [], amorceN = 0; function amorcer() { amorce = [fusee(), flocon()]; amorceN = 3; amorce.forEach(function (x) { x.scale.setScalar(0.001); x.traverse(function (y) { y.frustumCulled = false; }); }); }
+    function vider() { amorce = []; if (!sc) return; sc.traverse(function (x) { if (x.isInstancedMesh) x.dispose(); if (x.geometry) x.geometry.dispose(); if (x.material) { if (x.material.map && x.material.map !== rondT) x.material.map.dispose(); x.material.dispose(); } }); sc = null; UF = null; M.charger(T); remplir(textes); etiq = {}; vols = []; }
 
     // Ce qui ne bouge jamais : montagnes, icebergs, ou la ville au loin avec sa tour de fer et sa grande roue.
     function horizon(l) {
@@ -164,7 +168,7 @@ var NoelDessin = (function () {
       if (n === 'vide' && moi) mot('Plus de paquet', 'mal', p.x, H + 2.6, p.z); if (n === 'prend') { gerbe(p.x, H + 0.8, p.z - 2, 12, '#ffe08a', 5, { lum: 1.5 }); a.saut = 0.35; prendre(g, v[2]); } if (n === 'objet') { gerbe(p.x, H + 0.8, p.z - 2, 22, '#ff5ab0', 6, { lum: 1.7 }); prendre(g, v[2]); }
       if (n === 'choc') { a.tourne = 1; gerbe(p.x, H + 0.6, p.z - 1.5, 26, v[2] === 'neige' ? '#f0f6ff' : '#ffd8a0', 9, { taille: 0.7 }); if (moi || o.tele) { secoue = Math.max(secoue, moi ? 0.9 : 0.35); } mot(v[4] ? 'Paquet perdu' : 'Aïe !', 'mal', p.x, H + 2.6, p.z); }
       if (n === 'epaule') { var b = A[v[2]]; if (b) { b.tourne = 0.6; gerbe((p.x + b.g.position.x) / 2, H + 0.7, p.z, 18, '#fff0b0', 8, { lum: 1.6 }); if (v[3]) mot('Volé !', 'or', p.x, H + 2.8, p.z, a.j.couleur); if (moi || v[2] === o.moi) secoue = Math.max(secoue, 0.6); } }
-      if (n === 'piment') gerbe(p.x, H + 0.5, p.z + 1.5, 40, '#ff6a1a', 7, { lum: 2, recule: 9 }); if (n === 'vin') mot('Hips !', 'or', p.x, H + 2.8, p.z, a.j.couleur); if (n === 'esquive') mot('Esquivé !', 'bien', p.x, H + 2.6, p.z);
+      if (n === 'piment') gerbe(p.x, H + 0.5, p.z + 1.5, 40, '#ff6a1a', 7, { lum: 2, recule: 9 }); if (n === 'vin') mot(S.options && S.options.alcool ? 'Hips !' : 'Trop sucré !', 'or', p.x, H + 2.8, p.z, a.j.couleur); if (n === 'esquive') mot('Esquivé !', 'bien', p.x, H + 2.6, p.z);
     }
 
     // ---------- les plateaux : une petite scène par épreuve ----------
@@ -236,7 +240,7 @@ var NoelDessin = (function () {
       });
       chutes = chutes.filter(function (c) { c.t += dt; var u = Math.min(1, c.t / c.d), z = D - c.s; c.e.position.set(mix(c.x0, c.x, u), mix(c.y0, c.y, u * u) + Math.sin(u * Math.PI) * 0.6, mix(c.z0, z, u)); c.e.rotation.x += dt * 6; if (u >= 1) { sc.remove(c.e); c.e.geometry.dispose(); if (c.fin) c.fin(z); return false; } return true; });
       // les ronds rouges des fusées, et les boules de neige en l'air
-      var vu = {}; if (prev && !demo) { prev.f.forEach(function (f) { var c = f[0] + '_' + f[1]; vu[c] = 1; if (!fusees[c]) { var gr = new T.Group(); maille(new T.TorusGeometry(2.1, 0.13, 6, 36).rotateX(Math.PI / 2), M.courber(new T.MeshBasicMaterial({ color: new T.Color('#ff2a18').multiplyScalar(1.9), transparent: true }), 'rouge'), gr, 0, H, 0); maille(new T.CylinderGeometry(2, 2, 7, 24, 1, true), M.courber(new T.MeshBasicMaterial({ color: '#ff3018', transparent: true, opacity: 0.22, side: T.DoubleSide, depthWrite: false, blending: T.AdditiveBlending }), 'rouge2'), gr, 0, H - 1, 0); gr.fu = maille(M.F().a(new T.CylinderGeometry(0.22, 0.22, 1.2, 8), '#ff4a3d', 0, 0, 0, { l: 0.8 }).a(new T.ConeGeometry(0.3, 0.5, 8), '#ffe08a', 0, 0.8, 0, { l: 0.8 }).fin(), null, gr); gr.children.forEach(function (x) { x.castShadow = false; }); sc.add(gr); fusees[c] = gr; } var e = fusees[c], u = Math.min(1, (f[2] / 100 + (performance.now() - prevA) / 1000) / 1.5); e.position.set(f[0], 0, D - f[1]); e.children[0].scale.setScalar(1.6 - u * 0.6); e.fu.position.y = mix(-4, H + 0.5, Math.pow(u, 1.6)); if (dt) gerbe(f[0], e.fu.position.y - 0.8, e.position.z, 1, '#ffb050', 1.5, { lum: 1.8 }); }); prev.b.forEach(function (b) { var c = 'n' + b[0], a = A[F.lutins[b[1]]], v = A[F.lutins[b[2]]]; if (!a || !v) return; vu[c] = 1; if (!neiges[c]) neiges[c] = maille(new T.SphereGeometry(0.55, 12, 9), new T.MeshStandardMaterial({ color: '#ffffff', emissive: '#a8c0ff', emissiveIntensity: 0.5 }), sc); var u = Math.min(1, (b[4] / 100 + (performance.now() - prevA) / 1000) / 0.8); neiges[c].position.set(mix(a.x, b[3] / 100, u), H + 0.8 + Math.sin(u * Math.PI) * 3.2, mix(-a.z, -v.z - 1, u)); }); }
+      var vu = {}; if (prev && !demo) { prev.f.forEach(function (f) { var c = f[0] + '_' + f[1]; vu[c] = 1; if (!fusees[c]) { fusees[c] = fusee(); } var e = fusees[c], u = Math.min(1, (f[2] / 100 + (performance.now() - prevA) / 1000) / 1.5); e.position.set(f[0], 0, D - f[1]); e.children[0].scale.setScalar(1.6 - u * 0.6); e.fu.position.y = mix(-4, H + 0.5, Math.pow(u, 1.6)); if (dt) gerbe(f[0], e.fu.position.y - 0.8, e.position.z, 1, '#ffb050', 1.5, { lum: 1.8 }); }); prev.b.forEach(function (b) { var c = 'n' + b[0], a = A[F.lutins[b[1]]], v = A[F.lutins[b[2]]]; if (!a || !v) return; vu[c] = 1; if (!neiges[c]) neiges[c] = flocon(); var u = Math.min(1, (b[4] / 100 + (performance.now() - prevA) / 1000) / 0.8); neiges[c].position.set(mix(a.x, b[3] / 100, u), H + 0.8 + Math.sin(u * Math.PI) * 3.2, mix(-a.z, -v.z - 1, u)); }); }
       for (i in fusees) if (!vu[i]) { sc.remove(fusees[i]); delete fusees[i]; } for (i in neiges) if (!vu[i]) { gerbe(neiges[i].position.x, neiges[i].position.y, neiges[i].position.z, 18, '#ffffff', 6); sc.remove(neiges[i]); delete neiges[i]; }
       if (prev && prev.w && !demo) neige.material.uniforms.w.value += prev.w[0] * dt * (prev.w[1] > 130 ? 34 : 9);
     }
@@ -259,10 +263,12 @@ var NoelDessin = (function () {
     }
     function image(dt, muette) {
       tt += dt; U.uT.value = tt; if (!taille()) return; var nom = voulu(); if (nom !== plateauNom) monterPlateau(nom); var demo = S.phase === 'annonce'; if (plateau) { plateau.maj(dt, prev && prev.e && prev.e.y === plateauNom ? prev.e : null); if (plateauNom === 'givre' || plateauNom === 'nez') Object.keys(A).forEach(function (id) { var a = A[id]; a.p1.rotation.x = Math.sin(tt * 2 + a.n) * 0.05; a.p2.rotation.x = 0; }); } else if (F && F.lutins) voler(dt, demo);
-      sol.visible = true; U.uB.value = plateau ? 0 : 0.0011; if (plateau) U.uC.value = 0; if (sc.horizon.roue) sc.horizon.roue.rotation.z = tt * 0.12; particules(dt); var nu = neige.material.uniforms; nu.t.value = tt; nu.d.value += plateau ? 0 : Vv * dt * 0.75; cadrer(dt, demo); nu.c.value.copy(cam.position); sc.horizon.position.set(cam.position.x * 0.9, plateau ? 0 : -3, plateau ? -10 : 0); etiqueter(); if (muette) return; if (post && q > 1) post.rendre(); else R.render(sc, cam);
+      sol.visible = true; U.uB.value = plateau ? 0 : 0.0011; if (plateau) U.uC.value = 0; if (sc.horizon.roue) sc.horizon.roue.rotation.z = tt * 0.12; particules(dt); var nu = neige.material.uniforms; nu.t.value = tt; nu.d.value += plateau ? 0 : Vv * dt * 0.75; cadrer(dt, demo); nu.c.value.copy(cam.position); sc.horizon.position.set(cam.position.x * 0.9, plateau ? 0 : -3, plateau ? -10 : 0); etiqueter(); if (muette) return; if (amorce.length) { if (amorceN-- > 0) amorce.forEach(function (x) { x.position.copy(vise); }); else { amorce.forEach(function (x) { sc.remove(x); }); amorce = []; } } if (post && q > 1) post.rendre(); else R.render(sc, cam);
     }
-    // Sous 46 images par seconde, on baisse la finesse par petits pas, puis les effets. Un écran à 30 Hz n'est pas un écran lent : on attend d'avoir vu des images rapides.
-    var mes = [], rapide = 0; function surveiller(dt) { if (dt <= 0 || dt > 0.09) return; if (dt < 0.024) rapide++; mes.push(dt); if (mes.length < 50) return; var l = mes.sort(function (a, b) { return a - b; }).slice(5, 45), m = 0; mes = []; l.forEach(function (x) { m += x / 40; }); if (m < (rapide > 8 ? 0.0217 : 0.038) || window.LAIP_fixe) return; if (finesse > 0.62) finesse *= 0.86; else if (q > 0) { q--; finesse = 0.8; if (post) { post.fin(); post = null; } R.shadowMap.enabled = false; lum.castShadow = false; if (q < 1) { neige.geometry.setDrawRange(0, 260); contre.visible = false; } sc.traverse(function (x) { if (x.material) x.material.needsUpdate = true; }); } }
+    var rythme = Rythme(); function surveiller(dt) {
+      var v = rythme(dt); if (!v || window.LAIP_fixe) return; if (v > 0) { finesse = Math.min(1, finesse / 0.86); return; }
+      if (finesse > 0.62) finesse *= 0.86; else if (q > 0) { q--; finesse = 0.8; if (post) { post.fin(); post = null; } R.shadowMap.enabled = false; lum.castShadow = false; if (q < 1) { neige.geometry.setDrawRange(0, 260); contre.visible = false; } sc.traverse(function (x) { if (x.material) x.material.needsUpdate = true; }); }
+    }
     function boucle() { if (!vivante) return; requestAnimationFrame(boucle); if (window.LAIP_essais) return; var t = performance.now(), dt = Math.min(0.1, (t - (avant || t)) / 1000); avant = t; if (plan) return aPlat(); if (!sc || !S || document.hidden) return; surveiller(dt); image(S.pause ? 0 : dt); }
     requestAnimationFrame(boucle);
 
@@ -284,6 +290,20 @@ var NoelDessin = (function () {
     return { el: boite, charger: charger, recevoir: recevoir, image: function (dt, m) { if (sc && S) image(dt, m); }, pret: function () { return !!sc; }, qualite: function () { return [q, finesse]; }, info: function () { return R ? [R.info.render.calls, R.info.render.triangles] : null; }, ecrans: function () { return [camP.toArray(), vise.toArray(), D]; }, fin: function () { vivante = false; if (post) post.fin(); vider(); if (R) { R.dispose(); if (R.forceContextLoss) R.forceContextLoss(); } } };
   }
 
+  // ---------- la cadence ----------
+  // Rend -1 s'il faut alléger l'image, 1 si on peut l'affiner, 0 sinon. Par paquets de 50 images, sans les cinq pires : un à-coup ne compte pas, et il faut deux paquets lents de suite.
+  // Un écran à 30 Hz n'est pas un écran lent : on attend huit images rapides de suite pour le croire plus vif, car deux images serrées après un à-coup ne prouvent rien.
+  // Après douze paquets calmes on remonte d'un cran ; si l'image rame de nouveau aussitôt, on attend deux fois plus la prochaine fois.
+  function Rythme() {
+    var l = [], suite = 0, vif = false, lents = 0, calmes = 0, attente = 12, depuis = 99;
+    return function (dt) {
+      if (dt <= 0 || dt > 0.09) { suite = 0; return 0; } suite = dt < 0.024 ? suite + 1 : 0; if (suite >= 8) vif = true; l.push(dt); if (l.length < 50) return 0;
+      var m = 0; l.sort(function (a, b) { return a - b; }).slice(5, 45).forEach(function (x) { m += x / 40; }); l = []; depuis++;
+      if (m >= (vif ? 0.0217 : 0.038)) { calmes = 0; if (++lents < 2) return 0; lents = 0; if (depuis < 6) attente = Math.min(96, attente * 2); return -1; }
+      lents = 0; if (m > (vif ? 0.0185 : 0.035) || ++calmes < attente) return 0; calmes = 0; depuis = 0; return 1;
+    };
+  }
+
   // ---------- l'image d'entrée ----------
   function affiche() {
     var s = '<defs><linearGradient id="no-c" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0b1a45"/><stop offset=".62" stop-color="#2f57a4"/><stop offset="1" stop-color="#ea9c7a"/></linearGradient><radialGradient id="no-l"><stop offset="0" stop-color="#ffd890" stop-opacity=".9"/><stop offset="1" stop-color="#ffd890" stop-opacity="0"/></radialGradient></defs><rect width="320" height="150" fill="url(#no-c)"/>', i;
@@ -297,5 +317,5 @@ var NoelDessin = (function () {
     for (i = 0; i < 24; i++) s += '<circle cx="' + (20 + i * 3.2 + alea(i) * 5).toFixed(1) + '" cy="' + (88 + alea(i + 4) * 12 - i * 0.4).toFixed(1) + '" r="' + (0.6 + alea(i + 8) * 1.3).toFixed(1) + '" fill="#ffd873" opacity="' + (0.3 + i / 34).toFixed(2) + '"/>'; for (i = 0; i < 40; i++) s += '<circle cx="' + (alea(i + 200) * 320).toFixed(1) + '" cy="' + (alea(i + 300) * 150).toFixed(1) + '" r="' + (0.8 + alea(i + 1) * 1.6).toFixed(1) + '" fill="#fff" opacity=".8"/>';
     return '<svg viewBox="0 0 320 150" preserveAspectRatio="xMidYMid slice" xmlns="http://www.w3.org/2000/svg">' + s + '</svg>';
   }
-  return { Scene: Scene, affiche: affiche };
+  return { Scene: Scene, affiche: affiche, Rythme: Rythme };
 })();
