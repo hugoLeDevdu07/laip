@@ -17,6 +17,11 @@ var Tele = (function () {
   function joueur(s, id) { return s.joueurs.filter(function (x) { return x.id === id; })[0]; }
   function participants(s) { return s.joueurs.filter(function (j) { return s.defi.participants.indexOf(j.id) >= 0; }); }
 
+  // Le corps du moment : celui qui grandit de partie en partie, déguisé par la folie de la dernière règle.
+  function corps(s, bete) { return Object.assign({}, bete, { folie: s && s.folie }); }
+  function poussee(s) { var n = s.nouvelle, p = n.pousse; return h('div.poussee', {}, p && p.stade ? h('p.mue', {}, '✨ La Bête grandit : la voilà ' + p.stade + ' !') : null, n.folie ? h('p', {}, n.folie[0] + ' ' + n.folie[1]) : null, p ? h('p.monte', {}, 'Et pour toujours : ' + p.organe + '.') : null); }
+  function age(bete) { return h('p.age-bete', {}, bete.nomStade + ', stade ' + (bete.stade + 1) + ' sur ' + bete.stades); }
+
   // ---------- plateau ----------
   // `relief` : la même chose vue de trois quarts (relief.js). Tout ce qui suit ne connaît que des points à l'écran et leur échelle.
   function plateau(s, bete, relief) {
@@ -43,7 +48,7 @@ var Tele = (function () {
       if (relief) t.setAttribute('transform', 'scale(1 .86)');
     });
     if (!coeur) poserCoeur();
-    var bete1 = h('div.bete-plateau', { svg: dessinerBete(bete) }); coeur.appendChild(bete1);
+    var bete1 = h('div.bete-plateau', { svg: dessinerBete(corps(s, bete)) }); coeur.appendChild(bete1);
     var marques = el('g', {}), nid = el('g', {}), couche = el('g', {}), pions = {}, oeufs = {}, griffes = {}, vise = 0, effets = el('g', {}), rangs = '', zoomAvant = 1;
 
     function place(id, pos) { // où poser ce pion, en se serrant à plusieurs sur une case
@@ -81,6 +86,21 @@ var Tele = (function () {
       var e = el('text', { 'text-anchor': 'middle', dy: '.36em', 'font-size': taille || 60, 'class': 'vole' }, effets, signe); e.style.transform = 'translate(' + de[0] + 'px,' + de[1] + 'px) scale(.3)';
       plus(60, function () { e.style.transform = 'translate(' + vers[0] + 'px,' + vers[1] + 'px) scale(1)'; }); plus(1900, function () { e.remove(); });
     }
+    // Quand on réfléchit trop longtemps, la Bête s'occupe toute seule.
+    var TICS = {
+      toupie: function () { humeur('t-toupie', 1300); },
+      plonge: function () { humeur('t-plonge', 3000); },
+      dort: function () { humeur('t-dort', 4200); [0, 1100, 2200].forEach(function (t, i) { plus(t, function () { voler('💤', [X + 60, Y - 130], [X + 120 + i * 30, Y - 260], 44 + i * 10); }); }); },
+      eternue: function () { humeur('t-eternue', 1500); plus(950, function () { for (var i = 0; i < 9; i++) voler(['🎉', '🫧', '⭐', '🧦'][i % 4], [X, Y - 40], [X + Math.cos(i * 0.7) * 330, Y - 30 + Math.sin(i * 0.7) * 190], 40); }); },
+      jongle: function () { humeur('t-jongle', 3600); for (var i = 0; i < 6; i++) (function (i) { plus(i * 480, function () { var d = i % 2 ? 1 : -1; voler(['🍋', '🧨', '👑'][i % 3], [X - d * 120, Y - 60], [X + d * 120, Y - 250], 46); }); })(i); },
+      saute: function () { humeur('saute-bete', 1300); },
+    }, dernier = null;
+    (function tic() {
+      plus(7000 + Math.random() * 9000, function () {
+        if (etat.phase === 'tour' && !etat.pause && !cadre.classList.contains('leger') && Date.now() > vise && !matchMedia('(prefers-reduced-motion: reduce)').matches) { var l = Object.keys(TICS).filter(function (k) { return k !== dernier; }); dernier = l[Math.floor(Math.random() * l.length)]; TICS[dernier](); }
+        tic();
+      });
+    })();
     function caprice(v) {
       humeur('rugit', 2200); var gueule = [X, Y + (relief ? -35 : 40)], cible = pions[v.ids[0]], ou = cible ? place(v.ids[0], cible.vu) : gueule;
       if (v.type === 'seisme') { bouge = Date.now() + 1900; cadre.classList.add('tremble'); plus(2000, function () { cadre.classList.remove('tremble'); }); }
@@ -108,7 +128,7 @@ var Tele = (function () {
     return { el: cadre, fin: function () { if (veille) veille.fin(); removeEventListener('resize', camera); clearInterval(horloge); minuteries.forEach(clearTimeout); }, maj: function (s, b) {
       etat = s;
       cases.forEach(function (c, i) { var f = FAM[s.plateau[i]]; if (relief) c[0].teindre(f[1]); else c[0].setAttribute('fill', f[1]); c[1].textContent = i ? f[0] : '🏁'; });
-      if (generation !== null && generation !== b.generation) { bete1.innerHTML = dessinerBete(b); humeur('rugit'); } generation = b.generation;
+      var g = b.generation + ':' + (s.folie || ''); if (generation !== null && generation !== g) { bete1.innerHTML = dessinerBete(corps(s, b)); humeur('rugit'); } generation = g;
       s.joueurs.forEach(function (j) {
         var p = pions[j.id];
         if (!p) {
@@ -228,7 +248,7 @@ var Tele = (function () {
     couleur: function (s) { var c = couloirs(s, barre), p = s.defi.public; c.el = h('div', {}, h('div.pastille', { style: 'background:hsl(' + p.teinte + ',85%,55%)' }), h('h1.question', {}, 'Trouve du ' + p.nom), c.el); return c; },
     intrus: function (s) { var p = s.defi.public; return { el: h('div.grille-intrus', { style: 'grid-template-columns:repeat(' + p.n + ',1fr)' }, p.grille.map(function (x) { return h('span', { svg: Intrus.svg(x) }); })) }; },
     boss: function (s, live) {
-      var vie = h('i'), t = h('b', {}), m = h('div.monstre', { svg: dessinerBete(live.bete) }), pv = null;
+      var vie = h('i'), t = h('b', {}), m = h('div.monstre', { svg: dessinerBete(corps(s, live.bete)) }), pv = null;
       return { el: h('div.combat', {}, m, h('div.vie', {}, vie, t)), maj: function (s) { var p = s.defi.public; vie.style.transform = 'scaleX(' + p.pv / p.max + ')'; t.textContent = p.pv + ' / ' + p.max + (p.morts && p.morts.length ? ' · 💀 ' + p.morts.map(function (i) { return nom(s, i); }).join(', ') : ''); if (pv !== null && p.pv < pv) { m.classList.remove('touchee'); void m.offsetWidth; m.classList.add('touchee'); if (Son.actif) Son.jouer([[160 + Math.random() * 80, 0, 0.1]], 'square'); } m.classList.toggle('vaincue', !p.pv); pv = p.pv; } };
     },
     bombe: function (s) {
@@ -303,7 +323,7 @@ var Tele = (function () {
       return { el: h('div.scene.bilan', { style: '--f:' + f }, entete(s), h('h1', {}, s.resultat.titre), haut, rappels(s), corrige(s) || revele(s), lignes(s), s.verres.length > 2 ? null : evenements(s)), maj: function (s) { var k = JSON.stringify([s.verres, s.offre]); if (k !== vu) { vu = k; remplir(haut, verres(s)); } } };
     }
     if (s.phase === 'mutation') return { el: h('div.scene.mutation', {}, h('p.categorie', {}, s.mutation.ia ? 'Mutation inventée par l’IA' : 'La Bête mute'), h('h1.question', {}, s.mutation.observation), h('div.regles', {}, s.mutation.choix.map(function (r, i) { return h('div.regle', {}, h('b', {}, (i ? 'B' : 'A') + '. ' + r.nom), h('span', {}, r.texte)); })), h('p', {}, 'Votez sur vos téléphones.')) };
-    if (s.phase === 'regle') return { el: h('div.scene.mutation', {}, h('div.monstre.naissance', { svg: dessinerBete(live.bete) }), h('p.categorie', {}, 'Nouvelle règle'), h('h1', {}, s.nouvelle.regle.nom), h('p.consigne', {}, s.nouvelle.regle.texte), s.nouvelle.morte ? h('p', {}, 'La règle « ' + s.nouvelle.morte.nom + ' » disparaît.') : null) };
+    if (s.phase === 'regle') return { el: h('div.scene.mutation', {}, h('div.monstre.naissance', { svg: dessinerBete(corps(s, live.bete)) }), h('p.categorie', {}, 'Nouvelle règle'), h('h1', {}, s.nouvelle.regle.nom), h('p.consigne', {}, s.nouvelle.regle.texte), poussee(s), s.nouvelle.morte ? h('p', {}, 'La règle « ' + s.nouvelle.morte.nom + ' » disparaît.') : null) };
     return { el: h('div') };
   }
 
@@ -337,14 +357,14 @@ var Tele = (function () {
   }
   function attente(live) {
     var titre = h('h1', {}), liste = h('div.invites'), affiche = h('div.affiche-jeu.geante'), quoi = null, b = h('div.monstre', { svg: dessinerBete(live.bete) });
-    return { el: h('div.tv.accueil-tv', {}, h('div', {}, h('b.logo.geant', {}, 'LAIP'), affiche, titre, liste), h('div.colonne-qr', {}, b, qr(live))), maj: function (s, live) {
+    return { el: h('div.tv.accueil-tv', {}, h('div', {}, h('b.logo.geant', {}, 'LAIP'), affiche, titre, liste), h('div.colonne-qr', {}, b, age(live.bete), qr(live))), maj: function (s, live) {
       var k = s ? s.jeu : ''; if (k !== quoi) { quoi = k; affiche.style.display = s ? '' : 'none'; this.el.classList.toggle('avec-jeu', !!s); if (s) affiche.innerHTML = Affiches.de(s.cree || { id: s.jeu, nom: s.nomJeu }, live.bete); }
       titre.textContent = s ? s.nomJeu + ' : ' + pluriel(s.joueurs.length, 'joueur') + ' autour de la table' : live.connectes.length ? pluriel(live.connectes.length, 'joueur') + ' en ligne' : 'Scanne, choisis ton animal, joue.';
       remplir(liste, (s ? s.joueurs : live.connectes).map(function (j) { return h('div.invite', {}, jetonJoueur(j), h('b', {}, j.nom || j.pseudo), j.portrait ? h('small', {}, j.portrait) : null); }));
     } };
   }
   function qr(live) { return h('div.qr', {}, h('img', { src: '/qr.svg?' + Date.now(), alt: 'QR code pour rejoindre' }), h('span', {}, live.urls ? live.urls.http.replace('http://', '') : '')); }
-  function fin(s, live) { return { el: h('div.tv.fin-tv', {}, h('div.monstre.danse', { svg: dessinerBete(live.bete) }), podium(s)), maj: function (s) { this.el.replaceChild(podium(s), this.el.lastChild); } }; }
+  function fin(s, live) { return { el: h('div.tv.fin-tv', {}, h('div.monstre.danse', { svg: dessinerBete(corps(s, live.bete)) }), podium(s)), maj: function (s) { this.el.replaceChild(podium(s), this.el.lastChild); } }; }
 
-  return { scene: scene, verres: verres, presentation: presentation, decompte: decompte, etiquetteType: etiquetteType, typeDe: typeDe, affiche: affiche, revele: revele, partie: partie, attente: attente, fin: fin, qr: qr, podium: podium, lignes: lignes, corrige: corrige, rappels: rappels, evenements: evenements, nom: nom, format: format, equipes: equipes };
+  return { corps: corps, poussee: poussee, scene: scene, verres: verres, presentation: presentation, decompte: decompte, etiquetteType: etiquetteType, typeDe: typeDe, affiche: affiche, revele: revele, partie: partie, attente: attente, fin: fin, qr: qr, podium: podium, lignes: lignes, corrige: corrige, rappels: rappels, evenements: evenements, nom: nom, format: format, equipes: equipes };
 })();
