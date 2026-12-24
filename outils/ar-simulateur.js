@@ -18,7 +18,8 @@ function vide(nom) {
   for (let y = Math.floor(h * 0.2); y < h * 0.6; y++) for (let x = 0; x < l; x++) { const i = debut + (hh > 0 ? h - 1 - y : y) * pas + x * o; n++; if (Math.abs(b[i] - 43) + Math.abs(b[i + 1] - 38) + Math.abs(b[i + 2] - 33) > 40) plein++; }
   return plein / n < 0.3;
 }
-const poster = async (chemin, corps, jeton = '') => { const r = await fetch(base + chemin, { method: 'POST', headers: { 'content-type': 'application/json', 'x-jeton': jeton }, body: JSON.stringify(corps) }), j = await r.json(); if (!r.ok) throw new Error(j.erreur); return j; };
+// Une capture d'écran fige ce programme plusieurs secondes : le serveur ferme alors la connexion en attente, et la réutiliser échoue. Une connexion par appel.
+const poster = async (chemin, corps, jeton = '') => { const r = await fetch(base + chemin, { method: 'POST', headers: { connection: 'close', 'content-type': 'application/json', 'x-jeton': jeton }, body: JSON.stringify(corps) }), j = await r.json(); if (!r.ok) throw new Error(j.erreur); return j; };
 let echecs = 0; const verifier = (ok, quoi) => { console.log(ok ? '  ✔' : '  ✖', quoi); if (!ok) echecs++; };
 
 try {
@@ -27,7 +28,8 @@ try {
   let etat = null, trame = null; const coupe = new AbortController(), r = await fetch(`${base}/api/flux?t=${jeton}`, { signal: coupe.signal });
   (async () => { let s = ''; const dec = new TextDecoder(); try { for await (const c of r.body) { s += dec.decode(c, { stream: true }); let i; while ((i = s.indexOf('\n\n')) >= 0) { const l = s.slice(0, i); s = s.slice(i + 2); if (!l.startsWith('data: ')) continue; const m = JSON.parse(l.slice(6)); if (m.type === 'etat') etat = m; if (m.type === 'trame') trame = m.raz ? null : m; } } } catch { /* fin */ } })();
   const jusqua = async (f, s, quoi) => { for (let i = 0; i < s * 10; i++) { if (f()) return true; await dors(100); } verifier(false, `attente trop longue : ${quoi}, phase ${etat?.salon?.phase}`); return false; };
-  const lancer = (...a) => simctl('launch', '--terminate-running-process', appareil, 'laip.ar', ...a);
+  // Un simulateur tout juste démarré peut mettre plus d'une minute à ouvrir sa première application.
+  const lancer = (...a) => { for (let k = 0; ; k++) try { return simctl('launch', '--terminate-running-process', appareil, 'laip.ar', ...a); } catch (e) { if (e.code !== 'ETIMEDOUT' || k === 2) throw e; console.log('  simulateur lent, on relance'); } };
   lancer(); await dors(6000); image('0-connexion'); lancer('-serveur', base, '-jeton', jeton); await jusqua(() => etat, 10, 'état'); await dors(4000); image('0-attente');
   for (const jeu of voulus.split(',')) {
     console.log(jeu); await agir({ type: 'creer', jeu }); await jusqua(() => etat.salon?.jeu === jeu, 10, 'salon'); await agir({ type: 'regler', duree: 'court' }); await agir({ type: 'bot' }); await agir({ type: 'bot' });
@@ -43,6 +45,15 @@ try {
     }
     verifier(n > 0 && vides <= n * 0.2, `on voit le jeu (${n - vides} images sur ${n})`); verifier(etat.salon.phase === 'fin', 'la partie va au bout'); verifier(bouge.size > 2, `l’iPhone bouge sur le plan (${bouge.size} colonnes)`); verifier(jeu === 'tresor' ? caches > 0 : points > 0, jeu === 'tresor' ? 'il cache lui-même le trésor' : `il marque des points (${points})`);
     await dors(1000); image(jeu + '-6-podium'); verifier(simctl('spawn', appareil, 'launchctl', 'list').includes('laip.ar'), 'l’application tourne encore'); await agir({ type: 'quitter' }); await jusqua(() => !etat.salon, 10, 'sortie'); trame = null;
+  }
+  // Fermer et rouvrir sans attendre : la pièce doit se voir à chaque fois. Une ouverture sur quatre restait vide avec une vue neuve par partie.
+  if (voulus.includes('traque')) {
+    let vides = 0, n = 0; console.log('réouvertures');
+    for (let k = 0; k < 10; k++) {
+      await agir({ type: 'creer', jeu: 'traque' }); await agir({ type: 'bot' }); if (!await jusqua(() => etat.salon?.joueurs.some((j) => j.id === moi.id && j.cale), 30, 'calé')) break; await agir({ type: 'demarrer' }); if (!await jusqua(() => etat.salon.pretAJouer, 30, 'plan')) break;
+      await dors(1500); const nom = `rouvre-${k}`; image(nom); n++; if (vide(nom)) vides++; await agir({ type: 'quitter' }); await jusqua(() => !etat.salon, 10, 'sortie');
+    }
+    verifier(n === 10 && !vides, `la pièce se voit à chaque ouverture (${n - vides} sur 10)`);
   }
   verifier(!/Erreur dans la partie/.test(journal), 'aucune erreur sur le serveur'); coupe.abort();
 } catch (e) { console.error(e); echecs++; } finally { serveur.kill(); }

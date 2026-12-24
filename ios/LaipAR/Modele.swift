@@ -15,6 +15,7 @@ import SwiftUI
     @Published var calage = Calage()
     @Published var alerte: String?       // sécurité : passe devant tout le reste
     @Published var fleche: Float?        // vers où se tourner
+    @Published var roue = Roue()
     @Published var feu: Float = 0        // les flammes sur l'écran, de 0 à 1 : on secoue pour les éteindre
     @Published var pose: (ok: Bool, texte: String) = (false, "Vise le sol ou un meuble")
     private var suite = 0

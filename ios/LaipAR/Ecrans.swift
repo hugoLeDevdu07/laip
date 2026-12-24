@@ -111,9 +111,9 @@ struct Attente: View {
 struct Camera: UIViewRepresentable {
     let m: Modele
     func makeCoordinator() -> Modele { m }
-    func makeUIView(context: Context) -> ARView { m.monde.ouvrirVue() }
-    func updateUIView(_ v: ARView, context: Context) {}
-    static func dismantleUIView(_ v: ARView, coordinator: Modele) { Task { @MainActor in coordinator.monde.fermerVue(v) } }
+    func makeUIView(context: Context) -> UIView { m.monde.ouvrirVue() }
+    func updateUIView(_ v: UIView, context: Context) {}
+    static func dismantleUIView(_ v: UIView, coordinator: Modele) { Task { @MainActor in coordinator.monde.fermerVue(v) } }
 }
 struct Partie: View {
     @EnvironmentObject var m: Modele
@@ -220,8 +220,12 @@ struct Annonce: View {
     /// Trois règles au plus, chacune avec son image : on les lit debout, en deux secondes.
     private var regles: [(String, String)] {
         switch m.salon["jeu"].s {
-        case "traque": [("🎯", "Garde un petit monstre dans le cercle. Dès qu’il est plein, tape l’écran : +1."), ("👀", "La Bête gronde ? Tourne-toi vers elle et regarde-la : +1. Sinon elle te griffe : −1."), ("🛋️", "Tu n’as pas à te cacher. Ce sont eux qui filent sous les meubles.")]
-        case "tresor": m.salon["monde"]["moi"].s == "cache" ? [("🗝️", "C’est toi qui caches : un vrai coffre, puis un faux qui mord."), ("⏳", "Plus ils mettent de temps à trouver le vrai, plus tu gagnes.")] : [("🙈", "Retourne-toi pendant qu’on cache deux coffres."), ("📳", "Ensuite, suis les battements du détecteur. Devant un coffre, tape vite pour le forcer."), ("🦷", "Un des deux mord. Secoue le téléphone pour qu’il te lâche.")]
+        case "traque": switch m.salon["monde"]["ambiance"].s {
+            case "nuit": [("🔦", "Il fait nuit. Ta lampe n’éclaire que le milieu de l’écran : cherche leurs yeux."), ("🔨", "La Bête repoussée reste sonnée. Vise-la et tape, tape, tape : +1."), ("🌟", "Un petit doré passe une seule fois. Il vaut 2 points.")]
+            case "rage": [("😡", "La Bête est enragée : elle attaque deux fois plus souvent."), ("👀", "Regarde-la en face : +1. Puis tape dessus tant qu’elle est sonnée : encore +1."), ("🕸️", "Filet coincé après une griffe ? Secoue le téléphone.")]
+            default: [("🎯", "Garde un petit monstre dans le cercle. Dès qu’il est plein, tape l’écran : +1."), ("👀", "La Bête gronde ? Tourne-toi vers elle et regarde-la : +1. Puis tape dessus. Sinon elle te griffe : −1."), ("🛋️", "Tu n’as pas à te cacher. Ce sont eux qui filent sous les meubles.")]
+            }
+        case "tresor": m.salon["monde"]["moi"].s == "cache" ? [("🗝️", "C’est toi qui caches : un vrai coffre, puis un faux qui mord."), ("👻", "Ensuite, vise le sol et tape : ton fantôme y va, et brouille leurs détecteurs."), ("⏳", "Plus ils mettent de temps à trouver le vrai, plus tu gagnes.")] : [("📳", "Suis les battements du détecteur. Un parchemin te montre la direction du vrai coffre."), ("👻", "Un fantôme brouille tout ? Vise-le et tape quatre fois."), m.salon["monde"]["serrure"].s == "sable" ? ("🏜️", "Les coffres sont ensablés : secoue le téléphone pour les dégager. L’un des deux mord.") : m.salon["monde"]["serrure"].s == "roue" ? ("🔐", "Tourne le téléphone comme une clé, et arrête-toi sur chaque cran. Un des deux coffres mord.") : ("🦷", "Tape vite pour forcer un coffre. Un des deux mord : secoue pour qu’il te lâche.")]
         default: [("👣", "Va sur la pierre de ton choix avant la fin du décompte. Tape l’écran pour la valider."), ("🌋", "Une des trois va sauter. Si ce n’est pas la tienne, tu gagnes son chiffre."), ("🔥", "Tu as pris feu ? Secoue le téléphone.")]
         }
     }
@@ -281,17 +285,18 @@ struct Geste: View {
 struct JeuTraque: View {
     @EnvironmentObject var m: Modele; @Environment(\.echelle) private var k
     var body: some View {
-        let c = m.salon["monde"]["chasseurs"].l.firstIndex { $0.id == m.moi }.map { m.trame["c"][$0] } ?? J(nil), charge = c[5].d / 100, tient = c[4].i >= 0, bloque = c[6].i, coince = c[9].b, menace = m.fleche != nil, face = m.trame["b"][5].d / 100, plein = tient && charge >= 1 && !menace
+        let c = m.salon["monde"]["chasseurs"].l.firstIndex { $0.id == m.moi }.map { m.trame["c"][$0] } ?? J(nil), charge = c[5].d / 100, tient = !c[4].nul && c[4].i != -1, bloque = c[6].i, coince = c[9].b, sonnee = m.trame["b"][2].i == 3 && bloque == 0, menace = m.fleche != nil && m.trame["b"][2].i == 2, face = m.trame["b"][5].d / 100, plein = tient && charge >= 1 && !menace && !sonnee
         ZStack {
             // Le viseur : un cercle qui se referme pendant que le filet se tend.
             ZStack {
                 Circle().stroke(Color.nuit.opacity(0.55), lineWidth: 9); Circle().stroke(tient ? Color.corail : .os, lineWidth: 4)
                 Circle().trim(from: 0, to: charge).stroke(Color.beurre, style: .init(lineWidth: 11, lineCap: .round)).rotationEffect(.degrees(-90)); Circle().fill(tient ? Color.beurre : .os).frame(width: 7)
             }.frame(width: 150 * k * (1 - 0.22 * charge)).opacity(bloque > 0 ? 0.25 : 1)
-            if let f = m.fleche { Menace(angle: f, face: face) }
+            if let f = m.fleche { Menace(angle: f, face: menace ? face : 0) }
+            if sonnee, m.fleche == nil { Geste(icone: "hammer.fill", mot: "TAPE LA BÊTE !", reste: m.trame["b"][6].d / 100).offset(y: 185 * k) }
             if coince && !menace { Geste(icone: "iphone.radiowaves.left.and.right", mot: "SECOUE !", c: .corail, reste: Double(bloque) / 5) } else if plein { Geste(icone: "hand.tap.fill", mot: "TAPE !").offset(y: 165 * k) }
             VStack { Spacer(); if menace { VStack(spacing: 4) { Text("LA BÊTE ATTAQUE").texte(25, .black); Text(face > 0 ? "Oui, regarde-la encore !" : "Suis la flèche et regarde-la en face").texte(19, .bold); Text("\(max(0, Int(m.trame["b"][4].d.rounded(.up)))) s avant la griffe").texte(16, .heavy) }.multilineTextAlignment(.center).foregroundStyle(Color.nuit).padding(18).frame(maxWidth: .infinity).plaque(face > 0 ? .menthe : .corail) }
-                else { Consigne(t: coince ? "Ton filet est coincé" : bloque > 0 ? "Filet prêt dans \(bloque) s" : plein ? "Lance ton filet !" : tient ? "Garde-le dans le cercle…" : "Cherche un petit monstre, et regarde sous les meubles.") } }.padding(16)
+                else { Consigne(t: sonnee ? "Elle est sonnée ! Vise-la et tape vite" : coince ? "Ton filet est coincé" : bloque > 0 ? "Filet prêt dans \(bloque) s" : plein ? "Lance ton filet !" : tient ? "Garde-le dans le cercle…" : "Cherche un petit monstre, et regarde sous les meubles.") } }.padding(16)
         }
     }
 }
@@ -309,19 +314,24 @@ struct Menace: View {
 struct JeuTresor: View {
     @EnvironmentObject var m: Modele; @Environment(\.echelle) private var k
     var body: some View {
-        let T = m.trame, M = m.salon["monde"], cache = M["moi"].s == "cache", i = M["chercheurs"].l.firstIndex { $0[0].id == m.moi }, moi = i.map { T["k"][$0] } ?? J(nil), h = T["h"].d / 100, ouvre = T["l"].d / 100, devant = T["f"].b, mordu = moi[4].i
+        let T = m.trame, M = m.salon["monde"], cache = M["moi"].s == "cache", i = M["chercheurs"].l.firstIndex { $0[0].id == m.moi }, moi = i.map { T["k"][$0] } ?? J(nil), h = T["h"].d / 100, ouvre = T["l"].d / 100, devant = T["f"].b, serrure = M["serrure"].s, spectre = T["s"].b && !devant, brouille = T["b"].b, mordu = moi[4].i
         ZStack {
             if cache, T["e"].i == 0 {
                 VStack { Spacer(); Button(m.pose.texte) { if let s = m.monde.cachette { m.agir(["type": "jeu", "v": ["cache": s]]) } }.buttonStyle(Bouton(couleur: m.pose.ok ? .beurre : .corail)).disabled(!m.pose.ok) }.padding(16)
             } else if T["e"].i == 0 {
                 VStack(spacing: 14) { Text("🙈").font(.system(size: 90 * k)); Text("Retourne-toi !").texte(38, .black); Text("On cache deux coffres. L’un des deux mord.").texte(18, .semibold) }.multilineTextAlignment(.center).padding(30).plaque(.nuit.opacity(0.94))
-            } else if cache { VStack { Spacer(); Consigne(t: "Pas un mot, pas un regard. Plus ils mettent de temps, plus tu gagnes.") }.padding(16) }
+            } else if cache {
+                Image(systemName: "plus.circle").font(.system(size: 54 * k, weight: .bold)).foregroundStyle(Color.menthe).shadow(color: .nuit, radius: 5)
+                VStack { Spacer(); Consigne(t: T["g"].nul ? "Ton fantôme arrive. Pas un mot, pas un regard." : "Vise le sol et tape : ton fantôme y va et brouille leurs détecteurs.") }.padding(16)
+            }
             else if !moi[3].nul { VStack { Spacer(); Consigne(t: "Trouvé en \(moi[3].d.virgule) s. Ne dis rien aux autres !", c: .menthe) }.padding(16) }
             else {
                 if ouvre > 0 { ZStack { Circle().stroke(Color.nuit.opacity(0.6), lineWidth: 12); Circle().trim(from: 0, to: ouvre).stroke(Color.beurre, style: .init(lineWidth: 12, lineCap: .round)).rotationEffect(.degrees(-90)) }.frame(width: 130 * k) }
-                if mordu > 0 { Geste(icone: "iphone.radiowaves.left.and.right", mot: "SECOUE !", c: .corail, reste: Double(mordu) / 9) } else if devant { Geste(icone: "hand.tap.fill", mot: "TAPE VITE !").offset(y: 150 * k) }
+                if mordu > 0 { Geste(icone: "iphone.radiowaves.left.and.right", mot: "SECOUE !", c: .corail, reste: Double(mordu) / 9) } else if devant {
+                    if serrure == "roue" { Cadran(r: m.roue) } else if serrure == "sable" { Geste(icone: "iphone.radiowaves.left.and.right", mot: "SECOUE !").offset(y: 150 * k) } else { Geste(icone: "hand.tap.fill", mot: "TAPE VITE !").offset(y: 150 * k) }
+                } else if spectre { Geste(icone: "hand.tap.fill", mot: "CHASSE-LE !", c: .menthe, reste: 1 - T["g"][2].d / 100).offset(y: 165 * k) }
                 VStack(spacing: 12) {
-                    Spacer(); Consigne(t: mordu > 0 ? "Il te tient ! Secoue pour qu’il lâche." : devant ? "Force la serrure" : T["x"].l.isEmpty ? chaleur(h) : T["x"].l.count > 1 ? "Deux coffres. Lequel mord ?" : "Un coffre ! Est-ce le vrai ? Approche-toi et vise-le.", c: mordu > 0 ? .corail : .os)
+                    Spacer(); Consigne(t: mordu > 0 ? "Il te tient ! Secoue pour qu’il lâche." : devant ? (serrure == "roue" ? "Tourne le téléphone comme une clé" : serrure == "sable" ? "Secoue pour enlever le sable" : "Force la serrure") : brouille ? "Le fantôme brouille ton détecteur" : T["x"].l.isEmpty ? chaleur(h) : T["x"].l.count > 1 ? "Deux coffres. Lequel mord ?" : "Un coffre ! Est-ce le vrai ? Approche-toi et vise-le.", c: mordu > 0 ? .corail : .os)
                     HStack(spacing: 5) { ForEach(0..<12, id: \.self) { n in Capsule().fill(Double(n) / 12 < h ? Color(hue: 0.55 - 0.55 * Double(n) / 11, saturation: 0.75, brightness: 1) : .nuit.opacity(0.7)).frame(height: (16 + CGFloat(n) * 3) * k) } }.frame(height: 54 * k, alignment: .bottom).accessibilityLabel("Détecteur")
                 }.padding(16)
             }
@@ -329,14 +339,28 @@ struct JeuTresor: View {
     }
     private func chaleur(_ h: Double) -> String { h < 0.03 ? "Glacial. Avance doucement." : h < 0.3 ? "Froid" : h < 0.52 ? "Tiède" : h < 0.75 ? "Chaud !" : "Brûlant !" }
 }
+/// La roue de la crypte : l'aiguille suit le téléphone, le cran s'allume quand on est dessus.
+struct Cadran: View {
+    @Environment(\.echelle) private var k; let r: Roue
+    var body: some View {
+        ZStack {
+            Circle().fill(Color.nuit.opacity(0.72)); Circle().stroke(Color.beurre, lineWidth: 7)
+            ForEach(0..<24, id: \.self) { i in Capsule().fill(Color.os.opacity(0.6)).frame(width: 3, height: i % 6 == 0 ? 20 : 11).offset(y: -98 * k).rotationEffect(.degrees(Double(i) * 15)) }
+            Circle().trim(from: 0, to: CGFloat(Roue.jeu / .pi)).stroke(r.dessus ? Color.menthe : .corail, style: .init(lineWidth: 22, lineCap: .round)).frame(width: 178 * k).rotationEffect(.radians(-Double.pi / 2 - Double(r.but) - Double(Roue.jeu)))
+            Capsule().fill(r.dessus ? Color.menthe : .os).frame(width: 9, height: 84 * k).offset(y: -42 * k).rotationEffect(.radians(-Double(r.angle))); Circle().fill(Color.beurre).frame(width: 30 * k)
+            if r.tenue > 0 { Circle().trim(from: 0, to: CGFloat(r.tenue / Roue.temps)).stroke(Color.menthe, lineWidth: 9).rotationEffect(.degrees(-90)).frame(width: 60 * k) }
+        }.frame(width: 226 * k, height: 226 * k).allowsHitTesting(false).accessibilityLabel(r.dessus ? "Sur le cran, ne bouge plus" : "Tourne le téléphone")
+    }
+}
 struct JeuLave: View {
-    @EnvironmentObject var m: Modele
+    @EnvironmentObject var m: Modele; @Environment(\.echelle) private var k
     var body: some View {
         let T = m.trame, M = m.salon["monde"], w = M["marcheurs"].l.firstIndex { $0.id == m.moi }.map { T["w"][$0] } ?? J(nil), e = T["e"].i, ici = w[6].l.first { hypot($0[0].d - w[0].d, $0[1].d - w[1].d) < M["rayon"].d * 100 }, valeur = { (i: Int) in M["valeurs"][i].i }, valide = ici != nil && !w[8].nul && w[8].i == ici![2].i
         ZStack {
+            if let f = m.fleche { Image(systemName: "arrowtriangle.up.fill").font(.system(size: 70 * k)).foregroundStyle(Color.corail).shadow(color: .nuit, radius: 6).offset(y: -128 * k).rotationEffect(.radians(Double(f))).allowsHitTesting(false).accessibilityLabel("Le Titan est par là") }
             if m.feu > 0 { Flammes(force: Double(m.feu)).ignoresSafeArea(); Geste(icone: "iphone.radiowaves.left.and.right", mot: "SECOUE !", c: .beurre, reste: Double(m.feu)) }
             VStack(spacing: 10) {
-                Spacer(); Text("Vague \(min(M["vagues"].i, max(1, T["g"].i + (e == 0 ? 1 : 0)))) sur \(M["vagues"].i)").texte(15, .heavy).padding(.horizontal, 14).padding(.vertical, 7).plaque(.nuit.opacity(0.7))
+                Spacer(); Text("Vague \(min(M["vagues"].i, max(1, T["g"].i + (e == 0 ? 1 : 0)))) sur \(M["vagues"].i)\(["brume": "  ·  BRUME", "derive": "  ·  DÉRIVE", "double": "  ·  ×2", "titan": "  ·  TITAN ×3"][T["k"].s] ?? "")").texte(15, .heavy).padding(.horizontal, 14).padding(.vertical, 7).plaque(.nuit.opacity(0.7))
                 if e == 0 { Consigne(t: "Les volcans choisissent en secret la pierre qui va sauter. Les tiennes arrivent.") }
                 else if e == 1 {
                     if w[6].l.isEmpty { Consigne(t: "Recule un peu vers le centre : la prochaine vague t’attend.") }

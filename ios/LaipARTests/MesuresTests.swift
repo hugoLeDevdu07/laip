@@ -1,3 +1,4 @@
+import Metal
 import XCTest
 import simd
 @testable import LaipAR
@@ -54,5 +55,30 @@ final class MesuresTests: XCTestCase {
         XCTAssertEqual(j["a"][1]["b"].s, "é"); XCTAssertTrue(j["n"].nul); XCTAssertEqual(j["id"].id, "7"); XCTAssertEqual(j["ia"].id, "b1"); XCTAssertTrue(j["v"].b); XCTAssertTrue(j["a"][9]["x"].nul)
         let p = PlanVu(J(texte: #"{"l":3,"h":1,"x":-0.2,"z":0,"pas":0.2,"c":"_eX","m2":1}"#)); XCTAssertEqual(p.en(-0.1, 0.1).0, .sol); XCTAssertEqual(p.en(0.1, 0.1).1, 0.4, accuracy: 1e-5); XCTAssertEqual(p.en(0.3, 0.1).0, .mur); XCTAssertEqual(p.en(3, 3).0, .inconnu)
         XCTAssertEqual(Serveur.adresse(" 192.168.1.20 ")?.absoluteString, "http://192.168.1.20:7777"); XCTAssertEqual(Serveur.adresse("https://pc.exemple.net/tv?x=1")?.absoluteString, "https://pc.exemple.net"); XCTAssertNil(Serveur.adresse("javascript:x"))
+    }
+
+    /// Le halo déborde autour de la lave, laisse un mur blanc tranquille, et ne change pas le reste de l'image.
+    func testLeHaloNeToucheQueCeQuiBrille() throws {
+        let app = try XCTUnwrap(MTLCreateSystemDefaultDevice()), rendu = try XCTUnwrap(Rendu(app), "le programme Metal ne se compile pas"), n = 128, file = try XCTUnwrap(app.makeCommandQueue())
+        rendu.reglage = .init(halo: 1, chaleur: 0, bord: .zero)
+        func jouer(_ couleur: SIMD3<Float>) throws -> [Float] {
+            let d = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: .rgba32Float, width: n, height: n, mipmapped: false); d.usage = [.shaderRead, .shaderWrite]; d.storageMode = .private
+            let s = try XCTUnwrap(app.makeTexture(descriptor: d)), c = try XCTUnwrap(app.makeTexture(descriptor: d)), ligne = n * 16
+            var p = [Float](repeating: 0.1, count: n * n * 4); for y in 48..<80 { for x in 48..<80 { for k in 0..<3 { p[(y * n + x) * 4 + k] = couleur[k] } } }
+            let avant = try XCTUnwrap(app.makeBuffer(bytes: p, length: ligne * n)), apres = try XCTUnwrap(app.makeBuffer(length: ligne * n)), t = try XCTUnwrap(file.makeCommandBuffer()), taille = MTLSize(width: n, height: n, depth: 1), zero = MTLOrigin(x: 0, y: 0, z: 0)
+            let e = try XCTUnwrap(t.makeBlitCommandEncoder()); e.copy(from: avant, sourceOffset: 0, sourceBytesPerRow: ligne, sourceBytesPerImage: ligne * n, sourceSize: taille, to: s, destinationSlice: 0, destinationLevel: 0, destinationOrigin: zero); e.endEncoding()
+            rendu.peindre(t, s, c, temps: 1)
+            let f = try XCTUnwrap(t.makeBlitCommandEncoder()); f.copy(from: c, sourceSlice: 0, sourceLevel: 0, sourceOrigin: zero, sourceSize: taille, to: apres, destinationOffset: 0, destinationBytesPerRow: ligne, destinationBytesPerImage: ligne * n); f.endEncoding()
+            t.commit(); t.waitUntilCompleted(); XCTAssertNil(t.error); return Array(UnsafeBufferPointer(start: apres.contents().assumingMemoryBound(to: Float.self), count: n * n * 4))
+        }
+        let pres = (64 * n + 40) * 4, loin = (4 * n + 4) * 4, lave = try jouer([1, 0.4, 0.1]), mur = try jouer([1, 1, 1])
+        XCTAssertGreaterThan(lave[pres], 0.13); XCTAssertEqual(lave[loin], 0.1, accuracy: 0.01); XCTAssertEqual(mur[pres], 0.1, accuracy: 0.005); XCTAssertEqual(mur[(64 * n + 64) * 4], 1, accuracy: 0.01)
+        rendu.reglage = .init(halo: 0, chaleur: 0, bord: .zero, nuit: 1); let nuit = try jouer([1, 1, 1]); XCTAssertGreaterThan(nuit[(64 * n + 64) * 4], 1); XCTAssertLessThan(nuit[loin], 0.035); XCTAssertGreaterThan(nuit[loin], 0.02) // on voit encore où l'on marche
+    }
+    func testLaRoueSauteDeCranEnCran() {
+        var r = Roue(), crans = 0, buts: [Float] = []
+        for _ in 0..<600 where crans < 3 { let v = max(-2, min(2, (r.but - r.angle) * 6)); if r.tourner(v, 1 / 60) { crans += 1; buts.append(r.but) } }
+        XCTAssertEqual(crans, 3); XCTAssertEqual(buts.map { $0 > 0 }, [false, true, false]) // le poignet revient
+        var vite = Roue(); for _ in 0..<60 { XCTAssertFalse(vite.tourner(9, 1 / 60)) } // passer sans s'arrêter ne compte pas
     }
 }

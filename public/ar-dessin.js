@@ -2,7 +2,7 @@
 // Le plan vient des iPhone (lib/ar-plan.js) : x vers la droite, z vers le bas de l'image, la télé tout en haut.
 var ArDessin = (function () {
   var PENTE = 0.78, LEVE = 0.62, OS = '#f6efdc', NUIT = '#10231f', CORAIL = '#ff6a4d', BEURRE = '#ffc94a', MENTHE = '#7fd8b4', PETITS = ['#ffc94a', '#7fd8b4', '#8ec5ff', '#ff9ad5', '#d9a6ff', '#ffb37a', '#b8e986', '#f6efdc'];
-  var CHAUD = ['#ff3b2e', '#ff8a2e', '#ffd24a', '#8ec5ff', '#4a6fb8'], CHALEUR = ['Brûlant', 'Chaud', 'Tiède', 'Froid', 'Glacial'];
+  var CHAUD = ['#ff3b2e', '#ff8a2e', '#ffd24a', '#8ec5ff', '#4a6fb8', '#9ef2e6'], CHALEUR = ['Brûlant', 'Chaud', 'Tiède', 'Froid', 'Glacial', 'Brouillé'];
   function rond(g, x, y, r) { g.beginPath(); g.arc(x, y, Math.max(0, r), 0, 6.2832); }
   function teinte(c, k) { var n = parseInt(c.slice(1), 16), f = function (v) { return Math.max(0, Math.min(255, Math.round(v * k))); }; return 'rgb(' + f(n >> 16) + ',' + f(n >> 8 & 255) + ',' + f(n & 255) + ')'; }
 
