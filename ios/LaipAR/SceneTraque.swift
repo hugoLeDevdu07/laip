@@ -44,7 +44,7 @@ import UIKit
         case "gratte": m.sons.jouer(.gratte, ici: lieu(e[1].id).map(monde.versMonde)); m.dire("Ça gratte sous un meuble")
         case "gronde": m.sons.jouer(.grogne, ici: monde.versMonde(suiviBete.p + [0, 0.5, 0]), volume: moi ? 1 : 0.5); if moi { m.sons.cogner() }
         case "repousse": if moi { m.sons.prevenir(.success); m.dire("La Bête recule ! +1") }
-        case "griffe": m.sons.jouer(.griffe, ici: monde.versMonde(suiviBete.p)); if moi { m.sons.prevenir(.error); m.sons.cogner(); m.dire("Griffé ! −1", bien: false) }
+        case "griffe": m.sons.jouer(.griffe, ici: monde.versMonde(suiviBete.p)); if moi { m.sons.prevenir(.error); m.sons.cogner(); m.dire("Griffé ! −1, filet coincé", bien: false) }
         default: break
         }
     }

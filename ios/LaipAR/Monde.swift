@@ -1,6 +1,7 @@
 import ARKit
 import AVFoundation
 import Combine
+import CoreMotion
 import RealityKit
 import UIKit
 
@@ -30,6 +31,8 @@ struct Contexte {
     let lidar: Bool
     #if targetEnvironment(simulator)
     private var simu = Simulation()
+    #else
+    private let mouvement = CMMotionManager()
     #endif
 
     init(_ m: Modele) {
@@ -50,6 +53,7 @@ struct Contexte {
         #else
         let v = ARView(frame: .zero, cameraMode: .ar, automaticallyConfigureSession: false)
         v.renderOptions = [.disableMotionBlur, .disableDepthOfField, .disableHDR]
+        mouvement.deviceMotionUpdateInterval = 0.02; mouvement.startDeviceMotionUpdates()
         if lidar { v.environment.sceneUnderstanding.options.insert(.occlusion) }
         #endif
         v.scene.addAnchor(racine); vue = v; UIApplication.shared.isIdleTimerDisabled = true; m.sons.demarrer()
@@ -58,11 +62,11 @@ struct Contexte {
         return v
     }
     /// SwiftUI peut fermer l'ancienne vue après avoir ouvert la nouvelle : on ne touche alors à rien.
-    func fermerVue(_ v: ARView) { guard v === vue else { return }; detacher(); oublierPiece(); UIApplication.shared.isIdleTimerDisabled = false; m.alerte = nil; m.fleche = nil }
+    func fermerVue(_ v: ARView) { guard v === vue else { return }; detacher(); oublierPiece(); UIApplication.shared.isIdleTimerDisabled = false; m.alerte = nil; m.fleche = nil; m.feu = 0 }
     private func detacher() {
         abonnement?.cancel(); abonnement = nil; scene = nil; sceneDe = ""; image = nil; chargeImage = false; guard let v = vue else { return }
         #if !targetEnvironment(simulator)
-        v.session.pause()
+        v.session.pause(); mouvement.stopDeviceMotionUpdates()
         #endif
         v.scene.removeAnchor(racine); vue = nil
     }
@@ -106,9 +110,12 @@ struct Contexte {
         #if targetEnvironment(simulator)
         // Personne ne touche l'écran : le simulateur cache ses coffres tout seul, après avoir visé un moment.
         if m.phase == "jeu", m.salon["jeu"].s == "tresor", let k = cachette { if tours["vise"] == nil { tours["vise"] = temps }; if temps - tours["vise"]! > 5 { tours["vise"] = nil; m.agir(["type": "jeu", "v": ["cache": k]]) } }
+        if tous(0.45, "doigts") { taper(); secouer() }
         let c = contexte(dt); simu.bouger(c, planVu); oeil = simu.oeil; regard = simu.regard; m.sons.ecouter(simu.camera.transformMatrix(relativeTo: nil))
         #else
         chargerImage()
+        // Une secousse franche, mais pas un lancer : la main garde le téléphone. Un aller-retour compte une fois ou deux.
+        if let a = mouvement.deviceMotion?.userAcceleration, a.x * a.x + a.y * a.y + a.z * a.z > 1.2, tous(0.16, "secousse") { secouer() }
         if let f = vue.session.currentFrame {
             regarder(f); let w = f.camera.transform; m.sons.ecouter(w)
             if let repere { oeil = repere.versCommun(SIMD3(w.columns.3.x, w.columns.3.y, w.columns.3.z)); regard = repere.directionCommune(-SIMD3(w.columns.2.x, w.columns.2.y, w.columns.2.z)); racine.transform = Transform(matrix: repere.matrice); surveiller(f) }
@@ -131,7 +138,7 @@ struct Contexte {
         let b = s["plan"]["c"].s + s["plan"]["x"].id; if s["plan"].nul != planBrut.isEmpty || b != planBrut { if planBrut.isEmpty { piece.toutRenvoyer() }; planBrut = b; planVu = PlanVu(s["plan"]) }
         let veut = ["annonce", "jeu"].contains(m.phase) && m.dansLaPiece ? "\(s["jeu"].s)\(s["manche"].i)" : ""
         if veut != sceneDe {
-            sceneDe = veut; scene?.racine.removeFromParent(); scene = nil; m.fleche = nil
+            sceneDe = veut; scene?.racine.removeFromParent(); scene = nil; m.fleche = nil; m.feu = 0
             if !veut.isEmpty { scene = switch s["jeu"].s { case "traque": SceneTraque(m, self); case "tresor": SceneTresor(m, self); default: SceneLave(m, self) }; racine.addChild(scene!.racine) }
         }
     }
@@ -142,8 +149,30 @@ struct Contexte {
     }
     func versMonde(_ p: SIMD3<Float>) -> SIMD3<Float> { racine.convert(position: p, to: nil) }
 
+    // ---------- les gestes ----------
+    /// Le PC décide toujours : on ne lui envoie un geste que s'il peut servir.
+    private func geste(_ g: String) { Task { try? await m.serveur.jouer(["geste": g]) } }
+    private var enJeu: Bool { m.phase == "jeu" && m.dansLaPiece && !m.salon["pause"].b }
+    private func rang(_ q: String) -> Int? { m.salon["monde"][q].l.firstIndex { $0.id == m.moi || $0[0].id == m.moi } }
+    func taper() {
+        guard enJeu else { return }; let T = m.trame
+        switch m.salon["jeu"].s {
+        case "traque": if let k = rang("chasseurs"), T["c"][k][5].i >= 100 { m.sons.toucher(1); geste("tape") }
+        case "tresor": if T["f"].b { m.sons.toucher(1); m.sons.jouer(.bois, volume: 0.6); geste("tape") }
+        default: if T["e"].i == 1 { m.sons.toucher(); geste("tape") }
+        }
+    }
+    func secouer() {
+        guard enJeu else { return }; let T = m.trame
+        switch m.salon["jeu"].s {
+        case "traque": if let k = rang("chasseurs"), T["c"][k][9].b { m.sons.toucher(1); geste("secoue") }
+        case "tresor": if let k = rang("chercheurs"), T["k"][k][4].i > 0 { m.sons.toucher(1); geste("secoue") }
+        default: if m.feu > 0 { m.sons.toucher(1); m.feu = max(0, m.feu - 0.17); if m.feu < 0.05 { m.feu = 0; m.sons.jouer(.cale); m.dire("Éteint !") } }
+        }
+    }
+
     // ---------- ce que l'on envoie ----------
-    private func annoncerCalage() { Task { try? await m.serveur.jouer(["cale": true, "lidar": lidar]) } }
+    private func annoncerCalage() { Task { try? await m.serveur.jouer(["cale": true, "lidar": lidar, "gestes": true]) } }
     private func envoyerPosition() {
         guard m.jeuAR, ["calage", "annonce", "jeu"].contains(m.phase) else { return }; numero += 1
         let a = [oeil.x, oeil.y, oeil.z, regard.x, regard.y, regard.z].map { (Double($0) * 1000).rounded() / 1000 }; var v: [String: Any] = ["p": a, "n": numero]
