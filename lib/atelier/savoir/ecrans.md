@@ -8,5 +8,7 @@ Le même jeu se joue de deux façons, avec les mêmes règles et les mêmes poin
 - Sur le téléphone immersif, le terrain se voit en entier, même en 360 × 560 et pendant un débat ou un vote : c'est lui qui rétrécit, pas l'écran qui défile.
 - Rien ne se superpose : un titre de manche, une enseigne, un « Trouvé ! » a sa place à lui, ou chasse ce qu'il remplace. Le résultat garde le décor du jeu derrière lui.
 - Tout tient au nombre maximal de joueurs : les scores de la télé restent sur une ligne (au-delà de six, un pion et un chiffre, sans nom), et ne passent jamais devant l'arrivée, un bouton ou un joueur. Quand des personnages se serrent, leurs noms s'écartent ou s'effacent, sauf « Toi ».
+- Chaque texte tient dans sa case avec « Jean-Baptiste » et un score à deux chiffres : le nom rétrécit (`min-width: 0`), jamais le score (`flex: none`). Un mot venu du contenu (thème, ville, réponse) a une taille prévue pour le plus long de la liste.
+- Le bilan de la télé montre tout le monde : une boîte à `overflow: hidden` cache les derniers sans prévenir. À six comme à douze, prévois deux colonnes.
 - Le téléphone est rempli de haut en bas pendant l'action, et aussi une fois qu'on a fini : la course des autres en grand, de quoi les encourager ou les gêner.
 Dans le code : une fonction pour la télé, une pour le téléphone, et dans celle du téléphone, `kit.social ? null : terrain`.
