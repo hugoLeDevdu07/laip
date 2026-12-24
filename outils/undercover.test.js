@@ -9,6 +9,7 @@ import { PAIRES, THEMES } from '../lib/undercover-mots.js';
 import { cible, composition, depouiller, lisser, manches, memeMot, MIN_WHITE, resserrer, toursAvantVote, trahit, vainqueur } from '../lib/undercover-regles.js';
 import { est, repete } from '../lib/francais.js';
 import { ECRITS, ORAUX, PASSE_PARTOUT, VAGUES } from '../lib/undercover-caprices.js';
+import { Undercover } from '../lib/undercover.js';
 import { DESSINES } from '../lib/undercover-caprices.js';
 import { lireTraits } from '../lib/gribouille.js';
 import { DU_THEME, idee, illustrer, PICTOS, picto, plier, saitMontrer } from '../lib/pictos.js';
@@ -146,6 +147,13 @@ test('partie écrite à 8 : secrets gardés, points justes, perdants punis, hist
   for (const x of t) { assert.equal(x.erreur, null); x.fermer(); } tv.fermer(); assert.ok(!/Erreur dans la partie|TypeError|ReferenceError/.test(journal), journal);
 });
 
+test('un caprice, lu à toute la table, ne contient jamais un des mots secrets', () => {
+  for (const p of PAIRES) for (const indices of ['voix', 'ecrit', 'dessin']) {
+    const s = Object.create(Undercover.prototype, Object.fromEntries(Object.entries({ mots: { civil: p.a, imposteur: p.b, white: null }, reglages: { indices }, dessine: indices === 'dessin', options: { ambiance: 2 }, capricesVus: [], joueurs: [] }).map(([k, value]) => [k, { value, writable: true }])));
+    for (let i = 0; i < 12; i++) { const c = s.piocherCaprice(); assert.ok(c, `${p.a} : plus de caprice`); assert.ok(!trahit(c.t, p.a) && !trahit(c.t, p.b), `« ${c.t} » trahit ${p.a} ou ${p.b}`); }
+  }
+});
+
 test('à voix haute, de 3 à 12, tous les tons : toutes les parties vont au bout', { timeout: 180000 }, async () => {
   await Promise.all([[3, 0, 0], [2, 2, 1], [5, 0, 2], [4, 3, 0], [6, 4, 2], [9, 3, 1]].map(async ([h, b, ambiance], k) => {
     const t = []; for (let i = 0; i < h; i++) t.push(await telephone(`V${k}-${i}`, adulte)); await salon(t, { indices: 'voix', duree: 'court', ambiance, mots: ['adapte', 'loin', 'jumeaux'][k % 3], white: k % 2 === 1 }, b); await t[0].agir({ type: 'demarrer' });
@@ -157,7 +165,8 @@ test('à voix haute, de 3 à 12, tous les tons : toutes les parties vont au bout
 test('en dessin : tout le monde à la fois, un dévoilement un par un, et rien qui dise ce que c’est', { timeout: 180000 }, async () => {
   await Promise.all([[3, 0], [4, 4], [2, 1], [7, 5]].map(async ([h, b], k) => {
     const t = []; for (let i = 0; i < h; i++) t.push(await telephone(`D${k}-${i}`, adulte)); const id = await salon(t, { indices: 'dessin', white: k === 1, duree: k === 1 ? 'normal' : 'court', ambiance: k % 3 }, b); const tv = k === 1 ? await tele() : null; await t[0].agir({ type: 'demarrer' });
-    await t[0].jusqua((e) => e.salon.phase === 'fin', 'fin dessin ' + h + '+' + b); if (tv) tv.messages = tv.messages.filter(([m]) => m.salon && m.salon.id === id); // la télé suit aussi les autres tables verifierSecrets(tv ? [...t, tv] : t); for (const p of ['dessin', 'expo', 'debat', 'vote', 'bilan']) assert.ok(t[0].phases.has(p), p); assert.ok(!t[0].phases.has('indice'));
+    await t[0].jusqua((e) => e.salon.phase === 'fin', 'fin dessin ' + h + '+' + b); if (tv) tv.messages = tv.messages.filter(([m]) => m.salon && m.salon.id === id); /* la télé suit aussi les autres tables */
+    verifierSecrets(tv ? [...t, tv] : t); for (const p of ['dessin', 'expo', 'debat', 'vote', 'bilan']) assert.ok(t[0].phases.has(p), p); assert.ok(!t[0].phases.has('indice'));
     for (const e of tv ? [...t, tv] : t) for (const [m, brut] of e.messages) {
       const s = m.salon; if (!s || !s.manche) continue; assert.ok(!brut.includes('"sujet"')); for (const j of s.joueurs) for (const i of j.indices) assert.deepEqual(Object.keys(i).sort(), ['dessin', 'tour'], 'ni sujet ni texte');
       if (s.phase === 'dessin') { for (const j of s.joueurs) assert.ok(j.indices.every((i) => i.tour < s.tour), 'un dessin se montre trop tôt'); if (s.moi && s.moi.epaule) assert.ok(s.moi.white, 'seul Mr. White regarde par-dessus l’épaule'); }
