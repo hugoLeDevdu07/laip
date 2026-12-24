@@ -94,3 +94,15 @@ test('chaque jeu livré note au moins un choix', () => {
   for (const f of ['salon', 'defis', 'evasion', 'zombies', 'ascenseur', 'spiritueux', 'toz', 'undercover', 'comptoirs', 'colosse']) assert.match(lire(f + '.js'), /^import \{[^}]*decider[^}]*\} from '.\/paris.js'/m, f), assert.match(lire(f + '.js'), /\bdecider(?:Qui|Tendance)?\((?:s|this), /, f);
   assert.ok(Object.keys(JEUX).length >= 3);
 });
+
+test('Sumo Néon note qui l’on pousse et la charge, huit poussées par manche au plus', async () => {
+  const m = new Moteur(), J = ['1', '2', '3'].map((id) => ({ id, nom: 'J' + id, emoji: '🦊', couleur: '#fff', robot: id !== '1' })), vus = [];
+  await m.charger(readFileSync(new URL('../lib/atelier/offerts/sumo-neon/logique.js', import.meta.url), 'utf8'));
+  let r = await m.appeler('creer', { graine: 4, joueurs: J });
+  for (let i = 0; i < 1200 && !r.fini; i++) {
+    r = await m.appeler('tic', { dt: 50 }); vus.push(...r.choix); const v = JSON.parse(r.vues[1]), s = v.s[1], o = v.s[2]; if (v.phase !== 'combat' || v.manche > 1 || !s.v) continue;
+    const l = Math.hypot(o.x - s.x, o.y - s.y) || 1; for (const a of [{ t: 'dir', x: (o.x - s.x) / l, y: (o.y - s.y) / l }, { t: s.c < 0 ? 'charge' : s.c > 300 ? 'lacher' : 'x' }]) vus.push(...(await m.appeler('action', { id: '1', a })).choix);
+  }
+  m.fermer(); const de = (q) => vus.filter((x) => x.quoi === q);
+  assert.ok(vus.length && vus.every((x) => x.id === '1' && x.options.includes(x.valeur)), 'jamais un robot'); assert.ok(de('charge').length <= 8 && de('charge').every((x) => x.valeur === 'courte')); assert.ok(de('qui pousser').some((x) => x.valeur === '2'));
+});
