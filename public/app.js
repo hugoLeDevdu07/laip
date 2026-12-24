@@ -112,7 +112,7 @@
       coin = h('nav.coin-pc', { onclick: function (e) { e.stopPropagation(); } }, h('a', { href: sur + '/', target: 'laip-accueil' }, 'Accueil'), h('a', { href: sur + '/hote', target: 'laip-reglages' }, 'Réglages'));
       document.body.appendChild(coin);
     }
-    coin.classList.toggle('discret', !attente);
+    coin.lastChild.textContent = 'Réglages' + (live.proposes ? ' · ' + live.proposes + (live.proposes > 1 ? ' jeux proposés' : ' jeu proposé') : ''); coin.classList.toggle('discret', !attente);
   }
 
   // ---------- avant connexion ----------
@@ -173,7 +173,7 @@
   function redemarrer() { api('/api/redemarrer', {}).then(function () { dire('LAIP redémarre, la page revient toute seule dans quelques secondes.', 6000); }).catch(function (e) { dire(e.message, 5000); }); }
   function carteJeu(j, plus) { return h('button.carte-jeu', { type: 'button', onclick: function () { agir({ type: 'creer', jeu: j.id }); } }, h('div.affiche-jeu', { svg: Affiches.de(j, live.bete) }), h('div', {}, h('b', {}, j.nom), h('span', {}, j.accroche), h('small', {}, plus))); }
   function ecranHall() {
-    var ouvertes = h('div'), enligne = h('div'), hist = h('div'), crees = h('div'), maj = h('div'), signe = null, jeux = h('div.vitrine', {}, accueil.jeux.map(function (j) { return carteJeu(j, j.duree + (j.min > 1 ? '' : ', seul ou à plusieurs')); })),
+    var ouvertes = h('div'), enligne = h('div'), hist = h('div'), crees = h('div'), maj = h('div'), signe = null, jeux = h('div.vitrine'),
       atelier = h('button.creer-jeu', { type: 'button', onclick: function () { aller({ type: 'atelier' }); } }, h('span.gros', {}, '✨'), h('span', {}, h('b', {}, 'Créer un nouveau jeu'), h('small')));
     return { el: h('main.hall', {}, h('header.barre', {}, h('b.logo', {}, 'LAIP'), Son.bouton(), h('button.moi', { type: 'button', onclick: function () { aller({ type: 'profil', id: moi.id }); } }, jetonJoueur(moi), h('span', {}, moi.pseudo))),
       maj, ouvertes, h('h2', {}, 'Choisis un jeu'), jeux, crees, atelier, boutonCapteurs(), Reactions.entree(), enligne, hist, h('div.qr-invite', {}, h('p', {}, 'Fais scanner ce code pour inviter quelqu’un.'), Tele.qr(live)),
@@ -181,7 +181,9 @@
       maj: function () {
         remplir(maj, live.maj ? h('div.bandeau-maj', {}, 'LAIP ' + live.maj + ' est prête.', h('button', { type: 'button', onclick: redemarrer }, 'Redémarrer')) : null);
         var a = live.atelier || {}, q = (a.miens || []).filter(function (j) { return j.etat === 'questions'; }).length; atelier.querySelector('small').textContent = q ? 'Claude a des questions pour toi' : a.travail ? 'En fabrication : ' + a.travail.nom : 'Décris-le, Claude le programme';
-        var k = JSON.stringify(accueil.crees); if (k !== signe) { signe = k; remplir(crees, accueil.crees.length ? h('h2', {}, 'Créés ici') : null, h('div.vitrine', {}, accueil.crees.map(function (j) { return carteJeu(j, 'Par ' + j.createur.pseudo + ', ' + j.duree + (j.adultes ? ', +18' : '')); }))); }
+        var k = JSON.stringify(accueil.crees); if (k !== signe) { signe = k; var ici = accueil.crees.filter(function (j) { return !j.standard; }), standard = accueil.crees.filter(function (j) { return j.standard; }).reverse();
+          remplir(jeux, accueil.jeux.map(function (j) { return carteJeu(j, j.duree + (j.min > 1 ? '' : ', seul ou à plusieurs')); }), standard.map(function (j) { return carteJeu(j, j.duree + (j.adultes ? ', +18' : '')); }));
+          remplir(crees, ici.length ? h('h2', {}, 'Créés ici') : null, h('div.vitrine', {}, ici.map(function (j) { return carteJeu(j, 'Par ' + j.createur.pseudo + ', ' + j.duree + (j.adultes ? ', +18' : '')); }))); }
         remplir(ouvertes, live.salons.length ? h('h2', {}, 'Parties en cours') : null, live.salons.map(function (s) {
           return h('button.salon', { type: 'button', disabled: s.phase === 'fin', onclick: function () { agir({ type: 'rejoindre', salon: s.id }); } }, h('span', {}, h('b', {}, s.nomJeu + ' de ' + s.hote), h('small', {}, s.joueurs.map(function (j) { return j.emoji; }).join(' ') + (s.ambiance === 2 ? ' · +18' : ''))), h('span.rejoindre', {}, s.phase === 'fin' ? 'Finie' : s.phase === 'attente' ? 'Rejoindre' : 'Entrer en route'));
         }));
@@ -464,6 +466,13 @@
             e.currentTarget.disabled = true; api('/api/hote', { supprimer: j.id }).then(function (y) { fermerFeuille(); listerJoueurs(y.joueurs); dire(j.pseudo + ' est supprimé de LAIP.'); }).catch(function (er) { fermerFeuille(); dire(er.message); });
           } }, 'Supprimer définitivement'))));
       }
+      function propose(j) { return j.publie && j.promotion && j.promotion.etat === 'demande' ? 1 : 0; }
+      // Un jeu de l'atelier, et ce que l'hôte en décide : avec les jeux de LAIP, ou avec les créations.
+      function ligneCree(j) {
+        function decider(oui, texte, sorte) { return h('button.' + sorte, { type: 'button', onclick: function (e) { e.currentTarget.disabled = true; api('/api/hote', { promouvoir: j.id, oui: oui }).then(function (y) { voir(y); dire(oui ? j.nom + ' est maintenant avec les jeux de LAIP.' : j.standard ? j.nom + ' est de retour avec les créations.' : 'Proposition refusée.'); }).catch(function (er) { dire(er.message); }); } }, texte); }
+        return h('div.ligne-joueur.ligne-cree' + (propose(j) ? '.a-decider' : ''), {}, h('span.gros', {}, j.icone || '✨'), h('div', {}, h('b', {}, j.nom || 'Nouveau jeu'), h('small', {}, 'par ' + j.createur.pseudo + (propose(j) ? ', proposé par ' + j.promotion.par : j.standard ? ', avec les jeux de LAIP' : j.publie ? ', publié' : ', pas encore publié'))),
+          propose(j) ? h('div.rang', {}, decider(false, 'Refuser', 'secondaire'), decider(true, 'Accepter', 'principal')) : j.standard ? decider(false, 'Remettre avec les créations', 'lien') : j.publie ? decider(true, 'Mettre avec les jeux de LAIP', 'lien') : h('span'));
+      }
       function ia() { return { claude: cl.checked, local: lo.checked, modele: modele, url: url.value, modeleLocal: mod.value }; }
       function etat(m) { var e = x.ia.etat[m]; return h('p.etat' + (e.ok === true ? '.oui' : e.ok === false ? '.non' : ''), {}, e.detail); }
       function test(m, nom) { return h('button.secondaire', { type: 'button', onclick: function (e) { e.currentTarget.disabled = true; e.currentTarget.textContent = 'La Bête réfléchit…'; poster({ ia: ia(), tester: m }); } }, 'Tester ' + nom); }
@@ -477,7 +486,7 @@
         h('h2', {}, 'Modèle local, sur ta carte graphique'), h('label.case-a-cocher', {}, lo, ' Invente les votes, les gages et le mot de la fin'), h('label', {}, 'Adresse', url), h('label', {}, 'Nom du modèle', mod), x.ia.local ? h('p', {}, 'Modèles trouvés : ' + x.ia.local.noms.join(', ')) : null, etat('local'), test('local', 'le modèle local'),
         h('h2', {}, 'Atelier de création'), h('label.case-a-cocher', {}, at, ' Les joueurs peuvent créer des jeux avec Claude'), h('label', {}, 'Modèle de Claude pour programmer'), rang([{ v: 'sonnet', t: 'Sonnet, plus léger' }, { v: 'opus', t: 'Opus, conseillé' }, { v: 'fable', t: 'Fable, le plus fort' }], ra.modele, function (v) { ra.modele = v; }), h('label', {}, 'Fabrications par jour, au plus', nb), h('label', {}, 'Jeux fabriqués en même temps, de 1 à 5', ens),
         h('p', {}, x.atelier.aujourdhui + ' aujourd’hui. Chacune demande plusieurs longues réponses à Claude et compte dans les limites de ton abonnement. ' + (x.atelier.navigateur ? 'Edge ou Chrome contrôle les écrans de chaque jeu.' : 'Aucun navigateur trouvé pour contrôler les écrans.')),
-        x.atelier.jeux.map(function (j) { return h('div.rang', {}, h('b', {}, (j.icone || '✨') + ' ' + (j.nom || 'Nouveau jeu')), h('small', {}, 'par ' + j.createur.pseudo + (j.publie ? ', publié' : ''))); }),
+        h('h3', {}, 'Jeux créés ici'), h('p', {}, 'Un jeu accepté rejoint les jeux de LAIP dans le hall, pour tout le monde. Tu peux le remettre avec les créations quand tu veux.'), x.atelier.jeux.slice().sort(function (a, b) { return propose(b) - propose(a) || !!b.standard - !!a.standard || !!b.publie - !!a.publie; }).map(ligneCree),
         x.maj ? h('div.bandeau-maj', {}, 'LAIP ' + x.maj + ' est prête.', h('button', { type: 'button', onclick: redemarrer }, 'Redémarrer')) : null,
         h('p.note', {}, 'Si l’un des deux ne répond pas, l’autre prend le relais, sauf pour les questions de culture. Sans aucun des deux, le jeu reste complet, avec sa réserve de questions et ses règles inventées par le moteur.'),
         h('button.principal', { type: 'button', onclick: function () { poster({ ia: ia(), atelier: { actif: at.checked, modele: ra.modele, parJour: nb.value, ensemble: ens.value } }).then(function () { dire('Enregistré.'); }); } }, 'Enregistrer'), h('p', {}, h('a', { href: '/' }, 'Retour à l’accueil')),
