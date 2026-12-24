@@ -15,3 +15,5 @@ Pour que ce soit beau et fluide :
 - Chaque circuit ou lieu a sa palette, son ciel et ses obstacles : écris une fonction par lieu, et change la clé de kit.scene3d avec lui.
 - La télé montre tout le terrain ou suit le groupe de tête. Le téléphone, vertical, suit son joueur de près (900 × 900 à 900 × 1200), assez haut pour voir le danger arriver.
 - Au plus 260 objets dessinés et 220000 triangles : au-delà, s.semer.
+- Un appareil qui peine passe tout seul à une image moins fine, puis sans ombres : le kit s'en charge. Rien d'important ne doit donc tenir à une ombre ou à un détail minuscule.
+- La télé coupée en fenêtres redessine tout pour chacune : au-delà de deux, retire les ombres et allège les décors lointains.
