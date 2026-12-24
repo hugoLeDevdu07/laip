@@ -37,7 +37,7 @@ import simd
         let etages = [anneau(bord.map { $0 * 0.8 }, -0.06), anneau(bord, h * 0.45), anneau(casse, h)]; var p: [SIMD3<Float>] = [], t: [UInt32] = []
         for e in 0..<2 { for i in 0..<n { let j = (i + 1) % n, k = UInt32(p.count); p += [etages[e][i], etages[e][j], etages[e + 1][j], etages[e + 1][i]]; t += [k, k + 2, k + 1, k, k + 3, k + 2] } }
         let c = UInt32(p.count); p.append([0, h, 0]); p += etages[2]; for i in 0..<n { t += [c, c + 1 + UInt32((i + 1) % n), c + 1 + UInt32(i)] }
-        return maille(p, t) ?? .generateCylinder(height: h, radius: r)
+        return maille(p, t) ?? .generateSphere(radius: r)
     }
     static func maille(_ p: [SIMD3<Float>], _ t: [UInt32], uv: [SIMD2<Float>]? = nil) -> MeshResource? {
         var n = [SIMD3<Float>](repeating: .zero, count: p.count)
@@ -113,7 +113,7 @@ import simd
         racine.addChild(Formes.ombre(0.2)); racine.addChild(Formes.objet(.generateBox(size: [l, h, p], cornerRadius: 0.012), bois, [0, h / 2, 0])); couvercle.position = [0, h, -p / 2]; racine.addChild(couvercle)
         couvercle.addChild(Formes.objet(.generateBox(size: [l, 0.09, p], cornerRadius: 0.035), bois, [0, 0.045, p / 2])); for x: Float in [-0.11, 0.11] { racine.addChild(Formes.objet(.generateBox(size: [0.03, h + 0.004, p + 0.012], cornerRadius: 0.004), or, [x, h / 2, 0])); couvercle.addChild(Formes.objet(.generateBox(size: [0.03, 0.096, p + 0.012], cornerRadius: 0.02), or, [x, 0.045, p / 2])) }
         couvercle.addChild(Formes.objet(.generateBox(size: [0.055, 0.07, 0.02], cornerRadius: 0.008), or, [0, 0.01, p + 0.006])); // L'or déborde quand le couvercle se lève : des pièces, deux pierres précieuses, une lueur.
-        let piece = Formes.matiere(Formes.beurre, rugueux: 0.22, metal: 0.85, lueur: 0.35), disque = MeshResource.generateCylinder(height: 0.007, radius: 0.024); racine.addChild(butin); butin.position.y = h; butin.isEnabled = false
+        let piece = Formes.matiere(Formes.beurre, rugueux: 0.22, metal: 0.85, lueur: 0.35), disque = Formes.tour([[0.001, 0], [0.024, 0], [0.024, 0.007], [0.001, 0.007]], cotes: 18); racine.addChild(butin); butin.position.y = h; butin.isEnabled = false
         butin.addChild(Formes.objet(.generateBox(size: [l - 0.03, 0.004, p - 0.03]), piece, [0, 0.002, 0]))
         for k in 0..<30 { let a = Float(k) * 2.4, d = sqrt(Float(k) / 30), e = Formes.objet(disque, piece, [cos(a) * d * (l / 2 - 0.045), 0.008 + 0.04 * (1 - d), sin(a) * d * (p / 2 - 0.04)]); e.orientation = simd_quatf(angle: 0.35 + 0.5 * d, axis: [sin(a), 0, -cos(a)]); butin.addChild(e) }
         for (x, c) in [(Float(-0.05), Formes.corail), (0.07, Formes.menthe)] { let e = Formes.objet(.generateBox(size: 0.034), Formes.matiere(c, rugueux: 0.08, lueur: 0.5), [x, 0.045, 0.02]); e.orientation = simd_quatf(angle: 0.8, axis: simd_normalize([1, 0.4, 0.6])); butin.addChild(e) }
