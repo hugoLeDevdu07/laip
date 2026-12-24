@@ -7,7 +7,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { creerLieu, voit } from '../lib/zombies-lieu.js';
 import { Monde, OBJETS, POINTS, pressionJuste, REGLES } from '../lib/zombies-monde.js';
-const { avancer, bouger, libre, pousser, COURSE } = globalThis.ZombiesCorps;
+import { EFFETS, folle, NIVEAUX, paire } from '../lib/zombies-niveaux.js';
+const { avancer, bouger, libre, porter, pousser, COURSE } = globalThis.ZombiesCorps;
 const robots = (f, z = 0) => Array.from({ length: f + z }, (_, i) => ({ id: i, role: i < f ? 'fuyard' : 'chasseur', ia: () => true }));
 const jouer = (o, max = 180) => { const m = new Monde(o); while (!m.fini && m.t < max) m.pas(0.05); if (!m.fini) m.conclure(true); return m; };
 
@@ -55,12 +56,35 @@ test('les règles : morsure, secours, antidote, transformation, vapeur, fusibles
   assert.equal(pose({}, 2).F[1].objet, 'antidote', 'à deux, on part avec un antidote');
 });
 
+test('les niveaux : orage, panne, tapis, conduits et Dame-Jeanne font ce qu’ils annoncent', () => {
+  const pose = (effets) => { const m = new Monde({ joueurs: robots(3).map((j) => ({ ...j, ia: () => false })), chasseursIA: 1, effets }); for (const e of m.entites) { e.sonne = 0; if (e.role === 'fuyard') e.objet = null; } const z = m.entites[3]; z.ia = () => false; return { m, e: m.entites[0], z }; }, dure = (m, s) => { for (let i = 0; i < s * 20; i++) m.pas(0.05); };
+  let { m, e, z } = pose(['orage']); const ev = () => m.ev.filter((v) => v[0] === 'bruit').length; m.orage.p = 0; m.bruit(e.x, e.y, REGLES.bruitCourse); assert.equal(ev(), 1); assert.equal(m.visible(e), 1); m.orage.p = 2; assert.equal(m.visible(e), EFFETS.orage.vue, 'l’éclair montre');
+  m.orage.p = 3; m.bruit(e.x, e.y, REGLES.bruitCourse); assert.equal(ev(), 1, 'le tonnerre couvre les pas'); m.bruit(e.x, e.y, REGLES.bruitCoffre, true); assert.ok(ev() === 2 && m.ev.at(-1)[4] < 3, 'et presque tout un vacarme');
+  ({ m, e } = pose(['panne'])); assert.ok(m.noir(e)); e.court = false; const cache = m.visible(e); e.court = true; assert.ok(cache < 1 && m.visible(e) > 1, 'courir allume la dynamo'); m.places = m.fusibles; m.rallumer(); assert.equal(m.allumees.size, m.lieu.salles.length); assert.equal(m.visible(e), 1, 'tout est rallumé');
+  ({ m, e } = pose(['tapis'])); assert.ok(m.tapis.length >= 4); for (let i = 0; i < 20; i++) for (const t of pose(['tapis']).m.tapis) assert.ok(t[2] > 1 && t[3] > 1);
+  const t = m.tapis[0]; e.x = t[0] + t[2] / 2; e.y = t[1] + t[3] / 2; const x = e.x, y = e.y; m.rouler(e, 0.1); const d = (t[4] ? e.y - y : e.x - x) * t[5]; assert.ok(d > 0.1 && d < 0.2, 'le tapis porte'); m.sens = -1; m.rouler(e, 0.1); assert.ok(Math.hypot(e.x - x, e.y - y) < 0.01, 'puis s’inverse');
+  ({ m, e } = pose(['conduits'])); assert.equal(m.bouches.length, 4); const [a, b] = [m.bouches[0], m.bouches[m.bouches[0].vers]]; assert.equal(m.bouches[b.vers], a); e.x = a.x; e.y = a.y; e.fusible = true; dure(m, 0.6); assert.ok(Math.hypot(e.x - a.x, e.y - a.y) < 0.1, 'pas avec un fusible'); e.fusible = false; dure(m, 0.6); assert.ok(Math.hypot(e.x - b.x, e.y - b.y) < 0.1, 'recraché à l’autre bout'); assert.ok(libre(m.lieu, e.x, e.y)); dure(m, 1); assert.ok(Math.hypot(e.x - b.x, e.y - b.y) < 0.1, 'refermé, donc pas d’aller-retour');
+  ({ m, e } = pose(['dame'])); const D = m.trouver('dame'); assert.ok(D.dort && !m.chasseurs().includes(D)); e.x = D.x; e.y = D.y; m.pas(0.01); assert.equal(e.etat, 'actif', 'endormie, elle ne mord pas'); e.x = m.lieu.depart[0]; e.y = m.lieu.depart[1]; for (let i = 0; i < 60 && D.dort; i++) m.bruit(e.x, e.y, REGLES.bruitCourse); assert.ok(!D.dort, 'le bruit la réveille'); D.ia = () => false; dure(m, EFFETS.dame.veille + EFFETS.dame.sursaut + 0.2); assert.ok(D.dort && m.jauge === 0, 'puis elle se rendort');
+});
+
+test('le même tapis sur le téléphone et sur le PC, et des paires toujours différentes pour la Nuit folle', () => {
+  const m = new Monde({ joueurs: robots(2), effets: ['tapis'] }), t = m.tapis[0], p = { x: t[0] + t[2] / 2, y: t[1] + t[3] / 2 }, q = { ...p }; for (let i = 0; i < 10; i++) porter(m.lieu, p, [t], 1.5, 0.05); for (let i = 0; i < 30; i++) porter(m.lieu, q, [t], 1.5, 0.05 / 3); assert.ok(Math.hypot(p.x - q.x, p.y - q.y) < 0.02);
+  let avant = null; for (let i = 0; i < 100; i++) { const f = folle(avant); assert.notEqual(f.cle, avant); assert.equal(new Set(f.effets).size, 2); avant = f.cle; }
+});
+
 test('rareté des objets : inverse de ce qu’ils valent', () => { for (const [k, o] of Object.entries(OBJETS)) assert.ok(o.poids * o.vaut > 14 && o.poids * o.vaut < 19, k + ' : ' + o.poids * o.vaut); });
 
 test('équilibre : autour d’un fuyard sur deux dehors, et des points proches entre les camps', () => {
   for (const [f, z] of [[2, 0], [4, 0], [3, 1], [6, 2]]) {
     let s = 0, pf = 0, pz = 0; const n = z === 1 ? 300 : 70; /* un seul zombie : ses points varient beaucoup d'une partie à l'autre */ for (let i = 0; i < n; i++) { const m = jouer({ joueurs: robots(f, z), chasseursIA: 4 - z, pression: pressionJuste(f, z) }); s += m.sauves / f; for (const e of m.entites) if (e.humain) { if (e.dit === 'fuyard') pf += e.points / f; else pz += e.points / z; } }
     assert.ok(s / n > 0.3 && s / n < 0.7, `${f} fuyards, ${z} zombies : ${Math.round(s / n * 100)} % dehors`); if (z) assert.ok(pf / pz > 0.6 && pf / pz < 1.65, `points ${f}/${z} : ${Math.round(pf / n)} contre ${Math.round(pz / n)}`);
+  }
+});
+
+test('équilibre des niveaux : chacun reste autour d’un fuyard sur deux dehors, seul ou à deux nouveautés', () => {
+  const l = NIVEAUX.filter((n) => n.effets.length); for (const n of [...l, paire('orage+panne'), paire('tapis+dame')]) {
+    let s = 0, k = 0; for (let i = 0; i < 72; i++) { const [f, z] = [[2, 0], [4, 0], [3, 1], [6, 2]][i % 4], m = jouer({ joueurs: robots(f, z), chasseursIA: 4 - z, effets: n.effets, pression: pressionJuste(f, z, n.effets) }); s += m.sauves / f; k++; }
+    assert.ok(s / k > 0.3 && s / k < 0.7, `${n.cle} : ${Math.round(s / k * 100)} % dehors`);
   }
 });
 
@@ -98,11 +122,11 @@ test('une partie complète à 8 : camps choisis, télé, déconnexion, résultat
 });
 test('au hasard : chacun son tour chez les zombies, puis pause, rejouer et retour à La Bête', { timeout: 90000 }, async () => {
   const T = []; for (let i = 0; i < 3; i++) T.push(await telephone('Ha' + i)); const [a] = T; await a.agir({ type: 'creer', jeu: 'zombies' }); const s = (await a.jusqua((e) => e.salon, 'salon')).salon.id; for (const t of T.slice(1)) await t.agir({ type: 'rejoindre', salon: s });
-  await a.agir({ type: 'regler', mode: 'hasard', tires: 4, tours: 3, duree: 'court' }); await T[1].agir({ type: 'jeu', v: { camp: 'zombie' } }, 400); await a.agir({ type: 'demarrer' }); const vus = [];
+  await a.agir({ type: 'regler', mode: 'hasard', tires: 4, tours: 3, duree: 'court' }); await T[1].agir({ type: 'jeu', v: { camp: 'zombie' } }, 400); await a.agir({ type: 'demarrer' }); const vus = [], lieux = [];
   for (let i = 1; i <= 3; i++) {
-    const e = await a.jusqua((x) => x.salon.phase === 'annonce' && x.salon.manche === i, 'manche ' + i, 40000), z = e.salon.joueurs.filter((j) => j.camp === 'zombie'); assert.equal(z.length, 1); vus.push(z[0].id); for (const t of T) await t.agir({ type: 'pret' });
+    const e = await a.jusqua((x) => x.salon.phase === 'annonce' && x.salon.manche === i, 'manche ' + i, 40000), z = e.salon.joueurs.filter((j) => j.camp === 'zombie'); assert.equal(z.length, 1); vus.push(z[0].id); lieux.push(e.salon.monde.niveau.cle); for (const t of T) await t.agir({ type: 'pret' });
     if (i === 1) { await a.jusqua((x) => x.salon.phase === 'jeu', 'jeu'); await a.agir({ type: 'pause' }); await a.jusqua((x) => x.salon.pause, 'pause'); const n = a.trames; await new Promise((o) => setTimeout(o, 150)); assert.ok(a.trames - n < 3, 'tout s’arrête'); await a.agir({ type: 'pause' }); }
   }
-  assert.equal(new Set(vus).size, 3, 'chacun a été zombie une fois'); await a.jusqua((x) => x.salon.phase === 'fin', 'fin', 40000); await a.agir({ type: 'rejouer' }); await a.jusqua((x) => x.salon.phase === 'attente' && x.salon.joueurs.every((j) => j.camp === 'fuyard'), 'attente');
+  assert.equal(new Set(vus).size, 3, 'chacun a été zombie une fois'); assert.deepEqual(lieux, ['distillerie', 'orage', 'panne'], 'la grande nuit visite les lieux dans l’ordre'); await a.jusqua((x) => x.salon.phase === 'fin', 'fin', 40000); await a.agir({ type: 'rejouer' }); await a.jusqua((x) => x.salon.phase === 'attente' && x.salon.joueurs.every((j) => j.camp === 'fuyard'), 'attente'); assert.equal(a.etat.salon.lieux[a.etat.salon.suite].cle, 'tapis', 'la partie suivante reprend la nuit où elle en était');
   await a.agir({ type: 'regler', jeu: 'bete' }); await a.jusqua((x) => x.salon.jeu === 'bete' && x.salon.nomJeu === 'La Bête', 'La Bête'); T.forEach((t) => t.fermer());
 });

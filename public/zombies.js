@@ -3,15 +3,30 @@
 var Modules = window.Modules || {};
 Modules.zombies = (function () {
   var D = ZombiesDessin, C = ZombiesCorps, OS = '#f6efdc', BEURRE = '#ffc94a', CORAIL = '#ff6a4d', MENTHE = '#7fd8b4', ENCRE = D.ENCRE, ABSINTHE = D.ABSINTHE;
-  var CHASSE = 1, COURT = 2, FUSIBLE = 4, SONNE = 8, IMMUNE = 16, IVRE = 32, MAL = 64, BOND = 128, ALERTE = 256, TRAQUE = 512, BOUGE = 1024, ACTIF = 0, TERRE = 1, SAUVE = 2, PARTI = 3, PERDU = 4;
+  var CHASSE = 1, COURT = 2, FUSIBLE = 4, SONNE = 8, IMMUNE = 16, IVRE = 32, MAL = 64, BOND = 128, ALERTE = 256, TRAQUE = 512, BOUGE = 1024, DORT = 2048, ACTIF = 0, TERRE = 1, SAUVE = 2, PARTI = 3, PERDU = 4;
   function geste(v) { return agir({ type: 'jeu', v: v }); }
   function rond(g, x, y, r) { D.rond(g, x, y, r); }
+
+  // Ce que le niveau fait en ce moment, en quelques mots : [icône, texte, couleur, jauge de 0 à 100 ou rien].
+  function humeurs(x, zombie, salles) {
+    var l = []; if (!x) return l;
+    if (x.o !== undefined) l.push(['⛈️', [zombie ? 'L’orage couve' : 'L’orage couve, marche', zombie ? 'Ça gronde, regarde ton plan' : 'Ça gronde, cache-toi', 'Éclair !', zombie ? 'Le tonnerre couvre leurs pas' : 'Tonnerre : cours !'][x.o], ['', 'alerte', 'eclair', 'bon'][x.o]]);
+    if (x.l) l.push(['🔦', x.l.length ? x.l.length + ' salles sur ' + salles + ' éclairées' : 'Panne générale', x.l.length === salles ? 'bon' : '']);
+    if (x.k && x.k[1]) l.push(['⚙️', 'Les tapis s’inversent', 'alerte']);
+    if (x.h && x.h.some(function (v) { return v; })) l.push(['🌀', 'Bouches fermées', '']);
+    if (x.g !== undefined) l.push(x.eveil ? ['😡', 'La Dame est debout', 'alerte', x.g] : [x.g > 60 ? '😪' : '😴', x.g > 60 ? 'Chut, elle remue' : 'Elle dort', x.g > 60 ? 'alerte' : '', x.g]);
+    return l;
+  }
+  function afficherHumeurs(el, t, zombie, salles) {
+    var x = t && t.x, l; if (x && x.g !== undefined) x.eveil = t.e.some(function (e, i) { return i === t.e.length - 1 && !(e[4] & DORT); }); l = humeurs(x, zombie, salles); var q = JSON.stringify(l.map(function (v) { return v.slice(0, 3); })); if (el.q !== q) { el.q = q; el.jauge = null; remplir(el, l.map(function (v) { var j = v[3] === undefined ? null : (el.jauge = h('i')); return h('p.zo-humeur' + (v[2] ? '.' + v[2] : ''), {}, h('span', {}, v[0]), h('b', {}, v[1]), j ? h('span.zo-jauge', {}, j) : null); })); }
+    l.forEach(function (v) { if (v[3] !== undefined && el.jauge) el.jauge.style.width = Math.min(100, v[3]) + '%'; });
+  }
 
   // ---------- la scène ----------
   // options : tele (tout le plan) ; sinon la caméra suit `moi`, ou un fuyard encore debout.
   function Scene(options) {
     var toile = h('canvas.zo-toile'), g = toile.getContext('2d'), mini = options.tele ? null : h('canvas.zo-mini'), nuit = document.createElement('canvas'), n = nuit.getContext('2d');
-    var M = null, S = null, cadres = [], fond = null, k = 0, vivante = true, sprites = {}, bulles = [], ondes = [], bruits = [], secoue = 0, base = null, retard = 90, manche = -1, cam = null, etat = null, dpr = 1, larg = 0, haut = 0, avant = 0;
+    var M = null, S = null, cadres = [], fond = null, k = 0, vivante = true, sprites = {}, bulles = [], ondes = [], bruits = [], secoue = 0, base = null, retard = 90, manche = -1, eclair = -1e4, allume = -1e4, cam = null, etat = null, dpr = 1, larg = 0, haut = 0, avant = 0, rouleau = 0;
     // mon joueur, simulé ici : position, écart visuel qui s'efface, passé récent, et commandes envoyées
     var moi = { x: 0, y: 0, ex: 0, ey: 0, v: null, jx: 0, jy: 0, passe: [], envois: {}, pret: false, s: 100, a: 0 };
     function sprite(e, taille) { var t = Math.ceil(taille), c = sprites[e + t]; if (c) return c; c = document.createElement('canvas'); c.width = c.height = Math.ceil(t * 1.4); var x = c.getContext('2d'); x.font = t + 'px system-ui, "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillStyle = OS; x.fillText(e, c.width / 2, c.height / 2 + t * 0.06); return (sprites[e + t] = c); }
@@ -20,15 +35,15 @@ Modules.zombies = (function () {
       var r = toile.getBoundingClientRect(); if (r.width < 40 || r.height < 40 || !M) return;
       dpr = Math.min(2, window.devicePixelRatio || 1); larg = toile.width = Math.round(r.width * dpr); haut = toile.height = Math.round(r.height * dpr); nuit.width = Math.ceil(larg / 4); nuit.height = Math.ceil(haut / 4);
       var plein = Math.min(larg / M.L, haut / M.H), neuf = Math.floor(options.tele ? plein : Math.max(plein, Math.min(larg, haut) / 8.6)); if (neuf !== k || !fond) { k = neuf; fond = D.fond(M, k); sprites = {}; } cam = null;
-      if (mini) { var q = Math.max(2, Math.floor(260 / M.L)); mini.width = M.L * q; mini.height = M.H * q; mini.k = q; mini.fond = document.createElement('canvas'); mini.fond.width = mini.width; mini.fond.height = mini.height; var x = mini.fond.getContext('2d'); x.fillStyle = 'rgba(11,13,24,.82)'; x.fillRect(0, 0, mini.width, mini.height); x.fillStyle = '#8f86a8'; M.plan.murs.forEach(function (m) { x.fillRect(m[0] * q, m[1] * q, Math.max(2, m[2] * q), Math.max(2, m[3] * q)); }); }
+      if (mini) { var q = Math.max(2, Math.floor(260 / M.L)); mini.width = M.L * q; mini.height = M.H * q; mini.k = q; mini.fond = document.createElement('canvas'); mini.fond.width = mini.width; mini.fond.height = mini.height; var x = mini.fond.getContext('2d'); x.fillStyle = 'rgba(11,13,24,.82)'; x.fillRect(0, 0, mini.width, mini.height); x.fillStyle = '#8f86a8'; M.plan.murs.forEach(function (m) { x.fillRect(m[0] * q, m[1] * q, Math.max(2, m[2] * q), Math.max(2, m[3] * q)); }); (M.plan.tapis || []).forEach(function (m) { x.fillStyle = 'rgba(255,201,74,.45)'; x.fillRect(m[0] * q, m[1] * q, m[2] * q, m[3] * q); }); (M.plan.bouches || []).forEach(function (b) { x.fillStyle = b[2] % 2 ? '#ff8ad8' : '#5fe0ff'; rond(x, b[0] * q, b[1] * q, 0.55 * q); x.fill(); }); }
     }
     function charger(s) {
       S = s; var m = s.monde; if (!m) return;
       if (manche !== s.manche || !M || M.cle !== s.manche + s.id + m.plan.porte + m.plan.coffres[0]) {
         manche = s.manche; cadres = []; base = null; bulles = []; ondes = []; bruits = []; fond = null; moi.pret = false; moi.envois = {}; moi.passe = [];
-        M = { cle: s.manche + s.id + m.plan.porte + m.plan.coffres[0], L: m.L, H: m.H, plan: m.plan, fusibles: m.fusibles, objets: m.objets, persos: m.persos, contagion: m.contagion };
+        M = { cle: s.manche + s.id + m.plan.porte + m.plan.coffres[0], L: m.L, H: m.H, plan: m.plan, fusibles: m.fusibles, objets: m.objets, persos: m.persos, contagion: m.contagion, niveau: m.niveau };
         M.murs = C.preparer({ L: m.L, H: m.H, solides: m.plan.solides }); M.opaque = []; m.plan.opaque.split('').forEach(function (c) { var v = parseInt(c, 16); M.opaque.push(v & 1, v & 2, v & 4, v & 8); });
-        M.par = m.entites.map(function (e) { var j = s.joueurs.filter(function (x) { return x.id === e.id; })[0]; return e.humain ? { nom: j ? j.nom : '?', emoji: j ? j.emoji : '👤', couleur: j ? j.couleur : '#8fa39b', id: e.id, humain: true } : { nom: M.persos[e.perso].nom, couleur: M.persos[e.perso].couleur, id: e.id }; });
+        M.par = m.entites.map(function (e) { var j = s.joueurs.filter(function (x) { return x.id === e.id; })[0]; return e.humain ? { nom: j ? j.nom : '?', emoji: j ? j.emoji : '👤', couleur: j ? j.couleur : '#8fa39b', id: e.id, humain: true } : { nom: M.persos[e.perso].nom, couleur: M.persos[e.perso].couleur, id: e.id, perso: e.perso }; });
         preparer(); etat = null;
       }
       if (!etat || !cadres.length) recevoir(m.trame, true);
@@ -51,14 +66,14 @@ Modules.zombies = (function () {
       moi.ex += moi.x - x; moi.ey += moi.y - y; moi.x = x; moi.y = y; if (Math.abs(moi.ex) + Math.abs(moi.ey) > 3) moi.ex = moi.ey = 0; P.forEach(function (p) { p[1] += dx; p[2] += dy; });
     }
     function avancer(dt, ici) {
-      if (moi.pret && moi.v && S.phase === 'jeu' && !S.pause) { C.avancer(M.murs, moi, moi.jx, moi.jy, moi.v[0], moi.v[1], dt); if (Math.abs(moi.jx) + Math.abs(moi.jy) > 0.12) moi.a = Math.atan2(moi.jy, moi.jx); }
+      if (moi.pret && moi.v && S.phase === 'jeu' && !S.pause) { moi.court = C.avancer(M.murs, moi, moi.jx, moi.jy, moi.v[0], moi.v[1], dt); if (etat && etat.x && etat.x.k) M.plan.tapis.some(function (t) { return C.porter(M.murs, moi, [t], M.plan.vTapis * etat.x.k[0] * t[5], dt); }); if (Math.abs(moi.jx) + Math.abs(moi.jy) > 0.12) moi.a = Math.atan2(moi.jy, moi.jx); }
       moi.passe.push([ici, moi.x, moi.y]); while (moi.passe.length > 90) moi.passe.shift(); var f = Math.exp(-dt * 9); moi.ex *= f; moi.ey *= f; for (var i = 0; i < 4 && !C.libre(M.murs, moi.x + moi.ex, moi.y + moi.ey); i++) { moi.ex /= 2; moi.ey /= 2; if (i === 3) moi.ex = moi.ey = 0; }
     }
     // x, y, angle d'un personnage à l'instant affiché ; x = -1 s'il est caché
     function pos(i, brut) {
       if (!brut && moi.pret && i === indice()) return [moi.x + moi.ex, moi.y + moi.ey, moi.a];
       var t = performance.now() - base - retard, m = cadres.length, c = m - 1; if (!m) return [-1, -1, 0]; while (c > 0 && cadres[c].t > t) c--;
-      var a = cadres[c].e[i], b = c + 1 < m ? cadres[c + 1].e[i] : a, u = b === a ? 0 : Math.max(0, Math.min(1, (t - cadres[c].t) / (cadres[c + 1].t - cadres[c].t || 1))); if (a[0] < 0 || b[0] < 0) return b[0] < 0 ? [-1, -1, 0] : [b[0] / 100, b[1] / 100, b[2] / 57.3];
+      var a = cadres[c].e[i], b = c + 1 < m ? cadres[c + 1].e[i] : a, u = b === a ? 0 : Math.max(0, Math.min(1, (t - cadres[c].t) / (cadres[c + 1].t - cadres[c].t || 1))); if (a[0] < 0 || b[0] < 0 || Math.abs(a[0] - b[0]) + Math.abs(a[1] - b[1]) > 300) return b[0] < 0 ? [-1, -1, 0] : /* sorti d'une bouche d'air : on ne glisse pas à travers les murs */ [b[0] / 100, b[1] / 100, b[2] / 57.3];
       var da = ((b[2] - a[2] + 540) % 360) - 180; return [(a[0] + (b[0] - a[0]) * u) / 100, (a[1] + (b[1] - a[1]) * u) / 100, (a[2] + da * u) / 57.3];
     }
     function indice() { for (var i = 0; M && i < M.par.length; i++) if (M.par[i].id === options.moi) return i; return -1; }
@@ -68,6 +83,12 @@ Modules.zombies = (function () {
       var type = v[0], i = v[1], p = i >= 0 ? pos(i) : [-1, -1], je = indice(), mien = i >= 0 && i === je, P = i >= 0 ? M.par[i] : null, son = Son.actif && (options.tele || mien || options.seul), moiE = je >= 0 && etat ? etat.e[je] : null;
       if (type === 'bruit') { ondes.push({ x: v[2], y: v[3], r: v[4], t: performance.now() }); if (ondes.length > 24) ondes.shift(); bruits.push({ x: v[2], y: v[3], t: performance.now() }); if (bruits.length > 6) bruits.shift(); return; }
       if (type === 'repere') { bulle('!', p[0], p[1], CORAIL, 0.9); if (options.tele && Son.actif) Son.jouer([[180, 0, 0.12], [240, 0.08, 0.16]], 'sawtooth'); return; }
+      if (type === 'orage') { if (v[2] === 1 && Son.actif) Son.souffle(1.4, 140, 0.5); if (v[2] === 2) { eclair = performance.now(); if (Son.actif) Son.souffle(0.25, 6000, 0.7); vibrer(60); } if (v[2] === 3) { secoue = performance.now() + 500; if (Son.actif) { Son.souffle(3.6, 110, 1); Son.souffle(0.8, 420, 0.8); } } }
+      if (type === 'sens') { if (Son.actif) Son.jouer([[196, 0, 0.16], [147, 0.14, 0.26]], 'square'); return; }
+      if (type === 'lumiere') { allume = performance.now(); if (Son.actif) Son.jouer([[98, 0, 0.5], [196, 0.1, 0.5], [294, 0.2, 0.5]], 'triangle'); }
+      if (type === 'tube') { [[v[2], v[3]], [v[4], v[5]]].forEach(function (q, n) { ondes.push({ x: q[0], y: q[1], r: n ? 2 : 1.2, t: performance.now(), verre: true }); }); bulle('Fwoup !', v[4], v[5], '#5fe0ff', 0.5); if (Son.actif) { Son.souffle(0.6, 1500, 0.6); Son.jouer([[300, 0, 0.1], [600, 0.08, 0.1], [1000, 0.16, 0.14]]); } if (mien) vibrer([40, 30, 90]); if (options.quand) options.quand(type, P, v, moiE); return; }
+      if (type === 'reveil') { bulle('QUI FAIT CE BRUIT ?', p[0], p[1], CORAIL, 0.75); secoue = performance.now() + 900; if (Son.actif || !options.tele) Effets.cri('rugissement', 1); vibrer([300, 80, 300]); }
+      if (type === 'dodo') { bulle('Rrr… pfff…', p[0], p[1], MENTHE, 0.6); if (Son.actif) Son.jouer([[330, 0, 0.3], [262, 0.25, 0.3], [196, 0.5, 0.6]]); }
       if (type === 'coffre' && son) Son.jouer([[330, 0, 0.06], [494, 0.06, 0.1]]);
       if (type === 'fusible') { bulle('Fusible !', p[0], p[1], BEURRE, 0.5); if (Son.actif) Son.jouer([[784, 0, 0.12], [1175, 0.09, 0.25]]); if (mien) vibrer(40); }
       if (type === 'objet') { bulle(M.objets[v[2]].icone, p[0], p[1], OS, 0.7); if (son) Son.jouer([[660, 0, 0.08], [880, 0.07, 0.12]]); if (mien) vibrer(25); }
@@ -106,6 +127,10 @@ Modules.zombies = (function () {
       ox = Math.round(ox); oy = Math.round(oy); function X(x) { return ox + x * k; } function Y(y) { return oy + y * k; } function vu(x, y, m) { return x > -m && y > -m && x < larg + m && y < haut + m; }
       g.fillStyle = '#07080f'; g.fillRect(0, 0, larg, haut); g.drawImage(fond, ox, oy);
       var bat = 0.5 + 0.5 * Math.sin(t / 220), pl = M.plan, ouv = etat.o >= 100;
+      var x0 = etat.x || {}, noir = !!x0.l, orage = x0.o;
+      function noire(a, b) { if (!noir) return false; for (var s = 0; s < pl.salles.length; s++) { var q = pl.salles[s]; if (a >= q[0] && a < q[0] + q[2] && b >= q[1] && b < q[1] + q[3]) return x0.l.indexOf(s) < 0; } return true; }
+      if (x0.k) { rouleau += dt * pl.vTapis * x0.k[0]; pl.tapis.forEach(function (m) { var x = X(m[0]), y = Y(m[1]); if (x < larg && y < haut && x + m[2] * k > 0 && y + m[3] * k > 0) D.tapis(g, x, y, m[2] * k, m[3] * k, k, m[4], rouleau * m[5], x0.k[0] * m[5], x0.k[1] && Math.sin(t / 90) > 0); }); }
+      if (x0.h) pl.bouches.forEach(function (b, i) { if (vu(X(b[0]), Y(b[1]), k * 1.5)) D.bouche(g, X(b[0]), Y(b[1]), k, b[2], x0.h[i], t); });
       // la grille de sortie
       var po = pl.porte, gx = X(po[0]), gy = Y(po[1]), gl = po[2] * k, gh = po[3] * k, leve = gh * etat.o / 100, sx = X(po[4] ? 0.75 : M.L - 0.75), sy = Y(po[1] + po[3] / 2);
       if (etat.o > 0) D.eclat(g, gx + gl / 2, sy, k * (2.4 + bat * 0.4), '#ffe08a', 0.35 + 0.4 * etat.o / 100);
@@ -119,7 +144,7 @@ Modules.zombies = (function () {
       etat.l.forEach(function (l) { var x = X(l[0] / 100), y = Y(l[1] / 100); D.eclat(g, x, y, k * 0.9, '#ffe14a', 0.5 + bat * 0.4); emoji('⚡', x, y, k * 0.5); });
       // ce que voient les zombies
       etat.e.forEach(function (e, i) {
-        var R = pl.vues[i], p = P[i]; if (!R || e[3] || !(e[4] & CHASSE) || e[4] & SONNE || p[0] < 0) return; var x = X(p[0]), y = Y(p[1]); if (!vu(x, y, R * k)) return; var ouvre = e[4] & TRAQUE ? 1.3 : 0.96, N = 16; g.fillStyle = e[4] & TRAQUE ? '#ff3b2e' : e[4] & ALERTE ? '#ff9d2e' : '#ffe9a0'; g.globalAlpha = e[4] & TRAQUE ? 0.3 : e[4] & ALERTE ? 0.26 : 0.15; g.beginPath(); g.moveTo(x, y);
+        var R = pl.vues[i], p = P[i]; if (!R || e[3] || !(e[4] & CHASSE) || e[4] & (SONNE | DORT) || p[0] < 0) return; R *= orage === 2 ? 1.5 : noire(p[0], p[1]) ? 0.62 : 1; var x = X(p[0]), y = Y(p[1]); if (!vu(x, y, R * k)) return; var ouvre = e[4] & TRAQUE ? 1.3 : 0.96, N = 16; g.fillStyle = e[4] & TRAQUE ? '#ff3b2e' : e[4] & ALERTE ? '#ff9d2e' : '#ffe9a0'; g.globalAlpha = e[4] & TRAQUE ? 0.3 : e[4] & ALERTE ? 0.26 : 0.15; g.beginPath(); g.moveTo(x, y);
         for (var q = 0; q <= N; q++) { var a = p[2] - ouvre + 2 * ouvre * q / N, d = regard(p[0], p[1], a, R) * k; g.lineTo(x + Math.cos(a) * d, y + Math.sin(a) * d); } g.closePath(); g.fill(); g.globalAlpha = 1;
       });
       // les bruits, en ondes
@@ -131,6 +156,7 @@ Modules.zombies = (function () {
         if (e[3] === TERRE) { // à terre : le temps qui reste, et le secours en cours
           g.fillStyle = 'rgba(140,10,30,.6)'; rond(g, x, y, r * 1.35); g.fill(); g.save(); g.globalAlpha = 0.85; emoji(j.emoji, x, y, r * 1.5); g.restore(); g.lineWidth = k * 0.09; g.strokeStyle = 'rgba(0,0,0,.5)'; rond(g, x, y, r * 1.6); g.stroke(); g.strokeStyle = e[7] > 2 ? MENTHE : CORAIL; g.beginPath(); g.arc(x, y, r * 1.6, -1.571, -1.571 + 6.2832 * (e[7] > 2 ? e[7] : e[8]) / 100); g.stroke(); noms.push([e[7] > 2 ? 'On te relève…' : 'À l’aide, ' + j.nom + ' !', x, y + r * 2.3, e[7] > 2 ? MENTHE : CORAIL]); return;
         }
+        if (!j.humain && M.persos[j.perso].geante) { D.geante(g, x, y, r * 1.9, t, f & DORT, P[i][2]); if (f & SONNE) emoji('💫', x, y - r * 2.4, k * 0.4); if (!(f & DORT)) noms.push([j.nom, x, y + r * 2.7, CORAIL]); return; }
         if (f & IVRE) D.eclat(g, x, y, k * 0.9, '#ffb03a', 0.7); if (f & IMMUNE) { g.globalAlpha = 0.6 + 0.4 * Math.sin(t / 60); }
         if (i === je) { g.strokeStyle = OS; g.lineWidth = k * 0.05; rond(g, x, y, r * (1.5 + bat * 0.12)); g.stroke(); }
         D.corps(g, x, y, r, t, { angle: P[i][2], couleur: j.couleur, bouge: i === je && moi.pret ? Math.abs(moi.jx) + Math.abs(moi.jy) > 0.12 : f & BOUGE, court: f & (COURT | BOND | TRAQUE), zombie: z, visage: j.humain }); g.globalAlpha = 1;
@@ -143,10 +169,21 @@ Modules.zombies = (function () {
       // la vapeur, par-dessus tout le monde
       pl.vapeurs.map(function (v) { return [v[0], v[1], v[2]]; }).concat(etat.b.map(function (b) { return [b[0] / 100, b[1] / 100, b[2] / 100]; })).forEach(function (v, m) { var x = X(v[0]), y = Y(v[1]), R = v[2] * k; if (!vu(x, y, R)) return; for (var q = 0; q < 7; q++) { var a = q * 0.9 + t / 2600 * (q % 2 ? 1 : -1) + m, d = q ? R * 0.42 : 0, r = R * (q ? 0.62 : 0.85); D.eclat(g, x + Math.cos(a) * d, y + Math.sin(a) * d, r * 1.12, q % 3 ? '#e8f4ee' : '#d4f0b0', 0.42); } g.strokeStyle = 'rgba(240,255,240,.35)'; g.lineWidth = k * 0.04; g.setLineDash([k * 0.16, k * 0.2]); rond(g, x, y, R); g.stroke(); g.setLineDash([]); });
       // la nuit : tout s'assombrit, sauf près des vivants, des lampes et de la sortie
-      n.globalCompositeOperation = 'source-over'; n.clearRect(0, 0, nuit.width, nuit.height); n.fillStyle = 'rgba(6,8,26,' + (options.tele ? 0.42 : 0.56) + ')'; n.fillRect(0, 0, nuit.width, nuit.height); n.globalCompositeOperation = 'destination-out';
+      n.globalCompositeOperation = 'source-over'; n.clearRect(0, 0, nuit.width, nuit.height); n.fillStyle = 'rgba(6,8,26,' + (noir ? options.tele ? 0.8 : 0.95 : orage === 2 ? 0.12 : (options.tele ? 0.42 : 0.56) + (orage === 1 ? 0.14 : 0)) + ')'; n.fillRect(0, 0, nuit.width, nuit.height); n.globalCompositeOperation = 'destination-out';
+      function torche(x, y, r) { x /= 4; y /= 4; r /= 4; var d = n.createRadialGradient(x, y, 0, x, y, r); d.addColorStop(0, 'rgba(0,0,0,.97)'); d.addColorStop(0.6, 'rgba(0,0,0,.85)'); d.addColorStop(1, 'rgba(0,0,0,0)'); n.fillStyle = d; n.fillRect(x - r, y - r, r * 2, r * 2); }
       function lampe(x, y, r, f) { D.eclat(n, x / 4, y / 4, r / 4, 'rgba(0,0,0,1)', f); }
-      pl.salles.forEach(function (s) { lampe(X(s[0] + s[2] / 2), Y(s[1] + s[3] / 2), Math.max(s[2], s[3]) * 0.55 * k, 0.5); }); P.forEach(function (p, i) { if (p[0] >= 0 && etat.e[i][3] <= TERRE) lampe(X(p[0]), Y(p[1]), k * (etat.e[i][4] & CHASSE ? 1.6 : 4), 0.9); }); lampe(tx, ty, k * 2, 0.8); if (etat.o) lampe(sx, sy, k * 3.4, 1); pl.coffres.forEach(function (c, i) { if (etat.c[i] === '0') lampe(X(c[0]), Y(c[1]), k * 1.1, 0.7); });
+      pl.salles.forEach(function (s, i) { var a = !noir || x0.l.indexOf(i) >= 0; if (a) lampe(X(s[0] + s[2] / 2), Y(s[1] + s[3] / 2), Math.max(s[2], s[3]) * (noir ? 0.8 : 0.55) * k, noir ? t - allume < 700 && Math.sin(t / 35) > 0 ? 0.3 : 0.95 : 0.5); });
+      P.forEach(function (p, i) {
+        var e = etat.e[i], z = e[4] & CHASSE; if (p[0] < 0 || e[3] > TERRE) return; if (!noire(p[0], p[1])) return lampe(X(p[0]), Y(p[1]), k * (z ? 1.6 : 4), 0.9); if (z) return i === je ? torche(X(p[0]), Y(p[1]), k * 3.6) : 0;
+        torche(X(p[0]), Y(p[1]), k * 2); if (i === je && moi.pret ? moi.court : e[4] & COURT) [[1.4, 1.3], [2.8, 1.8], [4.6, 2.5]].forEach(function (q) { torche(X(p[0] + Math.cos(p[2]) * q[0]), Y(p[1] + Math.sin(p[2]) * q[0]), k * q[1]); });
+      }); lampe(tx, ty, k * 2, 0.8); if (etat.o) lampe(sx, sy, k * 3.4, 1); pl.coffres.forEach(function (c, i) { if (etat.c[i] === '0') lampe(X(c[0]), Y(c[1]), k * 1.1, noir ? 0.35 : 0.7); }); if (x0.h && noir) pl.bouches.forEach(function (b) { lampe(X(b[0]), Y(b[1]), k * 1.2, 0.6); });
       g.drawImage(nuit, 0, 0, larg, haut);
+      // dans le noir, il ne reste des zombies que leurs yeux
+      if (noir) P.forEach(function (p, i) { var e = etat.e[i]; if (p[0] < 0 || e[3] || !(e[4] & CHASSE) || e[4] & DORT || i === je || !noire(p[0], p[1])) return; var x = X(p[0]), y = Y(p[1]), c = Math.cos(p[2]) * k * 0.2, s = Math.sin(p[2]) * k * 0.2; [-1, 1].forEach(function (q) { D.eclat(g, x + c - s * 0.55 * q, y + s + c * 0.55 * q, k * 0.24, e[4] & TRAQUE ? '#ff3b2e' : '#ffe27a', 0.8); g.fillStyle = e[4] & TRAQUE ? '#ff5a4a' : '#fff0a0'; rond(g, x + c - s * 0.55 * q, y + s + c * 0.55 * q, k * 0.065); g.fill(); }); });
+      if (orage !== undefined) { // la pluie, puis l'éclair
+        g.strokeStyle = 'rgba(190,215,255,.3)'; g.lineWidth = Math.max(1, dpr); g.beginPath(); for (i = 0; i < 60; i++) { var ry = (i * 97.3 + t * (0.9 + (i % 5) * 0.12)) % 1100 / 1100 * (haut + 60) - 30, rx = (i * 211.7 + Math.floor((i * 97.3 + t * (0.9 + (i % 5) * 0.12)) / 1100) * 83) % larg; g.moveTo(rx, ry); g.lineTo(rx - 5 * dpr, ry + 17 * dpr); } g.stroke();
+        var fl = t - eclair; if (fl < 900) { g.fillStyle = '#dbe9ff'; g.globalAlpha = Math.max(0, (fl < 90 ? 0.6 : fl < 170 ? 0.12 : 0.42) * (1 - fl / 900)); g.fillRect(0, 0, larg, haut); g.globalAlpha = 1; }
+      }
       noms.forEach(function (q) { etiquette(q[0].length > 22 ? q[0].slice(0, 21) + '…' : q[0], q[1], q[2], k * (options.tele ? q[4] ? 0.2 : 0.3 : 0.25), ENCRE, q[3]); });
       bulles = bulles.filter(function (b) { return t - b.t < 1600; }); bulles.forEach(function (b) { var u = (t - b.t) / 1600; g.globalAlpha = Math.min(1, 2 - u * 2); g.font = '800 ' + k * b.k * (options.tele ? 1.15 : 0.9) + 'px Bricolage, system-ui, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineWidth = k * 0.1; g.strokeStyle = ENCRE; g.lineJoin = 'round'; var y = Y(b.y) - k * (0.7 + u * 0.8), l = g.measureText(b.texte).width / 2 + k * 0.1, x = Math.max(l, Math.min(larg - l, X(b.x))); g.strokeText(b.texte, x, y); g.fillStyle = b.c; g.fillText(b.texte, x, y); g.globalAlpha = 1; });
       if (!options.tele) { fleches(X, Y, je, P, sx, sy, tx, ty, t); plan(P, je, bat); }
@@ -164,10 +201,11 @@ Modules.zombies = (function () {
         g.fillStyle = b[3]; rond(g, ax, ay, z); g.fill(); g.beginPath(); g.moveTo(ax + Math.cos(a) * z * 1.55, ay + Math.sin(a) * z * 1.55); g.lineTo(ax + Math.cos(a + 0.55) * z, ay + Math.sin(a + 0.55) * z); g.lineTo(ax + Math.cos(a - 0.55) * z, ay + Math.sin(a - 0.55) * z); g.fill(); emoji(b[2], ax, ay, 22 * dpr);
       });
     }
+    function allumee(p) { return M.plan.salles.some(function (s, i) { return etat.x.l.indexOf(i) >= 0 && p[0] >= s[0] && p[0] < s[0] + s[2] && p[1] >= s[1] && p[1] < s[1] + s[3]; }); }
     function plan(P, je, bat) {
       var x = mini.getContext('2d'), q = mini.k, pl = M.plan; if (!q) return; x.clearRect(0, 0, mini.width, mini.height); x.drawImage(mini.fond, 0, 0); function point(a, b, r, c) { x.fillStyle = c; rond(x, a * q, b * q, r * q); x.fill(); }
       point(pl.porte[4] ? 0.5 : M.L - 0.5, pl.porte[1] + 1, 0.7 + (etat.o >= 100 ? bat * 0.5 : 0), etat.o >= 100 ? MENTHE : CORAIL); point(pl.tableau[0], pl.tableau[1], 0.6, BEURRE); pl.coffres.forEach(function (c, i) { if (etat.c[i] === '0') point(c[0], c[1], 0.38, ABSINTHE); }); etat.l.forEach(function (l) { point(l[0] / 100, l[1] / 100, 0.6, '#ffe14a'); });
-      var suisZ = je >= 0 && etat.e[je][4] & CHASSE; etat.e.forEach(function (e, i) { if (e[3] > TERRE || P[i][0] < 0) return; var z = e[4] & CHASSE; if (suisZ && !z) return; if (i === je) point(P[i][0], P[i][1], 0.95, OS); point(P[i][0], P[i][1], 0.62, z ? '#ff5a5a' : e[3] ? '#a01530' : M.par[i].couleur); });
+      var suisZ = je >= 0 && etat.e[je][4] & CHASSE; etat.e.forEach(function (e, i) { if (e[3] > TERRE || P[i][0] < 0) return; var z = e[4] & CHASSE; if (suisZ && !z && !(etat.x && etat.x.o === 2)) return; if (z && !suisZ && etat.x && etat.x.l && !allumee(P[i])) return; if (i === je) point(P[i][0], P[i][1], 0.95, OS); point(P[i][0], P[i][1], e[4] & DORT ? 0.9 : 0.62, e[4] & DORT ? '#5fae3f' : z ? '#ff5a5a' : e[3] ? '#a01530' : M.par[i].couleur); });
     }
     requestAnimationFrame(dessiner);
     return { el: toile, mini: mini, charger: charger, recevoir: recevoir, etat: function () { return etat; }, moi: indice, monde: function () { return M; },
@@ -181,7 +219,10 @@ Modules.zombies = (function () {
   }
 
   // ---------- morceaux communs ----------
-  function image() { return h('div.zo-affiche', { svg: D.affiche() }); }
+  function image(n) { return h('div.zo-affiche', { svg: D.affiche(n && n.cle) }); }
+  // Le niveau, présenté avant d'y entrer. « rang » vaut 0 pour une Nuit folle, qui en mélange deux.
+  function titre(n) { return h('p.zo-lieu', {}, h('span', {}, n.icone), h('b', {}, n.nom), n.rang ? h('small', {}, 'Lieu ' + n.rang + ' sur ' + n.sur) : null); }
+  function nouveaute(n, z) { return [z ? n.zombie : n.texte, z ? n.zombie2 : n.texte2].filter(Boolean).map(function (x) { return h('p.zo-nouveau', {}, x); }); }
   function legende(o) { return h('ul.zo-legende', {}, Object.keys(o).map(function (q) { return h('li', {}, h('span', {}, o[q].icone), h('span', {}, h('b', {}, o[q].nom), h('small', {}, o[q].texte))); })); }
   function etapes() { return h('ol.zo-etapes', {}, [['🧰', 'Fouillez', 'Restez près d’un coffre. Certains cachent un fusible, d’autres un objet, deux font du bruit.'], ['🔌', 'Rallumez', 'Portez les fusibles au tableau électrique. Il gronde, les zombies l’entendent.'], ['🚪', 'Sortez', 'Quand tout est branché, la grille s’ouvre. Filez.']].map(function (e) { return h('li', {}, h('span', {}, e[0]), h('div', {}, h('b', {}, e[1]), h('small', {}, e[2]))); })); }
   function resultats(s) {
@@ -195,8 +236,8 @@ Modules.zombies = (function () {
   // ---------- téléphone ----------
   function telephone(s0, live, outils) {
     var moi = outils.moi, sc = Scene({ moi: moi.id, seul: !live.teles }), S = s0, num = Date.now() % 1e9, cle = null, signe = null, doigt = null, touches = {}, cmd = [0, 0], dit = [0, 0], ditA = 0, enVol = 0;
-    var fus = h('div.zo-fus'), statut = h('b.zo-statut'), action = h('button.zo-action', { type: 'button', 'aria-label': 'Utiliser' }), voile = h('div.zo-voile'), conseil = h('p.zo-conseil'), manche = h('div.zo-manche', {}, h('i')), guide = h('div.zo-manche.zo-guide', {}, h('i'));
-    var el = h('main.zo-tel', {}, sc.el, Social.pave(moi, 'Un cercle apparaît sous ton pouce : dedans tu marches, dehors tu cours').el, h('header.barre', {}, fus, statut, Pause.bouton(), h('button.croix', { type: 'button', 'aria-label': 'Menu de la partie', onclick: menu }, '≡')), sablier(), sc.mini, conseil, guide, manche, action, voile);
+    var fus = h('div.zo-fus'), statut = h('b.zo-statut'), action = h('button.zo-action', { type: 'button', 'aria-label': 'Utiliser' }), voile = h('div.zo-voile'), conseil = h('p.zo-conseil'), humeur = h('div.zo-humeurs'), manche = h('div.zo-manche', {}, h('i')), guide = h('div.zo-manche.zo-guide', {}, h('i'));
+    var el = h('main.zo-tel', {}, sc.el, Social.pave(moi, 'Un cercle apparaît sous ton pouce : dedans tu marches, dehors tu cours').el, h('header.barre', {}, fus, statut, Pause.bouton(), h('button.croix', { type: 'button', 'aria-label': 'Menu de la partie', onclick: menu }, '≡')), sablier(), sc.mini, h('div.zo-cote', {}, conseil, humeur), guide, manche, action, voile);
     // Le joystick naît sous le doigt, n'importe où. Dans le cercle on marche sans bruit, en dehors on court. Sa taille est dans la feuille de style.
     var R = 90;
     function commander(x, y) { cmd = [x, y]; sc.commander(x, y); envoyer(); }
@@ -227,15 +268,15 @@ Modules.zombies = (function () {
     function fige(e) { if (S.phase === 'jeu' && !(e.target.closest && e.target.closest('.zo-voile, .voile')) && e.cancelable) e.preventDefault(); } el.addEventListener('touchmove', fige, { passive: false });
     window.addEventListener('keydown', touche); window.addEventListener('keyup', lache); window.addEventListener('blur', arreter);
     function menu() {
-      var hote = S.hote === moi.id, m = S.monde; outils.feuille('La partie', h('div', {}, etapes(), m ? [h('b', {}, 'L’équipe de nuit'), m.persos.map(function (p) { return h('p', {}, h('b', { style: 'color:' + p.couleur }, p.nom), ' ', p.texte + '.'); }), h('b', {}, 'Les objets'), legende(m.objets)] : null, hote ? outils.ambiance(S.options, function (q) { return function (v) { var a = { type: 'regler' }; a[q] = v; agir(a); }; }) : null,
+      var hote = S.hote === moi.id, m = S.monde; outils.feuille('La partie', h('div', {}, etapes(), m ? [titre(m.niveau), nouveaute(m.niveau, S.moi && S.moi.camp === 'zombie'), h('b', {}, 'L’équipe de nuit'), m.persos.filter(function (p) { return !p.geante || m.niveau.effets.indexOf('dame') >= 0; }).map(function (p) { return h('p', {}, h('b', { style: 'color:' + p.couleur }, p.nom), ' ', p.texte + '.'); }), h('b', {}, 'Les objets'), legende(m.objets)] : null, hote ? outils.ambiance(S.options, function (q) { return function (v) { var a = { type: 'regler' }; a[q] = v; agir(a); }; }) : null,
         h('div.rang', {}, hote ? h('button.secondaire', { type: 'button', onclick: function () { outils.fermer(); agir({ type: 'terminer' }); } }, 'Finir maintenant') : null, h('button.lien', { type: 'button', onclick: function () { outils.fermer(); agir({ type: 'quitter' }); } }, 'Quitter la partie'))));
     }
     function pret(t) { return h('button.principal', { type: 'button', onclick: function (e) { e.currentTarget.disabled = true; if (!Son.actif && !live.teles) Son.ouvrir(true); agir({ type: 'pret' }); } }, t); }
     function couvrir() {
       var z = S.moi && S.moi.camp === 'zombie'; if (S.pause) return h('div.zo-carte', {}, h('h1', {}, 'Pause'), h('p', {}, 'Touche « Reprendre » quand tout le monde est prêt.'));
-      if (S.phase === 'annonce') return h('div.zo-carte' + (z ? '.zombie' : ''), {}, S.manche === 1 ? image() : null, h('p.categorie', {}, 'Manche ' + S.manche + ' sur ' + S.total), h('h1', {}, z ? '🧟 Tu es zombie' : '🏃 Tu t’évades'), h('p', {}, S.recit),
-        z ? h('p', {}, 'Mords les fuyards avant qu’ils ne sortent. Les flèches 👂 montrent d’où vient le bruit. Le bouton te fait bondir.') : S.manche === 1 ? etapes() : null,
-        h('p.zo-geste', {}, h('span', {}, '👆'), z ? 'Pose ton pouce n’importe où et pousse dans la direction voulue.' : 'Pose ton pouce n’importe où. Un cercle apparaît. Dedans, tu marches en silence. Dès que tu en sors, tu cours, et on t’entend.'), pret('Prêt'));
+      if (S.phase === 'annonce') return h('div.zo-carte' + (z ? '.zombie' : ''), {}, S.monde ? image(S.monde.niveau) : null, S.monde ? titre(S.monde.niveau) : null, h('h1', {}, z ? '🧟 Tu es zombie' : '🏃 Tu t’évades'), S.monde ? nouveaute(S.monde.niveau, z) : null,
+        S.manche > 1 ? null : z ? h('p', {}, 'Mords les fuyards avant qu’ils ne sortent. Les flèches 👂 montrent d’où vient le bruit. Le bouton te fait bondir.') : S.manche === 1 ? etapes() : null,
+        S.manche > 1 ? null : h('p.zo-geste', {}, h('span', {}, '👆'), z ? 'Pose ton pouce n’importe où et pousse dans la direction voulue.' : 'Pose ton pouce n’importe où. Un cercle apparaît. Dedans, tu marches en silence. Dès que tu en sors, tu cours, et on t’entend.'), pret('Prêt'));
       if (S.phase === 'bilan') return h('div.zo-carte.' + (S.resultat.gagne ? 'gagne' : 'perdu'), {}, h('p.categorie', {}, 'Manche ' + S.manche + ' sur ' + S.total), h('h1', {}, S.resultat.titre), resultats(S), h('p', {}, S.resultat.sousTitre), pret(S.manche < S.total ? 'Manche suivante' : 'Voir le podium'));
       if (S.phase === 'fin') return h('div.zo-carte', {}, podium(S), S.hote === moi.id ? h('button.principal', { type: 'button', onclick: function () { agir({ type: 'rejouer' }); } }, 'Rejouer') : h('p.attente', {}, 'L’hôte peut relancer une partie.'), h('button.lien', { type: 'button', onclick: function () { agir({ type: 'quitter' }); } }, 'Retour au hall')); return null;
     }
@@ -260,31 +301,31 @@ Modules.zombies = (function () {
     }
     function compte(t) { if (S.monde && fus.n !== t.p + '/' + S.monde.fusibles) { fus.n = t.p + '/' + S.monde.fusibles; remplir(fus, compteur(t.p, S.monde.fusibles)); } }
     var garde = veilleur(function () { return S; });
-    return { el: el, scene: sc, trame: function (t) { garde.vu(); sc.recevoir(t); if (t.raz) return; compte(t); var e = mienne(); if (e) statut.textContent = e[6] + ' pts'; bouton(); },
+    return { el: el, scene: sc, trame: function (t) { garde.vu(); sc.recevoir(t); if (t.raz) return; compte(t); var e = mienne(); afficherHumeurs(humeur, t, e && e[4] & CHASSE, S.monde ? S.monde.plan.salles.length : 0); if (e) statut.textContent = e[6] + ' pts'; bouton(); },
       fin: function () { sc.fin(); garde.fin(); clearInterval(horloge); outils.fermer(); if (plein) plein.remove(); document.body.removeAttribute('data-etat'); window.removeEventListener('pointermove', bouge); window.removeEventListener('pointerup', leve); window.removeEventListener('pointercancel', leve); window.removeEventListener('keydown', touche); window.removeEventListener('keyup', lache); window.removeEventListener('blur', arreter); },
       maj: function (s) {
-        S = s; sc.charger(s); var q = s.phase + s.cle + s.pause + (s.phase === 'fin' ? JSON.stringify(s.classement) : ''); if (q !== cle) { cle = q; signe = null; arreter(); dit = [0, 0]; var c = couvrir(); voile.style.display = c ? '' : 'none'; remplir(voile, c); voile.scrollTop = 0; guide.classList.toggle('vu', s.phase !== 'jeu'); if (s.monde) compte(s.monde.trame); bouton(); }
+        S = s; sc.charger(s); var q = s.phase + s.cle + s.pause + (s.phase === 'fin' ? JSON.stringify(s.classement) : ''); if (q !== cle) { cle = q; signe = null; arreter(); dit = [0, 0]; var c = couvrir(); voile.style.display = c ? '' : 'none'; remplir(voile, c); voile.scrollTop = 0; guide.classList.toggle('vu', s.phase !== 'jeu'); if (s.monde) compte(s.monde.trame); if (s.phase !== 'jeu') { humeur.q = null; remplir(humeur, []); } bouton(); }
         el.classList.toggle('repos', !s.monde); trinquer(); situer();
       } };
   }
 
   // ---------- télé ----------
   function tele(s0) {
-    var S = s0, fus = h('div.zo-fus'), dit = h('p.dit'), liste = h('div.zo-joueurs'), voile = h('div.zone'), cle = null, crie = null;
+    var S = s0, fus = h('div.zo-fus'), dit = h('p.dit'), liste = h('div.zo-joueurs'), humeur = h('div.zo-humeurs'), voile = h('div.zone'), cle = null, crie = null;
     var sc = Scene({ tele: true, quand: function (type, P, v) {
-      var t = { ouverte: 'La grille est ouverte, sortez !', mordu: P && P.nom + ' est mordu !', releve: P && P.nom + ' se relève !', change: P && P.nom + ' est devenu zombie !', sauve: P && P.nom + ' est dehors !', branche: v[2] === (S.monde || {}).fusibles ? 'La grille se lève !' : 'Fusible branché, ' + v[2] + ' sur ' + (S.monde || {}).fusibles, piege: 'Quel vacarme…' }[type]; if (!t) return;
-      dit.textContent = t; dit.classList.remove('zo-crie'); void dit.offsetWidth; dit.classList.add('zo-crie'); clearTimeout(crie); crie = setTimeout(function () { dit.textContent = ''; }, 3500); if (S.options.voix && ['ouverte', 'mordu', 'change'].indexOf(type) >= 0) Voix.dire(t, type === 'change');
+      var t = { ouverte: 'La grille est ouverte, sortez !', mordu: P && P.nom + ' est mordu !', releve: P && P.nom + ' se relève !', change: P && P.nom + ' est devenu zombie !', sauve: P && P.nom + ' est dehors !', branche: v[2] === (S.monde || {}).fusibles ? 'La grille se lève !' : 'Fusible branché, ' + v[2] + ' sur ' + (S.monde || {}).fusibles, piege: 'Quel vacarme…', reveil: 'La Dame-Jeanne est debout !', dodo: 'Elle se rendort…', tube: P && P.nom + ' prend le conduit', orage: v[2] === 1 ? 'Ça gronde…' : v[2] === 3 ? 'Tonnerre : courez !' : null }[type]; if (!t) return;
+      dit.textContent = t; dit.classList.remove('zo-crie'); void dit.offsetWidth; dit.classList.add('zo-crie'); clearTimeout(crie); crie = setTimeout(function () { dit.textContent = ''; }, 3500); if (S.options.voix && ['ouverte', 'mordu', 'change', 'reveil'].indexOf(type) >= 0) Voix.dire(t, type === 'change');
     } });
     function qui(l) { return h('p.zo-qui', {}, l.map(function (j) { return h('span', {}, jetonJoueur(j), h('b', {}, j.nom)); })); }
     function carte() {
       if (S.phase === 'annonce') { var z = S.joueurs.filter(function (j) { return j.camp === 'zombie'; }), f = S.joueurs.filter(function (j) { return j.camp !== 'zombie'; }), ia = S.monde.entites.filter(function (e) { return !e.humain; });
-        return h('div.scene.zo-annonce', { style: '--f:' + ABSINTHE }, h('div.zo-haut', {}, image(), h('div', {}, h('p.categorie', {}, 'Manche ' + S.manche + ' sur ' + S.total), h('h1', {}, S.recit))), S.manche === 1 ? etapes() : null, h('div.zo-camps', {}, h('div', {}, h('h2', {}, '🏃 Fuyards'), qui(f)), h('div', {}, h('h2', {}, '🧟 L’équipe de nuit'), z.length ? qui(z) : null, ia.length ? h('p.zo-qui', {}, ia.map(function (e) { var p = S.monde.persos[e.perso]; return h('span', {}, h('i', { style: 'background:' + p.couleur }), h('span', {}, h('b', {}, p.nom), h('small', {}, p.texte))); })) : null))); }
+        return h('div.scene.zo-annonce', { style: '--f:' + ABSINTHE }, h('div.zo-haut', {}, image(S.monde.niveau), h('div', {}, h('p.categorie', {}, 'Manche ' + S.manche + ' sur ' + S.total), titre(S.monde.niveau), S.monde.niveau.effets.length > 1 ? nouveaute(S.monde.niveau) : h('h1', {}, S.recit))), S.manche === 1 ? etapes() : null, h('div.zo-camps', {}, h('div', {}, h('h2', {}, '🏃 Fuyards'), qui(f)), h('div', {}, h('h2', {}, '🧟 L’équipe de nuit'), z.length ? qui(z) : null, ia.length ? h('p.zo-qui', {}, ia.map(function (e) { var p = S.monde.persos[e.perso]; return h('span', {}, h('i', { style: 'background:' + p.couleur }), h('span', {}, h('b', {}, p.nom), h('small', {}, p.texte))); })) : null))); }
       if (S.phase === 'bilan') return h('div.scene.bilan', { style: '--f:' + (S.resultat.gagne ? MENTHE : CORAIL) }, h('p.categorie', {}, 'Manche ' + S.manche + ' sur ' + S.total), h('h1', {}, S.resultat.titre), verres(S), resultats(S), h('p.consigne', {}, S.resultat.sousTitre));
       if (S.phase === 'fin') return h('div.scene', { style: '--f:' + BEURRE }, podium(S)); return null;
     }
     var garde = veilleur(function () { return S; });
-    return { el: h('div.tv.zo-tv', {}, h('header', {}, h('b.logo', {}, 'LAIP'), fus, dit, sablier()), h('div.zo-plan', {}, sc.el), h('aside', {}, liste), voile), scene: sc,
-      trame: function (t) { garde.vu(); sc.recevoir(t); if (t.raz || !S.monde) return; if (fus.n !== t.p) { fus.n = t.p; remplir(fus, compteur(t.p, S.monde.fusibles)); } t.e.forEach(function (e, i) { var x = liste['p' + i]; if (x && x.v !== e[6]) { x.v = e[6]; x.textContent = x.base + e[6]; } }); },
+    return { el: h('div.tv.zo-tv', {}, h('header', {}, h('b.logo', {}, 'LAIP'), fus, dit, sablier()), h('div.zo-plan', {}, sc.el), h('aside', {}, humeur, liste), voile), scene: sc,
+      trame: function (t) { garde.vu(); sc.recevoir(t); if (t.raz || !S.monde) return; afficherHumeurs(humeur, t, false, S.monde.plan.salles.length); if (fus.n !== t.p) { fus.n = t.p; remplir(fus, compteur(t.p, S.monde.fusibles)); } t.e.forEach(function (e, i) { var x = liste['p' + i]; if (x && x.v !== e[6]) { x.v = e[6]; x.textContent = x.base + e[6]; } }); },
       fin: function () { sc.fin(); garde.fin(); clearTimeout(crie); },
       maj: function (s) {
         S = s; sc.charger(s); if (s.monde) { fus.n = s.monde.trame.p; remplir(fus, compteur(fus.n, s.monde.fusibles)); }
@@ -299,11 +340,13 @@ Modules.zombies = (function () {
     var hote = s.hote === moi.id, r = s.fuite, z = s.joueurs.filter(function (j) { return j.camp === 'zombie'; }).length, i, n = [];
     for (i = 1; i <= Math.max(1, s.places); i++) n.push({ v: i, t: String(i) });
     function camp(j) { return h('div.zo-camp', {}, jetonJoueur(j), h('b', {}, j.nom), h('div.segments', { role: 'group' }, [['fuyard', '🏃 Fuit'], ['zombie', '🧟 Zombie']].map(function (c) { return h('button', { type: 'button', 'aria-pressed': String(j.camp === c[0]), onclick: function () { geste({ camp: c[0], id: j.id }); } }, c[1]); }))); }
-    return h('div', {}, hote ? [h('label', {}, 'Les camps'), rang([{ v: 'choix', t: '✋ On choisit' }, { v: 'hasard', t: '🎲 Au hasard' }], r.mode, regler('mode'))] : null,
+    var P = { nuit: 'Un lieu différent à chaque manche, dans l’ordre. Prochain : ' + s.lieux[s.suite].icone + ' ' + s.lieux[s.suite].nom + '.', surprise: 'Un lieu tiré au sort à chaque manche, sans répétition.', folle: 'Deux nouveautés mélangées à chaque manche. Pour ceux qui connaissent déjà les lieux.', fixe: 'Le même lieu toute la partie.' };
+    return h('div', {}, hote ? [h('label', {}, 'Les lieux'), rang([{ v: 'nuit', t: '🌙 La grande nuit' }, { v: 'surprise', t: '🎁 Surprise' }, { v: 'folle', t: '🤪 Nuit folle' }, { v: 'fixe', t: '📍 Un seul' }], r.parcours, regler('parcours'))] : null, h('p.note', {}, P[r.parcours]),
+      r.parcours === 'fixe' ? hote ? rang(s.lieux.map(function (l) { return { v: l.cle, t: l.icone + ' ' + l.nom }; }), r.lieu, regler('lieu')) : h('p.note', {}, s.lieux.filter(function (l) { return l.cle === r.lieu; })[0].nom) : null, hote ? [h('label', {}, 'Les camps'), rang([{ v: 'choix', t: '✋ On choisit' }, { v: 'hasard', t: '🎲 Au hasard' }], r.mode, regler('mode'))] : null,
       !s.places ? h('p.note', {}, 'Quatre zombies IA vous poursuivent. À partir de 3 joueurs, un humain peut prendre la place d’un zombie.')
         : r.mode === 'hasard' ? [h('p.note', {}, 'Les zombies sont tirés au sort à chaque manche. Ceux qui l’ont le moins été passent d’abord.'), hote ? [h('label', {}, 'Zombies humains par manche'), rang(n, Math.min(r.tires, s.places), regler('tires'))] : h('p.note', {}, Math.min(r.tires, s.places) + ' par manche.')]
           : [h('p.note', {}, z + ' zombie' + (z > 1 ? 's' : '') + ' sur ' + s.places + ' possible' + (s.places > 1 ? 's' : '') + '. Chaque humain prend la place d’un zombie IA. ' + (hote ? 'Chacun choisit sur son téléphone, tu peux tout changer ici.' : 'L’hôte peut changer les camps.')), h('div', {}, s.joueurs.filter(function (j) { return hote || j.id === moi.id; }).map(camp))],
-      hote ? [h('label', {}, 'Niveau des zombies'), rang([{ v: 'doux', t: 'Doux' }, { v: 'normal', t: 'Normal' }, { v: 'feroce', t: 'Féroce' }, { v: 'adapte', t: 'S’adapte à vous' }], r.niveau, regler('niveau')), h('label', {}, 'Si personne ne relève un mordu'), rang([{ v: true, t: 'Il devient zombie' }, { v: false, t: 'Il est éliminé' }], r.contagion, regler('contagion')), h('label', {}, 'Manches'), rang([{ v: 1, t: '1' }, { v: 3, t: '3' }, { v: 5, t: '5' }], r.tours, regler('tours'))] : null);
+      hote ? [h('label', {}, 'Niveau des zombies'), rang([{ v: 'doux', t: 'Doux' }, { v: 'normal', t: 'Normal' }, { v: 'feroce', t: 'Féroce' }, { v: 'adapte', t: 'S’adapte à vous' }], r.niveau, regler('niveau')), h('label', {}, 'Si personne ne relève un mordu'), rang([{ v: true, t: 'Il devient zombie' }, { v: false, t: 'Il est éliminé' }], r.contagion, regler('contagion')), h('label', {}, 'Manches'), rang([{ v: 1, t: '1' }, { v: 3, t: '3' }, { v: 5, t: '5' }, { v: 6, t: '6, tous les lieux' }], r.tours, regler('tours'))] : null);
   }
-  return { icone: '🧟', affiche: D.affiche, depart: 'Entrer dans la distillerie', duree: 'Temps par manche', trinque: 'À chaque manche, ceux qui restent dedans trinquent, et les zombies aussi si plus de la moitié s’échappe.', signature: function (s) { return [s.fuite, s.places, s.joueurs.map(function (j) { return [j.id, j.camp]; })]; }, etiquette: function (j, s) { return (s.fuite.mode === 'hasard' && s.places ? '🎲 au hasard' : j.camp === 'zombie' ? '🧟 zombie' : '🏃 fuyard') + (j.bot ? ', IA' : j.id === s.hote ? ', hôte' : ''); }, attente: attente, telephone: telephone, tele: tele };
+  return { icone: '🧟', affiche: D.affiche, depart: 'Entrer dans la distillerie', duree: 'Temps par manche', trinque: 'À chaque manche, ceux qui restent dedans trinquent, et les zombies aussi si plus de la moitié s’échappe.', signature: function (s) { return [s.fuite, s.suite, s.places, s.joueurs.map(function (j) { return [j.id, j.camp]; })]; }, etiquette: function (j, s) { return (s.fuite.mode === 'hasard' && s.places ? '🎲 au hasard' : j.camp === 'zombie' ? '🧟 zombie' : '🏃 fuyard') + (j.bot ? ', IA' : j.id === s.hote ? ', hôte' : ''); }, attente: attente, telephone: telephone, tele: tele };
 })();
