@@ -73,7 +73,7 @@ jobs:
         with: { name: LAIP-Windows, path: dist/LAIP-Windows.exe, if-no-files-found: error }
 
   mac:
-    runs-on: macos-latest
+    runs-on: macos-15-intel
     timeout-minutes: 20
     needs: version
     if: github.event_name != 'push' || needs.version.outputs.publier == 'oui'
