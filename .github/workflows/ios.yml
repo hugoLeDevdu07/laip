@@ -1,0 +1,49 @@
+# L'application iPhone LAIP AR (dossier ios/) : se construit-elle, ses calculs sont-ils justes, joue-t-elle une partie entière ?
+# Un Mac de GitHub n'a ni caméra ni lidar : la réalité augmentée elle-même s'essaie sur un vrai iPhone.
+name: Application iPhone
+on:
+  pull_request:
+    paths: ['ios/**', 'lib/ar*.js', 'public/repere.png', 'outils/ar-simulateur.js', '.github/workflows/ios.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: ios-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  construire:
+    runs-on: macos-26
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: { node-version: 24 }
+      - run: npm ci
+      - name: Pour un vrai iPhone, sans signature
+        run: |
+          xcodebuild -version
+          set -o pipefail
+          xcodebuild -project ios/LaipAR.xcodeproj -scheme LaipAR -configuration Release -destination 'generic/platform=iOS' -derivedDataPath construction CODE_SIGNING_ALLOWED=NO build | tee iphone.log | grep -E 'error:|warning: .*LaipAR|BUILD' | sort -u || { tail -40 iphone.log; exit 1; }
+          plutil -p construction/Build/Products/Release-iphoneos/LaipAR.app/Info.plist | grep -E 'Bundle(Identifier|DisplayName)|Usage|laip-ar'
+      - name: Choisir deux iPhone simulés, un grand et un petit
+        run: |
+          xcrun simctl list devices available -j > appareils.json
+          node -e '
+            const l = Object.entries(require("./appareils.json").devices).filter(([k]) => k.includes("iOS")).sort(([a], [b]) => a.localeCompare(b, "en", { numeric: true })).at(-1)[1].filter((d) => d.name.startsWith("iPhone"));
+            const grand = l.find((d) => /Max/.test(d.name)), petit = l.find((d) => /^iPhone \d+(e)?$/.test(d.name)) || l.find((d) => !/Max|Plus|Air/.test(d.name));
+            console.error("grand :", grand.name, " petit :", petit.name); console.log(`GRAND=${grand.udid}\nPETIT=${petit.udid}`);' >> "$GITHUB_ENV"
+      - name: Calculs et construction pour le simulateur
+        run: |
+          set -o pipefail
+          xcodebuild -project ios/LaipAR.xcodeproj -scheme LaipAR -destination "id=$PETIT" -derivedDataPath construction test | tee essais.log | grep -E 'error:|Test Case.*(passed|failed)|TEST|XCTAssert' || { tail -60 essais.log; exit 1; }
+      - name: Trois parties entières contre le vrai serveur, sur les deux écrans
+        run: |
+          app=construction/Build/Products/Debug-iphonesimulator/LaipAR.app; code=0
+          xcrun simctl bootstatus "$PETIT" -b; xcrun simctl install "$PETIT" "$app"; node outils/ar-simulateur.js "$PETIT" images/petit || code=1; xcrun simctl shutdown "$PETIT"
+          xcrun simctl bootstatus "$GRAND" -b; xcrun simctl install "$GRAND" "$app"; node outils/ar-simulateur.js "$GRAND" images/grand lave || code=1
+          ls ~/Library/Logs/DiagnosticReports 2>/dev/null | grep -i laip && cp ~/Library/Logs/DiagnosticReports/LaipAR* images/ || true
+          exit $code
+      - if: always()
+        uses: actions/upload-artifact@v7
+        with: { name: images-iphone, path: images, if-no-files-found: ignore, retention-days: 7 }

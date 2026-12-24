@@ -1,0 +1,3 @@
+// Local.xcconfig n'est jamais publié : ios/installer.sh y écrit l'équipe Apple et l'identifiant propres à ce Mac.
+LAIP_ID = laip.ar
+#include? "Local.xcconfig"
