@@ -10,7 +10,7 @@ var Social = (function () {
     if (S.ici && !attente) attente = setTimeout(function () { attente = null; S.ici = false; S.change(); }, 3500);
   };
   // Un jeu peut rester immersif : chacun a sa propre cabine dans L'ascenseur, et un jeu créé doit dire qu'il sait faire.
-  S.permis = function (s) { return s.cree ? !!s.cree.social : s.jeu !== 'ascenseur'; };
+  S.permis = function (s) { return s.cree ? !!s.cree.social : s.jeu !== 'ascenseur' && ['traque', 'tresor', 'lave'].indexOf(s.jeu) < 0; };
   S.actif = function (s) { return !!s && S.ici && S.permis(s) && (s.options || {}).ecran === 'social'; };
   // Le mini-jeu en cours garde le mode de son départ ; sans télé, sa manette montre tout.
   S.manette = function (s) { return !!s.defi && !!s.defi.social && S.ici; };
@@ -47,7 +47,7 @@ var Social = (function () {
 
   // Le réglage, dans la salle d'attente et dans le menu de la partie.
   S.reglage = function (s, rang, regler, tv) {
-    if (!S.permis(s)) return h('div', {}, h('h2', {}, 'Télé et téléphones'), h('p.note', {}, s.cree ? 'Ce jeu créé ici se joue sur le téléphone, avec ou sans télé.' : 'Chacun a sa propre cabine : ce jeu se joue sur le téléphone, avec ou sans télé.'));
+    if (!S.permis(s)) return h('div', {}, h('h2', {}, 'Télé et téléphones'), h('p.note', {}, s.cree ? 'Ce jeu créé ici se joue sur le téléphone, avec ou sans télé.'  : s.jeu !== 'ascenseur' ? 'Garde la télé allumée : elle montre la maquette de la pièce, et l’image qui sert de repère aux iPhone.' : 'Chacun a sa propre cabine : ce jeu se joue sur le téléphone, avec ou sans télé.'));
     var social = s.options.ecran === 'social';
     return h('div', {}, h('h2', {}, 'Télé et téléphones'), rang([{ v: 'social', t: '📺 Social' }, { v: 'immersif', t: '📱 Immersif' }], s.options.ecran, regler),
       h('p.note', {}, social ? 'On regarde tous la télé. Le téléphone sert de manette, et garde les secrets.' : 'Tout est aussi sur le téléphone. La télé montre la partie à ceux qui regardent.'),

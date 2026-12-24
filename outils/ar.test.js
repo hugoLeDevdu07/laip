@@ -1,0 +1,107 @@
+// Jeux en réalité augmentée : le plan, l'équilibre, puis des parties entières par le réseau avec de faux iPhone.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { spawn } from 'node:child_process';
+import { mkdtempSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { dist, MEUBLE, MUR, Plan, SOL } from '../lib/ar-plan.js';
+import { Traque, TRAQUE } from '../lib/ar-traque.js';
+import { compterTresor, Tresor, TRESOR } from '../lib/ar-tresor.js';
+import { Lave, LAVE } from '../lib/ar-lave.js';
+import { lave, theorie, traque, tresor } from './ar-mesures.js';
+
+test('plan : zone libre, chemins autour des murs, vue cachée par les meubles', () => {
+  const p = Plan.temoin(), l = p.libres(); assert.ok(p.surface() > 10); for (const i of l) assert.equal(p.code[i], SOL);
+  const c = p.chemin({ x: -2.5, z: 0.8 }, { x: 2, z: 4.8 }); assert.ok(c.length > 10); for (const q of c) assert.ok([SOL, MEUBLE].includes(p.codeEn(q.x, q.z)));
+  assert.equal(p.codeEn(-2.9, 2), MUR); assert.equal(p.voit({ x: 0, y: 1.4, z: 1 }, { x: 0, y: 0.15, z: 4.4 }), false, 'derrière le canapé'); assert.equal(p.voit({ x: 0, y: 1.4, z: 1 }, { x: 0, y: 1.3, z: 4.4 }), true, 'au-dessus du canapé');
+  const v = p.vue(); assert.equal(v.c.length, v.l * v.h); assert.ok(v.c.length < 1500);
+  const q = new Plan(); assert.equal(q.recevoir([1, 2, 3]), false); assert.equal(q.recevoir('x'), false); assert.ok(q.recevoir([0, 100, 99999, 100, -4, 100, 1.5, 100, 5, 9999])); assert.equal(q.code.reduce((a, b) => a + (b > 0), 0), 1);
+});
+
+test('équilibre : chaque camp marque autant, chaque pierre vaut deux points', () => {
+  const t = theorie(); for (const x of t.pierres) assert.ok(Math.abs(x - 2) < 1e-9); assert.equal(t.volcan, 2);
+  const l = lave(150); assert.ok(Math.abs(l.hasard.marcheur - 2) < 0.25 && Math.abs(l.hasard.volcan - 2) < 0.4, JSON.stringify(l)); for (const k of ['deux', 'trois', 'six']) assert.ok(l[k].marcheur < l.hasard.marcheur, 'une habitude se paie : ' + k);
+  for (const [a, b] of [[1, 2], [1, 4], [2, 2], [3, 5]]) { const r = traque(a, b, 40); console.log(`traque ${a} contre ${b}`, r); assert.ok(r.chasseur / r.petit > 0.65 && r.chasseur / r.petit < 1.4, JSON.stringify(r)); assert.ok(r.parades > 0.4 && r.parades < 0.8); }
+  const r = tresor(2, 2, 100); console.log('trésor 2 et 2', r); assert.ok(r.cacheur > 1.3 && r.cacheur < 2.7); assert.ok(r.plan > 1.3 && r.iphone < 3);
+});
+
+test('trésor : points selon le temps, et rien de caché hors de portée', () => {
+  assert.deepEqual(compterTresor({ a: 5, b: 20, c: null }, 50).pts, { a: 4, b: 2, c: 0 }); assert.equal(compterTresor({ a: null }, 50).cacheur, 4); assert.equal(compterTresor({ a: 0 }, 50).cacheur, 0);
+  const p = Plan.temoin(), m = new Tresor({ plan: p, cacheur: { id: 1 }, chercheurs: [{ id: 2, ar: true }, { id: 3 }] });
+  assert.match(m.poser(1, 0, 1.4, 1.9), /grimper/); assert.match(m.poser(1, -2.9, 2), /mur/); assert.match(m.poser(1, 7, 7), /plan/); assert.equal(m.coffre, null); assert.equal(m.poser(2, 0, 1.4), null); assert.equal(m.coffre, null, 'seul le cacheur pose');
+  assert.equal(m.poser(1, 0, 1.4), null); assert.match(m.poser(1, 0.3, 1.4), /un mètre/); assert.equal(m.poser(1, 1.6, 2), null); assert.equal(m.etape, 'cherche');
+  m.creuser(3, 0.2, 1.5); assert.notEqual(m.chercheur(3).trouve, null); m.creuser(2, 0, 1.4); assert.equal(m.chercheur(2).trouve, null, 'un iPhone ne creuse pas');
+  for (let k = 0; k < 15; k++) { m.placer(2, 0, 1.4, 2, 0, -0.9, -0.4); m.pas(0.1); } assert.notEqual(m.chercheur(2).trouve, null); assert.ok(m.fini);
+  for (let k = 0; k < 60; k++) { const t = new Tresor({ plan: p, cacheur: null, chercheurs: [{ id: 2, ar: true }] }); t.ouvrirLaChasse(); for (const q of [t.coffre, t.faux]) { assert.ok(q.y <= TRESOR.plafond); assert.ok(p.libres().some((i) => dist(p.centre(i), q) < TRESOR.main)); } assert.ok(dist(t.coffre, t.faux) >= 1); }
+});
+
+test('traque : on vise, on garde, on attrape ; un meuble protège, puis gratte', () => {
+  const p = Plan.temoin(), m = new Traque({ plan: p, chasseurs: [{ id: 1 }], petits: [{ id: 2 }] }), q = m.petit(2), c = m.chasseur(1); m.bete.t = 99; m.croquettes = [];
+  Object.assign(q, { x: 0, z: 1.4, points: 3 }); const vise = (vu) => { const d = Math.hypot(0, 1.25, 1.2); m.placer(1, 0, 1.4, 2.6, 0, -1.25 / d, -1.2 / d, vu); };
+  for (let t = 0; t < m.tenue + 0.25; t += 0.1) { vise(undefined); m.pas(0.1); } assert.equal(c.points, TRAQUE.prise); assert.equal(q.points, 2); assert.equal(q.etat, 'nid'); assert.ok(c.bloque > 0);
+  Object.assign(q, { x: 0, z: 2.3, etat: 'libre', chemin: null, abri: 0 }); c.bloque = 0; Object.assign(c, { points: 0 }); assert.ok(m.cache(q)); const vers = (vu) => { const v = [0, -1.25, -0.9], d = Math.hypot(...v); m.placer(1, 0, 1.4, 3.2, v[0], v[1] / d, v[2] / d, vu); };
+  for (let k = 0; k < 40; k++) { vers(undefined); m.pas(0.1); } assert.equal(c.points, 0, 'invisible sous la table'); assert.ok(!q.gratte); for (let k = 0; k < 40 && !c.points; k++) { vers(undefined); m.pas(0.1); } assert.ok(c.points > 0, 'après quatre secondes et demie, ça gratte');
+  // Le lidar de l'iPhone a le dernier mot sur ce qu'il voit.
+  Object.assign(q, { x: 0, z: 1.4, etat: 'libre', chemin: null, gratte: false, abri: 0 }); c.bloque = 0; c.points = 0; for (let k = 0; k < 30; k++) { vise(null); m.pas(0.1); } assert.equal(c.points, 0);
+});
+
+test('lave : courir annule la vague, rester immobile hors d’une pierre aussi', () => {
+  const m = new Lave({ plan: Plan.temoin(), marcheurs: [{ id: 1 }, { id: 2 }], volcans: [{ id: 3 }], vagues: 1 }); m.placer(1, 0, 1.4, 1.4, 0, 0, 1); m.placer(2, 1.4, 1.4, 4.6, 0, 0, 1); m.pas(0.1); assert.equal(m.etape, 'visee');
+  for (const x of m.marcheurs) { assert.equal(x.pierres.length, 3); assert.deepEqual(x.pierres.map((p) => p.v).sort(), [0, 1, 2]); }
+  const toutes = m.marcheurs.flatMap((x) => x.pierres); for (const a of toutes) for (const b of toutes) if (a !== b) assert.ok(dist(a, b) > 0.35);
+  const cible = m.marcheur(m.volcan(3).contre), autre = m.marcheurs.find((x) => x !== cible); m.viser(3, 2); while (m.etape === 'visee') m.pas(0.1); m.viser(3, 0); assert.equal(m.volcan(3).vise, 2, 'trop tard pour changer');
+  const six = cible.pierres.find((p) => p.v === 2), deux = autre.pierres.find((p) => p.v === 0); autre.saute = 1;
+  for (let k = 0; m.etape === 'marche'; k++) { m.placer(cible.id, six.x, 1.4, six.z, 0, 0, 1); m.placer(autre.id, deux.x + (k < 12 ? (k % 2 ? 1 : 0) : 0), 1.4, deux.z + (k < 12 ? k * 0.3 : 0), 0, 0, 1); m.pas(0.1); }
+  assert.equal(cible.res.quoi, 'brule'); assert.equal(m.volcan(3).points, 6); assert.equal(autre.res.quoi, 'court'); assert.equal(autre.points, 0); assert.ok(LAVE.trop < 2.2);
+});
+
+// ---------- réseau ----------
+const PORT = 28770 + Math.floor(Math.random() * 200) * 10, base = `http://127.0.0.1:${PORT}`, TEMPO = 0.08; let serveur, journal = '';
+test.before(async () => {
+  serveur = spawn(process.execPath, ['--disable-warning=ExperimentalWarning', 'server.js'], { cwd: new URL('..', import.meta.url), env: { ...process.env, PARTY_DONNEES: join(mkdtempSync(join(tmpdir(), 'laip-ar-')), 'd'), PARTY_PORT: PORT, PARTY_TEMPO: String(TEMPO), PARTY_CLAUDE: '/bin/false' } });
+  serveur.stdout.on('data', (d) => (journal += d)); serveur.stderr.on('data', (d) => (journal += d));
+  for (let i = 0; i < 80; i++) { try { await fetch(base); break; } catch { await new Promise((o) => setTimeout(o, 100)); } }
+});
+test.after(() => serveur.kill());
+async function poster(chemin, corps, jeton, code = 200) {
+  const r = await fetch(base + chemin, { method: 'POST', headers: { 'content-type': 'application/json', 'x-jeton': jeton || '' }, body: JSON.stringify(corps) }), j = await r.json();
+  assert.equal(r.status, code, JSON.stringify(corps).slice(0, 200) + ' → ' + JSON.stringify(j)); return j;
+}
+async function brancher(jeton, moi, vue = 'tel') {
+  const t = { jeton, moi, etat: null, trames: [], erreur: null }, coupe = new AbortController(); t.agir = (a, code) => poster('/api/action', a, jeton, code); t.fermer = () => coupe.abort();
+  const r = await fetch(`${base}/api/flux?vue=${vue}&t=${jeton}`, { signal: coupe.signal });
+  (async () => { let s = ''; const dec = new TextDecoder(); try { for await (const c of r.body) { s += dec.decode(c, { stream: true }); let i; while ((i = s.indexOf('\n\n')) >= 0) { const l = s.slice(0, i); s = s.slice(i + 2); if (!l.startsWith('data: ')) continue; const m = JSON.parse(l.slice(6)); if (m.type === 'etat') t.etat = m; if (m.type === 'trame' && !m.raz) { t.trames.push(m); if (t.quand) t.quand(m); } } } } catch (e) { if (e.name !== 'AbortError') t.erreur = e; } })();
+  t.jusqua = async (f, quoi) => { for (let i = 0; i < 1500; i++) { if (t.etat && f(t.etat)) return t.etat; await new Promise((o) => setTimeout(o, 20)); } assert.fail('attente trop longue : ' + quoi + ' ' + JSON.stringify(t.etat.salon).slice(0, 900) + journal.slice(-900)); }; return t;
+}
+const joueur = async (pseudo, vue) => { const { jeton, moi } = await poster('/api/joueurs', { pseudo, emoji: '🦊', couleur: '#ff6a4d' }); return brancher(jeton, moi, vue); };
+const morceaux = () => { const p = Plan.temoin(), l = []; for (let i = 0; i < p.code.length; i++) if (p.code[i]) l.push(i, p.code[i] * 100 + p.haut[i]); return l; };
+
+test('code à usage unique : la page ouvre l’application, une seule fois', async () => {
+  const { jeton, moi } = await poster('/api/joueurs', { pseudo: 'Lien', emoji: '🦊', couleur: '#ff6a4d' }); await poster('/api/ar/code', {}, 'faux', 401); const { code, serveur: s } = await poster('/api/ar/code', {}, jeton); assert.match(s, /^http:\/\//); assert.match(code, /^[0-9a-f]{24}$/);
+  await poster('/api/ar/entrer', { code: 'x' }, '', 403); const r = await poster('/api/ar/entrer', { code }); assert.equal(r.moi.id, moi.id); assert.notEqual(r.jeton, jeton); await poster('/api/ar/entrer', { code }, '', 403);
+  const p = await fetch(base + '/repere.png'); assert.equal(p.headers.get('content-type'), 'image/png');
+});
+
+for (const jeu of ['traque', 'tresor', 'lave']) test(`${jeu} : un iPhone et deux téléphones, du calage au podium`, { timeout: 90000, concurrency: true }, async () => {
+  const a = await joueur('iPhone ' + jeu, 'ar'), b = await joueur('Page ' + jeu), c = await joueur('Autre ' + jeu), S = () => a.etat.salon;
+  await a.agir({ type: 'creer', jeu }); await a.jusqua((e) => e.salon, 'salon'); for (const x of [b, c]) await x.agir({ type: 'rejoindre', salon: S().id }); await a.agir({ type: 'regler', duree: 'court' }); await a.agir({ type: 'demarrer' });
+  await a.jusqua((e) => e.salon.phase === 'calage', 'calage'); assert.equal(S().joueurs.find((j) => j.id === a.moi.id).ar, true); await a.agir({ type: 'pret' }, 400);
+  await b.agir({ type: 'jeu', v: { plan: [0, 100] } }); await a.agir({ type: 'jeu', v: { cale: true, lidar: false } }); await a.agir({ type: 'pret' }, 400); const m = morceaux(); for (let i = 0; i < m.length; i += 800) await a.agir({ type: 'jeu', v: { plan: m.slice(i, i + 800) } });
+  await a.jusqua((e) => e.salon.pretAJouer, 'plan'); assert.ok(S().plan.m2 > 10); await a.agir({ type: 'pret' });
+  let n = 0; const vus = new Set(), pose = (x, z, d) => a.agir({ type: 'jeu', v: { p: [x, 1.4, z, ...d], n: ++n } }).catch((e) => (a.erreur = e)), plan = Plan.temoin(); let secret = false;
+  a.quand = (t) => { vus.add(t.e); if (t.jeu === 'lave') { const p = t.e === 1 && t.w[0][6][1]; pose(p ? p[0] / 100 : 0, p ? p[1] / 100 : 1.4, [0, 0, 1]); } else pose(0, 1.4, [0, -0.5, 0.8]); };
+  b.quand = (t) => { const s = b.etat.salon; if (!s.monde || s.phase !== 'jeu') return; if (t.jeu === 'traque' && t.q[0]) b.agir({ type: 'jeu', v: { va: [t.q[0][1] / 100, t.q[0][2] / 100] } }).catch(() => {}); if (t.jeu === 'lave' && t.e === 0 && t.s < 0) b.agir({ type: 'jeu', v: { pierre: 1 } }).catch(() => {});
+    if (t.jeu === 'tresor') { if (s.monde.moi === 'cherche' && t.x && t.k[s.monde.chercheurs.findIndex((k) => k[0] === b.moi.id)][3] === null) secret = true; const q = plan.auHasard(); if (s.monde.moi === 'cache' && !t.e) b.agir({ type: 'jeu', v: { cache: [q.x, q.z] } }).catch(() => {}); else if (t.e) b.agir({ type: 'jeu', v: { creuse: [q.x, q.z] } }).catch(() => {}); } };
+  c.quand = (t) => { if (t.jeu === 'traque') { const i = c.etat.salon.monde ? c.etat.salon.monde.petits.findIndex((p) => p[0] === b.moi.id) : -1; if (i >= 0 && t.p[i][5] && !t.p[i][3] && t.p[i][0] > -5000) secret = true; } };
+  const passe = setInterval(() => { if (['annonce', 'bilan'].includes(S()?.phase)) for (const x of [a, b, c]) x.agir({ type: 'pret' }).catch(() => {}); }, 60);
+  await a.jusqua((e) => e.salon.phase === 'jeu', 'jeu'); await b.agir({ type: 'pause' }); await a.jusqua((e) => e.salon.pause, 'pause'); const t0 = a.trames.length; await new Promise((o) => setTimeout(o, 200)); assert.ok(a.trames.length <= t0 + 1, 'la pause fige le jeu'); await b.agir({ type: 'pause' });
+  await a.jusqua((e) => e.salon.phase === 'fin', 'fin'); clearInterval(passe); assert.equal(S().classement.length, 3); assert.ok(a.trames.length > 20); assert.equal(a.erreur, null); assert.equal(secret, false, 'personne ne voit ce qui doit rester caché');
+  if (jeu !== 'tresor') assert.ok(S().classement.some((x) => x.pos > 0)); if (jeu === 'lave') assert.deepEqual([...vus].sort(), [0, 1, 2]);
+  await a.agir({ type: 'rejouer' }); await a.jusqua((e) => e.salon.phase === 'attente', 'attente'); await a.agir({ type: 'demarrer' }); await a.jusqua((e) => e.salon.phase === 'annonce', 'le plan sert encore'); assert.ok(!/Erreur dans la partie/.test(journal), journal.slice(-900)); for (const x of [a, b, c]) x.fermer();
+});
+
+test('sans iPhone : les joueurs IA marchent dans un salon imaginaire', { timeout: 60000 }, async () => {
+  const a = await joueur('Curieux'); await a.agir({ type: 'creer', jeu: 'traque' }); await a.agir({ type: 'demarrer' }, 400); await a.agir({ type: 'bot' }); await a.agir({ type: 'regler', duree: 'court' }); await a.agir({ type: 'demarrer' }); await a.jusqua((e) => e.salon.phase === 'annonce', 'annonce'); assert.equal(a.etat.salon.demo, true); assert.equal(a.etat.salon.moi.ar, false);
+  const passe = setInterval(() => { if (['annonce', 'bilan'].includes(a.etat.salon?.phase)) a.agir({ type: 'pret' }).catch(() => {}); }, 60); await a.jusqua((e) => e.salon.phase === 'fin', 'fin'); clearInterval(passe); assert.equal(a.etat.salon.manche, 3); assert.ok(!/Erreur dans la partie/.test(journal), journal.slice(-900)); a.fermer();
+});

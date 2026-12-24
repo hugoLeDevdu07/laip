@@ -231,6 +231,18 @@ Chaque joueur note un jeu de 1 à 5 étoiles et peut changer ou retirer sa note 
 - « Mieux notés » suit la moyenne affichée, au dixième, puis le nombre d'avis. « Mes préférés » suit ses propres étoiles, puis la moyenne. Les jeux sans note ferment la liste. Le choix est gardé sur chaque téléphone.
 - En fin de partie, `app.js` pose la demande de note sous le podium. Un nouveau jeu n'a rien à faire, sauf garder la classe `podium` sur son classement final.
 
+## La réalité augmentée
+
+Safari sur iPhone n'a pas WebXR : `ios/` contient une application native (SwiftUI, ARKit, RealityKit). Les règles, elles, sont sur le PC.
+
+- `lib/ar-plan.js` : la pièce vue de dessus, en 80 × 80 cases de 20 cm (inconnu, sol, meuble, mur, et une hauteur). `lib/ar-traque.js`, `lib/ar-tresor.js`, `lib/ar-lave.js` : une manche de chaque jeu, sans réseau. `lib/ar.js` : le salon, le calage, les manches, les points, et ce que voit chaque écran.
+- **Repère commun** : la télé affiche `public/repere.png`, toujours à la même place et à la même taille. L'origine est au sol, sous le centre de l'image ; x va vers la droite, y vers le haut, z vers la pièce ; tout est en mètres. Personne ne connaît la taille réelle de l'image : l'application croise les directions prises pendant un pas de côté (`ios/LaipAR/Mesures.swift`), puis se corrige dès que l'image repasse dans le champ.
+- **Ce que l'iPhone envoie** (`POST /api/action`, type `jeu`) : `{ cale, lidar }`, `{ plan: [case, nature × 100 + décimètres, …] }`, `{ p: [x, y, z, dx, dy, dz], n, vu }` dix fois par seconde, `{ cache: [x, z, y] }`. Jamais d'image. Le plan reste en mémoire le temps de la partie : ne l'écris pas sur le disque.
+- **Entrer** : la page demande `/api/ar/code` et ouvre `laip-ar://entrer?s=…&c=…` ; l'application échange ce code, valable une fois et deux minutes, contre sa session.
+- **Sécurité** : personne ne grimpe (coffre à 1,3 m au plus), courir annule la vague, la lave reste transparente pendant qu'on marche, et l'application prévient d'un obstacle ou d'un joueur trop proche.
+- **Équilibre** : `node outils/ar-mesures.js`. **Essais** : `outils/ar.test.js` joue avec un faux iPhone ; `outils/ar-simulateur.js`, sur un Mac, fait jouer la vraie application dans le simulateur. La caméra et le lidar ne s'essaient que sur un vrai iPhone.
+- **Installer** : `ios/installer.sh`. L'équipe Apple et l'identifiant vont dans `ios/Local.xcconfig`, ignoré par git. Avec un compte Apple gratuit : 3 iPhone, 7 jours.
+
 ## Les paris secrets de la Bête (depuis la 0.6.36)
 
 À chaque vrai choix d'un joueur, la Bête a parié d'avance sur ce qu'il allait faire (`lib/paris.js`). La table `decisions` garde le choix, les options, le contexte (rang, jeu, manche…) et le pari. Elle reste dans la base du PC : aucune IA ne la reçoit et aucune adresse ne la montre. Le profil n'affiche que des taux de réussite, à côté de ceux du hasard. « Effacer ma mémoire » et la suppression d'un joueur l'effacent.

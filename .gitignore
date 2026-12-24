@@ -38,3 +38,9 @@ LAIP-sauvegarde-*/
 .DS_Store
 Thumbs.db
 desktop.ini
+
+# Application iPhone : réglages propres à un Mac
+/ios/Local.xcconfig
+/ios/construction/
+xcuserdata/
+/ios/construction.log

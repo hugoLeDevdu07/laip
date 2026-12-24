@@ -149,7 +149,7 @@ var Effets = (function () {
     if (m.cri && (sonore || vise)) cri(m.cri, m.force); if (vise && m.vibre) vibrer(m.vibre);
   }
   // Ce que toute la table ressent dans une partie, à chaque nouvelle étape : appelée sur chaque téléphone et sur la télé, même muette.
-  var vecu = null, bu = 0, OUVERTURE = { zombies: 'rale', evasion: 'grognement', ascenseur: 'porte', spiritueux: 'murmure', undercover: 'craquement', toz: 'ricanement', comptoirs: 'hurlement', colosse: 'grognement' };
+  var vecu = null, bu = 0, OUVERTURE = { zombies: 'rale', evasion: 'grognement', ascenseur: 'porte', spiritueux: 'murmure', undercover: 'craquement', toz: 'ricanement', comptoirs: 'hurlement', colosse: 'grognement', traque: 'grognement', tresor: 'craquement', lave: 'impact' };
   function ressentir(s, moi) {
     if (!s) { vecu = null; bu = 0; return; } if (s.pause) return;
     var v = (s.verres || []).reduce(function (m, x) { return Math.max(m, x.n || 0); }, 0); if (v > bu && vecu !== null) setTimeout(function () { glisser('rire', 0.8); }, 900); bu = Math.max(bu, v); // on se moque de qui prend une pénalité
