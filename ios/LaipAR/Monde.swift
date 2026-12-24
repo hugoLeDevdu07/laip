@@ -2,6 +2,7 @@ import ARKit
 import AVFoundation
 import Combine
 import CoreMotion
+import Metal
 import RealityKit
 import UIKit
 
@@ -29,6 +30,9 @@ struct Contexte {
     private var allures: [(t: Float, p: SIMD3<Float>)] = [], vitesse: Float = 0, alerteFin: Float = 0, suivant = 0, enEnvoi = false, imagePrete = false, chargeImage = false
     private var image: ARReferenceImage?
     let lidar: Bool
+    private let rendu = MTLCreateSystemDefaultDevice().flatMap(Rendu.init)
+    /// Halo, air chaud et teinte des bords : chaque scène les règle à chaque image.
+    var lumiere: Rendu.Reglage { get { rendu?.reglage ?? .init() } set { rendu?.reglage = newValue } }
     #if targetEnvironment(simulator)
     private var simu = Simulation()
     #else
@@ -54,6 +58,7 @@ struct Contexte {
         let v = ARView(frame: .zero, cameraMode: .ar, automaticallyConfigureSession: false)
         v.renderOptions = [.disableMotionBlur, .disableDepthOfField, .disableHDR]
         mouvement.deviceMotionUpdateInterval = 0.02; mouvement.startDeviceMotionUpdates()
+        if let rendu { v.renderCallbacks.postProcess = rendu.rappel() }
         if lidar { v.environment.sceneUnderstanding.options.insert(.occlusion) }
         #endif
         v.scene.addAnchor(racine); vue = v; UIApplication.shared.isIdleTimerDisabled = true; m.sons.demarrer()
@@ -138,7 +143,7 @@ struct Contexte {
         let b = s["plan"]["c"].s + s["plan"]["x"].id; if s["plan"].nul != planBrut.isEmpty || b != planBrut { if planBrut.isEmpty { piece.toutRenvoyer() }; planBrut = b; planVu = PlanVu(s["plan"]) }
         let veut = ["annonce", "jeu"].contains(m.phase) && m.dansLaPiece ? "\(s["jeu"].s)\(s["manche"].i)" : ""
         if veut != sceneDe {
-            sceneDe = veut; scene?.racine.removeFromParent(); scene = nil; m.fleche = nil; m.feu = 0
+            sceneDe = veut; scene?.racine.removeFromParent(); scene = nil; m.fleche = nil; m.feu = 0; lumiere = .init()
             if !veut.isEmpty { scene = switch s["jeu"].s { case "traque": SceneTraque(m, self); case "tresor": SceneTresor(m, self); default: SceneLave(m, self) }; racine.addChild(scene!.racine) }
         }
     }

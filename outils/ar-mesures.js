@@ -2,7 +2,7 @@
 import { Plan } from '../lib/ar-plan.js';
 import { Traque } from '../lib/ar-traque.js';
 import { Tresor } from '../lib/ar-tresor.js';
-import { JUSTE, Lave, PIERRES, VISEES } from '../lib/ar-lave.js';
+import { JUSTE, Lave, PIERRES, VAGUES, VISEES } from '../lib/ar-lave.js';
 
 const moy = (l) => l.reduce((a, b) => a + b, 0) / Math.max(1, l.length), r2 = (x) => Math.round(x * 100) / 100, plan = Plan.temoin();
 const liste = (n, p, plus = {}) => Array.from({ length: n }, (_, i) => ({ id: p + i, ia: true, ...plus }));
@@ -17,10 +17,12 @@ export function tresor(ar, web, n = 60) {
   for (let k = 0; k < n; k++) { const m = new Tresor({ plan, cacheur: null, chercheurs: [...liste(ar, 'a', { ar: true }), ...liste(web, 'w')] }); while (!m.fini) m.pas(0.1); const b = m.bilan(); H.push(b.cacheur); for (const c of m.chercheurs) { (c.ar ? A : W).push(b.pts[c.id]); T.push(+(c.trouve !== null)); (c.ar ? TA : TW).push(c.trouve ?? m.duree); } }
   return { iphone: r2(moy(A)), plan: r2(moy(W)), cacheur: r2(moy(H)), trouve: r2(moy(T)), secondes: [r2(moy(TA)), r2(moy(TW))] };
 }
+// Une vague double compte pour deux : on ramène tout au point de base.
+const poids = (m) => m.programme.reduce((s, k) => s + VAGUES[k], 0);
 export function lave(n = 400) {
   // Ce que rapporte chaque façon de marcher, face au volcan de l'ordinateur ; puis ce que gagne un volcan qui joue l'équilibre.
   const F = { hasard: () => Math.floor(Math.random() * 3), deux: () => 0, trois: () => 1, six: () => 2 }, l = {};
-  for (const f in F) { const M = [], V = []; for (let k = 0; k < n; k++) { const m = new Lave({ plan, marcheurs: liste(1, 'm'), volcans: liste(1, 'v') }); while (!m.fini) { m.pas(0.1); if (m.etape === 'visee') m.marcheurs[0].va = F[f](); if (m.etape === 'marche' && m.t < 0.05) m.marcheurs[0].va = F[f](); } M.push(m.marcheurs[0].points / m.vagues); V.push(m.volcans[0].points / m.vagues); } l[f] = { marcheur: r2(moy(M)), volcan: r2(moy(V)) }; }
+  for (const f in F) { const M = [], V = []; for (let k = 0; k < n; k++) { const m = new Lave({ plan, marcheurs: liste(1, 'm'), volcans: liste(1, 'v') }); while (!m.fini) { m.pas(0.1); if (m.etape === 'visee') m.marcheurs[0].va = F[f](); if (m.etape === 'marche' && m.t < 0.05) m.marcheurs[0].va = F[f](); } M.push(m.marcheurs[0].points / poids(m)); V.push(m.volcans[0].points / poids(m)); } l[f] = { marcheur: r2(moy(M)), volcan: r2(moy(V)) }; }
   return l;
 }
 export const theorie = () => ({ pierres: PIERRES.map((v, i) => v * (1 - VISEES[i])), volcan: JUSTE / 3 });

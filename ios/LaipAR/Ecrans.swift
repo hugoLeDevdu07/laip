@@ -336,7 +336,7 @@ struct JeuLave: View {
         ZStack {
             if m.feu > 0 { Flammes(force: Double(m.feu)).ignoresSafeArea(); Geste(icone: "iphone.radiowaves.left.and.right", mot: "SECOUE !", c: .beurre, reste: Double(m.feu)) }
             VStack(spacing: 10) {
-                Spacer(); Text("Vague \(min(M["vagues"].i, max(1, T["g"].i + (e == 0 ? 1 : 0)))) sur \(M["vagues"].i)").texte(15, .heavy).padding(.horizontal, 14).padding(.vertical, 7).plaque(.nuit.opacity(0.7))
+                Spacer(); Text("Vague \(min(M["vagues"].i, max(1, T["g"].i + (e == 0 ? 1 : 0)))) sur \(M["vagues"].i)\(["brume": "  ·  BRUME", "derive": "  ·  DÉRIVE", "double": "  ·  ×2", "titan": "  ·  TITAN ×3"][T["k"].s] ?? "")").texte(15, .heavy).padding(.horizontal, 14).padding(.vertical, 7).plaque(.nuit.opacity(0.7))
                 if e == 0 { Consigne(t: "Les volcans choisissent en secret la pierre qui va sauter. Les tiennes arrivent.") }
                 else if e == 1 {
                     if w[6].l.isEmpty { Consigne(t: "Recule un peu vers le centre : la prochaine vague t’attend.") }
