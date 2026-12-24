@@ -24,7 +24,7 @@ var Atelier = (function () {
     function charger() { return api('/api/atelier').then(function (d) { D = d; voir(); }).catch(function (e) { remplir(el, retour(), h('p', {}, e.message)); }); }
     function faire(b, bouton) { if (bouton) bouton.disabled = true; return poster(b).then(function (r) { signature = null; return charger().then(function () { return r; }); }).catch(function (e) { if (bouton) bouton.disabled = false; dire(e.message, 5000); throw e; }); }
     function tenter(b) { return function (e) { faire(b, e.currentTarget).catch(function () {}); }; }
-    function retour() { return h('button.lien', { type: 'button', onclick: o.retour }, id ? 'Tous mes jeux' : 'Retour au hall'); }
+    function retour() { return h('button.lien', { type: 'button', onclick: o.retour }, id ? 'Retour' : 'Retour au hall'); }
     function voir() {
       var j = id && D.miens.concat(D.autres.filter(function (x) { return x.livre; })).filter(function (x) { return x.id === id; })[0]; if (id && !j) return o.retour();
       var s = JSON.stringify(id ? j : [D.miens.map(function (x) { return [x.id, x.etat, x.nom, x.publie]; }), D.autres.map(function (x) { return [x.id, x.version, x.nom, x.etat]; }), D.reste, D.ouvert]); if (s === signature) return; signature = s; clearInterval(horloge);
