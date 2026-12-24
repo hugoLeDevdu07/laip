@@ -281,6 +281,19 @@ function penche(roulis) { return roulis - Math.round(roulis / 180) * 180; }
 // La vitesse de la molette, en degrés par seconde : rien jusqu'à 5° (une main n'est jamais parfaitement droite), 30 à 11°, 80 à 20°, 190 au plus. Sur le cran, elle accroche.
 function allure(p, cran) { var u = Math.abs(p) - 5; return u <= 0 ? 0 : (p > 0 ? 1 : -1) * Math.min(190, 4.2 * u + 0.09 * u * u) * (cran ? 0.45 : 1); }
 
+// La hauteur d'une voix en hertz, ou 0 si l'on n'entend pas une note tenue : souffle, bruit, silence. Le son est comparé à lui-même décalé d'un
+// cran après l'autre (NSDF, méthode de McLeod) ; le premier décalage presque aussi bon que le meilleur est la période, ce qui évite l'octave en dessous.
+function hauteurDe(son, frequence) {
+  var k = Math.max(1, Math.round(frequence / 12000)), n = Math.floor(son.length / k), f = frequence / k, x = new Float32Array(n), i, j, t, moy = 0; for (i = 0; i < n; i++) { t = 0; for (j = 0; j < k; j++) t += son[i * k + j]; x[i] = t / k; moy += x[i] / n; }
+  for (i = 0; i < n; i++) x[i] -= moy;
+  var bas = Math.floor(f / 1000), haut = Math.min(Math.floor(n * 0.6), Math.ceil(f / 70)), r = new Float32Array(haut + 2), max = 0;
+  for (t = bas - 1; t <= haut + 1; t++) { var a = 0, e = 1e-9; for (i = 0; i < n - t; i++) { a += x[i] * x[i + t]; e += x[i] * x[i] + x[i + t] * x[i + t]; } r[t] = 2 * a / e; }
+  for (t = bas; t <= haut; t++) if (r[t] > r[t - 1] && r[t] >= r[t + 1] && r[t] > max) max = r[t];
+  if (max < 0.6) return 0;
+  for (t = bas; t <= haut; t++) if (r[t] > r[t - 1] && r[t] >= r[t + 1] && r[t] > max * 0.87) { var c = r[t - 1] - 2 * r[t] + r[t + 1]; return f / (t + (c ? (r[t - 1] - r[t + 1]) / (2 * c) : 0)); }
+  return 0;
+}
+
 // Micro et caméra : tout est analysé sur le téléphone. Aucun son, aucune image ne part vers le PC.
 // Sur iPhone, une page en mode « playback » (celui du son) n'a pas droit au micro : la demande échoue tout de suite, et un micro déjà ouvert se tait.
 // La page passe donc en « play-and-record » avant de demander, et y reste tant que le micro sert.
@@ -299,7 +312,7 @@ var Micro = { flux: null, analyse: null, attend: null, gain: 1, perdu: false,
     }).then(function (f) {
       Micro.flux = f; Micro.perdu = false; Micro.gain = 1; Micro.regler(); Son.ouvrir(true); // le flux d'abord : Son.ouvrir ne touche plus au mode de l'iPhone
       var c = Son.ctx, muet = c.createGain(); muet.gain.value = 0;
-      Micro.source = c.createMediaStreamSource(f); Micro.analyse = c.createAnalyser(); Micro.analyse.fftSize = 1024; Micro.tampon = new Uint8Array(1024);
+      Micro.source = c.createMediaStreamSource(f); Micro.analyse = c.createAnalyser(); Micro.analyse.fftSize = 2048; Micro.tampon = new Uint8Array(2048);
       Micro.source.connect(Micro.analyse); Micro.analyse.connect(muet); muet.connect(c.destination); // relié à la sortie, à volume nul : sinon certains Safari n'analysent rien
       f.getTracks().forEach(function (t) { t.onended = function () { if (Micro.flux === f) Micro.perdu = true; }; });
     });
@@ -308,9 +321,11 @@ var Micro = { flux: null, analyse: null, attend: null, gain: 1, perdu: false,
   niveau: function () { // 0 (silence) à 1 (très fort), sur une échelle proche de l'oreille
     if (!Micro.analyse) return 0;
     if (Son.ctx.state !== 'running' && Date.now() - (Micro.relance || 0) > 500) { Micro.relance = Date.now(); Son.ctx.resume(); }
-    Micro.analyse.getByteTimeDomainData(Micro.tampon); var t = 0, i; for (i = 0; i < 1024; i++) { var x = (Micro.tampon[i] - 128) / 128; t += x * x; }
+    Micro.analyse.getByteTimeDomainData(Micro.tampon); var t = 0, i; for (i = 1024; i < 2048; i++) { var x = (Micro.tampon[i] - 128) / 128; t += x * x; }
     var db = 20 * Math.log(Math.sqrt(t / 1024) + 1e-5) / Math.LN10; return Math.max(0, Math.min(1, (db + 48) / 40 * Micro.gain));
   },
+  // La hauteur de la voix entendue à l'instant, en hertz (0 sans note claire). À appeler juste après niveau, qui remplit le tampon.
+  hauteur: function () { if (!Micro.analyse) return 0; var x = new Float32Array(2048), i; for (i = 0; i < 2048; i++) x[i] = (Micro.tampon[i] - 128) / 128; return Math.round(hauteurDe(x, Son.ctx.sampleRate)); },
   fermer: function () { if (Micro.flux) Micro.flux.getTracks().forEach(function (t) { t.stop(); }); Micro.flux = Micro.analyse = null; Micro.lacher(); },
   lacher: function () { if (Son.coupe) Son.rendre(); else if (Son.ctx) Son.debloquer(); } }; // rend au son son mode habituel
 var Camera = { flux: null,

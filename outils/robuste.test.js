@@ -10,7 +10,7 @@ import { poserJeu } from './atelier-banc.js';
 
 const pause = (ms) => new Promise((o) => setTimeout(o, ms));
 test('l’hôte d’un jeu à l’essai s’en va, un autre lance la partie : le jeu démarre et LAIP tient', { timeout: 60000 }, async () => {
-  const tmp = mkdtempSync(join(tmpdir(), 'laip-robuste-')), src = join(tmp, 'src'), donnees = join(tmp, 'donnees'), port = 26010 + Math.floor(Math.random() * 200) * 30, base = `http://127.0.0.1:${port}`;
+  const tmp = mkdtempSync(join(tmpdir(), 'laip-robuste-')), src = join(tmp, 'src'), donnees = join(tmp, 'donnees'), port = 10010 + Math.floor(Math.random() * 200) * 30, base = `http://127.0.0.1:${port}`;
   cpSync(fileURLToPath(new URL('../lib/atelier/offerts/sumo-neon', import.meta.url)), src, { recursive: true });
   writeFileSync(join(src, 'jeu.json'), JSON.stringify({ ...JSON.parse(readFileSync(join(src, 'jeu.json'), 'utf8')), id: 'abc123' })); poserJeu(src, donnees, { id: 1, pseudo: 'Ana', emoji: '🦊' });
   const p = spawn(process.execPath, ['--disable-warning=ExperimentalWarning', 'serveur.js'], { cwd: fileURLToPath(new URL('..', import.meta.url)), env: { ...process.env, PARTY_DONNEES: donnees, PARTY_PORT: port, PARTY_CLAUDE: '/bin/false' } });
