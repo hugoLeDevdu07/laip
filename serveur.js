@@ -2,7 +2,7 @@
 import http from 'node:http';
 import https from 'node:https';
 import { appendFileSync, renameSync, existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
-import { createHash } from 'node:crypto';
+import { createHash, randomBytes } from 'node:crypto';
 import { dirname, extname, join, normalize, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import QRCode from 'qrcode';
@@ -23,6 +23,7 @@ import './lib/toz.js';
 import './lib/undercover.js';
 import './lib/comptoirs.js';
 import './lib/marathon.js';
+import './lib/ar.js';
 import { creerAtelier } from './lib/atelier/index.js';
 
 const ICI = dirname(fileURLToPath(import.meta.url)), PUBLIC = join(ICI, 'public');
@@ -62,6 +63,9 @@ function salonDe(f) {
   if (f.vue === 'tv') return pf.salons.get(f.salon) || [...pf.salons.values()].sort((a, b) => (b.phase !== 'attente') - (a.phase !== 'attente') || b.creeA - a.creeA)[0] || null;
   return [...pf.salons.values()].find((s) => s.joueur(f.joueur)) || null;
 }
+// Ce joueur a-t-il ouvert l'application LAIP AR (dossier ios/) ? Un iPhone qui perd le Wi-Fi garde son rôle quinze secondes.
+const finAR = new Map();
+pf.ar = (id) => [...pf.flux].some((x) => x.vue === 'ar' && x.joueur === id) || Date.now() - (finAR.get(id) || 0) < 15000;
 // Combien de télés montrent cette partie : le mode social en a besoin d'une.
 pf.teles = (s) => [...pf.flux].filter((x) => x.vue === 'tv' && salonDe(x) === s).length;
 function envoyer(f) {
@@ -90,7 +94,7 @@ setInterval(() => { for (const f of pf.flux) if (f.version === 'ancienne') f.rep
 
 // ---------- outils HTTP ----------
 class Refus extends Error { constructor(m, code = 400) { super(m); this.code = code; } }
-const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.woff2': 'font/woff2', '.svg': 'image/svg+xml', '.json': 'application/json' };
+const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.woff2': 'font/woff2', '.svg': 'image/svg+xml', '.png': 'image/png', '.json': 'application/json' };
 const json = (rep, x, code = 200) => { rep.writeHead(code, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' }); rep.end(JSON.stringify(x)); };
 async function corps(req, max = 40000) {
   // Exiger du JSON empêche une page web quelconque d'agir ici à l'insu du joueur.
@@ -105,7 +109,7 @@ const surLePC = (req) => ['127.0.0.1', '::1', '::ffff:127.0.0.1'].includes(req.s
 const fiche = (j) => ({ id: j.id, pseudo: j.pseudo, emoji: j.emoji, couleur: j.couleur, pin: !!j.pin, vu: j.vu, parties: j.memoire.parties, victoires: j.memoire.victoires, portrait: portrait(j.memoire).titre });
 const prive = (j) => ({ ...fiche(j), majeur: j.majeur, boit: j.boit, limite: j.limite });
 const limites = (b) => { const majeur = b.majeur === true; return { majeur, boit: majeur && b.boit === true, limite: Math.min(majeur ? 2 : 1, [0, 1, 2].includes(b.limite) ? b.limite : 0) }; };
-const essais = new Map();
+const essais = new Map(), codes = new Map();
 // Petit journal des connexions venues d'autres appareils, pour comprendre pourquoi un téléphone ne passe pas.
 // À 1 Mo il repart à neuf (l'ancien reste dans journal-ancien.txt), et une même erreur d'un même appareil n'est écrite qu'une fois par 10 minutes.
 const dejaNote = new Map();
@@ -175,6 +179,9 @@ const API = {
     if ([...pf.salons.values()].some((s) => s.joueur(id))) throw new Refus('Quitte d’abord la partie en cours.');
     db.oublier(id); return {};
   },
+  // L'application LAIP AR : la page donne un code à usage unique, valable deux minutes, que l'application échange contre sa propre session.
+  'POST /api/ar/code': async (req, url) => { const id = moi(req, url); await corps(req); for (const [k, x] of codes) if (x.fin < Date.now() || x.id === id) codes.delete(k); const code = randomBytes(12).toString('hex'); codes.set(code, { id, fin: Date.now() + 120000 }); return { code, serveur: urls().http }; },
+  'POST /api/ar/entrer': async (req) => { const b = await corps(req), x = codes.get(String(b.code)); codes.delete(String(b.code)); if (!x || x.fin < Date.now() || !db.joueur(x.id)) throw new Refus('Ce lien a expiré. Touche encore « Ouvrir LAIP AR » sur la page.', 403); return { jeton: db.ouvrirSession(x.id), moi: prive(db.joueur(x.id)) }; },
   'POST /api/erreur': async (req) => { const b = await corps(req); noter(req, 'ERREUR ' + String(b.texte).replace(/\s+/g, ' ').slice(0, 500)); return {}; },
   'POST /api/action': async (req, url) => { const id = moi(req, url); agir(id, await corps(req)); return {}; },
   'POST /api/reactions': async (req, url) => { moi(req, url); const b = await corps(req); try { changerReactions(db, b.liste); } catch (e) { throw new Refus(e.message); } pf.diffuser(); return {}; },
@@ -275,13 +282,13 @@ function flux(req, rep, url) {
   rep.write('retry: 1000\n\n');
   if (!tv && url.searchParams.get('t') && !joueur) { rep.write('data: {"type":"dehors"}\n\n'); }
   // Tailscale Serve passe par 127.0.0.1 : un appareil à distance n'est pas ce PC.
-  const f = { rep, ici: !req.headers['x-forwarded-for'] && [...reseau.map((r) => r.ip), '127.0.0.1', '::1'].includes(String(req.socket.remoteAddress).replace('::ffff:', '')), vue: tv ? 'tv' : 'tel', joueur, salon: url.searchParams.get('salon'), version: String(url.searchParams.get('version') || 'ancienne').slice(0, 20) };
-  if (f.version !== VERSION) noter(req, `PAGE PÉRIMÉE ${f.version}`);
+  const f = { rep, ici: !req.headers['x-forwarded-for'] && [...reseau.map((r) => r.ip), '127.0.0.1', '::1'].includes(String(req.socket.remoteAddress).replace('::ffff:', '')), vue: tv ? 'tv' : url.searchParams.get('vue') === 'ar' ? 'ar' : 'tel', joueur, salon: url.searchParams.get('salon'), version: String(url.searchParams.get('version') || 'ancienne').slice(0, 20) };
+  if (f.vue === 'ar') f.version = VERSION; else if (f.version !== VERSION) noter(req, `PAGE PÉRIMÉE ${f.version}`);
   pf.flux.add(f);
   const s = joueur && salonDe(f); if (s) s.presence(joueur, true);
   pf.diffuser();
   req.on('close', () => {
-    pf.flux.delete(f); pf.diffuser();
+    pf.flux.delete(f); if (f.vue === 'ar') { finAR.set(joueur, Date.now()); setTimeout(() => pf.diffuser(), 15100).unref(); } pf.diffuser();
     // Un écran qui se verrouille coupe la connexion : on laisse 4 secondes avant de considérer le joueur absent.
     if (joueur) setTimeout(() => { if (!connectes().includes(joueur)) for (const x of pf.salons.values()) x.presence(joueur, false); }, 4000).unref();
   });
