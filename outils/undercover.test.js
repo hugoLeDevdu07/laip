@@ -9,6 +9,9 @@ import { PAIRES, THEMES } from '../lib/undercover-mots.js';
 import { cible, composition, depouiller, lisser, manches, memeMot, MIN_WHITE, resserrer, toursAvantVote, trahit, vainqueur } from '../lib/undercover-regles.js';
 import { est, repete } from '../lib/francais.js';
 import { ECRITS, ORAUX, PASSE_PARTOUT, VAGUES } from '../lib/undercover-caprices.js';
+import { DESSINES } from '../lib/undercover-caprices.js';
+import { lireTraits } from '../lib/gribouille.js';
+import { DU_THEME, idee, illustrer, PICTOS, picto, plier, saitMontrer } from '../lib/pictos.js';
 import { mesurer } from './undercover-mesures.js';
 
 test('la base : grande, sans doublon, avec des indices qui ne vendent pas la mèche', () => {
@@ -58,6 +61,15 @@ test('les caprices écrits se vérifient, et les joueurs IA savent tous les teni
   assert.ok(ORAUX.length >= 20); assert.equal(new Set(PASSE_PARTOUT.slice(0, VAGUES)).size, VAGUES);
 });
 
+test('les dessins des joueurs IA : une idée pour presque chaque mot, jamais le mot lui-même, et chaque contrainte tenue', () => {
+  let sans = 0; for (const p of PAIRES) for (const l of [p.ia, p.ib]) sans += !new Set([...p.deux, ...l].filter((t) => saitMontrer(t, [p.a, p.b])).map(idee)).size; assert.ok(sans < PAIRES.length * 2 * 0.03, `${sans} mots sans idée`);
+  assert.equal(picto('les vagues'), 'mer'); assert.equal(picto('La Fête foraine'), 'fete'); assert.equal(picto('zzz'), null); assert.ok(!saitMontrer('chaud', ['Soleil', 'Lune'])); for (const t of THEMES) for (const n of DU_THEME[t]) assert.ok(PICTOS.some((p) => p.nom === n), `${t} : ${n}`);
+  for (const p of PICTOS) for (const talent of [0.3, 1]) for (const c of [null, ...DESSINES]) {
+    const t = plier(illustrer('', { nom: p.nom, talent }), c); assert.ok(lireTraits(t, 1600) && t.length, `${p.nom} ${c && c.id}`); if (c && c.traits) assert.ok(t.length <= c.traits); if (c && c.encre !== undefined) assert.ok(t.every((x) => x.c === c.encre));
+  }
+  assert.equal(lireTraits([{ c: 0, p: [1, 2, 3] }]), null); assert.equal(lireTraits([{ c: 7, p: [1, 2] }]), null);
+});
+
 // ---------- réseau ----------
 const PORT = 27770 + Math.floor(Math.random() * 200) * 10, base = `http://127.0.0.1:${PORT}`; let serveur, journal = '';
 test.before(async () => {
@@ -89,6 +101,7 @@ async function telephone(pseudo, options = {}, joue = true) {
     const m = s.moi, k = s.phase + s.cle; if (!joue || s.pause || !m || k === fait) return; const rate = (e) => { if (!/200/.test(e.message) || !/pause/.test(e.message)) t.erreur = e; };
     if (['mots', 'debat', 'bilan'].includes(s.phase) && (m.vivant || s.phase === 'bilan')) { fait = k; t.agir({ type: 'pret' }).catch(rate); }
     if (s.phase === 'indice' && s.parleur === moi.id) { fait = k; (s.table.indices === 'ecrit' ? ecrire(s) : t.jeu({ dit: true })).catch(rate); }
+    if (s.phase === 'dessin' && m.vivant) { fait = k; const c = s.regle || {}; t.jeu({ dessin: plier([{ c: 0, p: [numero++ % 300, 20, 200, 200] }, { c: 4, p: [5, 5] }], c) }).catch(rate); }
     if (s.phase === 'vote' && m.vivant) { const l = s.joueurs.filter((j) => j.vivant && j.id !== moi.id && (!s.cibles || s.cibles.includes(j.id))); fait = k; if (l.length) t.jeu({ vote: l[Math.floor(Math.random() * l.length)].id }).catch(rate); }
     if (s.phase === 'devine' && s.part === moi.id) { fait = k; t.jeu({ devine: t.devine || 'aucune idée' }).catch(rate); }
   };
@@ -104,8 +117,8 @@ function verifierSecrets(ecrans) {
   let vus = 0;
   for (const e of ecrans) for (const [m, brut] of e.messages) {
     const s = m.salon; if (!s || !mots[s.manche] || ['attente', 'bilan', 'fin'].includes(s.phase)) continue; vus++; const { civil, imposteur } = mots[s.manche], mien = s.moi && s.moi.mot;
-    for (const [nom, mot] of [['civil', civil], ['imposteur', imposteur]]) { const sans = mot === mien ? brut.replace(`"mot":${JSON.stringify(mien)}`, '') : brut; assert.ok(!sans.includes(JSON.stringify(mot)), `${e.nom || e.moi.pseudo} voit le mot ${nom} « ${mot} » pendant ${s.phase}`); assert.ok(!(s.lecture || '').replace('dernière chance', '').split(/[^\p{L}-]+/u).some((x) => lisser(x) === lisser(mot)), 'la voix lit le mot : ' + s.lecture); }
-    for (const j of s.joueurs) assert.ok(j.vivant === false || j.role === null, 'un rôle fuit'); if (s.moi && s.moi.mot) assert.ok(s.moi.mot === civil || s.moi.mot === imposteur);
+    for (const [nom, mot] of [['civil', civil], ['imposteur', imposteur]]) { const sans = mot === mien ? brut.replace(`"mot":${JSON.stringify(mien)}`, '') : brut; assert.ok(!sans.includes(JSON.stringify(mot)), `${e.nom || e.moi.pseudo} voit le mot ${nom} « ${mot} » pendant ${s.phase}`); assert.ok(!(s.lecture || '').replace('dernière chance', '').replace('ont un mot voisin', '').split(/[^\p{L}-]+/u).some((x) => lisser(x) === lisser(mot)), 'la voix lit le mot : ' + s.lecture); }
+    for (const j of s.joueurs) assert.ok(j.vivant === false || j.role === null, 'un rôle fuit'); if (s.moi && s.moi.mot) assert.ok(s.moi.mot === civil || s.moi.mot === imposteur, `${s.moi.mot} au lieu de ${civil} ou ${imposteur}, ${s.phase}, manche ${s.manche}`);
     if (s.moi && s.moi.white) assert.equal(s.moi.mot, null); assert.ok(!s.resultat);
   }
   // À la fin non plus, la voix ne lit pas les mots.
@@ -139,6 +152,27 @@ test('à voix haute, de 3 à 12, tous les tons : toutes les parties vont au bout
     const { salon: s } = await t[0].jusqua((e) => e.salon.phase === 'fin', 'fin ' + h + '+' + b); assert.equal(s.manche, manches(h + b, 'court')); verifierSecrets(t); const n = h + b, avant = toursAvantVote(n), debat = t[0].messages.map(([m]) => m.salon).find((x) => x && x.phase === 'debat'); assert.equal(debat.tour, avant, `premier vote à ${n}`); for (const j of debat.joueurs) assert.equal(j.indices.length, avant); for (const p of ['mots', 'indice', 'debat', 'vote', 'depart', 'bilan']) assert.ok(t[0].phases.has(p), p);
     for (const x of t) { assert.equal(x.erreur, null); x.fermer(); }
   })); assert.ok(!/Erreur dans la partie|TypeError|ReferenceError/.test(journal), journal);
+});
+
+test('en dessin : tout le monde à la fois, un dévoilement un par un, et rien qui dise ce que c’est', { timeout: 180000 }, async () => {
+  await Promise.all([[3, 0], [4, 4], [2, 1], [7, 5]].map(async ([h, b], k) => {
+    const t = []; for (let i = 0; i < h; i++) t.push(await telephone(`D${k}-${i}`, adulte)); const id = await salon(t, { indices: 'dessin', white: k === 1, duree: k === 1 ? 'normal' : 'court', ambiance: k % 3 }, b); const tv = k === 1 ? await tele() : null; await t[0].agir({ type: 'demarrer' });
+    await t[0].jusqua((e) => e.salon.phase === 'fin', 'fin dessin ' + h + '+' + b); if (tv) tv.messages = tv.messages.filter(([m]) => m.salon && m.salon.id === id); // la télé suit aussi les autres tables verifierSecrets(tv ? [...t, tv] : t); for (const p of ['dessin', 'expo', 'debat', 'vote', 'bilan']) assert.ok(t[0].phases.has(p), p); assert.ok(!t[0].phases.has('indice'));
+    for (const e of tv ? [...t, tv] : t) for (const [m, brut] of e.messages) {
+      const s = m.salon; if (!s || !s.manche) continue; assert.ok(!brut.includes('"sujet"')); for (const j of s.joueurs) for (const i of j.indices) assert.deepEqual(Object.keys(i).sort(), ['dessin', 'tour'], 'ni sujet ni texte');
+      if (s.phase === 'dessin') { for (const j of s.joueurs) assert.ok(j.indices.every((i) => i.tour < s.tour), 'un dessin se montre trop tôt'); if (s.moi && s.moi.epaule) assert.ok(s.moi.white, 'seul Mr. White regarde par-dessus l’épaule'); }
+      if (s.phase === 'debat') for (const j of s.joueurs) if (j.vivant) { assert.equal(j.indices.length, s.tour); if (j.bot) assert.ok(j.indices.at(-1).dessin.length); }
+    }
+    for (const x of t) { assert.equal(x.erreur, null); x.fermer(); } if (tv) tv.fermer();
+  })); assert.ok(!/Erreur dans la partie|TypeError|ReferenceError/.test(journal), journal);
+});
+
+test('un dessin faux est refusé, un absent rend une feuille blanche, et la partie avance', { timeout: 60000 }, async () => {
+  const t = []; for (const n of ['Da', 'Db', 'Dc', 'Dd']) t.push(await telephone(n, {}, false)); await salon(t, { indices: 'dessin' }); await t[0].agir({ type: 'demarrer' }); await t[0].jusqua((e) => e.salon.phase === 'mots', 'mots'); for (const x of t) await x.agir({ type: 'pret' }); await t[0].jusqua((e) => e.salon.phase === 'dessin', 'dessin');
+  for (const d of [[], [{ c: 9, p: [1, 1] }], [{ c: 0, p: [1, 900] }], [{ c: 0, p: Array(1700).fill(5) }]]) await t[0].jeu({ dessin: d }, 400); await t[0].jeu({ dessin: [{ c: 0, p: [1, 1, 50, 50] }] }); assert.equal((await t[0].jusqua((e) => e.salon.moi.dessin, 'reçu')).salon.rendus[0], 1); assert.equal(t[1].etat.salon.moi.dessin, null);
+  await t[3].agir({ type: 'quitter' }); const s = (await t[0].jusqua((e) => e.salon.phase === 'debat' || e.salon.phase === 'bilan', 'débat')).salon; if (s.phase === 'debat') assert.deepEqual(s.joueurs.map((j) => j.indices[0].dessin.length).sort(), [0, 0, 1]);
+  // Si le partant était l'imposteur, la manche s'arrête là.
+  for (const x of t) x.fermer(); assert.ok(!/Erreur dans la partie|TypeError|ReferenceError/.test(journal), journal);
 });
 
 test('refus, pause, départs en pleine manche, arrivée en cours', { timeout: 120000 }, async () => {
