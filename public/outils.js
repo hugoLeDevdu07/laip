@@ -3,9 +3,10 @@ var FAM = {
   reflexe: ['⚡', '#ffc94a'], culture: ['🧠', '#8ec5ff'], estimation: ['🎯', '#5fb8a5'], lecture: ['👁️', '#d9a6ff'], dilemme: ['🤝', '#ff9d6e'], vote: ['🗳️', '#f58fb0'],
   bluff: ['🎭', '#b8a4ff'], secoue: ['📳', '#ff6a4d'], seisme: ['🌋', '#ff8a3d'], clic: ['👆', '#ffe08a'], martele: ['✋', '#f7c873'], equilibre: ['⚖️', '#a5dc7a'], chrono: ['⏱️', '#6fd3e0'], memoire: ['🎹', '#e8b55c'], gage: ['🎤', '#ff7f9c'], destin: ['🃏', '#f6efdc'],
   intrus: ['🔍', '#bfe36b'], voix: ['🎙️', '#ff8fd0'], couleur: ['🎨', '#ffb27a'], boussole: ['🧭', '#7fd8b4'], coffre: ['🔐', '#d8c48a'], boss: ['👹', '#ff5a5a'], bombe: ['💣', '#c9ced6'], dessin: ['✏️', '#a8e0ff'], imposteur: ['🕵️', '#c3b1ff'], cible: ['🔴', '#ff7a6b'], yeux: ['💀', '#d6e07a'], sommeil: ['😴', '#9fb4ff'], ordres: ['📢', '#ffa8d8'], jamais: ['🙊', '#ffd36b'], prefere: ['⚔️', '#7fc4ff'],
+  ile: ['🏝️', '#ffd27a'], peche: ['🎣', '#7cc7ff'], biere: ['🍺', '#ffbe3d'], ballon: ['🎈', '#ff9aa8'], gobelets: ['🎩', '#ffd76a'],
 };
 // Les défis où l'on est classé. La cote ×3 y rapporte une carte si l'objectif personnel est battu.
-var COTES = ['reflexe', 'culture', 'estimation', 'secoue', 'seisme', 'clic', 'martele', 'equilibre', 'chrono', 'memoire', 'intrus', 'voix', 'couleur', 'boussole', 'coffre', 'cible', 'yeux', 'sommeil', 'ordres'];
+var COTES = ['reflexe', 'culture', 'estimation', 'secoue', 'seisme', 'clic', 'martele', 'equilibre', 'chrono', 'memoire', 'intrus', 'voix', 'couleur', 'boussole', 'coffre', 'cible', 'yeux', 'sommeil', 'ordres', 'ile', 'peche', 'biere', 'ballon', 'gobelets'];
 var EQUIPES = [['Corail', '#ff6a4d'], ['Menthe', '#7fd8b4']], ENCRES = ['#10231f', '#ff6a4d', '#2f8fd0', '#2f9e6b', '#e0a000'];
 // Une page ouverte avant une mise à jour se recharge seule, une fois. Si ça ne suffit pas, un bouton le propose : jamais de boucle, jamais de page figée.
 var Fraicheur = { essai: (location.search.match(/[?&]r=([^&]*)/) || [])[1] || '', recharger: function (raison) {
@@ -190,7 +191,7 @@ var Voix = { pc: false, n: 0, source: null, stop: null, reglage: { timbre: 1, de
 var Ambiance = { cle: null,
   suivre: function (s) {
     var h = s && s.humeur ? s.humeur : !s || s.phase === 'attente' ? 'attente' : s.phase === 'fin' ? 'fin' : ['mutation', 'regle', 'evenement'].indexOf(s.phase) >= 0 ? 'bete' : ['depart', 'defi', 'manche'].indexOf(s.phase) >= 0 ? 'defi' : 'plateau';
-    if (s && s.defi && s.phase === 'defi' && s.defi.fam === 'voix') h = null; // le micro n'entendrait que la musique
+    if (s && s.defi && s.phase === 'defi' && (s.defi.fam === 'voix' || s.defi.fam === 'ballon')) h = null; // le micro n'entendrait que la musique
     if (s) Musique.volume(s.options.volume);
     Musique.jouer(s && (!s.options.musique || s.pause) ? null : h, s ? s.options.style : null);
     if (!s) return; if (s.options.debit) Voix.reglage = { timbre: s.options.timbre, debit: s.options.debit };
@@ -209,7 +210,7 @@ var Ambiance = { cle: null,
     if (s.phase === 'de' && !Voix.source) return Voix.taire(); // la phrase n'est pas encore prête : dite maintenant, elle nommerait le joueur d'avant
     if (s.phase === 'depart' || s.phase === 'retour') return Voix.taire();
     if (s.phase === 'intro') return Voix.dire((d.piege ? 'Dans les griffes de la Bête ! ' : '') + d.nom + '. ' + ({ solo: 'Défi solo pour ' + noms(d.participants) + '. ', duel: 'Duel entre ' + noms(d.participants) + '. ', equipes: 'Défi en équipes. ', collectif: 'Défi collectif. ' }[d.format] || '') + d.consigne + (d.piege ? ' ' + d.enjeu : ''));
-    if (s.phase === 'defi' && d.fam === 'voix') return Voix.taire(); // le micro doit n'entendre que le joueur
+    if (s.phase === 'defi' && (d.fam === 'voix' || d.fam === 'ballon')) return Voix.taire(); // le micro doit n'entendre que le joueur
     if (s.phase === 'defi') {
       var t = p.question || (d.fam === 'gage' ? 'Gage pour ' + nom(p.victime) + '. ' + p.gage : d.fam === 'dessin' ? (p.etape === 'vote' ? 'Quel est le meilleur dessin ?' : 'Dessinez : ' + p.mot) : d.fam === 'couleur' ? 'Trouvez du ' + p.nom + ' !' : d.fam === 'imposteur' ? (p.etape === 'vote' ? 'Qui est l’imposteur ?' : 'Chacun son tour, un seul mot.') : d.fam === 'boussole' ? 'Tournez de ' + p.cible + ' degrés.' : d.fam === 'chrono' ? 'Arrêtez à ' + p.cible + ' secondes.' : '');
       if (d.direct) t = d.nom + '. ' + d.consigne + ' ' + (d.fam === 'prefere' ? p.a + ', ou ' + p.b + ' ?' : t);

@@ -148,11 +148,23 @@ Côté téléphone, `body.mode-social` est posé tant que le mode est actif, et 
 - `mouvement: true` réserve un mini-jeu aux tables dont tous les téléphones connectés ont activé leurs capteurs (`permet()` dans `lib/salon.js`).
 - `essai: 'micro' | 'camera' | 'mouvement'` ajoute à l'écran des explications de quoi l'autoriser et l'essayer (`Essai`, `public/outils.js`). Pour le micro et la caméra, cet écran attend jusqu'à 35 secondes, ou que tout le monde soit prêt. Le flux est coupé dès la fin du mini-jeu.
 
+## Les cinq épreuves de la nuit (depuis la 0.6.27)
+
+L'île au trésor (`ile`), Nuit de pêche (`peche`), La pression parfaite (`biere`), Les montgolfières (`ballon`) et Le bonneteau (`gobelets`) se jouent dans La Bête et au Marathon.
+
+- `public/epreuves.js` : règles et hasard, sans page. Le PC, la télé et les téléphones font tourner ce même fichier à partir d'une graine. `lib/epreuves.js` : ce que le PC envoie, accepte et classe. `lib/epreuves-robots.js` : les joueurs IA jouent la vraie partie avec une main plus ou moins sûre, et la télé rejoue leur film.
+- `public/epreuves-dessin.js` : les décors, dans un canevas ; ce qui ne bouge pas est peint une fois (`fond`). `public/epreuves-jeu.js` : manettes, scènes de la télé, et `demo(fam)`, la petite démonstration de l'écran des explications.
+- L'île se dispute en direct. Le téléphone tient sa position, l'envoie à la télé, et demande un trou fini par l'action `geste` ; le PC l'accorde au premier. Une trouvaille en découvre une autre.
+- Sans capteur : le doigt pour marcher et la pelle pour creuser, un toucher pour ferrer, une réglette pour pencher le verre, le doigt posé pour monter. Un téléphone rechargé retrouve ses points (`garder`).
+- Un envoi en direct vers la télé compte cinq nombres au plus (`direct`, `lib/salon.js`).
+- Équilibre, mesuré par `node outils/epreuves-mesures.js` : courir au grand coffre (40 points, à disputer) rapporte autant que continuer à fouiller ; la fente aux rubis vaut la route large pour une main moyenne, plus pour une main sûre, moins pour une maladroite ; déterrer les barils divise les points presque par deux. Les objectifs suivent le nombre de joueurs sur l'île.
+- Essayer un seul mini-jeu : `PARTY_DEFIS=ile PARTY_FORMATS=tous npm start`.
+
 ## Des manches de plus en plus dures
 
 `palier(s)` (`lib/defis.js`) va de 0, pour la première manche ou une manche unique, à 2 pour la dernière. Il est le même pour toute la table. Une famille qui se complique le lit dans `creer`, le range dans `d.public.palier`, et déclare `monte` : la phrase annoncée avant la manche suivante, sur la télé et les téléphones. Un piège nouveau doit y être dit : on ne perd jamais sur une règle qu'on ignorait.
 
-- Durcissent : Réflexe, Culture, Horloge interne, Écho, Funambule, Boussole, Coffre-fort, Zone rouge, Crève les yeux, Pas de loup, La Bête a dit. Culture va d'une question facile à une dure, avec la même difficulté moyenne.
+- Durcissent : les cinq épreuves de la nuit, Réflexe, Culture, Horloge interne, Écho, Funambule, Boussole, Coffre-fort, Zone rouge, Crève les yeux, Pas de loup, La Bête a dit. Culture va d'une question facile à une dure, avec la même difficulté moyenne.
 - Ne changent pas : les séismes et les clics (seul le corps limite), Au pif, la chasse à la couleur, L'intrus, Dompteur, et tous les jeux de bluff et de vote.
 - Le record d'un joueur ne se note qu'au palier 0 (`noterPropre`), et l'objectif des manches dures baisse de ce qu'une main moyenne y perd, mesuré par `node outils/attention-mesures.js`. À la dernière manche, une main moyenne garde entre la moitié et neuf dixièmes de ses points, et l'attentif bat toujours le pressé.
 - À partir de `VICIEUX` (`public/attention.js`), les crânes trichent : le bouton de Zone rouge en devient un, et un œil se change en crâne 0,65 s après s'être ouvert (1,1 s en mode social). `visage(x, t)` dit ce qu'il faut voir, et rien ne compte pendant le changement.

@@ -13,6 +13,7 @@ function essai(fam, format, alcool) {
   s.defi = { fam, format, participants: P, equipes: format === 'equipes' ? [tous.filter((i) => i % 2), tous.filter((i) => i % 2 === 0)] : null, total, manche: 1, cumul: {}, paris: {}, plaisir: {}, reps: {}, cotes: Object.fromEntries(tous.map((i) => [i, 2])) };
   for (let m = 1; m <= total; m++) {
     const f = s.defi; f.manche = m; f.reps = {}; f.d = D.creer(s.arene(), s.joueur(P[0])); s.phase = 'defi';
+    if (f.d.horloge !== undefined) for (f.d.horloge = 0; f.d.horloge < f.d.public.secondes; f.d.horloge += 0.2) for (const j of s.joueursDuDefi()) D.botGeste(s.arene(), f.d, j); // l'île se dispute en temps réel : on avance son horloge à la main
     for (let tour = 0; tour < 3; tour++) for (const j of s.joueursDuDefi()) {
       if (D.botGeste) for (let i = 0; i < 4; i++) D.botGeste(s.arene(), f.d, j);
       if (fam === 'bombe' || f.reps[j.id] || (D.attend && !D.attend(f.d, j.id))) continue; const r = D.lire(D.bot(j, f.d, s.arene()), f.d, j.id, s.arene()); if (r) { f.reps[j.id] = { ...r, t: 2000 + Math.random() * 7000 }; if (D.recu) D.recu(s.arene(), f.d, j.id, r); }
