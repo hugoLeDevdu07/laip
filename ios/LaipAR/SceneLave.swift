@@ -4,7 +4,7 @@ import UIKit
 @MainActor final class SceneLave: SceneDeJeu {
     let racine = Entity()
     private let m: Modele, monde: Monde, eclats = Eclats(), sol = ModelEntity()
-    private var bulles: [(e: ModelEntity, t: Float, r: Float)] = [], cases: [UInt8] = [], refaire: Float = 0, vague = -1, etape = -1, pierres: [(e: Entity, texte: Entity?, v: Int, moi: Bool, saute: Bool)] = [], niveau: Float = -0.15, voile: Float = 0, matiere = UnlitMaterial()
+    private var bulles: [(e: ModelEntity, t: Float, r: Float)] = [], cases: [UInt8] = [], refaire: Float = 0, vague = -1, etape = -1, pierres: [(e: Entity, texte: Entity?, halo: ModelEntity?, v: Int, moi: Bool, saute: Bool)] = [], sous = -1, valide = false, tic = 0, feuA: Float = 0, niveau: Float = -0.15, voile: Float = 0, matiere = UnlitMaterial()
     init(_ m: Modele, _ monde: Monde) {
         self.m = m; self.monde = monde; racine.addChild(sol); racine.addChild(eclats.racine)
         if let i = SceneLave.dessin(), let t = try? TextureResource.generate(from: i, options: .init(semantic: .color)) { matiere.color = .init(tint: .white, texture: .init(t)) } else { matiere.color = .init(tint: Formes.corail) }
@@ -29,6 +29,7 @@ import UIKit
         let M = c.salon["monde"], T = c.trame; guard !T.nul else { return }
         if c.plan.cases != cases, c.t > refaire { cases = c.plan.cases; refaire = c.t + 4; couler(c.plan) }
         etape = T["e"].i; if T["g"].i != vague, etape != 2 { vague = T["g"].i; semer(M, T, c) }
+        if etape == 0 { for i in pierres.indices { pierres[i].saute = true } }; poserPied(T, c)
         // Pendant la marche la lave reste transparente, pour voir où l'on met les pieds. Elle ne devient épaisse que lorsque tout le monde s'est arrêté.
         let voulu: (Float, Float) = etape == 2 ? (0.075, 0.82) : etape == 1 ? (0.045, 0.5) : (0.03, 0.26); niveau += (voulu.0 - niveau) * min(1, c.dt * 3); voile += (voulu.1 - voile) * min(1, c.dt * 3)
         sol.position.y = niveau + 0.006 * sin(c.t * 1.7); matiere.blending = .transparent(opacity: .init(floatLiteral: voile)); if #available(iOS 18.0, *) { matiere.textureCoordinateTransform = .init(offset: [sin(c.t * 0.13) * 0.4, c.t * 0.035]) }; if sol.model != nil { sol.model!.materials = [matiere] }
@@ -37,6 +38,16 @@ import UIKit
             if let x = p.texte { let d = SIMD2(c.oeil.x - p.e.position.x, c.oeil.z - p.e.position.z); x.isEnabled = simd_length(d) > 1 && !p.saute; x.orientation = simd_quatf(angle: atan2(d.x, d.y), axis: [0, 1, 0]); x.position.y = 0.34 + 0.02 * sin(c.t * 2.2 + Float(i)) }
         }
         bouillir(c); eclats.vivre(c.dt)
+    }
+    /// La pierre sous ses pieds s'allume, et devient verte une fois validée d'une tape. Les trois dernières secondes s'entendent.
+    private func poserPied(_ T: J, _ c: Contexte) {
+        let M = c.salon["monde"], r = M["rayon"].f, ici = etape == 1 ? pierres.firstIndex { $0.moi && simd_distance(SIMD2($0.e.position.x, $0.e.position.z), SIMD2(c.oeil.x, c.oeil.z)) < r } ?? -1 : -1
+        let ancre = M["marcheurs"].l.firstIndex { $0.id == c.moi }.map { T["w"][$0][8] } ?? J(nil), ok = ici >= 0 && !ancre.nul && ancre.i == pierres[ici].v
+        if ici != sous { sous = ici; if ici >= 0 { m.sons.jouer(.bois, volume: 0.7); m.sons.toucher(1) } }
+        if ok != valide { valide = ok; if ok { m.sons.jouer(.cale); m.sons.prevenir(.success) } }
+        for i in pierres.indices { guard let h = pierres[i].halo else { continue }; h.isEnabled = i == ici; if i == ici { h.scale = [1, (ok ? 1.5 : 1) + 0.15 * sin(c.t * 7), 1]; h.model?.materials = [Formes.voile(ok ? Formes.menthe : Formes.beurre, ok ? 0.6 : 0.4)] } }
+        let s = etape == 1 ? Int(T["t"].f.rounded(.up)) : 0; if s != tic { tic = s; if s > 0, s <= 3 { m.sons.jouer(.bip); m.sons.toucher(1) } }
+        if m.feu > 0, c.t - feuA > 9 { m.feu = 0 }
     }
     private func melange(_ a: UIColor, _ b: UIColor, _ k: CGFloat) -> UIColor {
         var x: (CGFloat, CGFloat, CGFloat, CGFloat) = (0, 0, 0, 0), y = x; a.getRed(&x.0, green: &x.1, blue: &x.2, alpha: &x.3); b.getRed(&y.0, green: &y.1, blue: &y.2, alpha: &y.3)
@@ -65,18 +76,19 @@ import UIKit
             for f in 0..<5 { let a = Float(f) * 1.256 + Float(k + v), u = Float((f * 7 + v * 3) % 5) / 5, l = r * (0.24 + 0.16 * u), x = Formes.objet(.generateBox(size: [0.012, 0.004, l], cornerRadius: 0.002), Formes.matiere(UIColor(red: 0.2, green: 0.2, blue: 0.23, alpha: 1), rugueux: 1), [sin(a) * (r * 0.84 - l / 2), 0.063, cos(a) * (r * 0.84 - l / 2)]); x.orientation = simd_quatf(angle: a + 0.25 * (u - 0.5), axis: [0, 1, 0]); e.addChild(x) }
             if moi { let g = Entity(); g.addChild(Formes.texte(String(M["valeurs"][v].i), 0.26, Formes.os)); g.position.y = 0.066; g.orientation = simd_quatf(angle: atan2(c.oeil.x - e.position.x, c.oeil.z - e.position.z), axis: [0, 1, 0]) * simd_quatf(angle: -.pi / 2, axis: [1, 0, 0]); e.addChild(g) }
             var t: Entity?; if moi { let x = Entity(); x.addChild(Formes.texte(String(M["valeurs"][v].i), 0.26, teinte)); e.addChild(x); t = x }
-            racine.addChild(e); pierres.append((e, t, v, moi, false))
+            var h: ModelEntity?; if moi { let R = r * 1.06, x = Formes.objet(Formes.tour([[R, 0], [R, 0.24], [R - 0.012, 0.24], [R - 0.012, 0]], cotes: 40), Formes.voile(Formes.beurre, 0.4)); x.isEnabled = false; e.addChild(x); h = x }
+            racine.addChild(e); pierres.append((e, t, h, v, moi, false))
         } }
     }
     func evenement(_ e: J, _ c: Contexte) {
         switch e[0].s {
         case "visee": m.sons.jouer(.bois); m.sons.toucher()
-        case "marche": m.sons.jouer(.gong); m.sons.cogner(); m.dire("Marche jusqu’à ta pierre !")
+        case "marche": m.sons.jouer(.gong); m.sons.cogner(); m.dire("Choisis ta pierre !")
         case "lave":
             m.sons.jouer(.lave); m.sons.cogner(); let M = c.salon["monde"]; var n = 0
             for (k, w) in c.trame["w"].l.enumerated() { let saute = w[7][2].i; for _ in w[6].l { defer { n += 1 }; guard n < pierres.count, !w[7].nul, pierres[n].v == saute else { continue }; pierres[n].saute = true; let p = pierres[n].e.position + [0, 0.15, 0]; eclats.lancer(p, [Formes.corail, Formes.beurre, UIColor(red: 0.3, green: 0.1, blue: 0.08, alpha: 1)], nombre: M["marcheurs"][k].id == c.moi ? 46 : 20, force: 3, lueur: 2.2) } }
         case "res" where e[1].id == c.moi:
-            let q = e[2].s; if q == "sec" { m.sons.jouer(.bravo); m.sons.prevenir(.success); m.dire("Au sec ! +\(e[3].i)") } else if q != "absent" { m.sons.prevenir(.error); m.dire(q == "brule" ? "Ta pierre a sauté !" : q == "court" ? "Tu as couru : 0" : "Les pieds dans la lave !", bien: false) }
+            let q = e[2].s; if q == "sec" { m.sons.jouer(.bravo); m.sons.prevenir(.success); m.dire("Au sec ! +\(e[3].i)") } else if q != "absent" { m.sons.prevenir(.error); m.dire(q == "brule" ? "Ta pierre a sauté !" : q == "court" ? "Tu as couru : 0" : "Les pieds dans la lave !", bien: false); if q != "court" { m.feu = 1; feuA = c.t } }
         case "court" where e[1].id == c.moi: monde.prevenir("Trop vite : cette vague ne compte plus", 2.5)
         default: break
         }

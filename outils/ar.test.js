@@ -47,13 +47,24 @@ test('traque : on vise, on garde, on attrape ; un meuble protège, puis gratte',
 });
 
 test('lave : courir annule la vague, rester immobile hors d’une pierre aussi', () => {
-  const m = new Lave({ plan: Plan.temoin(), marcheurs: [{ id: 1 }, { id: 2 }], volcans: [{ id: 3 }], vagues: 1 }); m.placer(1, 0, 1.4, 1.4, 0, 0, 1); m.placer(2, 1.4, 1.4, 4.6, 0, 0, 1); m.pas(0.1); assert.equal(m.etape, 'visee');
+  const m = new Lave({ plan: Plan.temoin(), marcheurs: [{ id: 1 }, { id: 2 }], volcans: [{ id: 3 }], vagues: 1 }); m.placer(1, 0, 1.4, 1.4, 0, 0, 1); m.placer(2, 1.4, 1.4, 4.6, 0, 0, 1); m.pas(0.1); assert.equal(m.etape, 'visee'); assert.ok(m.marcheurs.every((x) => !x.pierres.length), 'les pierres sortent après le choix du volcan');
+  const cible = m.marcheur(m.volcan(3).contre), autre = m.marcheurs.find((x) => x !== cible); m.viser(3, 2); while (m.etape === 'visee') m.pas(0.1); m.viser(3, 0); assert.equal(m.volcan(3).vise, 2, 'trop tard pour changer');
   for (const x of m.marcheurs) { assert.equal(x.pierres.length, 3); assert.deepEqual(x.pierres.map((p) => p.v).sort(), [0, 1, 2]); }
   const toutes = m.marcheurs.flatMap((x) => x.pierres); for (const a of toutes) for (const b of toutes) if (a !== b) assert.ok(dist(a, b) > 0.35);
-  const cible = m.marcheur(m.volcan(3).contre), autre = m.marcheurs.find((x) => x !== cible); m.viser(3, 2); while (m.etape === 'visee') m.pas(0.1); m.viser(3, 0); assert.equal(m.volcan(3).vise, 2, 'trop tard pour changer');
   const six = cible.pierres.find((p) => p.v === 2), deux = autre.pierres.find((p) => p.v === 0); autre.saute = 1;
   for (let k = 0; m.etape === 'marche'; k++) { m.placer(cible.id, six.x, 1.4, six.z, 0, 0, 1); m.placer(autre.id, deux.x + (k < 12 ? (k % 2 ? 1 : 0) : 0), 1.4, deux.z + (k < 12 ? k * 0.3 : 0), 0, 0, 1); m.pas(0.1); }
   assert.equal(cible.res.quoi, 'brule'); assert.equal(m.volcan(3).points, 6); assert.equal(autre.res.quoi, 'court'); assert.equal(autre.points, 0); assert.ok(LAVE.trop < 2.2);
+  // Sans volcan humain : un seul décompte. Une tape hors d'une pierre ne valide rien ; sur une pierre, elle termine l'attente.
+  const s = new Lave({ plan: Plan.temoin(), marcheurs: [{ id: 1 }], volcans: [{ id: 9, ia: true }], vagues: 2 }), w = s.marcheur(1); s.placer(1, 0, 1.4, 1.4, 0, 0, 1); s.pas(0.1); assert.equal(s.etape, 'marche'); s.geste(1, 'tape'); assert.equal(w.ancre, null);
+  const q = w.pierres[0]; for (let k = 0; k < 30; k++) { s.placer(1, q.x, 1.4, q.z, 0, 0, 1); s.pas(0.1); } assert.equal(s.etape, 'marche'); s.geste(1, 'tape'); assert.equal(w.ancre, q.v); s.placer(1, q.x + 1, 1.4, q.z, 0, 0, 1); assert.notEqual(w.ancre, q.v); s.placer(1, q.x, 1.4, q.z, 0, 0, 1); s.geste(1, 'tape'); s.pas(0.1); assert.equal(s.etape, 'lave'); assert.equal(w.res.sur, q.v);
+});
+
+test('gestes : une tape lance le filet et force un coffre, une secousse libère', () => {
+  const p = Plan.temoin(), m = new Traque({ plan: p, chasseurs: [{ id: 1, gestes: true }], petits: [{ id: 2 }] }), q = m.petit(2), c = m.chasseur(1), d = Math.hypot(1.25, 1.2); m.bete.t = 99; m.croquettes = []; Object.assign(q, { x: 0, z: 1.4 });
+  const vise = () => { m.placer(1, 0, 1.4, 2.6, 0, -1.25 / d, -1.2 / d); m.pas(0.1); }; vise(); m.geste(1, 'tape'); assert.equal(c.points, 0, 'cercle pas encore plein'); for (let k = 0; k < 40; k++) vise(); assert.equal(c.points, 0, 'sans tape, pas de prise'); m.geste(1, 'tape'); assert.equal(c.points, 1); assert.equal(q.etat, 'nid');
+  const avant = c.bloque; m.geste(1, 'secoue'); assert.equal(c.bloque, avant, 'secouer ne recharge pas le filet'); Object.assign(c, { coince: true, bloque: 5 }); for (let k = 0; k < 15; k++) m.geste(1, 'secoue'); assert.equal(c.bloque, 0);
+  const t = new Tresor({ plan: p, cacheur: { id: 1 }, chercheurs: [{ id: 2, ar: true, gestes: true }] }), x = t.chercheur(2); t.poser(1, 0, 1.4); t.poser(1, 1.6, 2); const la = (z) => { t.placer(2, z, 1.4, z ? 2.6 : 2, 0, -0.9, -0.4); t.pas(0.1); };
+  for (let k = 0; k < 20; k++) la(0); assert.equal(x.trouve, null, 'regarder ne suffit plus'); assert.ok(x.force); for (let k = 0; k < 4; k++) { t.geste(2, 'tape'); la(0); } assert.equal(x.trouve, null); t.geste(2, 'tape'); la(0); assert.notEqual(x.trouve, null);
 });
 
 // ---------- réseau ----------

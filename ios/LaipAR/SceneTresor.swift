@@ -39,7 +39,7 @@ import UIKit
         case "pose": m.sons.jouer(.bois); m.sons.toucher(1)
         case "chasse": m.sons.jouer(.gong); m.sons.cogner(); m.dire(c.salon["monde"]["moi"].s == "cache" ? "Ils cherchent…" : "Cherche !")
         case "mordu":
-            guard moi else { return }; m.sons.jouer(.griffe); m.sons.prevenir(.error); m.sons.cogner(); m.dire("Il mord ! Attends un peu", bien: false)
+            guard moi else { return }; m.sons.jouer(.griffe); m.sons.prevenir(.error); m.sons.cogner(); m.dire("Il te mord !", bien: false)
             if let k = coffres.min(by: { simd_distance($0.value.c.racine.position, c.oeil) < simd_distance($1.value.c.racine.position, c.oeil) })?.key { coffres[k]!.c.mord = true; coffres[k]!.c.but = 1; coffres[k]!.mord = c.t + 2.2 }
         case "trouve":
             if moi { m.sons.jouer(.bravo); m.sons.prevenir(.success); m.dire("Trésor trouvé !"); if let k = coffres.values.filter({ !$0.c.mord }).min(by: { simd_distance($0.c.racine.position, c.oeil) < simd_distance($1.c.racine.position, c.oeil) }) { eclats.lancer(k.c.racine.position + [0, 0.2, 0], [Formes.beurre, Formes.os, Formes.corail], nombre: 50, force: 3) } }
