@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { ouvrir } from '../lib/db.js';
 import { profilVierge } from '../lib/memoire.js';
-import { bilan, cle, decider, deciderQui, deciderTendance, pronostic, verdict } from '../lib/paris.js';
+import { bilan, cle, compter, decider, deciderQui, deciderTendance, pronostic, verdict } from '../lib/paris.js';
 import { DEFIS } from '../lib/defis.js';
 import { JEUX, Salon } from '../lib/salon.js';
 import { SalonCree } from '../lib/atelier/salon-cree.js';
@@ -47,9 +47,18 @@ test('le devin trouve une habitude liée à la situation, et n’invente rien fa
 });
 
 test('le verdict attend assez de choix et une vraie avance', () => {
-  const x = (n, justes) => ({ quoi: 'de', n, justes, attendu: n / 3, variance: n * 2 / 9 });
-  assert.equal(verdict(x(19, 19)), 'peu'); assert.equal(verdict(x(60, 24)), 'hasard'); assert.equal(verdict(x(60, 30)), 'mieux');
-  const b = bilan([x(60, 30), { ...x(5, 5), quoi: 'gage' }]); assert.equal(b.n, 65); assert.equal(b.taux, 54); assert.deepEqual(b.detail.map((d) => [d.nom, d.taux, d.hasard]), [['le dé', 50, 33]]); assert.equal(bilan([]).n, 0);
+  const x = (n, justes, habitude = n / 3, ecart2 = 9) => ({ quoi: 'de', n, justes, attendu: n / 3, variance: n * 2 / 9, habitude, ecart2 });
+  assert.equal(verdict(x(19, 19)), 'peu'); assert.equal(verdict(x(60, 24)), 'hasard'); assert.equal(verdict(x(60, 30)), 'anticipe');
+  assert.equal(verdict(x(60, 30, 28)), 'habitude', 'deux paris d’avance ne suffisent pas'); assert.equal(verdict(x(60, 57, 57, 0)), 'habitude', 'toujours le même pari que l’habitude : elle n’anticipe rien');
+  const b = bilan([x(60, 30), { ...x(5, 5), quoi: 'gage' }]); assert.equal(b.n, 65); assert.equal(b.taux, 54); assert.deepEqual(b.detail.map((d) => [d.nom, d.taux, d.hasard, d.habitude]), [['le dé', 50, 33, 33]]); assert.equal(bilan([]).n, 0);
+});
+
+test('le repère de l’habitude ne voit que le passé du joueur, parmi les options du moment', () => {
+  const l = (joueur, choix, pari, options = ['a', 'b']) => ({ joueur, quoi: 'q', options, choix, pari, hasard: 1 / options.length });
+  const [r] = compter([l(1, 'a', 'b'), l(1, 'a', 'a'), l(1, 'b', 'b'), l(2, 'b', 'b'), l(1, 'c', 'c', ['b', 'c'])]);
+  assert.deepEqual(r, { quoi: 'q', joueurs: 2, n: 5, justes: 4, attendu: 2.5, variance: 1.25, habitude: 2, ecart2: 0.25 + 0 + 1 + 0.25 + 1 }); // ½ + 1 + 0 + ½ + 0
+  const routine = Array.from({ length: 100 }, (_, i) => l(1, i % 20 === 19 ? 'b' : 'a', 'a')); assert.equal(verdict(compter(routine)[0]), 'habitude');
+  const rang = Array.from({ length: 60 }, (_, i) => l(1, i % 2 ? 'a' : 'b', i % 2 ? 'a' : 'b')); assert.equal(verdict(compter(rang)[0]), 'anticipe');
 });
 
 test('effacer sa mémoire, ou être supprimé, efface ses décisions et pas celles des autres', () => {

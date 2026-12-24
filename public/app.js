@@ -228,13 +228,14 @@
       h('p', {}, 'Le son et l’image sont analysés dans ton téléphone et n’en sortent jamais.'), h('p', {}, 'Ne le fais que sur le Wi-Fi de la maison où vous jouez.'), h('a.principal', { href: u + '/#t=' + encodeURIComponent(Jeton.lire() || '') }, 'Continuer')] : h('p', {}, 'Le mode sécurisé n’a pas pu démarrer sur ce PC. Tous les défis restent jouables avec les doigts.'), retour()) };
   }
 
-  // Les paris secrets de la Bête : son taux de réussite face au hasard, jamais les habitudes qu'elle a repérées.
+  // Les paris secrets de la Bête : son taux de réussite face au hasard et à ton choix habituel, jamais les habitudes qu'elle a repérées.
   function parisDe(b) {
     if (!b) return null;
-    var dit = { peu: 'Encore trop peu de choix pour savoir si elle te devine : ' + b.n + ' sur ' + b.assez + '.', hasard: 'Pour l’instant, elle ne fait pas mieux que le hasard.', mieux: 'Elle devine mieux que le hasard.' };
+    var dit = { peu: 'Encore trop peu de choix pour savoir si elle te devine : ' + b.n + ' sur ' + b.assez + '.', hasard: 'Pour l’instant, elle ne fait pas mieux que le hasard.', habitude: 'Elle connaît tes habitudes, mais elle ne t’anticipe pas encore : répéter ton choix habituel ferait aussi bien.', anticipe: 'Elle t’anticipe : elle fait mieux que de répéter ton choix habituel.' };
     return [h('h2', {}, 'Les paris secrets de la Bête'), h('p', {}, b.n ? dit[b.verdict] : 'Elle parie en secret sur chaque vrai choix, dans les jeux. Rien encore ici.'),
-      b.verdict === 'peu' ? null : h('div.paris', {}, [{ nom: 'Tous les choix', n: b.n, taux: b.taux, hasard: b.hasard }].concat(b.detail).map(function (x) {
-        return h('div.pari', {}, h('div', {}, h('b', {}, x.nom), h('small', {}, pluriel(x.n, 'pari'))), h('div.reussite', { role: 'img', 'aria-label': x.taux + ' % de paris justes, ' + x.hasard + ' % au hasard' }, h('i', { style: 'width:' + x.taux + '%' }), h('s', { style: 'left:' + x.hasard + '%' })), h('small', {}, x.taux + ' % justes, ' + x.hasard + ' % au hasard'));
+      b.verdict === 'peu' ? null : h('div.paris', {}, [{ nom: 'Tous les choix', n: b.n, taux: b.taux, hasard: b.hasard, habitude: b.habitude }].concat(b.detail).map(function (x) {
+        var reperes = 'habitude ' + x.habitude + ' %, hasard ' + x.hasard + ' %';
+        return h('div.pari', {}, h('div', {}, h('b', {}, x.nom), h('small', {}, pluriel(x.n, 'pari'))), h('div.reussite', { role: 'img', 'aria-label': x.taux + ' % de paris justes, ' + reperes }, h('i', { style: 'width:' + x.taux + '%' }), h('s.hasard', { style: 'left:' + x.hasard + '%' }), h('s', { style: 'left:' + x.habitude + '%' })), h('small', {}, x.taux + ' % justes, ' + reperes));
       }))];
   }
   function ecranProfil(id) {
