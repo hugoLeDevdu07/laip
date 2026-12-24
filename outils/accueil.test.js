@@ -38,7 +38,7 @@ test('la visite : la barre du bas, une partie qui s’ouvre sous le pouce, et le
   await p.click('.ac-quai button:nth-of-type(2)'); await p.waitForFunction(() => Math.abs(document.querySelector('[data-coin=atelier]').getBoundingClientRect().top) < 40);
   await pause(1000); assert.equal(await p.evaluate(() => document.querySelector('.ac-quai [aria-current]').textContent), 'Atelier');
   const haut = await p.evaluate(() => scrollY); assert.ok(haut > 1000);
-  await s.agir(b, { type: 'creer', jeu: 'bete' }); await p.waitForSelector('.ac-partie.neuve'); assert.equal(await p.evaluate(() => scrollY), haut, 'la page ne bouge pas');
+  await s.agir(b, { type: 'creer', jeu: 'bete' }); await p.waitForSelector('.ac-partie.neuve'); assert.ok(await p.evaluate(() => document.body.classList.contains('ac-avec-partie') && parseInt(getComputedStyle(document.querySelector('main')).paddingBottom) >= 188), 'la page laisse la place à la carte'); assert.equal(await p.evaluate(() => scrollY), haut, 'la page ne bouge pas');
   await p.click('.hall .creer-jeu'); await p.waitForSelector('main.atelier'); assert.ok(await p.isVisible('.ac-partie')); assert.ok(!await p.isVisible('.ac-quai'));
   await p.click('main .lien'); await p.waitForSelector('.hall'); await pause(200); assert.equal(await p.evaluate(() => scrollY), haut);
   const c = await s.joueur('Cleo'); await s.agir(c, { type: 'creer', jeu: 'colosse' }); await p.waitForFunction(() => document.querySelectorAll('.ac-partie').length === 2); await pause(400);

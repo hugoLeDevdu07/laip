@@ -32,10 +32,10 @@ var Accueil = (function () {
   var PLACES = [[27, 0], [73, 0], [11, 0], [89, 0], [19, 1], [81, 1], [35, 1], [65, 1], [4, 1], [96, 1]], TOURS = ['t-toupie', 't-eternue', 'rit', 'rugit'];
   function parole(live, moi) {
     var p = ouvertes(live)[0], a = live.atelier || {}, q = (a.miens || []).filter(function (j) { return j.etat === 'questions'; })[0], n = live.connectes.length;
-    if (p && p.phase === 'attente') return p.hote + ' ouvre ' + p.nomJeu + '. Tu viens ?';
+    if (p && p.phase === 'attente') return p.hote + ' ouvre ' + p.nomJeu + '. Tu viens ?';
     if (p) return 'Ça joue à ' + p.nomJeu + ' en ce moment.';
     if (q) return 'Claude a des questions sur ' + (q.nom || 'ton jeu') + '.';
-    return n < 2 ? 'Seul avec moi, ' + moi.pseudo + ' ? Invite du monde.' : 'Vous êtes ' + n + ' dans ma tanière. On joue ?';
+    return n < 2 ? 'Seul avec moi, ' + moi.pseudo + ' ? Invite du monde.' : 'Vous êtes ' + n + ' dans ma tanière. On joue ?';
   }
   function taniere(entete, live) {
     var bulle = h('p.ac-bulle', { 'aria-live': 'polite' }), gens = h('div.ac-gens'), genes = null, connus = {}, premier = true;
@@ -128,7 +128,8 @@ var Accueil = (function () {
       if (!vues[s.id]) { vues[s.id] = 1; if (!premier && s.phase === 'attente') { arrivee = true; e.classList.add('neuve'); Effets.vibrer([60, 50, 60]); Son.jouer([[659, 0], [988, 0.11]]); setTimeout(function () { e.classList.remove('neuve'); }, 6000); } }
     });
     [].slice.call(parties.children).forEach(function (e) { if (!la[e.salon]) e.remove(); });
-    parties.classList.toggle('plusieurs', l.length > 1); if (arrivee) { parties.classList.remove('aimante'); parties.scrollLeft = 0; } // aimantée, la rangée garderait l'ancienne sous les yeux classe('ac-avec-partie', l.length); return l.length;
+    parties.classList.toggle('plusieurs', l.length > 1); if (arrivee) { parties.classList.remove('aimante'); parties.scrollLeft = 0; } // aimantée, la rangée garderait l'ancienne sous les yeux
+    classe('ac-avec-partie', l.length); return l.length;
   }
   // Appelé à chaque nouvelle du PC, quel que soit l'écran. visible : on est identifié et hors partie. dansHall : la barre du bas a un sens.
   function suivre(live, moi, visible, dansHall) {
