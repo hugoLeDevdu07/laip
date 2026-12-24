@@ -23,7 +23,7 @@ struct Refus: LocalizedError { let texte: String; let code: Int; var errorDescri
     var connecte: Bool { base != nil && jeton != nil }
 
     /// Accepte « 192.168.1.20 », « 192.168.1.20:7777 » ou une adresse complète.
-    static func adresse(_ t: String) -> URL? {
+    nonisolated static func adresse(_ t: String) -> URL? {
         var s = t.trimmingCharacters(in: .whitespacesAndNewlines); guard !s.isEmpty else { return nil }
         if !s.contains("://") { s = "http://" + s }
         guard var c = URLComponents(string: s), let h = c.host, !h.isEmpty, ["http", "https"].contains(c.scheme) else { return nil }
