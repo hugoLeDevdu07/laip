@@ -427,7 +427,7 @@
       if (s.phase === 'evenement') return [h('div.centre.icone-geante', {}, s.evt.icone), h('h1', {}, s.evt.nom), h('p.centre', {}, s.evt.texte), Tele.evenements(s), pret()];
       if (s.phase === 'resultat') return [h('h2.question', {}, s.resultat.titre), offrir(s), Tele.rappels(s), Tele.corrige(s) || (d.fam === 'bluff' ? Tele.revele(s) : null), Tele.lignes(s), Tele.evenements(s), pret()];
       if (s.phase === 'mutation') return [h('p.categorie', {}, s.mutation.ia ? 'Mutation inventée par l’IA' : 'La Bête mute'), h('h2.question', {}, s.mutation.observation), h('div.regles', {}, s.mutation.choix.map(function (r, i) { return h('button.regle', { type: 'button', onclick: function (e) { [].forEach.call(e.currentTarget.parentNode.children, function (x) { x.classList.remove('pris'); }); e.currentTarget.classList.add('pris'); agir({ type: 'vote', c: i }); } }, h('b', {}, r.nom), h('span', {}, r.texte)); }))];
-      if (s.phase === 'regle') return [h('div.monstre', { svg: dessinerBete(live.bete) }), h('p.categorie', {}, 'Nouvelle règle'), h('h1', {}, s.nouvelle.regle.nom), h('p.centre', {}, s.nouvelle.regle.texte), pret()];
+      if (s.phase === 'regle') return [h('div.monstre', { svg: dessinerBete(Tele.corps(s, live.bete)) }), h('p.categorie', {}, 'Nouvelle règle'), h('h1', {}, s.nouvelle.regle.nom), h('p.centre', {}, s.nouvelle.regle.texte), Tele.poussee(s), pret()];
       if (s.phase === 'fin') return [Tele.podium(s), s.hote === moi.id ? h('button.principal', { type: 'button', onclick: function () { agir({ type: 'rejouer' }); } }, 'Rejouer') : h('p.attente', {}, 'L’hôte peut relancer une partie.'), h('button.lien', { type: 'button', onclick: function () { agir({ type: 'quitter' }); } }, 'Retour au hall')];
       return null;
     }
@@ -479,6 +479,8 @@
       remplir(el, h('h1', {}, 'Réglages du PC'), h('h2', {}, 'Réseau'), h('p', {}, 'Les téléphones ouvrent ', h('b', {}, 'http://' + x.ip + ':' + x.ports.http), '. Si le QR code ne mène nulle part, essaie une autre adresse.'),
         rang(x.reseau.map(function (n) { return { v: n.ip, t: n.nom + ' · ' + n.ip }; }), x.ip, function (v) { poster({ ip: v }).then(charger); }),
         h('h2', {}, 'Joueurs'), joueurs,
+        h('h2', {}, 'La Bête'), h('p', {}, x.bete.nomStade + ', stade ' + (x.bete.stade + 1) + ' sur ' + x.bete.stades + '. Elle grandit un peu à chaque partie.'),
+        h('div.rang', {}, h('button.secondaire', { type: 'button', disabled: x.bete.generation < 2, onclick: rajeunir }, 'La remettre bébé'), x.bete.avant ? h('button.secondaire', { type: 'button', onclick: function () { poster({ ancienCorps: true }); } }, 'Lui rendre son ancien corps') : null),
         h('h2', {}, 'Claude, avec ton abonnement'), h('label.case-a-cocher', {}, cl, ' Invente les règles et les questions de culture'), h('p', {}, x.ia.claudeTrouve ? 'Claude Code est installé sur ce PC. LAIP utilise le compte déjà connecté et les limites de ton abonnement.' : 'La commande « claude » est introuvable. Installe Claude Code, lance « claude » une fois dans un terminal pour te connecter, puis reviens ici.'),
         rang([{ v: 'haiku', t: 'Haiku, léger' }, { v: 'sonnet', t: 'Sonnet, équilibré' }, { v: 'opus', t: 'Opus, inventif' }], modele, function (v) { modele = v; }), etat('claude'), test('claude', 'Claude'),
         h('h2', {}, 'Modèle local, sur ta carte graphique'), h('label.case-a-cocher', {}, lo, ' Invente les votes, les gages et le mot de la fin'), h('label', {}, 'Adresse', url), h('label', {}, 'Nom du modèle', mod), x.ia.local ? h('p', {}, 'Modèles trouvés : ' + x.ia.local.noms.join(', ')) : null, etat('local'), test('local', 'le modèle local'),
@@ -489,6 +491,10 @@
         h('p.note', {}, 'Si l’un des deux ne répond pas, l’autre prend le relais, sauf pour les questions de culture. Sans aucun des deux, le jeu reste complet, avec sa réserve de questions et ses règles inventées par le moteur.'),
         h('button.principal', { type: 'button', onclick: function () { poster({ ia: ia(), atelier: { actif: at.checked, modele: ra.modele, parJour: nb.value, ensemble: ens.value } }).then(function () { dire('Enregistré.'); }); } }, 'Enregistrer'), h('p', {}, h('a', { href: '/' }, 'Retour à l’accueil')),
         h('h2', {}, 'Fin de soirée'), h('p', {}, 'Arrêter LAIP coupe la page de tout le monde. Une partie en cours est enregistrée. Pour rejouer, relance LAIP sur ce PC.'), h('button.secondaire', { type: 'button', onclick: eteindre }, 'Arrêter LAIP'));
+    }
+    function rajeunir() {
+      feuille('Remettre la Bête bébé ?', h('div', {}, h('p', {}, 'Son corps repart de zéro. Les joueurs, l’historique, les scores et tout ce qu’elle a appris de vous restent. Son ancien corps est gardé : tu pourras le lui rendre.'),
+        h('div.rang', {}, h('button.secondaire', { type: 'button', onclick: fermerFeuille }, 'Annuler'), h('button.principal', { type: 'button', onclick: function () { fermerFeuille(); poster({ renaitre: true }); } }, 'La remettre bébé'))));
     }
     function eteindre() {
       feuille('Arrêter LAIP ?', h('div', {}, h('p', {}, live && live.salons.some(function (s) { return s.phase !== 'attente' && s.phase !== 'fin'; }) ? 'Une partie est en cours, elle s’arrêtera là.' : 'Plus personne ne pourra jouer avant le prochain lancement.'),

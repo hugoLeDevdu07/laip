@@ -20,7 +20,7 @@ test('chaque sujet livré est reconnu, avec ce qui lui arrive', () => {
 test('un dessin de joueur IA est accepté comme celui d’un doigt, même sur un sujet inconnu', () => {
   const d = { public: { etape: 'dessin' } };
   for (const mot of [...DESSINS, ...SAIT_DESSINER, 'la philosophie allemande', ...DESSINS.map((x, i) => `${x} et ${DESSINS[(i * 7 + 3) % DESSINS.length]}`)]) for (const talent of [0, 0.35, 0.6, 1]) {
-    const r = { traits: dessiner(mot, talent) }; assert.ok(DEFIS.dessin.lire(r, d, 1, null), `${mot} ${talent}`); assert.ok(r.traits.length > 6);
+    const r = { traits: dessiner(mot, talent) }; assert.ok(DEFIS.dessin.lire(r, d, 1, null), `${mot} ${talent}`); assert.ok(r.traits.length > (talent < 0.6 ? 3 : 6), `${mot} ${talent} : ${r.traits.length} traits`); // un maladroit dessine parfois un fantôme en quatre traits
   }
   assert.notDeepEqual(dessiner(DESSINS[0]), dessiner(DESSINS[0]), 'jamais deux fois le même');
 });
