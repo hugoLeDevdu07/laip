@@ -8,6 +8,7 @@ Des jeux de soirée qui tournent sur ton PC. Les téléphones du même Wi-Fi ser
 - **Marathon** : les mini-jeux à la suite, de cinq épreuves à deux heures.
 - **Undercover**, **Grillé !** et **Spiritueux** : mots secrets, questions et séance de spiritisme.
 - **La Guerre des comptoirs** : deux bars s'affrontent à travers les époques.
+- **Colosse** : de 2 à 8, grimpez en même temps sur un géant vivant, en 3D. Le premier en haut prend la couronne et le conduit pour faire tomber les autres.
 - **Labyrinthe**, **Évasion** et **L'ascenseur** : sortir avant de se faire attraper.
 - **Sumo Néon** : pousser les autres hors du ring.
 - **L'atelier** : décris un jeu en une phrase, Claude Code le programme sur ton PC, LAIP l'essaie, et tu y joues.
