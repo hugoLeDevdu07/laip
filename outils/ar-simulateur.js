@@ -18,7 +18,8 @@ function vide(nom) {
   for (let y = Math.floor(h * 0.2); y < h * 0.6; y++) for (let x = 0; x < l; x++) { const i = debut + (hh > 0 ? h - 1 - y : y) * pas + x * o; n++; if (Math.abs(b[i] - 43) + Math.abs(b[i + 1] - 38) + Math.abs(b[i + 2] - 33) > 40) plein++; }
   return plein / n < 0.3;
 }
-const poster = async (chemin, corps, jeton = '') => { const r = await fetch(base + chemin, { method: 'POST', headers: { 'content-type': 'application/json', 'x-jeton': jeton }, body: JSON.stringify(corps) }), j = await r.json(); if (!r.ok) throw new Error(j.erreur); return j; };
+// Une capture d'écran fige ce programme plusieurs secondes : le serveur ferme alors la connexion en attente, et la réutiliser échoue. Une connexion par appel.
+const poster = async (chemin, corps, jeton = '') => { const r = await fetch(base + chemin, { method: 'POST', headers: { connection: 'close', 'content-type': 'application/json', 'x-jeton': jeton }, body: JSON.stringify(corps) }), j = await r.json(); if (!r.ok) throw new Error(j.erreur); return j; };
 let echecs = 0; const verifier = (ok, quoi) => { console.log(ok ? '  ✔' : '  ✖', quoi); if (!ok) echecs++; };
 
 try {

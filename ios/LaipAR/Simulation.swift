@@ -39,6 +39,7 @@ import UIKit
             if M["moi"].s == "cache", T["e"].i == 0 { return T["n"].i == 0 ? ([1.2, 0, 1.6], 1.2) : ([-1.6, 0, 3], 1.2) }
             return T["x"].l.first.map { ([$0[0].f / 100, $0[1].f / 100 + 0.12, $0[2].f / 100], 0.8) } ?? tour
         default:
+            if T["k"].s == "titan", T["e"].i == 1, T["t"].f > 4.5 { let v = simd_normalize(SIMD3(c.regard.x, 0, c.regard.z) + SIMD3(0, 0, 0.001)); return (SIMD3(c.oeil.x, 1.1, c.oeil.z) + v * 3, 3) } // le temps de voir le Titan
             guard let k = M["marcheurs"].l.firstIndex(where: { $0.id == c.moi }), let q = T["w"][k][6].l.first(where: { $0[2].i == T["g"].i % 3 }) else { return tour }
             let p = SIMD3(q[0].f / 100, Float(0), q[1].f / 100); return T["e"].i == 0 ? (p, 1.8) : (p + (T["e"].i == 2 ? SIMD3(0, 0, 0) : .zero), 0.12)
         }
