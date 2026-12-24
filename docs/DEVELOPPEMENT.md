@@ -170,7 +170,7 @@ Pour voter, le PC montre les dessins à Claude en images, sans aucun nom (`jury`
 
 ## Le corps de la Bête
 
-- **Ce qui reste.** À chaque règle adoptée, une goutte de sève (`grandir`, `lib/bete.js`) ; `cout(n)` gouttes font pousser un organe, jamais perdu. `STADES` donne les sept âges. Une partie normale à quatre donne 4,5 gouttes : 1, 4, 9, 17, 27 puis 41 parties environ pour passer au stade suivant.
+- **Ce qui reste.** À chaque règle adoptée, une goutte de sève (`grandir`, `lib/bete.js`), un tiers par tour où un humain a joué depuis un téléphone connecté, au tour même ou au précédent (`present`, `lib/salon.js`). Les parties entre joueurs IA, les tours joués sans personne et les scripts sans écran ouvert ne la font pas grandir ; `cout(n)` gouttes font pousser un organe, jamais perdu. `STADES` donne les sept âges. Une partie normale à quatre donne 4,5 gouttes : 1, 4, 9, 17, 27 puis 41 parties environ pour passer au stade suivant.
 - **Ce qui passe.** Chaque règle déguise aussi la Bête (`FOLIES`) jusqu'à la règle suivante. Ajouter une folie : une ligne dans `FOLIES` et son dessin dans `public/bete.js`. Purement visuel, sans effet sur les gains.
 - Les tics (`TICS`, `public/tv.js`) l'occupent pendant qu'un joueur choisit son dé.
 - `/hote`, sur le PC : la remettre bébé (`corpsNeuf`), ou lui rendre son ancien corps, gardé dans le réglage `bete-avant`. Les goûts, les parties et les profils ne bougent pas.
