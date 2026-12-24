@@ -151,6 +151,12 @@ Côté téléphone, `body.mode-social` est posé tant que le mode est actif, et 
 - `mouvement: true` réserve un mini-jeu aux tables dont tous les téléphones connectés ont activé leurs capteurs (`permet()` dans `lib/salon.js`).
 - `essai: 'micro' | 'camera' | 'mouvement'` ajoute à l'écran des explications de quoi l'autoriser et l'essayer (`Essai`, `public/outils.js`). Pour le micro et la caméra, cet écran attend jusqu'à 35 secondes, ou que tout le monde soit prêt. Le flux est coupé dès la fin du mini-jeu.
 
+## Le téléphone reste en portrait (depuis la 0.6.34)
+
+Un iPhone ne laisse pas une page verrouiller son orientation. Quand le navigateur bascule en paysage, `public/droit.js` tourne la page dans l'autre sens : le joueur garde un écran droit. Pendant ce temps, `innerWidth`, `getBoundingClientRect`, `clientX`, `vw`, `vh`, `@media` et les marges de l'encoche décrivent tous le portrait redressé : un jeu n'a rien à faire. Les capteurs sont liés au téléphone, pas à l'écran, et ne changent pas. Un jeu créé dans l'atelier est redressé avec le reste.
+
+Exceptions : les jeux qui s'affichent en paysage (`LIBRES` : Évasion, comptoirs, Colosse), la saisie au clavier, la télé et `/hote`. Pour des unités `vw` ou `vh`, passer par une feuille de style et non par un style posé en JavaScript, qui ne serait pas traduit.
+
 ## Les cinq épreuves de la nuit (depuis la 0.6.31)
 
 L'île au trésor (`ile`), Nuit de pêche (`peche`), La pression parfaite (`biere`), Les montgolfières (`ballon`) et Le bonneteau (`gobelets`) se jouent dans La Bête et au Marathon.
