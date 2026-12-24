@@ -2,6 +2,8 @@
 var Modules = window.Modules || {};
 Modules.noel = (function () {
   var D = NoelDessin, P = NoelPiste, OBJETS = [['⛄', 'Boule de neige', 'Vise un rival. Il a presque une seconde pour s’écarter'], ['🌶️', 'Piment', 'Le renne fonce devant et traverse tout, mais il tourne mal'], ['🧲', 'Aimant', 'Les paquets viennent à toi, mais tu passes derrière les autres'], ['🍷', 'Vin chaud', 'Tes livraisons valent une fois et demie, mais le renne zigzague']];
+  // Sans alcool dans la partie, le vin chaud devient du chocolat : mêmes effets.
+  function boisson(s) { var v = s.options && s.options.alcool; OBJETS[3][0] = v ? '🍷' : '☕'; OBJETS[3][1] = v ? 'Vin chaud' : 'Chocolat chaud'; }
   // Chaque épreuve : un signe, un nom, ce qu'il faut faire avec les capteurs, et sans.
   var JEU = {
     givre: ['🧊', 'Traîneaux givrés', 'Secoue ton téléphone pour briser la glace', 'Tapote vite pour briser la glace', 'Secouez pour briser la glace'], cheminee: ['🧱', 'Cheminée bouchée', 'Tape à gauche ou à droite, dans l’ordre', '', 'Tapez du bon côté, dans l’ordre'],
@@ -206,7 +208,7 @@ Modules.noel = (function () {
       trame: function (t) { garde.vu(); if (sc) sc.recevoir(t); if (t.raz) { T = null; return; } if (!S.monde || t.m !== S.manche) return; T = t; Ta = performance.now(); (t.ev || []).forEach(quand); peindre(); },
       fin: function () { if (sc) sc.fin(); garde.fin(); clearInterval(tic); clearTimeout(annoncer); Capteurs.secousse = null; if (Micro.lacher && (Micro.flux || Micro.attend)) Micro.fermer ? Micro.fermer() : Micro.lacher(); if (compte) compte(); outils.fermer(); if (plein) plein.remove(); document.body.removeAttribute('data-etat'); window.removeEventListener('keydown', clavier); window.removeEventListener('keyup', clavier); },
       maj: function (s, l) {
-        S = s; if (l) live = l; monter(); if (sc) sc.charger(s); if (s.monde) { T = s.monde.trame; Ta = performance.now(); } var j = joueurDe(s, moi.id), q = s.phase + s.cle + (j && j.pret) + (s.phase === 'fin' ? JSON.stringify(s.classement) : s.phase === 'bilan' ? JSON.stringify([s.offre, s.joueurs.map(function (x) { return x.pos; })]) : '');
+        S = s; boisson(s); if (l) live = l; monter(); if (sc) sc.charger(s); if (s.monde) { T = s.monde.trame; Ta = performance.now(); } var j = joueurDe(s, moi.id), q = s.phase + s.cle + (j && j.pret) + (s.phase === 'fin' ? JSON.stringify(s.classement) : s.phase === 'bilan' ? JSON.stringify([s.offre, s.joueurs.map(function (x) { return x.pos; })]) : '');
         if (q !== cle) { var haut = cle && cle.indexOf(s.phase + s.cle) === 0 ? voile.scrollTop : 0; cle = q; var carte = couvrir(); voile.style.display = carte ? '' : 'none'; remplir(voile, carte); voile.scrollTop = haut; if (s.phase !== 'jeu') { doigt = null; remplir(bandeau); } if (s.phase === 'decompte') { cible = 0; envoye = 9; } }
         if (s.pause) doigt = null;
         if (s.phase === 'decompte' && compte === null && s.reste > 600) compte = Effets.decompte(null, { de: 3, pas: Math.max(200, s.reste / 3.2), go: 'Ho ho ho !', dans: terrain }); if (s.phase !== 'decompte' && s.phase !== 'jeu') { if (compte) compte(); compte = null; }
@@ -238,7 +240,7 @@ Modules.noel = (function () {
     var garde = veilleur(function () { return S; });
     return { el: h('div.tv.no-tv', {}, zone, h('header', {}, h('b.logo', {}, 'LAIP'), qui, sablier()), rangs, carton, gros, voile), scene: sc, trame: function (t) { garde.vu(); sc.recevoir(t); if (t.raz) { T = null; return; } if (S.monde && t.m === S.manche) { T = t; (t.ev || []).forEach(quand); peindre(); } }, fin: function () { sc.fin(); garde.fin(); clearTimeout(crie); if (compte) compte(); },
       maj: function (s) {
-        S = s; sc.charger(s); if (s.monde) T = s.monde.trame; var q = s.phase + s.cle + JSON.stringify([s.classement, s.verres]); if (q !== cle) { cle = q; remplir(voile, carte()); if (s.phase !== 'jeu') remplir(gros); if (!vif(s)) { remplir(carton); epA = ''; } if (s.phase === 'decompte') jalon = null; } var v = vif(s); qui.style.visibility = v ? '' : 'hidden'; rangs.style.display = v ? '' : 'none';
+        S = s; boisson(s); sc.charger(s); if (s.monde) T = s.monde.trame; var q = s.phase + s.cle + JSON.stringify([s.classement, s.verres]); if (q !== cle) { cle = q; remplir(voile, carte()); if (s.phase !== 'jeu') remplir(gros); if (!vif(s)) { remplir(carton); epA = ''; } if (s.phase === 'decompte') jalon = null; } var v = vif(s); qui.style.visibility = v ? '' : 'hidden'; rangs.style.display = v ? '' : 'none';
         if (s.phase === 'decompte' && compte === null && s.reste > 600) compte = Effets.decompte(null, { de: 3, pas: Math.max(200, s.reste / 3.2), go: 'Ho ho ho !', dans: zone }); if (s.phase !== 'decompte' && s.phase !== 'jeu') { if (compte) compte(); compte = null; } peindre();
       } };
   }
