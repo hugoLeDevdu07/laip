@@ -26,15 +26,15 @@ try {
     console.log(jeu); await agir({ type: 'creer', jeu }); await jusqua(() => etat.salon?.jeu === jeu, 10, 'salon'); await agir({ type: 'regler', duree: 'court' }); await agir({ type: 'bot' }); await agir({ type: 'bot' });
     if (!await jusqua(() => etat.salon.joueurs.some((j) => j.id === moi.id && j.cale), 30, 'l’application se cale')) continue; await dors(1500); image(jeu + '-1-salle'); await agir({ type: 'demarrer' });
     if (!await jusqua(() => etat.salon.pretAJouer, 30, 'le plan arrive')) continue; await dors(1500); verifier(etat.salon.plan.m2 > 10, `plan de ${etat.salon.plan.m2} m²`); image(jeu + '-2-plan'); await agir({ type: 'pret' }); await dors(2500); image(jeu + '-3-annonce');
-    let n = 0, bilan = false, bouge = new Set(), points = 0; const fin = Date.now() + 420000;
+    let n = 0, bilan = false, bouge = new Set(), points = 0, caches = 0; const fin = Date.now() + 420000;
     while (etat.salon.phase !== 'fin' && Date.now() < fin) {
       const s = etat.salon; if (s.phase === 'annonce') await agir({ type: 'pret' }).catch(() => {});
+      if (jeu === 'tresor' && trame && s.monde?.moi === 'cache') caches = Math.max(caches, trame.n);
       if (s.phase === 'jeu' && trame) { const c = trame.c?.[0] || trame.w?.[0] || trame.k?.[0]; if (c) { bouge.add(`${Math.round(c[0] / 20)}`); if (jeu !== 'tresor') points = Math.max(points, jeu === 'traque' ? c[7] : c[4]); } if (n < 14 && s.manche <= 2) { image(`${jeu}-4-jeu-${String(++n).padStart(2, '0')}`); await dors(jeu === 'traque' ? 4500 : 2600); }
-        // Dans le simulateur personne ne touche l'écran : le coffre est caché par le compte à rebours du PC.
       } else if (s.phase === 'bilan') { if (!bilan) { bilan = true; await dors(1200); image(jeu + '-5-bilan'); } await agir({ type: 'pret' }).catch(() => {}); }
       await dors(300);
     }
-    verifier(etat.salon.phase === 'fin', 'la partie va au bout'); verifier(bouge.size > 2, `l’iPhone bouge sur le plan (${bouge.size} colonnes)`); if (jeu !== 'tresor') verifier(points > 0, `il marque des points (${points})`);
+    verifier(etat.salon.phase === 'fin', 'la partie va au bout'); verifier(bouge.size > 2, `l’iPhone bouge sur le plan (${bouge.size} colonnes)`); verifier(jeu === 'tresor' ? caches > 0 : points > 0, jeu === 'tresor' ? 'il cache lui-même le trésor' : `il marque des points (${points})`);
     await dors(1000); image(jeu + '-6-podium'); verifier(simctl('spawn', appareil, 'launchctl', 'list').includes('laip.ar'), 'l’application tourne encore'); await agir({ type: 'quitter' }); await jusqua(() => !etat.salon, 10, 'sortie'); trame = null;
   }
   verifier(!/Erreur dans la partie/.test(journal), 'aucune erreur sur le serveur'); coupe.abort();

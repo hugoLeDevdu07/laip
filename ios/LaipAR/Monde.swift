@@ -101,6 +101,8 @@ struct Contexte {
     private func battre(_ dtBrut: Float) {
         let dt = min(0.1, dtBrut); temps += dt; guard let vue else { return }
         #if targetEnvironment(simulator)
+        // Personne ne touche l'écran : le simulateur cache ses coffres tout seul, après avoir visé un moment.
+        if m.phase == "jeu", m.salon["jeu"].s == "tresor", let k = cachette { if tours["vise"] == nil { tours["vise"] = temps }; if temps - tours["vise"]! > 5 { tours["vise"] = nil; m.agir(["type": "jeu", "v": ["cache": k]]) } }
         let c = contexte(dt); simu.bouger(c, planVu); oeil = simu.oeil; regard = simu.regard; m.sons.ecouter(simu.camera.transformMatrix(relativeTo: nil))
         #else
         chargerImage()

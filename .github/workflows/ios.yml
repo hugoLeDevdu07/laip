@@ -46,6 +46,10 @@ jobs:
           xcrun simctl bootstatus "$GRAND" -b; xcrun simctl install "$GRAND" "$app"; node outils/ar-simulateur.js "$GRAND" images/grand lave || code=1
           ls ~/Library/Logs/DiagnosticReports 2>/dev/null | grep -i laip && cp ~/Library/Logs/DiagnosticReports/LaipAR* images/ || true
           exit $code
+      - name: Les images en petit dans le journal, pour qui ne peut pas ouvrir l'archive
+        if: always()
+        run: |
+          mkdir -p images; cd images; for f in $(find . -name '*.jpg' | sort); do sips -Z 700 -s format jpeg -s formatOptions 45 "$f" --out /tmp/petite.jpg >/dev/null; echo "IMAGE $f $(base64 -i /tmp/petite.jpg | tr -d '\n')"; done
       - if: always()
         uses: actions/upload-artifact@v7
         with: { name: images-iphone, path: images, if-no-files-found: ignore, retention-days: 7 }
