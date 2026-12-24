@@ -268,6 +268,32 @@ var Musique = (function () {
         if (k === 0 && h !== 'attente') T.note([A[0], A[1], A[2]], t, d * 16, 0.022, { onde: 'sawtooth', desaccord: 10, coupe: 1300, attaque: 0.2, tenue: 0.3, pompe: true, salle: 0.4 });
         if ((h === 'defi' || h === 'fin') && k === 0 && m % 8 === 4) for (var i = 0; i < 3; i++) T.note([7, 8], t + [0, 0.17, 0.3][i], i === 2 ? 0.55 : 0.13, 0.06, { onde: 'sawtooth', desaccord: 14, coupe: 2100, q: 2, tenue: 0.05, salle: 0.3 }); // la corne
       } },
+
+    // Des airs de Noël tombés depuis longtemps dans le domaine public, rejoués à la boîte à musique, aux cordes et aux grelots.
+    // Un air : sa mesure en pas, ses notes « demi-ton:durée » depuis la tonique, et un accord par mesure.
+    noel: { nom: 'Noël', icone: '🎄', texte: 'Grelots et boîte à musique', niveau: 0.5, salle: 0.6, duree: 2.2, tempo: { attente: 58, plateau: 84, defi: 104, bete: 92, fin: 100 },
+      airs: {
+        nuit: [6, '7:3 9:1 7:2 4:6 7:3 9:1 7:2 4:6 14:4 14:2 11:6 12:4 12:2 7:6 9:4 9:2 12:3 11:1 9:2 7:3 9:1 7:2 4:6 9:4 9:2 12:3 11:1 9:2 7:3 9:1 7:2 4:6 14:4 14:2 17:3 14:1 11:2 12:6 16:6 12:2 7:2 4:2 7:3 5:1 2:2 0:12', 'CCCCGGCCFFCCFFCCGGCCCGCC'],
+        vent: [8, '4:2 4:2 4:4 4:2 4:2 4:4 4:2 7:2 0:3 2:1 4:8 5:2 5:2 5:3 5:1 5:2 4:2 4:2 4:1 4:1 4:2 2:2 2:2 4:2 2:4 7:4 4:2 4:2 4:4 4:2 4:2 4:4 4:2 7:2 0:3 2:1 4:8 5:2 5:2 5:3 5:1 5:2 4:2 4:2 4:1 4:1 7:2 7:2 5:2 2:2 0:8', 'CCCCFCGGCCCCFCGC'],
+        houx: [8, '7:3 5:1 4:2 2:2 0:2 2:2 4:2 0:2 2:1 4:1 5:1 2:1 4:3 2:1 0:2 -1:2 0:4 7:3 5:1 4:2 2:2 0:2 2:2 4:2 0:2 2:1 4:1 5:1 2:1 4:3 2:1 0:2 -1:2 0:4 2:3 4:1 5:2 2:2 4:3 5:1 7:2 2:2 4:1 6:1 7:2 9:1 11:1 12:2 11:2 9:2 7:4 7:3 5:1 4:2 2:2 0:2 2:2 4:2 0:2 9:1 9:1 9:1 9:1 7:3 5:1 4:2 2:2 0:4', 'CCGCCCGCGCGGCCFC'],
+        voeux: [6, '12:2 12:1 14:1 12:1 11:1 9:2 9:2 9:2 14:2 14:1 16:1 14:1 12:1 11:2 7:2 7:2 16:2 16:1 17:1 16:1 14:1 12:2 9:2 7:1 7:1 9:2 14:2 11:2 12:4 7:2', 'CFDGCAGC'],
+        cloches: [6, '3:2 2:1 3:1 0:2 3:2 2:1 3:1 0:2 3:2 2:1 3:1 0:2 3:2 2:1 3:1 0:2 3:2 2:1 3:1 0:2 3:2 2:1 3:1 0:2 3:2 2:1 3:1 0:2 3:2 2:1 3:1 0:2 12:2 12:1 12:1 10:1 8:1 7:2 7:1 7:1 5:1 3:1 5:2 5:1 5:1 7:1 5:1 0:6 3:2 2:1 3:1 0:2 3:2 2:1 3:1 0:2 3:2 2:1 3:1 0:2 3:2 2:1 3:1 0:2', 'cbagcbagfcGccbaG'],
+        berger: [8, '0:2 7:2 7:2 5:2 3:2 2:2 0:2 -2:2 0:2 2:2 3:2 5:2 7:6 0:2 0:2 7:2 7:2 5:2 3:2 2:2 0:2 -2:2 0:2 2:2 3:2 5:2 7:6 7:2 8:2 5:2 7:2 8:2 10:2 12:2 7:2 5:2 3:2 0:2 2:2 3:2 5:4 3:2 5:2 7:4 8:2 7:2 7:2 5:2 3:2 2:2 0:4 3:1 2:1 0:2 5:4 3:2 5:2 7:2 8:2 10:2 12:2 7:2 5:2 3:2 2:2 0:6 0:2', 'ccaGccaGfecbecGcbec'],
+      },
+      accords: { C: [0, 4, 7], F: [5, 9, 12], G: [-5, -1, 2], D: [2, 6, 9], A: [-3, 0, 4], c: [0, 3, 7], b: [-2, 2, 5], a: [-4, 0, 3], g: [-5, -2, 2], f: [5, 8, 12], e: [3, 7, 10] },
+      suite: { attente: ['nuit'], plateau: ['berger'], defi: ['vent', 'houx', 'vent', 'voeux'], bete: ['cloches'], fin: ['voeux', 'voeux', 'houx'] },
+      lire: function (n) { var S = this, L = (S.lus = S.lus || {}); if (L[n]) return L[n]; var a = S.airs[n], t = 0, notes = {}; a[1].split(' ').forEach(function (x) { var y = x.split(':'); notes[t] = [+y[0], +y[1]]; t += +y[1]; }); return (L[n] = { mesure: a[0], notes: notes, accords: a[2], fin: t }); },
+      pas: function (M) {
+        var T = M.T, t = M.t, d = M.d, h = M.h, p = M.p, L = this.suite[h], S = this; if (!M.m && !M.k) { p.air = 0; p.s = 0; }
+        var A = S.lire(L[p.air % L.length]); if (p.s >= A.fin) { p.air++; p.s = 0; A = S.lire(L[p.air % L.length]); }
+        var s = p.s++, k = s % A.mesure, m = Math.floor(s / A.mesure), C = S.accords[A.accords.charAt(m % A.accords.length)], n = A.notes[s], to = h === 'bete' ? -2 : 3, vite = h === 'defi' || h === 'fin', trois = A.mesure === 6;
+        if (n) { var x = n[0] + to, l = d * n[1]; T.cloche(x + 12, t, Math.max(0.35, l * 1.3), h === 'attente' ? 0.13 : 0.11, { rapport: 4, brillance: 0.7, claquant: 0.12, salle: 0.5, echo: h === 'attente' ? 0.2 : 0.08 }); if (h !== 'attente') T.note(x, t, l * 0.95, vite ? 0.055 : 0.045, { onde: 'sawtooth', desaccord: 7, coupe: vite ? 2300 : 1500, attaque: 0.02, tenue: 0.05, vibre: 10, salle: 0.35, pan: -0.15 }); }
+        if (k === 0) { T.note(C.map(function (y) { return y + to - 12; }), t, d * A.mesure, h === 'attente' ? 0.04 : 0.026, { onde: 'triangle', attaque: 0.06, tenue: 0.12, desaccord: 5, salle: 0.5 }); T.note(C[0] + to - 24, t, d * (trois ? 2 : 3), 0.24, { onde: 'triangle', coupe: 900 }); }
+        if (!trois && k === 4) T.note(C[2] + to - 24, t, d * 2, 0.2, { onde: 'triangle', coupe: 900 }); if (h !== 'attente' && k % 2 === 0 && k) T.note([C[1] + to, C[2] + to], t, 0.09, 0.05, { onde: 'triangle', salle: 0.25, pan: 0.25 }); // les cordes pincées
+        if (h !== 'attente' && k % 2 === 0) [0, 0.028].forEach(function (r) { T.souffle(t + r, 0.09, k % 4 ? 0.035 : 0.055, { filtre: 'bandpass', coupe: 8600, q: 5, pan: 0.35, salle: 0.2 }); }); // les grelots
+        if (vite) { if (k === 0 || !trois && k === 4) T.grosse(t, 0.36, { mat: true, duree: 0.2 }); if (trois ? k === 2 || k === 4 : k % 4 === 2) T.claire(t, 0.09, { sec: true, duree: 0.09, ton: 3000 }); if (k === 0 && m % 8 === 0) T.cymbale(t, 0.05, 0.9); }
+        if (h === 'bete' && k === 0) T.note(C[0] + to - 36, t, d * 6, 0.14, { onde: 'sine', attaque: 0.05, tenue: 0.1 });
+      } },
   };
 
   // ---------- la lecture ----------

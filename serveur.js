@@ -25,6 +25,7 @@ import './lib/toz.js';
 import './lib/undercover.js';
 import './lib/comptoirs.js';
 import './lib/colosse.js';
+import './lib/noel.js';
 import './lib/marathon.js';
 import './lib/ar.js';
 import { creerAtelier } from './lib/atelier/index.js';
