@@ -1,5 +1,5 @@
 // Mesure l'équilibre de La Guerre des comptoirs sur des duels simulés.
-// node outils/comptoirs-mesures.js triangle|strategies|niveaux|durees|coups|tout [parties]
+// node outils/comptoirs-mesures.js triangle|strategies|niveaux|durees|libre|choix|tout [parties]
 import { pathToFileURL } from 'node:url';
 import { COUP, DUREE, EPOQUES, LONGUEUR, Monde, Patron, ROLES, simuler, TROUPES } from '../lib/comptoirs-monde.js';
 
@@ -24,7 +24,7 @@ export const STRATEGIES = {
 };
 const patron = (m, i, nom, niveau = 0.75) => { const plan = STRATEGIES[nom], P = new Patron(m, i, { niveau, plan }); return P; };
 export function duel(a, b, n = 40, duree = DUREE) { let g = 0; for (let k = 0; k < n; k++) { const m = new Monde({ duree }); simuler(m, [patron(m, 0, a), patron(m, 1, b)]); g += m.vainqueur === null ? 0.5 : m.vainqueur === 0 ? 1 : 0; } return g / n; }
-export function niveaux(a, b, n = 60, duree = DUREE) { const r = { a: 0, nul: 0, bar: 0, t: 0, epoques: [[], [], []], coups: 0, ecart: 0, tetes: 0 }; for (let k = 0; k < n; k++) { const m = new Monde({ duree }), P = [new Patron(m, 0, { niveau: a }), new Patron(m, 1, { niveau: b })]; let tete = null; while (!m.fini) { P.reverse(); for (const p of P) p.pas(0.1); m.pas(0.1); m.ev = []; const d = m.camps[0].vie - m.camps[1].vie, q = Math.abs(d) < 0.05 ? tete : d > 0 ? 0 : 1; if (tete !== null && q !== tete) r.tetes++; tete = q; } r.a += m.vainqueur === 0; r.nul += m.vainqueur === null; r.bar += m.fini === 'bar'; r.t += m.t; r.ecart += Math.abs(m.camps[0].vie - m.camps[1].vie); for (const c of m.camps) { r.coups += c.bilan.coups / 2; c.bilan.epoques.slice(1).forEach((x, e) => r.epoques[e].push(x)); } } for (const k of ['a', 'nul', 'bar', 't', 'coups', 'ecart', 'tetes']) r[k] /= n; r.epoques = r.epoques.map((l) => [Math.round(l.reduce((x, y) => x + y, 0) / (l.length || 1)), +(l.length / n / 2).toFixed(2)]); return r; }
+export function niveaux(a, b, n = 60, duree = DUREE, libre = false) { const r = { a: 0, nul: 0, bar: 0, t: 0, epoques: EPOQUES.slice(1).map(() => []), coups: 0, ecart: 0, tetes: 0 }; for (let k = 0; k < n; k++) { const m = new Monde({ duree, libre }), P = [new Patron(m, 0, { niveau: a }), new Patron(m, 1, { niveau: b })]; let tete = null; while (!m.fini) { P.reverse(); for (const p of P) p.pas(0.1); m.pas(0.1); m.ev = []; const d = m.camps[0].vie - m.camps[1].vie, q = Math.abs(d) < 0.05 ? tete : d > 0 ? 0 : 1; if (tete !== null && q !== tete) r.tetes++; tete = q; } r.a += m.vainqueur === 0; r.nul += m.vainqueur === null; r.bar += m.fini === 'bar'; r.t += m.t; r.ecart += Math.abs(m.camps[0].vie - m.camps[1].vie); for (const c of m.camps) { r.coups += c.bilan.coups / 2; c.bilan.epoques.slice(1).forEach((x, e) => r.epoques[e].push(x)); } } for (const k of ['a', 'nul', 'bar', 't', 'coups', 'ecart', 'tetes']) r[k] /= n; r.epoques = r.epoques.map((l) => [Math.round(l.reduce((x, y) => x + y, 0) / (l.length || 1)), +(l.length / n / 2).toFixed(2)]); return r; }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const quoi = process.argv[2] || 'tout', N = +process.argv[3] || 40, pc = (x) => String(Math.round(x * 100)).padStart(4);
@@ -36,4 +36,9 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     console.log('\nVictoires en se privant ou en abusant, en %'); for (const k in l) { let g = 0; for (let i = 0; i < N * 2; i++) { const m = new Monde({}); simuler(m, [new Patron(m, 0, l[k]), new Patron(m, 1, b)]); g += m.vainqueur === null ? 0.5 : +(m.vainqueur === 0); } console.log(k.padEnd(16), pc(g / N / 2)); }
   }
   if (['durees', 'tout'].includes(quoi)) { console.log('\nDurées'); for (const d of [160, 240, 330]) console.log(d, JSON.stringify(niveaux(0.7, 0.7, N * 2, d))); }
+  if (['libre', 'tout'].includes(quoi)) { // sans limite de temps, chaque duel doit finir, même entre deux joueurs qui n'osent pas avancer
+    const prudent = (m, i, P) => { epoque(m, i); if (m.camps[i].tireuse < 3) return m.renforcer(i); const d = m.camps[1 - i].troupes[0]; if (d && d.p > LONGUEUR / 2) { P.k ??= 0; if (m.former(i, ['videur', 'lanceur', 'fetarde'][P.k % 3])) P.k++; } };
+    const l = { 'même niveau': null, 'économes': STRATEGIES['économe puis vague'], 'tout sur le toit': STRATEGIES['tout sur le toit'], 'qui n’envoient que pour se défendre': prudent, 'qui ne font rien': () => {} };
+    console.log('\nSans limite de temps, durée en secondes'); for (const k in l) { const t = []; let nuls = 0; for (let i = 0; i < N; i++) { const m = new Monde({ libre: true }); simuler(m, [0, 1].map((c) => new Patron(m, c, { niveau: 0.7, plan: l[k] }))); t.push(m.t); nuls += m.vainqueur === null; } t.sort((a, b) => a - b); console.log(k.padEnd(36), 'médiane', Math.round(t[N >> 1]), ' neuf sur dix sous', Math.round(t[Math.floor(N * 0.9)]), ' au pire', Math.round(t[N - 1]), ' nuls', nuls); }
+  }
 }
