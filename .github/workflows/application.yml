@@ -1,5 +1,6 @@
 # Fabrique LAIP-Windows.exe, LAIP-Mac.dmg et LAIP-Linux.AppImage, les installe et les lance pour de vrai sur chaque système.
-# Quand main reçoit une nouvelle version (package.json), ils sont publiés dans les Releases.
+# Quand main reçoit une nouvelle version (package.json), ils sont publiés dans les Releases. Les machines Mac manquent parfois chez GitHub :
+# Windows et Linux paraissent sans les attendre, et la version ne devient « la dernière » qu'une fois l'image Mac essayée et ajoutée.
 name: Application
 on:
   push:
@@ -118,15 +119,29 @@ jobs:
 
   publier:
     if: needs.version.outputs.publier == 'oui'
-    needs: [version, windows, mac, linux]
+    needs: [version, windows, linux]
     runs-on: ubuntu-latest
     permissions:
       contents: write
     steps:
       - uses: actions/checkout@v7
       - uses: actions/download-artifact@v8
-        with: { path: fichiers, merge-multiple: true }
+        with: { path: fichiers, pattern: 'LAIP-[WL]*', merge-multiple: true }
       - env: { GH_TOKEN: '${{ github.token }}', V: '${{ needs.version.outputs.numero }}' }
         run: |
           (cd fichiers && sha256sum LAIP-* > SHA256SUMS.txt)
-          gh release create "$V" fichiers/* --target "$GITHUB_SHA" --title "LAIP ${V#v}" --notes-file outils/application/notes.md
+          gh release create "$V" fichiers/* --latest=false --target "$GITHUB_SHA" --title "LAIP ${V#v}" --notes-file outils/application/notes.md
+
+  publier-mac:
+    if: needs.version.outputs.publier == 'oui'
+    needs: [version, publier, mac]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with: { path: fichiers, name: LAIP-Mac }
+      - env: { GH_TOKEN: '${{ github.token }}', GH_REPO: '${{ github.repository }}', V: '${{ needs.version.outputs.numero }}' }
+        run: |
+          cd fichiers && gh release download "$V" -p SHA256SUMS.txt && sha256sum LAIP-Mac.dmg >> SHA256SUMS.txt
+          gh release upload "$V" LAIP-Mac.dmg SHA256SUMS.txt --clobber && gh release edit "$V" --latest
