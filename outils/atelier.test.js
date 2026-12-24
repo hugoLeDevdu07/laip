@@ -73,7 +73,7 @@ test('les jeux modèles passent les contrôles, et chaque défaut déjà rencont
 });
 
 test('un écran qui ne peut pas s’ouvrir est refusé avant tout essai', () => {
-  assert.deepEqual(compiler(exemple('etoiles.ecran')), []); assert.match(compiler('const a = 1;\nlet x, KIT = null;\nfunction ecran() {}').join(), /ligne 2 \(« let x, KIT = null; »\).*nom réservé/); assert.match(compiler('function ecran( {').join(), /impossible à ouvrir/);
+  assert.deepEqual(compiler(exemple('etoiles.ecran')), []); assert.match(compiler('const a = 1;\nlet x, a = null;\nfunction ecran() {}').join(), /ligne 2 \(« let x, a = null; »\)/); assert.deepEqual(compiler('const KIT = 1, top = 2;\nlet open;\nfunction ecran() {}'), [], 'LAIP ne réserve aucun nom'); assert.match(compiler('function ecran( {').join(), /impossible à ouvrir/);
 });
 
 test('un rôle tiré au sort qui paie trop est refusé', () => {
@@ -294,6 +294,17 @@ test('un arrêt de LAIP ne perd aucune fabrication : elle reprend à la dernièr
   const b = creerAtelier(pf, d); assert.equal(b.vue(1).miens.length, 2, 'les deux restent dans l’atelier'); for (const id of [un, deux]) assert.equal(b.dossierDe(id).etat, 'file');
   for (const id of [un, deux]) await jusqua(() => { const x = b.dossierDe(id); assert.notEqual(x.etat, 'echec', x.echec); return x.etat === 'essai'; }, 'jeu prêt');
   assert.deepEqual(vus, [2, 3, 4, 0, 1, 2, 3, 4], 'le premier repart du dessin, sans refaire ses règles'); assert.equal(notes.get('atelier-jour').n, 2, 'une reprise ne compte pas');
+});
+
+test('un redémarrage pendant une relance reprend la relance, pas le premier essai', { timeout: 60000 }, async () => {
+  const d = mkdtempSync(join(tmpdir(), 'laip-relance-')), notes = new Map(), vus = []; let bloque = true;
+  const pf = { db: { reglage: (k, v) => (v === undefined ? notes.get(k) ?? null : notes.set(k, v)) }, diffuser() {}, ia: { claudeInstalle: () => true, claude: async (c, schema, o) => {
+    if (schema) return { nom: 'X', regles: ['a', 'b'], min: 2, max: 4, minutes: 2, plan: 'p', equilibre: 'e', questions: [] };
+    vus.push([o.effort, /réflexion avait pris toute la place/.test(c), o.fond.cle]); if (o.effort === 'high') throw Object.assign(new Error('trop long'), { pleine: true });
+    if (bloque) return new Promise(() => {}); throw new Error('fin de l’essai'); } } };
+  const a = creerAtelier(pf, d), { id } = a.agir({ id: 1, pseudo: 'Zoé', emoji: '🦊' }, { quoi: 'creer', demande: 'Une course de tortues', style: 'arcade', ambiance: 'neon' });
+  await jusqua(() => vus.length === 2, 'la relance travaille'); bloque = false; const b = creerAtelier(pf, d); await jusqua(() => b.dossierDe(id).etat === 'echec', 'suite après le redémarrage');
+  assert.deepEqual(vus.map((x) => x[0]).slice(0, 3), ['high', 'medium', 'medium']); assert.deepEqual(vus[2], vus[1], 'même consigne et même clé : l’appel en cours est retrouvé');
 });
 
 test('un redémarrage de LAIP n’interrompt pas Claude : la même réponse est attendue, pas redemandée', { skip: process.platform === 'win32', timeout: 60000 }, async () => {
