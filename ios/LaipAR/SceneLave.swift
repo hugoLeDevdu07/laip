@@ -43,6 +43,9 @@ import UIKit
         for (k, w) in T["w"].l.enumerated() { let moi = M["marcheurs"][k].id == c.moi; for q in w[6].l {
             let v = q[2].i, e = Entity(), teinte = moi ? Formes.pierres[v % 3] : UIColor(white: 0.32, alpha: 1); e.position = [q[0].f / 100, -0.3, q[1].f / 100]
             e.addChild(Formes.objet(Formes.tour([[r * 0.8, -0.05], [r, 0.0], [r * 0.97, 0.045], [r * 0.86, 0.06]], cotes: 11), Formes.matiere(UIColor(red: 0.26, green: 0.27, blue: 0.3, alpha: 1), rugueux: 0.95))); e.addChild(Formes.objet(Formes.tour([[r * 0.86, 0.06], [0.001, 0.064]], cotes: 11), Formes.matiere(teinte, rugueux: 0.75, lueur: moi ? 0.25 : 0)))
+            // Des fissures, et la valeur gravée : on la lit encore quand on est debout dessus.
+            for f in 0..<5 { let a = Float(f) * 1.256 + Float(k + v), u = Float((f * 7 + v * 3) % 5) / 5, l = r * (0.24 + 0.16 * u), x = Formes.objet(.generateBox(size: [0.012, 0.004, l], cornerRadius: 0.002), Formes.matiere(UIColor(red: 0.2, green: 0.2, blue: 0.23, alpha: 1), rugueux: 1), [sin(a) * (r * 0.84 - l / 2), 0.063, cos(a) * (r * 0.84 - l / 2)]); x.orientation = simd_quatf(angle: a + 0.25 * (u - 0.5), axis: [0, 1, 0]); e.addChild(x) }
+            if moi { let g = Entity(); g.addChild(Formes.texte(String(M["valeurs"][v].i), 0.3, Formes.nuit)); g.position.y = 0.062; g.orientation = simd_quatf(angle: atan2(c.oeil.x - e.position.x, c.oeil.z - e.position.z), axis: [0, 1, 0]) * simd_quatf(angle: -.pi / 2, axis: [1, 0, 0]); e.addChild(g) }
             var t: Entity?; if moi { let x = Entity(); x.addChild(Formes.texte(String(M["valeurs"][v].i), 0.26, teinte)); e.addChild(x); t = x }
             racine.addChild(e); pierres.append((e, t, v, moi, false))
         } }

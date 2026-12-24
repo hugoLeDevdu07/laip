@@ -5,6 +5,7 @@ import SwiftUI
 private struct Echelle: EnvironmentKey { static let defaultValue: CGFloat = 1 }
 extension EnvironmentValues { var echelle: CGFloat { get { self[Echelle.self] } set { self[Echelle.self] = newValue } } }
 struct Titre: ViewModifier { @Environment(\.echelle) var k; let t: CGFloat, g: Font.Weight; func body(content: Content) -> some View { content.font(.system(size: t * k, weight: g, design: .rounded)) } }
+extension Double { var virgule: String { formatted(.number.precision(.fractionLength(1)).locale(Locale(identifier: "fr_FR"))) } }
 extension View {
     func texte(_ t: CGFloat, _ g: Font.Weight = .semibold) -> some View { modifier(Titre(t: t, g: g)) }
     /// Une plaque sombre derrière le texte : il se lit sur n'importe quel salon.
@@ -120,7 +121,7 @@ struct Partie: View {
             if !m.calage.camera { Carton(titre: "La caméra est fermée", texte: "Réglages, LAIP AR, Appareil photo : autorise-la, puis reviens ici.") }
             if m.salon["pause"].b { Pause() }
             if let a = m.alerte { Alerte(texte: a) }
-        }
+        }.statusBarHidden()
     }
 }
 struct Alerte: View {
@@ -185,7 +186,7 @@ struct Scan: View {
             VStack(spacing: 12) {
                 PlanDessin(plan: PlanVu(s["plan"])).frame(height: 190)
                 Text(m2 < assez ? "Montre le sol, puis les meubles" : "Le terrain est assez grand").texte(25, .black)
-                Text("\(m2.formatted(.number.precision(.fractionLength(1)))) m² de sol dégagé" + (m2 < assez ? ", il en faut \(Int(assez))." : ". Continue à filmer pour l’agrandir.")).texte(17, .medium)
+                Text("\(m2.virgule) m² de sol dégagé" + (m2 < assez ? ", il en faut \(Int(assez))." : ". Continue à filmer pour l’agrandir.")).texte(17, .medium)
                 ProgressView(value: min(1, m2 / assez)).tint(.menthe)
                 if !enCours.isEmpty { Text("On attend le calage de \(enCours.map { $0["nom"].s }.joined(separator: ", ")).").texte(16, .medium) }
                 Button("C’est bon, on joue") { m.agir(["type": "pret"]) }.buttonStyle(Bouton()).disabled(!s["pretAJouer"].b)
@@ -217,8 +218,8 @@ struct Annonce: View {
             Sortie(); Spacer()
             VStack(spacing: 14) {
                 if m.salon["total"].i > 1 { Text("Manche \(m.salon["manche"].i) sur \(m.salon["total"].i)").texte(16, .heavy).foregroundStyle(Color.beurre) }
-                Text(m.salon["parole"].s).texte(28, .black); Text(role).texte(18, .semibold)
-                Label(m.salon["prudence"].s, systemImage: "figure.walk").texte(15, .semibold).foregroundStyle(Color.nuit).padding(12).frame(maxWidth: .infinity).plaque(.beurre, rayon: 14)
+                Text(m.salon["parole"].s).texte(28, .black).fixedSize(horizontal: false, vertical: true); Text(role).texte(18, .semibold).fixedSize(horizontal: false, vertical: true)
+                Label(m.salon["prudence"].s, systemImage: "figure.walk").texte(15, .semibold).fixedSize(horizontal: false, vertical: true).foregroundStyle(Color.nuit).padding(12).frame(maxWidth: .infinity).plaque(.beurre, rayon: 14)
                 PretBouton(texte: "Je suis prêt")
             }.multilineTextAlignment(.center).padding(20).frame(maxWidth: .infinity).plaque()
         }.padding(16)
@@ -287,7 +288,7 @@ struct JeuTresor: View {
             } else if T["e"].i == 0 {
                 VStack(spacing: 14) { Text("🙈").font(.system(size: 90 * k)); Text("Retourne-toi !").texte(38, .black); Text("On cache deux coffres. L’un des deux mord.").texte(18, .semibold) }.multilineTextAlignment(.center).padding(30).plaque(.nuit.opacity(0.94))
             } else if cache { VStack { Spacer(); Consigne(t: "Pas un mot, pas un regard. Plus ils mettent de temps, plus tu gagnes.") }.padding(16) }
-            else if !moi[3].nul { VStack { Spacer(); Consigne(t: "Trouvé en \(moi[3].d.formatted()) s. Ne dis rien aux autres !", c: .menthe) }.padding(16) }
+            else if !moi[3].nul { VStack { Spacer(); Consigne(t: "Trouvé en \(moi[3].d.virgule) s. Ne dis rien aux autres !", c: .menthe) }.padding(16) }
             else {
                 if ouvre > 0 { ZStack { Circle().stroke(Color.nuit.opacity(0.6), lineWidth: 12); Circle().trim(from: 0, to: ouvre).stroke(Color.beurre, style: .init(lineWidth: 12, lineCap: .round)).rotationEffect(.degrees(-90)) }.frame(width: 130 * k) }
                 VStack(spacing: 12) {

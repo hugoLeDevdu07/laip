@@ -12,7 +12,7 @@ import UIKit
 
     mutating func installer(_ v: ARView, _ racine: AnchorEntity) {
         v.environment.background = .color(UIColor(red: 0.13, green: 0.15, blue: 0.17, alpha: 1)); camera.camera.fieldOfViewInDegrees = 62
-        let l = DirectionalLight(); l.light.intensity = 2600; l.look(at: .zero, from: [1.5, 4, 3], relativeTo: nil); let l2 = DirectionalLight(); l2.light.intensity = 900; l2.look(at: .zero, from: [-3, 2, -2], relativeTo: nil)
+        let l = DirectionalLight(); l.light.intensity = 1500; l.look(at: .zero, from: [1.5, 4, 3], relativeTo: nil); let l2 = DirectionalLight(); l2.light.intensity = 400; l2.look(at: .zero, from: [-3, 2, -2], relativeTo: nil)
         for e in [camera, l, l2, piece] as [Entity] { racine.addChild(e) }
     }
     /// Le même salon que Plan.temoin() sur le PC.
