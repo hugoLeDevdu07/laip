@@ -17,7 +17,7 @@
   "Chaque place gagnée vaut 1 point, chaque éjection 2, le dernier 0. Une fois sorti, souffle sur les autres."
  ],
  "reponses": [],
- "version": 3,
+ "version": 4,
  "cree": 1797980653371,
  "etat": "essai",
  "quoi": "fabriquer",
@@ -73,6 +73,19 @@
     "Chaque place gagnée vaut 1 point, chaque éjection 2, le dernier 0. Une fois sorti, souffle sur les autres."
    ],
    "equilibre": "Mesuré avec des robots, de 2 à 12 joueurs. Lâcher au blanc rapporte 41 % de plus qu'une petite poussée en duel, 14 à 15 % à quatre ou huit joueurs, 3 % à douze, et de 30 à 91 % de plus que trop charger. Contrer change peu le score moyen (de −4 à +9 % selon la table) : un contre raté te met en déséquilibre. Le dernier d'une manche ne marque rien. Plus de 8 sorties sur 10 viennent d'un autre joueur, dans tous les lieux. Les bonus ne donnent aucun point : même reçus toute la partie, ils changent le score de −1,9 à +1,0 point en moyenne. La 3e manche, doublée, vaut autant que les deux premières réunies."
+  },
+  {
+   "v": 4,
+   "t": 1798118400000,
+   "quoi": "Arènes 3D plus fluides, avec une finesse qui s'adapte à l'appareil",
+   "regles": [
+    "Éjecte les autres sumos du ring, en 3 manches dans 3 lieux différents. La dernière compte double.",
+    "Marche avec le pouce gauche. Garde POUSSE appuyé et lâche quand l'anneau devient blanc : trop tôt, c'est mou, trop tard, tu dérapes.",
+    "Une poussée arrive ? Touche CONTRE juste avant : elle repart dans l'autre sens.",
+    "Le ring rétrécit. Méfie-toi du couloir rouge, du vent et des dalles qui rougissent.",
+    "Chaque place gagnée vaut 1 point, chaque éjection 2, le dernier 0. Une fois sorti, souffle sur les autres."
+   ],
+   "equilibre": "Mesuré avec des robots, de 2 à 12 joueurs. Lâcher au blanc rapporte 41 % de plus qu'une petite poussée en duel, 14 à 15 % à quatre ou huit joueurs, 3 % à douze, et de 30 à 91 % de plus que trop charger. Contrer change peu le score moyen (de −4 à +9 % selon la table) : un contre raté te met en déséquilibre. Le dernier d'une manche ne marque rien. Plus de 8 sorties sur 10 viennent d'un autre joueur, dans tous les lieux. Les bonus ne donnent aucun point : même reçus toute la partie, ils changent le score de −1,9 à +1,0 point en moyenne. La 3e manche, doublée, vaut autant que les deux premières réunies."
   }
  ],
  "verifie": {
@@ -82,6 +95,6 @@
   "minutes": 2
  },
  "publie": 1797989000000,
- "versionPublique": 3,
+ "versionPublique": 4,
  "plaintes": []
 }
