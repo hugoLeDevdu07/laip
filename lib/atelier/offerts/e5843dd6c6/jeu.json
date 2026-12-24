@@ -1,0 +1,55 @@
+{
+ "id": "e5843dd6c6",
+ "demande": "Un quiz de culture générale en deux équipes, Plume et Gomme : paris, estimations, cartes, frises et vols de points.",
+ "style": "quiz",
+ "ambiance": "papier",
+ "createur": {
+  "id": 0,
+  "pseudo": "LAIP",
+  "emoji": "✏️"
+ },
+ "nom": "Plume contre Gomme",
+ "regles": [
+  "Plume affronte Gomme : l'équipe à la meilleure moyenne de points gagne.",
+  "Au Pari, tu mises Prudent (+2 ou −1) ou Sûr (+3 ou −3). En finale, tu mises Prudent (+4 ou −2) ou Audacieux (+6 ou −6).",
+  "À l'Estimation et à la Carte, le plus proche prend 3 points et le plus loin 0. À la Frise, tu marques le nombre de cartes bien placées, moins une.",
+  "Au Vol, une bonne réponse rapporte +2 et tu prends 1 point à un rival. Une fausse coûte −1, et tu caches un cadenas sur un coéquipier.",
+  "À chaque épreuve, l'équipe en tête donne +1 à ses membres (+2 en finale). Le dernier de la table ne marque pas."
+ ],
+ "reponses": [],
+ "version": 4,
+ "cree": 1798128200000,
+ "etat": "essai",
+ "quoi": "fabriquer",
+ "echec": null,
+ "etapes": [],
+ "icone": "✏️",
+ "accroche": "Deux équipes, six épreuves, des voleurs en classe et une finale qui compte double !",
+ "min": 2,
+ "max": 12,
+ "minutes": 5,
+ "equilibre": "Sûr et Audacieux ne rapportent plus que Prudent que si tu as au moins deux chances sur trois d'avoir juste : dans le doute, reste Prudent. Au Vol, tu ne perds jamais plus de 2 points, et un cadenas bloque le premier voleur qui vise ton protégé. En simulation, Gomme gagne en moyenne 2,4 points par épreuve et Plume 2,3 : les deux camps se valent.",
+ "adultes": false,
+ "plan": "",
+ "questions": [],
+ "contrat": 2,
+ "capteurs": [],
+ "versions": [
+  {
+   "v": 4,
+   "t": 1798128200000,
+   "quoi": "Première version livrée",
+   "regles": [
+    "Plume affronte Gomme : l'équipe à la meilleure moyenne de points gagne.",
+    "Au Pari, tu mises Prudent (+2 ou −1) ou Sûr (+3 ou −3). En finale, tu mises Prudent (+4 ou −2) ou Audacieux (+6 ou −6).",
+    "À l'Estimation et à la Carte, le plus proche prend 3 points et le plus loin 0. À la Frise, tu marques le nombre de cartes bien placées, moins une.",
+    "Au Vol, une bonne réponse rapporte +2 et tu prends 1 point à un rival. Une fausse coûte −1, et tu caches un cadenas sur un coéquipier.",
+    "À chaque épreuve, l'équipe en tête donne +1 à ses membres (+2 en finale). Le dernier de la table ne marque pas."
+   ],
+   "equilibre": "Sûr et Audacieux ne rapportent plus que Prudent que si tu as au moins deux chances sur trois d'avoir juste : dans le doute, reste Prudent. Au Vol, tu ne perds jamais plus de 2 points, et un cadenas bloque le premier voleur qui vise ton protégé. En simulation, Gomme gagne en moyenne 2,4 points par épreuve et Plume 2,3 : les deux camps se valent."
+  }
+ ],
+ "publie": 1798128200000,
+ "versionPublique": 4,
+ "plaintes": []
+}
