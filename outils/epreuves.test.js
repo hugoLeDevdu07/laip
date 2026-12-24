@@ -46,7 +46,7 @@ test('les montgolfières : chaque route se passe, et le ballon reste dans le cie
 });
 
 test('le bonneteau : ce que montre l’écran finit bien sur la bonne lettre', () => {
-  const places = new Set(); for (const g of GRAINES) for (const p of [0, 1, 2]) { const G = E.gobelets(g, p), A = E.gobeletsA(G, G.fin + 1); assert.equal(G.n, 3 + p); assert.equal(A[G.ou].x, G.bonne); assert.deepEqual(net(A.map((x) => x.x)).sort(), Array.from({ length: G.n }, (_, i) => i)); if (!p) places.add(G.bonne); assert.ok(E.gobeletsA(G, 0).every((x, i) => x.x === i && x.z === 0)); }
+  const places = new Set(); for (const g of GRAINES) for (const p of [0, 1, 2]) { const G = E.gobelets(g, p), A = E.gobeletsA(G, G.fin + 1); assert.equal(G.n, p ? 4 : 3); assert.equal(A[G.ou].x, G.bonne); assert.deepEqual(net(A.map((x) => x.x)).sort(), Array.from({ length: G.n }, (_, i) => i)); if (!p) places.add(G.bonne); assert.ok(E.gobeletsA(G, 0).every((x, i) => x.x === i && x.z === 0)); }
   assert.equal(places.size, 3, 'toutes les places sortent');
 });
 
@@ -69,4 +69,10 @@ test('équilibre : l’adresse paie, les pièges coûtent, et le risque vaut son
 test('aucune classe des manettes n’est cachée par le mode social', async () => {
   const { readFileSync } = await import('node:fs'), lire = (f) => readFileSync(new URL('../public/' + f, import.meta.url), 'utf8'), code = lire('epreuves-jeu.js'), caches = [...lire('social.css').matchAll(/([^{}]+)\{[^}]*display:\s*none[^}]*\}/g)].flatMap((m) => [...m[1].matchAll(/\.commande \.([\w-]+)(?=\s*(?:,|$))/g)].map((x) => x[1]));
   assert.ok(caches.includes('chaud')); const poses = [...code.matchAll(/toggle\('([\w-]+)'/g)].map((m) => m[1]); assert.ok(poses.length > 3); for (const c of poses) assert.ok(!caches.includes(c), c + ' disparaît quand la télé est allumée');
+});
+
+test('le bonneteau : chaque manche va nettement plus vite que la précédente, et reste visible à l’écran', () => {
+  const rythme = (p) => { const x = GRAINES.map((g) => { const t = E.gobelets(g, p).tours; return (t[t.length - 1].t - t[0].t) / (t.length - 1); }); return x.reduce((a, b) => a + b) / x.length; }, [a, b, c] = [0, 1, 2].map(rythme);
+  assert.ok(a > 0.6 && a < 0.7, 'la première manche ne change pas : ' + a); assert.ok(a / b > 1.4 && a / c > 2, [a, b, c].join());
+  for (const g of GRAINES) assert.ok(E.gobelets(g, 2).tours.every((o) => o.d > 0.18), 'moins de 11 images par échange'); assert.ok(E.gobelets(1, 2).fin < 8);
 });

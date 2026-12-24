@@ -163,12 +163,12 @@ var Epreuves = (function () {
   }
 
   // ---------- Le bonneteau ----------
-  // Une perle sous un gobelet, on mélange, on la retrouve. Trois gobelets, puis quatre, puis cinq, et toujours plus vite.
+  // Une perle sous un gobelet, on mélange, on la retrouve. La vitesse fait la difficulté : des échanges 1,5 fois plus rapprochés à la deuxième manche, plus de 2 fois à la dernière, et un seul gobelet de plus.
   function gobelets(graine, palier) {
-    var P = palier || 0, r = tirage(graine), n = 3 + Math.round(P), ou = Math.floor(r() * n), t = [], a = 2.3, place = ou, avant = '', nb = 6 + Math.round(1.5 * P), d0 = 0.66 - 0.1 * P;
+    var P = palier || 0, r = tirage(graine), n = 3 + Math.min(1, Math.round(P)), ou = Math.floor(r() * n), t = [], a = 2.3, place = ou, avant = '', nb = 6 + Math.round(5 * P), d0 = 0.66 * Math.pow(0.66, P), souffle = 0.07 * Math.pow(0.65, P);
     for (var i = 0; i < nb; i++) {
       var x, y, e = 0; do { x = Math.floor(r() * n); y = Math.floor(r() * n); } while (++e < 40 && (x === y || x + ',' + y === avant || y + ',' + x === avant || (i % 2 === 0 && x !== place && y !== place))); // la perle bouge au moins une fois sur deux
-      avant = x + ',' + y; var d = d0 * (1 - 0.35 * i / nb); t.push({ t: a, d: d, a: x, b: y, haut: r() < 0.5 }); a += d + 0.07; if (place === x) place = y; else if (place === y) place = x;
+      avant = x + ',' + y; var d = d0 * (1 - 0.35 * i / nb); t.push({ t: a, d: d, a: x, b: y, haut: r() < 0.5 }); a += d + souffle; if (place === x) place = y; else if (place === y) place = x;
     }
     return { n: n, ou: ou, tours: t, fin: a + 0.25, bonne: place };
   }

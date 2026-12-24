@@ -167,6 +167,7 @@ L'île au trésor (`ile`), Nuit de pêche (`peche`), La pression parfaite (`bier
 - Sans capteur : le doigt pour marcher et la pelle pour creuser, un toucher pour ferrer, une réglette pour pencher le verre, le doigt posé pour monter. Un téléphone rechargé retrouve ses points (`garder`).
 - Un envoi en direct vers la télé compte cinq nombres au plus (`direct`, `lib/salon.js`).
 - Équilibre, mesuré par `node outils/epreuves-mesures.js` : courir au grand coffre (40 points, à disputer) rapporte autant que continuer à fouiller ; la fente aux rubis vaut la route large pour une main moyenne, plus pour une main sûre, moins pour une maladroite ; déterrer les barils divise les points presque par deux. Les objectifs suivent le nombre de joueurs sur l'île.
+- Le bonneteau se durcit par la vitesse, plus que par le nombre de gobelets (3, puis 4 et 4) : un échange toutes les 0,63 s, puis 0,42 s, puis 0,27 s, et 6, 11, puis 16 échanges.
 - Essayer un seul mini-jeu : `PARTY_DEFIS=ile PARTY_FORMATS=tous npm start`.
 
 ## Des manches de plus en plus dures
