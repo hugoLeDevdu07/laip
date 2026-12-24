@@ -12,6 +12,7 @@ import { compiler, jugerBilan, jugerPartie, jugerRoles, mesurerRoles } from '../
 import { creerAtelier } from '../lib/atelier/index.js';
 import { ajouterVersion, poserJeu } from './atelier-banc.js';
 import { creerIA } from '../lib/ia.js';
+import { lancerEnFond, nettoyerFond } from '../lib/ia-fond.js';
 import { Moteur } from '../lib/atelier/moteur.js';
 
 process.env.LAIP_NAVIGATEUR = ''; // les écrans se contrôlent avec outils/atelier-controle.js
@@ -137,6 +138,16 @@ test('une réponse pleine de réflexion laisse une trace, puis recommence une se
   } finally { if (avant === undefined) delete process.env.PARTY_CLAUDE; else process.env.PARTY_CLAUDE = avant; }
 });
 
+test('un appel fini dont le numéro sert à un autre programme rend sa réponse et ne l’arrête pas', { timeout: 20000 }, async () => {
+  const d = join(mkdtempSync(join(tmpdir(), 'laip-numero-')), 'appels'), autre = spawn(process.execPath, ['-e', 'setTimeout(()=>{},15000)'], { detached: true, stdio: 'ignore' });
+  const demande = { dossier: d, cle: 'x', exe: process.execPath, args: ['-e', "console.log(JSON.stringify({type:'result',result:'ok'}))"], options: {}, entree: '', delai: 5 };
+  try {
+    await lancerEnFond(demande); const f = join(d, readdirSync(d).find((x) => x.endsWith('.json'))); writeFileSync(f, JSON.stringify({ pid: autre.pid, debut: Date.now() }));
+    const t = Date.now(); assert.equal(JSON.parse((await lancerEnFond(demande)).sortie).result, 'ok'); assert.ok(Date.now() - t < 2000, 'la réponse déjà écrite est rendue tout de suite');
+    nettoyerFond(d); await dormir(700); assert.equal(autre.exitCode ?? autre.signalCode, null, 'l’autre programme tourne toujours');
+  } finally { autre.kill(); }
+});
+
 test('une réponse coupée est refusée, un bloc absent garde l’ancien', () => {
   assert.throws(() => decouper('===LOGIQUE===\nabc')); assert.deepEqual(decouper('===LOGIQUE===\nabc\n===FIN===', { logique: 'x', ecran: 'y', css: 'z' }), { logique: 'abc', ecran: 'y', css: 'z' });
 });
@@ -218,7 +229,7 @@ test('modifier un jeu le fait évoluer lui-même : essai par le demandeur, publi
 });
 
 test('une mise à jour de LAIP n’écrase pas les évolutions, et une ancienne copie peut rejoindre son jeu', () => {
-  const d = mkdtempSync(join(tmpdir(), 'laip-versions-')), pf = { db: { reglage: () => null, joueur: () => ({}) }, diffuser() {}, ia: { claudeInstalle: () => false } }, dir = join(d, 'jeux', 'sumo-neon'), f = join(dir, 'jeu.json'), lire = () => JSON.parse(readFileSync(f, 'utf8')), ecrire = (j) => writeFileSync(f, JSON.stringify(j));
+  const d = mkdtempSync(join(tmpdir(), 'laip-versions-')), suivies = [], pf = { db: { reglage: () => null, joueur: () => ({}), fondreNotes: (de, vers) => suivies.push(de + ' ' + vers) }, diffuser() {}, ia: { claudeInstalle: () => false } }, dir = join(d, 'jeux', 'sumo-neon'), f = join(dir, 'jeu.json'), lire = () => JSON.parse(readFileSync(f, 'utf8')), ecrire = (j) => writeFileSync(f, JSON.stringify(j));
   const ouvrir = () => creerAtelier(pf, d), qui = { id: 7, pseudo: 'Zoé', emoji: '🦊' }, trouver = (a) => { const v = a.vue(7); return [...v.miens, ...v.autres].find((j) => j.id === 'sumo-neon'); };
   ouvrir(); let j = lire(); assert.equal(j.version, 2); assert.equal(j.versions.length, 1, 'seule la version livrée avec ses fichiers est proposée');
   // Installation d'avant la 0.7, restée en version 1, jamais modifiée : elle suit LAIP.
@@ -241,6 +252,7 @@ test('une mise à jour de LAIP n’écrase pas les évolutions, et une ancienne 
     assert.deepEqual([v, y.versionPublique, y.questions.length, y.regles], [6, 6, 1, ['Pousse.', 'Reste dedans.']]); assert.deepEqual(y.versions.find((x) => x.v === 4).regles, ['bananes']); assert.equal(readFileSync(join(e, 'jeux', 'sumo-neon', 'v6', 'logique.js'), 'utf8'), '// retouche c1c1'); }
   a.agir(qui, { quoi: 'revenir', id: 'sumo-neon', v: 5 }); assert.equal(a.fiche('cree:sumo-neon', 99).version, 4); a.agir(qui, { quoi: 'publier', id: 'sumo-neon' }); assert.equal(trouver(a).proposee, null); assert.notEqual(a.fiche('cree:sumo-neon', 99).code.logique, '// copie');
   assert.throws(() => a.agir(qui, { quoi: 'modifier', id: 'sumo-neon', demande: 'Plus rapide' }), /Claude Code/); assert.equal(trouver(a).retouche, lire().retouche ?? undefined, 'une demande refusée ne change rien');
+  assert.ok(suivies.some((x) => /^cree:.+ cree:sumo-neon$/.test(x)), 'les étoiles de la copie rejoignent le jeu');
 });
 
 test('Un jeu fabriqué à part se pose dans LAIP, à l’essai, pour son seul créateur', () => {

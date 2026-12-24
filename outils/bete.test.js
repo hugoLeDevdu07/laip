@@ -112,3 +112,10 @@ test('chaque règle apporte une folie, jamais deux fois la même en neuf règles
   const vues = [], suite = Array.from({ length: 300 }, () => folie(vues)); suite.forEach((f, i) => { assert.ok(f in FOLIES); assert.ok(!suite.slice(Math.max(0, i - 8), i).includes(f)); });
   const s = partie(4); s.mutation = { votes: {}, choix: [validerRegle({ nom: 'r', quand: 'gagne', filtre: 'toujours', cible: 'lui', effet: 'avance', valeur: 1 }), null], ia: false }; s.mutation.choix[1] = s.mutation.choix[0]; s.adopter(); assert.equal(s.phase, 'regle'); assert.ok(s.vue(1).folie in FOLIES); assert.equal(s.vue(1).nouvelle.folie.length, 2);
 });
+
+test('la Bête ne grandit que si un vrai joueur est là', () => {
+  const R = validerRegle({ nom: 'r', quand: 'gagne', filtre: 'toujours', cible: 'lui', effet: 'avance', valeur: 1 });
+  const jouer = (tours, geste, connecte = () => true) => { const s = partie(4); for (let m = 1; m <= tours; m++) { s.manche = m; s.joueurs.forEach((j) => { j.connecte = connecte(m); }); if (geste(m)) s.present(); s.compterPresence(); if (m % 3 === 0) { s.mutation = { votes: {}, choix: [R, R] }; s.adopter(); } } const b = s.pf.bete; return b.generation === 1 ? b.seve : cout(1) + b.seve; };
+  assert.equal(jouer(9, () => false), 0, 'personne ne joue'); assert.equal(jouer(9, () => true, () => false), 0, 'téléphones fermés'); assert.ok(Math.abs(jouer(6, () => true) - 2) < 0.01);
+  assert.ok(Math.abs(jouer(6, (m) => m % 2 === 1) - 2) < 0.01, 'regarder un tour sur deux compte'); assert.ok(Math.abs(jouer(9, (m) => m === 1) - 2 / 3) < 0.01, 'abandonnée après le premier tour');
+});
