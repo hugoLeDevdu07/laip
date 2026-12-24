@@ -225,6 +225,17 @@ Un jeu créé porte `contrat: 2` ; ceux d'avant gardent leurs anciens contrôles
 - `node outils/atelier-poser.js <dossier du jeu> <données> <numéro du profil>` : le met dans LAIP, à l'essai, pour son seul créateur.
 - Nouveau défaut vu en soirée : une ligne dans la fiche, et un contrôle si une machine peut le voir, avec son essai.
 
+## L'accueil du téléphone (depuis la 0.6.43)
+
+`public/accueil.js` et `public/accueil.css` (classes préfixées `ac-`) habillent le hall construit par `ecranHall` dans `app.js`. La télé, `/hote` et une partie en cours n'en voient rien.
+
+- **La barre du bas** mène aux trois étages du hall, repérés par `data-coin` : `jeux`, `atelier`, `joueurs`. Un étage de plus : une section avec son `data-coin` et une entrée dans `COINS` et `ICONES`. En revenant d'un profil ou de l'atelier, on retrouve la hauteur où on était.
+- **Les parties ouvertes** (`live.salons`) restent collées au-dessus de cette barre, sur tous les écrans hors partie, la salle d'attente la plus récente d'abord. Une partie qui s'ouvre se déploie six secondes, puis se range sans disparaître. `resume()` d'un salon donne `ouverte` : faux si la partie est pleine, ou si un jeu de l'atelier a commencé. Un jeu dont le maximum de joueurs est dans `JEUX` n'a rien à faire.
+- **Le coin atelier** montre les créations du joueur qui ne sont pas publiées, celles qui l'attendent d'abord, puis celles des autres en fabrication. Tout vient de `atelier.resume` (`miens`, `autres`).
+- **L'ambiance** prend la couleur la plus vive de l'affiche du milieu de l'écran. L'affiche touchée vole jusqu'à la salle d'attente (`partir`, `arriver`) : le nouvel écran la reçoit s'il a une `.affiche-jeu.grande`. Un refus du PC annule le vol.
+- Toutes les animations s'éteignent avec le réglage « réduire les animations » du téléphone. Jamais de `transform` sur `#app`.
+- Tests : `outils/accueil.test.js`, dont une visite dans un vrai navigateur avec `LAIP_NAVIGATEUR=<chemin>`.
+
 ## Les étoiles des jeux
 
 Chaque joueur note un jeu de 1 à 5 étoiles et peut changer ou retirer sa note (`POST /api/note`, 0 pour retirer). Une seule note par joueur et par jeu, dans la table `notes`, sous l'identifiant du jeu sans numéro de version (`bete`, `cree:…`) : elle suit le jeu quand il évolue. Si un jeu en remplace un autre, `db.fondreNotes(ancien, nouveau)` déplace les avis.
