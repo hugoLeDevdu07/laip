@@ -1,0 +1,61 @@
+.cri { margin-left: auto; font-size: 32px; font-weight: 900; color: var(--accent2); font-family: monospace; white-space: nowrap; animation: crie .45s ease-in-out infinite alternate; }
+@keyframes crie { from { transform: scale(1); } to { transform: scale(1.08); } }
+.tete { align-items: center; gap: 6px; }
+.tete b { font-size: 17px; line-height: 1.15; }
+.tete .sous { font-size: 13px; }
+.tel { gap: 6px; min-height: 100%; transition: background .15s; }
+.tel.rouge { background: #5a0f0a; }
+#jeu > .tel { flex: none; height: calc(100vh - 34px); min-height: 0; }
+.tel > * { flex: none; }
+.tel > .cadre { position: relative; flex: 3 1 0; min-height: 0; }
+.tel > .cadre.terrain { flex: 4 1 0; }
+.cadre .toile { position: absolute; top: 0; left: 0; width: 100% !important; height: 100% !important; max-width: none; }
+.tel > .voix { flex: 1.2 1 0; min-height: 0; display: flex; overflow: hidden; }
+.tel > .voix.grande { flex: 2 1 0; }
+.tel > .voix.sans { flex: 0 0 40px; }
+.voix .micro-kit { flex: 1; min-height: 0; }
+.voix.sans .micro-kit b { font-size: 16px; padding: 0 6px; white-space: nowrap; }
+
+.echauf { min-height: calc(100vh - 34px); display: flex; flex-direction: column; gap: 14px; text-align: center; border-radius: var(--rond); padding: 12px; box-sizing: border-box; background: #14352a; color: #fff; transition: background .2s; font-family: monospace; }
+.echauf.grave { background: #1d58c8; }
+.echauf.aigu { background: #d32a80; }
+.echauf .gros { flex: 1; display: flex; align-items: center; justify-content: center; font-size: 72px; font-weight: 900; line-height: 1; }
+.echauf .dit { font-size: 22px; font-weight: 800; }
+.echauf .voix { flex: 1.6 1 0; min-height: 0; display: flex; }
+.tele .echauf { min-height: 0; height: calc(100vh - 40px); padding: 30px; }
+.tele .echauf .gros { font-size: 210px; }
+.tele .echauf .dit { font-size: 46px; }
+.choeur { display: flex; flex-wrap: wrap; justify-content: center; gap: 26px; padding: 24px; font-size: 28px; }
+.choeur > div { transition: transform .12s; }
+.arrive { display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; gap: 10px; font-size: 20px; font-weight: 800; background: #1d58c8; color: #fff; border-radius: var(--rond); }
+.arrive .gros { font-size: 120px; font-weight: 900; line-height: 1; color: #ffd23a; }
+.cri { transform-origin: right center; }
+.voile { position: absolute; inset: 0; pointer-events: none; z-index: 2; }
+.plein > .haut { z-index: 3; }
+.voile .toile, .cadre .toile + .toile { background: transparent !important; border-radius: 0; }
+.voile .toile { width: 100% !important; height: 100% !important; max-width: none; }
+.cadre .toile.trois { z-index: 0; }
+.cadre .toile + .toile { z-index: 1; }
+.vote { font-family: monospace; text-align: center; box-sizing: border-box; }
+.vote .question { font-size: 24px; font-weight: 900; padding: 6px 4px; }
+.vote .note { font-size: 15px; font-weight: 700; padding: 4px; }
+.urne { display: flex; flex-direction: column; gap: 6px; border-radius: var(--rond); padding: 10px; color: #fff; background: #1d58c8; border: 5px solid transparent; }
+.tel > .urne { flex: 1 1 0; min-height: 0; }
+.urne.v1 { background: #1d7a4a; }
+.urne.moi { border-color: #ffd23a; }
+.urne .bouton { flex: 1; min-height: 60px; width: 100%; font-size: 24px; font-weight: 900; background: rgba(0,0,0,.28); color: #fff; }
+.urne span { font-size: 15px; font-weight: 700; }
+.tele .vote { height: calc(100vh - 40px); display: flex; flex-direction: column; gap: 22px; padding: 26px; }
+.tele .vote .question { font-size: 54px; }
+.tele .vote .note { font-size: 28px; }
+.camps { flex: 1; min-height: 0; display: flex; gap: 30px; }
+.camp { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; border-radius: var(--rond); background: #1d58c8; color: #fff; padding: 16px; font-size: 26px; font-weight: 700; }
+.camp.v1 { background: #1d7a4a; }
+.camp .signe { font-size: 110px; line-height: 1; }
+.camp b { font-size: 50px; }
+.electeurs { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; min-height: 60px; }
+.sanslim { text-align: center; font-family: monospace; font-size: 15px; font-weight: 900; line-height: 20px; color: #fff; background: #1d7a4a; border-radius: 10px; }
+.sanslim.aide { background: #b3420e; }
+.tele .sanslim { font-size: 24px; line-height: 34px; }
+.tete .bouton.arret { margin-left: auto; width: auto; flex: none; min-height: 56px; padding: 0 14px; font-size: 16px; }
+.tete .bouton.arret.sur { background: #d3202a; color: #fff; }

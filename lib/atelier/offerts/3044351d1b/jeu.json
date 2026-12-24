@@ -1,0 +1,55 @@
+{
+ "id": "3044351d1b",
+ "demande": "Un dîner chez des vampires : un seul invité est humain et doit passer inaperçu.",
+ "style": "bluff",
+ "ambiance": "nuit",
+ "createur": {
+  "id": 0,
+  "pseudo": "LAIP",
+  "emoji": "🧛"
+ },
+ "nom": "Pas une goutte",
+ "regles": [
+  "Le but : un seul joueur est humain. Vampires, trouvez-le. Humain, ne te fais pas trouver.",
+  "Les vampires boivent, pas lui : son verre reste plein. À chaque service, flaire quelqu’un pour savoir, en secret, si son verre est plein.",
+  "L’humain peut ruser : une fois vider son verre dans la plante, une fois le refiler à la personne qu’il flaire.",
+  "Après trois services, chacun accuse : « je crois » (+2 ou −1) ou « je le jure » (+4 ou −3). L’humain marque s’il a trompé tout le monde, ou presque.",
+  "Trois dîners, un nouvel humain à chaque fois. Le dernier compte double."
+ ],
+ "reponses": [],
+ "version": 3,
+ "cree": 1798126200000,
+ "etat": "essai",
+ "quoi": "fabriquer",
+ "echec": null,
+ "etapes": [],
+ "icone": "🧛",
+ "accroche": "Un humain se cache parmi les vampires. Son verre plein le trahit : trouvez-le !",
+ "min": 5,
+ "max": 12,
+ "minutes": 7,
+ "equilibre": "« Je crois » et « Je le jure » rapportent autant quand on hésite entre deux suspects. « Je le jure » ne paie que si l'on est sûr, et le dernier du dîner qui a juré à tort reçoit en plus le gage. Ne rien faire coûte cher : en simulation, un joueur passif ne bat que 5 % de ses adversaires et un joueur attentif en bat 62 %. Les deux rôles se valent : entre joueurs moyens, de 5 à 12 à table, l'écart entre l'humain et un vampire reste sous un demi-point par dîner. À partir de 7 joueurs, l'humain est plus dur à trouver, donc il gagne moins quand il réussit. Entre débutants l'humain a l'avantage, entre très bons joueurs les vampires, toujours de moins d'un point.",
+ "adultes": false,
+ "plan": "",
+ "questions": [],
+ "contrat": 2,
+ "capteurs": [],
+ "versions": [
+  {
+   "v": 3,
+   "t": 1798126200000,
+   "quoi": "Première version livrée",
+   "regles": [
+    "Le but : un seul joueur est humain. Vampires, trouvez-le. Humain, ne te fais pas trouver.",
+    "Les vampires boivent, pas lui : son verre reste plein. À chaque service, flaire quelqu’un pour savoir, en secret, si son verre est plein.",
+    "L’humain peut ruser : une fois vider son verre dans la plante, une fois le refiler à la personne qu’il flaire.",
+    "Après trois services, chacun accuse : « je crois » (+2 ou −1) ou « je le jure » (+4 ou −3). L’humain marque s’il a trompé tout le monde, ou presque.",
+    "Trois dîners, un nouvel humain à chaque fois. Le dernier compte double."
+   ],
+   "equilibre": "« Je crois » et « Je le jure » rapportent autant quand on hésite entre deux suspects. « Je le jure » ne paie que si l'on est sûr, et le dernier du dîner qui a juré à tort reçoit en plus le gage. Ne rien faire coûte cher : en simulation, un joueur passif ne bat que 5 % de ses adversaires et un joueur attentif en bat 62 %. Les deux rôles se valent : entre joueurs moyens, de 5 à 12 à table, l'écart entre l'humain et un vampire reste sous un demi-point par dîner. À partir de 7 joueurs, l'humain est plus dur à trouver, donc il gagne moins quand il réussit. Entre débutants l'humain a l'avantage, entre très bons joueurs les vampires, toujours de moins d'un point."
+  }
+ ],
+ "publie": 1798126200000,
+ "versionPublique": 3,
+ "plaintes": []
+}

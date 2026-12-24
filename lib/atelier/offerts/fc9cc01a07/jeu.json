@@ -1,0 +1,58 @@
+{
+ "id": "fc9cc01a07",
+ "demande": "Une course de tortues vers la mer, en 3D, sur trois circuits, avec des objets à ramasser et à lancer.",
+ "style": "arcade",
+ "ambiance": "neon",
+ "createur": {
+  "id": 0,
+  "pseudo": "LAIP",
+  "emoji": "🐢"
+ },
+ "nom": "Tortues Turbo",
+ "regles": [
+  "Trois circuits, trois manches ; la première tortue à l'eau lance les 12 dernières secondes.",
+  "Pose le pouce pour courir et glisse pour tourner. Lâché, ta tortue s'arrête.",
+  "Une bulle va à la première qui la touche ! Un objet en main, un en réserve. La bulle d'or cache le sien.",
+  "Pastèque : un appui pour viser, à l'arrêt, un autre pour tirer. Le reste se lance en courant.",
+  "CHARGE bouscule et vole un objet. En l'air, le même bouton fait une figure, qui donne un turbo.",
+  "4 points au premier, 0 au dernier, doublés à la manche 3."
+ ],
+ "reponses": [],
+ "version": 8,
+ "cree": 1798126200000,
+ "etat": "essai",
+ "quoi": "fabriquer",
+ "echec": null,
+ "etapes": [],
+ "icone": "🐢",
+ "accroche": "Fonce vers la mer, garde un objet en réserve et vise le premier à la pastèque !",
+ "min": 2,
+ "max": 12,
+ "minutes": 4,
+ "equilibre": "Chaque objet a été mesuré sur des centaines de courses de robots : le garder rapporte de 0,02 à 0,19 point, et la bulle d'or, dont on ignore le contenu, à peine plus qu'une bulle ordinaire. Une bulle va à la première qui la touche, puis revient avec un autre objet 1 à 2,5 secondes après : la dernière en ramasse presque autant que la première. La pastèque arrête sa cible 3,6 s, mais son tireur s'arrête pour viser : elle ne rapporte presque rien au hasard, et trois fois plus à qui vise bien. La noix de coco et le crabe se lancent sans ralentir et arrêtent 1,4 s au plus. Les mouettes visent le premier une fois sur deux environ, sinon une autre, et on les évite en tournant : en simulation, la tortue de tête au quart de la course gagne plus souvent que les autres, sans être sûre de rien. L'étoile et la mouette ne sortent que de la bulle d'or.",
+ "adultes": false,
+ "plan": "",
+ "questions": [],
+ "contrat": 2,
+ "capteurs": [],
+ "versions": [
+  {
+   "v": 8,
+   "t": 1798126200000,
+   "quoi": "Première version livrée",
+   "regles": [
+    "Trois circuits, trois manches ; la première tortue à l'eau lance les 12 dernières secondes.",
+    "Pose le pouce pour courir et glisse pour tourner. Lâché, ta tortue s'arrête.",
+    "Une bulle va à la première qui la touche ! Un objet en main, un en réserve. La bulle d'or cache le sien.",
+    "Pastèque : un appui pour viser, à l'arrêt, un autre pour tirer. Le reste se lance en courant.",
+    "CHARGE bouscule et vole un objet. En l'air, le même bouton fait une figure, qui donne un turbo.",
+    "4 points au premier, 0 au dernier, doublés à la manche 3."
+   ],
+   "equilibre": "Chaque objet a été mesuré sur des centaines de courses de robots : le garder rapporte de 0,02 à 0,19 point, et la bulle d'or, dont on ignore le contenu, à peine plus qu'une bulle ordinaire. Une bulle va à la première qui la touche, puis revient avec un autre objet 1 à 2,5 secondes après : la dernière en ramasse presque autant que la première. La pastèque arrête sa cible 3,6 s, mais son tireur s'arrête pour viser : elle ne rapporte presque rien au hasard, et trois fois plus à qui vise bien. La noix de coco et le crabe se lancent sans ralentir et arrêtent 1,4 s au plus. Les mouettes visent le premier une fois sur deux environ, sinon une autre, et on les évite en tournant : en simulation, la tortue de tête au quart de la course gagne plus souvent que les autres, sans être sûre de rien. L'étoile et la mouette ne sortent que de la bulle d'or."
+  }
+ ],
+ "publie": 1798126200000,
+ "versionPublique": 8,
+ "plaintes": [],
+ "rendu": "3d"
+}
