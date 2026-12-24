@@ -29,6 +29,16 @@ import simd
         }
         return maille(p, t) ?? .generateSphere(radius: profil.map(\.x).max() ?? 0.1)
     }
+    /// Une dalle de roche : le bord est cassé irrégulièrement, le dessus reste plat pour qu'on y lise la valeur.
+    static func dalle(_ r: Float, _ h: Float, graine: Int) -> MeshResource {
+        let n = 26; var g = UInt64(graine * 104729 + 31); func alea() -> Float { g = (g &* 48271) % 2147483647; return Float(g) / 2147483647 }
+        let bord = (0..<n).map { _ in 0.93 + 0.1 * alea() }, casse = (0..<n).map { _ in 0.86 + 0.07 * alea() }
+        func anneau(_ k: [Float], _ y: Float) -> [SIMD3<Float>] { (0..<n).map { let a = Float($0) / Float(n) * 2 * .pi; return [cos(a) * r * k[$0], y, sin(a) * r * k[$0]] } }
+        let etages = [anneau(bord.map { $0 * 0.8 }, -0.06), anneau(bord, h * 0.45), anneau(casse, h)]; var p: [SIMD3<Float>] = [], t: [UInt32] = []
+        for e in 0..<2 { for i in 0..<n { let j = (i + 1) % n, k = UInt32(p.count); p += [etages[e][i], etages[e][j], etages[e + 1][j], etages[e + 1][i]]; t += [k, k + 2, k + 1, k, k + 3, k + 2] } }
+        let c = UInt32(p.count); p.append([0, h, 0]); p += etages[2]; for i in 0..<n { t += [c, c + 1 + UInt32((i + 1) % n), c + 1 + UInt32(i)] }
+        return maille(p, t) ?? .generateCylinder(height: h, radius: r)
+    }
     static func maille(_ p: [SIMD3<Float>], _ t: [UInt32], uv: [SIMD2<Float>]? = nil) -> MeshResource? {
         var n = [SIMD3<Float>](repeating: .zero, count: p.count)
         for k in stride(from: 0, to: t.count, by: 3) { let a = Int(t[k]), b = Int(t[k + 1]), c = Int(t[k + 2]), v = cross(p[b] - p[a], p[c] - p[a]); n[a] += v; n[b] += v; n[c] += v }
@@ -97,17 +107,21 @@ import simd
 
 /// Un coffre. Le vrai et le faux sont identiques jusqu'à l'ouverture.
 @MainActor final class Coffre {
-    let racine = Entity(); private let couvercle = Entity(), dents = Entity(); private(set) var ouvert: Float = 0; var but: Float = 0
+    let racine = Entity(); private let couvercle = Entity(), dents = Entity(), butin = Entity(); private(set) var ouvert: Float = 0; var but: Float = 0
     init() {
         let bois = Formes.matiere(UIColor(red: 0.52, green: 0.27, blue: 0.13, alpha: 1), rugueux: 0.7), or = Formes.matiere(Formes.beurre, rugueux: 0.25, metal: 0.9), l: Float = 0.34, p: Float = 0.22, h: Float = 0.16
         racine.addChild(Formes.ombre(0.2)); racine.addChild(Formes.objet(.generateBox(size: [l, h, p], cornerRadius: 0.012), bois, [0, h / 2, 0])); couvercle.position = [0, h, -p / 2]; racine.addChild(couvercle)
         couvercle.addChild(Formes.objet(.generateBox(size: [l, 0.09, p], cornerRadius: 0.035), bois, [0, 0.045, p / 2])); for x: Float in [-0.11, 0.11] { racine.addChild(Formes.objet(.generateBox(size: [0.03, h + 0.004, p + 0.012], cornerRadius: 0.004), or, [x, h / 2, 0])); couvercle.addChild(Formes.objet(.generateBox(size: [0.03, 0.096, p + 0.012], cornerRadius: 0.02), or, [x, 0.045, p / 2])) }
-        couvercle.addChild(Formes.objet(.generateBox(size: [0.055, 0.07, 0.02], cornerRadius: 0.008), or, [0, 0.01, p + 0.006])); racine.addChild(Formes.objet(.generateBox(size: [l - 0.05, 0.02, p - 0.05]), Formes.matiere(Formes.beurre, rugueux: 0.3, metal: 0.8, lueur: 0.6), [0, h - 0.012, 0]))
+        couvercle.addChild(Formes.objet(.generateBox(size: [0.055, 0.07, 0.02], cornerRadius: 0.008), or, [0, 0.01, p + 0.006])); // L'or déborde quand le couvercle se lève : des pièces, deux pierres précieuses, une lueur.
+        let piece = Formes.matiere(Formes.beurre, rugueux: 0.22, metal: 0.85, lueur: 0.35), disque = MeshResource.generateCylinder(height: 0.007, radius: 0.024); racine.addChild(butin); butin.position.y = h; butin.isEnabled = false
+        butin.addChild(Formes.objet(.generateBox(size: [l - 0.03, 0.004, p - 0.03]), piece, [0, 0.002, 0]))
+        for k in 0..<30 { let a = Float(k) * 2.4, d = sqrt(Float(k) / 30), e = Formes.objet(disque, piece, [cos(a) * d * (l / 2 - 0.045), 0.008 + 0.04 * (1 - d), sin(a) * d * (p / 2 - 0.04)]); e.orientation = simd_quatf(angle: 0.35 + 0.5 * d, axis: [sin(a), 0, -cos(a)]); butin.addChild(e) }
+        for (x, c) in [(Float(-0.05), Formes.corail), (0.07, Formes.menthe)] { let e = Formes.objet(.generateBox(size: 0.034), Formes.matiere(c, rugueux: 0.08, lueur: 0.5), [x, 0.045, 0.02]); e.orientation = simd_quatf(angle: 0.8, axis: simd_normalize([1, 0.4, 0.6])); butin.addChild(e) }
         for k in 0..<7 { let x = (Float(k) / 6 - 0.5) * (l - 0.05), d = Formes.objet(Formes.cone(0.02, 0.06), Formes.matiere(Formes.os, rugueux: 0.2), [x, 0, p - 0.012]); d.orientation = simd_quatf(angle: .pi, axis: [1, 0, 0]); dents.addChild(d) }
         for x: Float in [-0.07, 0.07] { dents.addChild(Formes.objet(.generateSphere(radius: 0.032), Formes.matiere(Formes.corail, lueur: 1.5), [x, 0.1, p - 0.02])) }; dents.isEnabled = false; couvercle.addChild(dents)
     }
     var mord = false { didSet { dents.isEnabled = mord } }
-    func vivre(_ t: Float, _ dt: Float) { ouvert += (but - ouvert) * min(1, dt * 7); let claque = mord ? abs(sin(t * 13)) * 0.5 : 0; couvercle.orientation = simd_quatf(angle: -(ouvert * 1.7 - claque * ouvert), axis: [1, 0, 0]) }
+    func vivre(_ t: Float, _ dt: Float) { butin.isEnabled = !mord && ouvert > 0.12; ouvert += (but - ouvert) * min(1, dt * 7); let claque = mord ? abs(sin(t * 13)) * 0.5 : 0; couvercle.orientation = simd_quatf(angle: -(ouvert * 1.7 - claque * ouvert), axis: [1, 0, 0]) }
 }
 
 /// Des éclats qui volent puis retombent : lave, confettis, plumes.
