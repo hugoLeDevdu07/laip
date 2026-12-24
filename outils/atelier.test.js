@@ -95,6 +95,15 @@ test('un code malveillant ou bloqué reste dans son bac', { timeout: 60000 }, as
     assert.notEqual(await essayer(mal + ';\n' + base), 'passe', mal);
 });
 
+test('un calcul ralenti par un PC chargé ne finit pas la partie', { timeout: 60000 }, async () => {
+  // Le premier calcul dure plus que l'ancien délai de 600 ms, qui finissait la partie.
+  const m = new Moteur(true), base = exemple('majorite.logique'), lent = 'let tours = 0; const vraiTic = jeu.tic; jeu.tic = (...a) => { if (!tours++) for (let i = 0, x = 0; i < 2.4e9; i++) x = (x + i) | 0; return vraiTic(...a); };';
+  try {
+    await m.charger(base + '\n' + lent); await m.appeler('creer', { graine: 1, joueurs: JOUEURS }); const t = Date.now(); await m.appeler('tic', { dt: 50 });
+    assert.ok(Date.now() - t > 650, 'l’attente est trop courte pour prouver quelque chose : ' + (Date.now() - t) + ' ms'); assert.ok((await m.appeler('tic', { dt: 50 })).vues);
+  } finally { m.fermer(); }
+});
+
 test('les jeux offerts sont installés, se simulent, et ne reviennent pas une fois supprimés', { timeout: 120000 }, async () => {
   const d = mkdtempSync(join(tmpdir(), 'laip-offerts-')), pf = { db: { reglage: () => null }, diffuser() {}, ia: { claudeInstalle: () => false } }, a = creerAtelier(pf, d);
   assert.equal(a.publics().length, OFFERTS);

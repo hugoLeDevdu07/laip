@@ -7,3 +7,4 @@
 - Une montée en difficulté, puis un moment de bascule dans le dernier tiers, annoncé à la voix.
 - Un dégât continu se compte en secondes, pas en points : une base sans défense tient au moins vingt secondes, et le joueur voit d'où vient la perte. Le milieu du terrain ne coûte rien à personne ; pour que la partie se conclue, les dégâts montent peu à peu à la fin.
 - Un duel sans limite de temps doit quand même finir : les dégâts montent peu à peu, sans plafond, et une arène vide coûte aux deux camps. Mesurer aussi deux joueurs prudents et deux joueurs absents, pas seulement des IA qui attaquent.
+- Un objet posé sur le terrain est à tout le monde : le premier qui le touche le prend, il disparaît aussitôt pour les autres, sur tous les écrans. Deux joueurs au même instant : le plus proche, puis le sort, jamais l'ordre des places. Il revient au même endroit après deux ou trois secondes, sinon les derniers ne trouvent plus rien.
