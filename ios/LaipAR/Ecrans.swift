@@ -100,15 +100,16 @@ struct Attente: View {
 // ---------- la partie ----------
 struct Camera: UIViewRepresentable {
     let m: Modele
+    func makeCoordinator() -> Modele { m }
     func makeUIView(context: Context) -> ARView { m.monde.ouvrirVue() }
     func updateUIView(_ v: ARView, context: Context) {}
-    static func dismantleUIView(_ v: ARView, coordinator: ()) {}
+    static func dismantleUIView(_ v: ARView, coordinator: Modele) { Task { @MainActor in coordinator.monde.fermerVue(v) } }
 }
 struct Partie: View {
     @EnvironmentObject var m: Modele
     var body: some View {
         ZStack {
-            Camera(m: m).ignoresSafeArea().onDisappear { m.monde.fermerVue() }
+            Camera(m: m).ignoresSafeArea()
             switch m.phase {
             case "attente": Caler { SalleAttente() }
             case "calage": Caler { Scan() }

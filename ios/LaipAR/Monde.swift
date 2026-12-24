@@ -20,7 +20,7 @@ struct Contexte {
 @MainActor final class Monde {
     private unowned let m: Modele
     private(set) var vue: ARView?
-    private let racine = AnchorEntity(world: matrix_identity_float4x4)
+    private var racine = AnchorEntity(world: matrix_identity_float4x4)
     private var abonnement: Cancellable?, scene: SceneDeJeu?, sceneDe = "", temps: Float = 0
     private(set) var repere: Repere?
     private var visee = Visee(), solY: Float?, piece = PlanPiece(), planVu = PlanVu(), planBrut = "", salonDe = ""
@@ -43,9 +43,10 @@ struct Contexte {
 
     // ---------- la vue ----------
     func ouvrirVue() -> ARView {
-        if let vue { return vue }
+        // Tout est neuf à chaque partie : une vue qui se ferme en retard emporte ses objets, et viderait la suivante.
+        detacher(); racine = AnchorEntity(world: matrix_identity_float4x4)
         #if targetEnvironment(simulator)
-        let v = ARView(frame: .zero); simu.installer(v, racine)
+        simu = Simulation(); let v = ARView(frame: .zero); simu.installer(v, racine)
         #else
         let v = ARView(frame: .zero, cameraMode: .ar, automaticallyConfigureSession: false)
         v.renderOptions = [.disableMotionBlur, .disableDepthOfField, .disableHDR]
@@ -53,15 +54,17 @@ struct Contexte {
         #endif
         v.scene.addAnchor(racine); vue = v; UIApplication.shared.isIdleTimerDisabled = true; m.sons.demarrer()
         abonnement = v.scene.subscribe(to: SceneEvents.Update.self) { [weak self] e in self?.battre(Float(e.deltaTime)) }
-        Task { demarrerCamera(); changer() } // pas pendant que SwiftUI dessine
+        Task { oublierPiece(); demarrerCamera(); changer() } // pas pendant que SwiftUI dessine
         return v
     }
-    func fermerVue() {
-        abonnement = nil; scene = nil; sceneDe = ""; UIApplication.shared.isIdleTimerDisabled = false; m.alerte = nil; m.fleche = nil
+    /// SwiftUI peut fermer l'ancienne vue après avoir ouvert la nouvelle : on ne touche alors à rien.
+    func fermerVue(_ v: ARView) { guard v === vue else { return }; detacher(); oublierPiece(); UIApplication.shared.isIdleTimerDisabled = false; m.alerte = nil; m.fleche = nil }
+    private func detacher() {
+        abonnement?.cancel(); abonnement = nil; scene = nil; sceneDe = ""; image = nil; chargeImage = false; guard let v = vue else { return }
         #if !targetEnvironment(simulator)
-        vue?.session.pause()
+        v.session.pause()
         #endif
-        vue = nil; oublierPiece(); image = nil; chargeImage = false
+        v.scene.removeAnchor(racine); vue = nil
     }
     private func oublierPiece() { repere = nil; visee.vider(); solY = nil; piece = PlanPiece(); m.calage = Modele.Calage(lidar: lidar) }
 
