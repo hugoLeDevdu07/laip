@@ -110,6 +110,8 @@ struct Contexte {
         }
         #endif
         racine.isEnabled = m.calage.cale
+        // Le PC ne nous sait pas calé : premier calage, plan refait par l'hôte, ou envoi perdu. On le redit chaque seconde.
+        if m.calage.cale, m.jeuAR, !m.fiche["cale"].b, tous(1, "cale") { piece.toutRenvoyer(); annoncerCalage() }
         if m.phase == "jeu", !m.salon["pause"].b { scene?.vivre(contexte(dt)) }
         if m.calage.cale { if tous(0.1, "position") { envoyerPosition() }; if tous(1, "plan") { envoyerPlan() } }
         if m.alerte != nil, temps > alerteFin { m.alerte = nil }
@@ -120,9 +122,8 @@ struct Contexte {
     // ---------- ce que dit le PC ----------
     func changer() {
         guard vue != nil else { return }; let s = m.salon
-        if s["id"].s != salonDe { salonDe = s["id"].s; piece.toutRenvoyer(); tours["cale"] = nil }
+        if s["id"].s != salonDe { salonDe = s["id"].s; piece.toutRenvoyer() }
         let b = s["plan"]["c"].s + s["plan"]["x"].id; if s["plan"].nul != planBrut.isEmpty || b != planBrut { if planBrut.isEmpty { piece.toutRenvoyer() }; planBrut = b; planVu = PlanVu(s["plan"]) }
-        if m.calage.cale, m.jeuAR, !m.fiche["cale"].b, tous(1, "cale") { piece.toutRenvoyer(); annoncerCalage() }
         let veut = ["annonce", "jeu"].contains(m.phase) && m.dansLaPiece ? "\(s["jeu"].s)\(s["manche"].i)" : ""
         if veut != sceneDe {
             sceneDe = veut; scene?.racine.removeFromParent(); scene = nil; m.fleche = nil
