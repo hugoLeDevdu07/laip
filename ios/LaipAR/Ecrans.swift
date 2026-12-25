@@ -222,11 +222,11 @@ struct Annonce: View {
         switch m.salon["jeu"].s {
         case "traque": switch m.salon["monde"]["ambiance"].s {
             case "nuit": [("🔦", "Il fait nuit. Ta lampe n’éclaire que le milieu de l’écran : cherche leurs yeux."), ("🔨", "La Bête repoussée reste sonnée. Vise-la et tape, tape, tape : +1."), ("🌟", "Un petit doré passe une seule fois. Il vaut 2 points.")]
-            case "rage": [("😡", "La Bête est enragée : elle attaque deux fois plus souvent."), ("👀", "Regarde-la en face : +1. Puis tape dessus tant qu’elle est sonnée : encore +1."), ("🕸️", "Filet coincé après une griffe ? Secoue le téléphone.")]
+            case "rage": [("😡", "La Bête est enragée : elle attaque deux fois plus souvent."), ("👀", "Regarde-la en face : +1. Puis tape dessus tant qu’elle est sonnée : encore +1."), ("🕸️", "Filet coincé après une griffe ? Tape vite l’écran pour le démêler.")]
             default: [("🎯", "Garde un petit monstre dans le cercle. Dès qu’il est plein, tape l’écran : +1."), ("👀", "La Bête gronde ? Tourne-toi vers elle et regarde-la : +1. Puis tape dessus. Sinon elle te griffe : −1."), ("🛋️", "Tu n’as pas à te cacher. Ce sont eux qui filent sous les meubles.")]
             }
-        case "tresor": m.salon["monde"]["moi"].s == "cache" ? [("🗝️", "C’est toi qui caches : un vrai coffre, puis un faux qui mord."), ("👻", "Ensuite, vise le sol et tape : ton fantôme y va, et brouille leurs détecteurs."), ("⏳", "Plus ils mettent de temps à trouver le vrai, plus tu gagnes.")] : [("📳", "Suis les battements du détecteur. Un parchemin te montre la direction du vrai coffre."), ("👻", "Un fantôme brouille tout ? Vise-le et tape quatre fois."), m.salon["monde"]["serrure"].s == "sable" ? ("🏜️", "Les coffres sont ensablés : secoue le téléphone pour les dégager. L’un des deux mord.") : m.salon["monde"]["serrure"].s == "roue" ? ("🔐", "Tourne le téléphone comme une clé, et arrête-toi sur chaque cran. Un des deux coffres mord.") : ("🦷", "Tape vite pour forcer un coffre. Un des deux mord : secoue pour qu’il te lâche.")]
-        default: [("👣", "Va sur la pierre de ton choix avant la fin du décompte. Tape l’écran pour la valider."), ("🌋", "Une des trois va sauter. Si ce n’est pas la tienne, tu gagnes son chiffre."), ("🔥", "Tu as pris feu ? Secoue le téléphone.")]
+        case "tresor": m.salon["monde"]["moi"].s == "cache" ? [("🗝️", "C’est toi qui caches : un vrai coffre, puis un faux qui mord."), ("👻", "Ensuite, vise le sol et tape : ton fantôme y va, et brouille leurs détecteurs."), ("⏳", "Plus ils mettent de temps à trouver le vrai, plus tu gagnes.")] : [("📳", "Suis les battements du détecteur. Un parchemin te montre la direction du vrai coffre."), ("👻", "Un fantôme brouille tout ? Vise-le et tape quatre fois."), m.salon["monde"]["serrure"].s == "sable" ? ("🏜️", "Les coffres sont ensablés : tape vite l’écran pour les dégager. L’un des deux mord.") : m.salon["monde"]["serrure"].s == "roue" ? ("🔐", "Tourne le téléphone comme une clé, et arrête-toi sur chaque cran. Un des deux coffres mord.") : ("🦷", "Tape vite pour forcer un coffre. Un des deux mord : tape encore pour qu’il te lâche.")]
+        default: [("👣", "Va sur la pierre de ton choix avant la fin du décompte. Tape l’écran pour la valider."), ("🌋", "Une des trois va sauter. Si ce n’est pas la tienne, tu gagnes son chiffre."), ("🔥", "Tu as pris feu ? Tape l’écran pour l’éteindre.")]
         }
     }
     var body: some View {
@@ -294,9 +294,9 @@ struct JeuTraque: View {
             }.frame(width: 150 * k * (1 - 0.22 * charge)).opacity(bloque > 0 ? 0.25 : 1)
             if let f = m.fleche { Menace(angle: f, face: menace ? face : 0) }
             if sonnee, m.fleche == nil { Geste(icone: "hammer.fill", mot: "TAPE LA BÊTE !", reste: m.trame["b"][6].d / 100).offset(y: 185 * k) }
-            if coince && !menace { Geste(icone: "iphone.radiowaves.left.and.right", mot: "SECOUE !", c: .corail, reste: Double(bloque) / 5) } else if plein { Geste(icone: "hand.tap.fill", mot: "TAPE !").offset(y: 165 * k) }
+            if coince && !menace { Geste(icone: "hand.tap.fill", mot: "DÉMÊLE !", c: .corail, reste: Double(bloque) / 5) } else if plein { Geste(icone: "hand.tap.fill", mot: "TAPE !").offset(y: 165 * k) }
             VStack { Spacer(); if menace { VStack(spacing: 4) { Text("LA BÊTE ATTAQUE").texte(25, .black); Text(face > 0 ? "Oui, regarde-la encore !" : "Suis la flèche et regarde-la en face").texte(19, .bold); Text("\(max(0, Int(m.trame["b"][4].d.rounded(.up)))) s avant la griffe").texte(16, .heavy) }.multilineTextAlignment(.center).foregroundStyle(Color.nuit).padding(18).frame(maxWidth: .infinity).plaque(face > 0 ? .menthe : .corail) }
-                else { Consigne(t: sonnee ? "Elle est sonnée ! Vise-la et tape vite" : coince ? "Ton filet est coincé" : bloque > 0 ? "Filet prêt dans \(bloque) s" : plein ? "Lance ton filet !" : tient ? "Garde-le dans le cercle…" : "Cherche un petit monstre, et regarde sous les meubles.") } }.padding(16)
+                else { Consigne(t: sonnee ? "Elle est sonnée ! Vise-la et tape vite" : coince ? "Ton filet est coincé : tape vite" : bloque > 0 ? "Filet prêt dans \(bloque) s" : plein ? "Lance ton filet !" : tient ? "Garde-le dans le cercle…" : "Cherche un petit monstre, et regarde sous les meubles.") } }.padding(16)
         }
     }
 }
@@ -327,11 +327,11 @@ struct JeuTresor: View {
             else if !moi[3].nul { VStack { Spacer(); Consigne(t: "Trouvé en \(moi[3].d.virgule) s. Ne dis rien aux autres !", c: .menthe) }.padding(16) }
             else {
                 if ouvre > 0 { ZStack { Circle().stroke(Color.nuit.opacity(0.6), lineWidth: 12); Circle().trim(from: 0, to: ouvre).stroke(Color.beurre, style: .init(lineWidth: 12, lineCap: .round)).rotationEffect(.degrees(-90)) }.frame(width: 130 * k) }
-                if mordu > 0 { Geste(icone: "iphone.radiowaves.left.and.right", mot: "SECOUE !", c: .corail, reste: Double(mordu) / 9) } else if devant {
-                    if serrure == "roue" { Cadran(r: m.roue) } else if serrure == "sable" { Geste(icone: "iphone.radiowaves.left.and.right", mot: "SECOUE !").offset(y: 150 * k) } else { Geste(icone: "hand.tap.fill", mot: "TAPE VITE !").offset(y: 150 * k) }
+                if mordu > 0 { Geste(icone: "hand.tap.fill", mot: "TAPE !", c: .corail, reste: Double(mordu) / 9) } else if devant {
+                    if serrure == "roue" { Cadran(r: m.roue) } else if serrure == "sable" { Geste(icone: "hand.tap.fill", mot: "CREUSE !").offset(y: 150 * k) } else { Geste(icone: "hand.tap.fill", mot: "TAPE VITE !").offset(y: 150 * k) }
                 } else if spectre { Geste(icone: "hand.tap.fill", mot: "CHASSE-LE !", c: .menthe, reste: 1 - T["g"][2].d / 100).offset(y: 165 * k) }
                 VStack(spacing: 12) {
-                    Spacer(); Consigne(t: mordu > 0 ? "Il te tient ! Secoue pour qu’il lâche." : devant ? (serrure == "roue" ? "Tourne le téléphone comme une clé" : serrure == "sable" ? "Secoue pour enlever le sable" : "Force la serrure") : brouille ? "Le fantôme brouille ton détecteur" : T["x"].l.isEmpty ? chaleur(h) : T["x"].l.count > 1 ? "Deux coffres. Lequel mord ?" : "Un coffre ! Est-ce le vrai ? Approche-toi et vise-le.", c: mordu > 0 ? .corail : .os)
+                    Spacer(); Consigne(t: mordu > 0 ? "Il te tient ! Tape vite pour qu’il lâche." : devant ? (serrure == "roue" ? "Tourne le téléphone comme une clé" : serrure == "sable" ? "Tape vite pour enlever le sable" : "Force la serrure") : brouille ? "Le fantôme brouille ton détecteur" : T["x"].l.isEmpty ? chaleur(h) : T["x"].l.count > 1 ? "Deux coffres. Lequel mord ?" : "Un coffre ! Est-ce le vrai ? Approche-toi et vise-le.", c: mordu > 0 ? .corail : .os)
                     HStack(spacing: 5) { ForEach(0..<12, id: \.self) { n in Capsule().fill(Double(n) / 12 < h ? Color(hue: 0.55 - 0.55 * Double(n) / 11, saturation: 0.75, brightness: 1) : .nuit.opacity(0.7)).frame(height: (16 + CGFloat(n) * 3) * k) } }.frame(height: 54 * k, alignment: .bottom).accessibilityLabel("Détecteur")
                 }.padding(16)
             }
@@ -376,7 +376,7 @@ struct JeuLave: View {
         return switch r[0].s { case "sec": saute + " Tu étais sur la \(valeur(sur)) : +\(r[1].i)"; case "brule": "Ta pierre à \(valeur(sur)) a sauté : 0 point"; case "court": "Tu as couru : 0 point"; case "absent": "Reviens vers le centre pour la prochaine vague."; default: saute + " Tu n’étais sur aucune : 0 point" }
     }
 }
-/// Des langues de feu montent du bas de l'écran. Plus on secoue, plus elles baissent.
+/// Des langues de feu montent du bas de l'écran. Plus on tape, plus elles baissent.
 struct Flammes: View {
     let force: Double
     var body: some View {

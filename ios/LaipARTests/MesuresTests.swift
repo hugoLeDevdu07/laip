@@ -45,6 +45,16 @@ final class MesuresTests: XCTestCase {
         XCTAssertEqual(p.nouveautes().count, 6); XCTAssertTrue(p.nouveautes().isEmpty); p.poser(PlanPiece.ranger([[0.1, 0.6, 0.1]]), cle: "b"); XCTAssertEqual(p.nouveautes(), [i, 206]); p.oublier("a"); let l = p.nouveautes(); XCTAssertEqual(l.count, 4); XCTAssertEqual([l[1], l[3]], [0, 0])
         XCTAssertEqual(PlanPiece.remplir([[0, 0, 0], [1, 0, 0], [1, 0, 1], [0, 0, 1]]).count, 25)
     }
+    func testUnMurVuAMoitieResteUnMur() {
+        var m = PlanPiece.ranger([[0.1, 0.02, 0.1], [0.3, 0.6, 0.1], [0.5, 0.6, 0.1]]); PlanPiece.dresser(&m, [[0.3, 0.4, 0.1], [0.32, 0.5, 0.1], [0.3, 0.6, 0.12], [0.5, 0.5, 0.1], [0.1, 0.1, 0.1], [0.1, 0.1, 0.1], [0.1, 0.1, 0.1]])
+        var p = PlanPiece(); p.poser(m, cle: "a"); let i = PlanPiece.numero(0.1, 0.1)!
+        XCTAssertEqual(p.valeurs, [i: 100, i + 1: 320, i + 2: 206]) // une seule facette ne suffit pas, une plinthe non plus
+        let l = PlanPiece.longer([[0, 0, 1], [2, 0, 1], [2, 2.2, 1], [0, 2.2, 1]]); XCTAssertGreaterThan(l.count, 30); XCTAssertEqual(l.map(\.x).max()!, 2, accuracy: 0.06); XCTAssertTrue(PlanPiece.longer([[0, 0, 1], [2, 0, 1], [2, 0.8, 1], [0, 0.8, 1]]).isEmpty)
+    }
+    func testRienATraversUnMur() {
+        let p = PlanVu(J(texte: #"{"l":9,"h":1,"x":0,"z":0,"pas":0.2,"c":"____Ue___","m2":1}"#))
+        XCTAssertTrue(p.mur([0.1, 0.1], [1.7, 0.1])); XCTAssertFalse(p.mur([1.1, 0.1], [1.7, 0.1])); XCTAssertFalse(p.mur([0.1, 0.1], [0.7, 0.1])); XCTAssertTrue(p.frole([0.5, 0.1], 0.4)); XCTAssertFalse(p.frole([0.1, 0.1], 0.4))
+    }
     func testLeViseur() {
         let o = SIMD3<Float>(0, 1.4, 0), d = simd_normalize(SIMD3<Float>(0, -1.25, 1.5)), devant = SIMD3<Float>(0, 0.15, 1.5), loin = SIMD3<Float>(0, 0.15, 4)
         XCTAssertEqual(Regard.vise(o, d, [(0, loin, false), (1, devant, false)]) { _ in true }, 1); XCTAssertNil(Regard.vise(o, d, [(1, devant, false)]) { _ in false }); XCTAssertEqual(Regard.vise(o, d, [(1, devant, true)]) { _ in false }, 1)
