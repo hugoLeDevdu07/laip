@@ -24,3 +24,6 @@ Ces règles viennent de vraies soirées. Chacune corrige un défaut qui a déjà
 - Une carte entre deux manches ne recouvre jamais le bouton de pause : l'en-tête passe devant, et la carte commence dessous.
 - Tomber dans un trou se voit : les pieds dépassent, le personnage bascule, tombe, et ne casse qu'en bas. Casser au bord ressemble à un mur invisible.
 - En musique, vérifier les hauteurs en hertz : une mélodie reste entre 200 et 1200 Hz. Au-dessus, elle fatigue en une minute.
+- Une phase ne se ferme jamais sur un choix à moitié fait : quand une question demande une réponse et une mise, « prêt » veut dire les deux. Ce qui se pose (une punaise, un ordre, une année) se déplace autant qu'on veut, jusqu'à un bouton « Valider » que l'on peut aussi annuler.
+- Chaque choix d'avant-partie a un effet visible : ce que la table a retenu s'affiche à côté des votes, puis au début de la partie. Une durée « courte » et une « longue » diffèrent du simple au double, un texte tapé sans avoir touché « OK » compte quand même, et à deux joueurs on échange ses places au lieu de refuser.
+- Ce que l'on cherche du doigt sur une petite carte se vise en deux temps : la carte entière, puis la même en grand autour du point, dessous. Une bande de résultats ne recouvre jamais le lieu à trouver.
