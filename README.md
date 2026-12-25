@@ -2,6 +2,28 @@
 
 Des jeux de soirée qui tournent sur ton PC. Les téléphones du même Wi-Fi servent de manettes, la télé affiche le spectacle si tu en as une. Rien à installer sur les téléphones : on scanne un QR code et on joue.
 
+## Sortie officielle : trois jeux nés dans l'atelier
+
+Imaginés dans l'atelier de LAIP, puis joués et retravaillés, ils rejoignent les jeux de la plateforme. Ils sont dans l'application pour Windows, Linux et Mac.
+
+### Tortues Turbo
+
+![Tortues Turbo : un requin poursuit six tortues de course au fond du récif](docs/images/tortues-turbo.jpg)
+
+De 2 à 12 joueurs, une course de tortues en 3D. La table vote entre dix circuits, du récif au volcan et à l'espace, chacun avec son piège et son prédateur. Dix objets à ramasser et à lancer, dont la pastèque, qui vise le premier.
+
+### Sprint Hurlant
+
+![Sprint Hurlant : un renard, un panda et une grenouille courent en criant dans une fête foraine](docs/images/sprint-hurlant.jpg)
+
+De 2 à 12 joueurs. Le téléphone écoute ta voix : plus tu cries, plus tu cours. Il faut tenir la note demandée, sauter, secouer pour grimper, et se taire sous l'Œil rouge. Douze lieux en 3D, et des parties de 3, 5 ou 8 courses.
+
+### Sumo Néon
+
+![Sumo Néon : deux sumos se poussent sur un toit au-dessus de la ville, un taureau arrive derrière eux](docs/images/sumo-neon.jpg)
+
+De 2 à 12 joueurs. Garde le doigt appuyé pour charger, lâche au bon moment, et pousse les autres hors d'un ring qui rétrécit. Cinq lieux en 3D, avec un taureau, un mammouth, un crabe géant, du vent et un sol qui s'effondre.
+
 ## Les jeux
 
 - **La Bête** : un plateau, des dés, des cartes et plus de vingt mini-jeux, avec une créature qui retient ta façon de jouer et invente ses règles. **Blitz** et **Masques** en sont deux modes, choisis avant de lancer.
@@ -80,7 +102,7 @@ L'architecture, les tests (`npm test`) et la façon d'ajouter un mini-jeu ou un 
 
 ## Éléments tiers
 
-La police Bricolage Grotesque est sous licence SIL Open Font License (`public/polices/LICENCE.txt`). La 3D utilise three.js, licence MIT (`public/trois.js`). Les dépendances npm gardent leurs propres licences. Le dictionnaire français (`lib/francais/mots.txt.gz`) vient du Lefff 3.4 de Benoît Sagot, Inria, sous licence LGPL-LR (`lib/francais/LICENCE.txt`).
+La police Bricolage Grotesque est sous licence SIL Open Font License (`public/polices/LICENCE.txt`). La 3D utilise three.js, licence MIT (`public/trois.js`). Les visages des images d'entrée de Sumo Néon et de Sprint Hurlant viennent de [Noto Emoji](https://github.com/googlefonts/noto-emoji), de Google, sous licence Apache 2.0, retouchés. Les dépendances npm gardent leurs propres licences. Le dictionnaire français (`lib/francais/mots.txt.gz`) vient du Lefff 3.4 de Benoît Sagot, Inria, sous licence LGPL-LR (`lib/francais/LICENCE.txt`).
 
 ## Licence
 

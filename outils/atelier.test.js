@@ -129,6 +129,29 @@ test('un jeu né sur ce PC, puis livré avec LAIP, n’est ni doublé, ni rempla
   assert.equal(vus.length, OFFERTS);
 });
 
+test('un jeu offert sorti officiellement rejoint les jeux de LAIP une seule fois, sans écraser une évolution', () => {
+  const pf = { db: { reglage: () => null }, diffuser() {}, ia: { claudeInstalle: () => false } }, base = new URL('../lib/atelier/offerts/', import.meta.url), officiels = ['d6257dd9ee', 'fc9cc01a07', 'sumo-neon'];
+  const d = mkdtempSync(join(tmpdir(), 'laip-officiel-')), hall = (a) => a.publics().filter((x) => x.standard).map((x) => x.id.slice(5)).sort();
+  assert.deepEqual(hall(creerAtelier(pf, d)), officiels, 'installation neuve');
+  for (const id of officiels) {
+    const f = join(d, 'jeux', id, 'jeu.json'), V = (v) => join(d, 'jeux', id, 'v' + v), lire = () => JSON.parse(readFileSync(f, 'utf8')), o = JSON.parse(readFileSync(new URL(id + '/jeu.json', base), 'utf8')), L = o.version, code = (v, t) => { cpSync(V(L), V(v), { recursive: true }); if (t) writeFileSync(join(V(v), 'logique.js'), t); };
+    const poser = (versions, plus) => { const j = { ...o, officiel: undefined, versionPublique: 1, publie: 5, ...plus, versions }; writeFileSync(f, JSON.stringify(j)); const a = creerAtelier(pf, d), x = lire(); return { a, x, r: [x.version, x.versionPublique, !!x.standard] }; }, vieille = { v: 1, t: 1, quoi: 'Première version', regles: ['a'], par: 1 };
+    code(1, '// ancienne');
+    // La version livrée est à l'essai chez son créateur : elle devient celle de tous.
+    let q = poser([vieille, { v: L, t: 2, quoi: 'LAIP', regles: o.regles, livree: L }], { version: L, livree: L }); assert.deepEqual(q.r, [L, L, true], id); assert.equal(q.a.fiche('cree:' + id, 99).version, L);
+    // L'hôte la remet avec les créations : elle y reste au démarrage suivant.
+    q.a.promouvoir(id, false); assert.ok(!hall(creerAtelier(pf, d)).includes(id), 'le choix de l’hôte tient');
+    // Une version de LAIP plus ancienne est à l'essai, l'autre arrive.
+    code(L + 1, '// LAIP d’avant'); q = poser([vieille, { v: L + 1, t: 2, quoi: 'LAIP', regles: ['b'], livree: L - 1 }], { version: L + 1, livree: L - 1 }); assert.deepEqual([...q.r, q.x.proposee, q.x.regles], [L + 2, L + 2, true, null, o.regles], id);
+    // La même, posée à la main à côté, sans que LAIP l'ait reconnue.
+    code(L + 1); q = poser([vieille, { v: L + 1, t: 2, quoi: 'À la main', regles: ['b'] }, { v: L + 2, t: 3, quoi: 'LAIP', regles: o.regles, livree: L }], { version: L + 1, livree: L, proposee: L + 2 }); assert.deepEqual(q.r, [L + 2, L + 2, true], id);
+    // Quelqu'un a fait évoluer le jeu ici : sa version reste celle de tous.
+    code(L + 1, '// à moi'); q = poser([vieille, { v: L + 1, t: 2, quoi: 'Bananes', regles: ['b'], par: 1 }], { version: L + 1, versionPublique: L + 1, livree: L - 1 }); assert.deepEqual([...q.r, q.x.proposee], [L + 1, L + 1, true, L + 2], id);
+    q = poser([vieille, { v: L, t: 2, quoi: 'LAIP', regles: o.regles, livree: L }], { version: L, livree: L, publie: 0, versionPublique: 0 }); assert.deepEqual(q.r, [L, 0, false], 'un jeu retiré le reste');
+  }
+  rmSync(d, { recursive: true, force: true });
+});
+
 test('une réponse coupée en plusieurs messages est recollée', { skip: process.platform === 'win32' }, async () => {
   const d = mkdtempSync(join(tmpdir(), 'laip-long-')), f = join(d, 'claude'), avant = process.env.PARTY_CLAUDE, m = (t) => JSON.stringify({ type: 'assistant', message: { content: [{ type: 'thinking', thinking: 'hum' }, { type: 'text', text: t }] } });
   const lignes = [JSON.stringify({ type: 'system' }), m('===LOGIQUE===\nconst a = 1;\ncon'), m('st b = 2;\n===ECRAN===\ny\n===FIN==='), JSON.stringify({ type: 'result', is_error: false, result: 'st b = 2;\n===ECRAN===\ny\n===FIN===' })].join('\n');
@@ -232,6 +255,7 @@ test('de l’idée à la partie, puis redémarrage', { timeout: 180000 }, async 
 test('un jeu publié rejoint les jeux de LAIP si le PC l’accepte, et peut en repartir', { timeout: 60000 }, async () => {
   const x = await appel('/api/joueurs', '', { pseudo: 'Uma', emoji: '🦉', couleur: '#ffc94a' }), id = 'sumo-neon', dire = (b, code) => appel('/api/atelier', x.jeton, { id, ...b }, code), hote = (b, code) => appel('/api/hote', '', b, code);
   const hall = async () => (await appel('/api/accueil', x.jeton)).crees.find((j) => j.id === 'cree:' + id), pc = async () => (await appel('/api/hote', '')).atelier.jeux.find((j) => j.id === id);
+  assert.equal((await hall()).standard, true, 'sorti officiellement'); await hote({ promouvoir: id, oui: false });
   assert.equal((await hall()).standard, false); await dire({ quoi: 'promouvoir' }, 400); await dire({ quoi: 'proposer' });
   assert.equal((await hall()).standard, false, 'proposer ne suffit pas'); assert.deepEqual([(await pc()).promotion.etat, (await pc()).promotion.par], ['demande', 'Uma']);
   await hote({ promouvoir: id, oui: false }); assert.equal((await pc()).promotion.etat, 'refus'); assert.equal((await hall()).standard, false);

@@ -55,6 +55,8 @@ Le serveur envoie sa version avec chaque état. Une page plus ancienne se rechar
 
 `Affiches.de(jeu)` (affiches.js) dessine l'entrée d'un jeu. Un module fournit la sienne avec `Modules[jeu].affiche()` : un SVG de 320 × 150, fond opaque, sans texte, identifiants préfixés par le jeu.
 
+Un jeu de l'atelier devenu officiel a une vraie image, prise dans son décor 3D : `public/affiches/<jeu>.webp`, 1024 × 480, sans texte, moins de 100 Ko, et une ligne `photo(...)` dans `FIXES`. Sa couleur donne l'ambiance de la page. Le sujet reste au milieu : les bords sont parfois coupés. La même image avec le titre, pour la page du dépôt, va dans `docs/images/`.
+
 ## La Bête : le tour, le décompte et le retour au plateau (depuis la 0.6)
 
 Un tour enchaîne les phases `tour`, `de`, `intro`, puis `depart` (3, 2, 1), `defi` et `manche` autant de fois que nécessaire, `resultat`, `retour` (les pions avancent), et parfois `mutation`, `regle` ou `evenement`. Pendant un mini-jeu, la télé quitte le plateau et passe en plein écran.
@@ -106,6 +108,8 @@ Tout est dans `public/effets.js` (téléphone et télé) et `lib/salon.js` (PC).
 **Versions d'un jeu.** Modifier un jeu, le sien, celui d'un autre ou un jeu livré, le fait évoluer lui-même : même nom, numéro de version interne (`version` : la plus récente, essayée par son créateur et par le `pilote`, le dernier à l'avoir modifiée ; `versionPublique` : celle de tous). Chaque entrée de `versions` garde règles, équilibre et nombre de joueurs, et se reprend depuis la fiche du jeu. Un jeu de `offerts/` porte `livree`, la version de LAIP reçue : pour livrer une évolution, augmente `version` dans son `jeu.json`. Elle prend la place si personne n'a modifié le jeu, sinon elle est proposée (`proposee`) sans rien écraser. Les copies d'avant la 0.7 (`inspire`) rejoignent leur jeu d'origine au démarrage quand elles sont parties de la version jouée.
 
 **Passer un jeu de l'atelier avec les jeux de LAIP.** Un auteur d'un jeu publié le propose depuis sa fiche (`proposer`, `promotion.etat` vaut `demande`). L'hôte accepte ou refuse dans `/hote`, sur le PC seulement (`POST /api/hote` avec `promouvoir` et `oui`). Accepté, le jeu porte `standard` et s'affiche dans le hall avec les autres. Il reste un jeu de l'atelier : mêmes versions, même bac à sable. L'hôte peut revenir en arrière ; retirer ou supprimer le jeu l'enlève aussi.
+
+**Sortir officiellement un jeu livré.** Ajoute `officiel` (la date de sortie, en millisecondes) au `jeu.json` de `offerts/<id>`. Au démarrage suivant, une seule fois par installation, le jeu passe avec ceux de LAIP et sa version livrée devient celle de tous. Une évolution faite sur place par quelqu'un qui n'a pas pris de version de LAIP reste la version jouée. Un jeu supprimé, retiré ou jamais publié ne bouge pas, et l'hôte peut toujours le remettre avec les créations.
 
 **Jeux de l'atelier.** `kit.vibrer(ms, cle)` et `kit.cri(nom, cle)`. La pause y est automatique. En temps réel : `cadence: 20`, `kit.manche(cle, rappel, { flottant: true })`, et un canevas d'au moins 500 unités de large. `offerts/sumo-neon/ecran.js` montre comment glisser d'une vue à l'autre sans à-coups.
 

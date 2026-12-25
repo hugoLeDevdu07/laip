@@ -70,3 +70,4 @@
 .nombre span { font-size: 40px; font-weight: 900; }
 .tele .camp .nombre { align-items: center; } .tele .camp .nombre b { font-size: 80px; line-height: 1; } .tele .camp .nombre b.mot { font-size: 46px; }
 .tele .vote .electeurs { zoom: .62; gap: 8px; min-height: 66px; flex-wrap: wrap; } .tele .vote { gap: 12px; } .tele .vote .question { font-size: 42px; padding: 0; } .tele .vote .camp { padding: 10px; gap: 6px; }
+@media (max-width: 1180px), (max-height: 640px) { .tele .echauf { padding: 18px; gap: 8px; } .tele .echauf .gros { font-size: 13vw; } .tele .echauf .dit { font-size: 3.4vw; } .tele .vote { padding: 12px; gap: 6px; } .tele .vote .question { font-size: 28px; } .tele .vote .note { font-size: 20px; } .tele .vote .camp { font-size: 19px; gap: 2px; padding: 6px; } .tele .camp .nombre b { font-size: 52px; } .tele .camp .nombre b.mot { font-size: 32px; } .tele .camp .nombre span { font-size: 28px; } .tele .vote .electeurs { zoom: .5; } }
