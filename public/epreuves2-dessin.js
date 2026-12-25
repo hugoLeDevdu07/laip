@@ -143,7 +143,7 @@
     // La traînée : là où elle était juste avant, d'autant plus longue qu'elle va vite.
     function trainee() { var v = e.vite || 0; g.lineCap = 'round'; for (var i = 4; i > 0; i--) { var o = ang - i * v * 0.075, q = Math.cos(o), y = my + q * (q > 0 ? bas - my : my - haut) * 1.34 + Math.sin(o) * H * 0.05; g.globalAlpha = Math.min(0.34, v * 0.24) * (1 - i / 5); g.strokeStyle = '#d8f59a'; g.lineWidth = w * 1.5; g.beginPath(); g.moveTo(a[0], a[1]); g.bezierCurveTo(a[0] + dx * 0.2, y, b[0] - dx * 0.2, y, b[0], b[1]); g.stroke(); } g.globalAlpha = 1; }
     if (prof <= 0) { trainee(); liane(); } // elle descend derrière, passe sous les pieds, et remonte devant
-    e.joueurs.forEach(function (o, i) { sauteurDe(g, o.x * L, sol + (o.bas || 0) * H, e.k * H, o.j, t, o.h, o.tombe, o.moi); if (e.noms) D.nom(g, o.j.nom, o.x * L, sol + H * (0.045 + (o.bas || 0)), Math.min(H * 0.026, L * 0.016)); });
+    e.joueurs.forEach(function (o, i) { sauteurDe(g, o.x * L, sol + (o.bas || 0) * H, e.k * H, o.j, t, o.h, o.tombe, o.moi); if (o.abri && !o.tombe) { g.strokeStyle = 'rgba(127,255,192,' + (0.55 + 0.35 * Math.sin(t * 9)).toFixed(2) + ')'; g.lineWidth = e.k * H * 0.07; g.beginPath(); g.arc(o.x * L, sol + (o.bas || 0) * H - e.k * H * (0.62 + o.h), e.k * H * 0.74, 0, TAU); g.stroke(); } if (e.noms) D.nom(g, o.j.nom, o.x * L, sol + H * (0.045 + (o.bas || 0)), Math.min(H * 0.026, L * 0.016)); });
     if (prof > 0) { trainee(); liane(); }
   };
 
