@@ -238,7 +238,7 @@ var Ambiance = { cle: null,
 setInterval(function () { Son.veiller(); }, 1500);
 
 // Capteurs de mouvement : seulement en HTTPS, et sur iPhone après un accord explicite.
-var Capteurs = { actif: false, beta: 0, gamma: 0, secousse: null, tourne: 0, volant: null, roulis: null,
+var Capteurs = { actif: false, beta: 0, gamma: 0, secousse: null, leve: null, tourne: 0, volant: null, roulis: null,
   possible: function () { return window.isSecureContext && 'DeviceMotionEvent' in window; },
   demander: function () {
     var D = window.DeviceMotionEvent, O = window.DeviceOrientationEvent;
@@ -267,6 +267,8 @@ var Capteurs = { actif: false, beta: 0, gamma: 0, secousse: null, tourne: 0, vol
           if (tenu) Capteurs.roulis -= v.gamma * dt;
           if (plat > 3) { var d = (brut - Capteurs.roulis) % 360; if (d > 180) d -= 360; if (d < -180) d += 360; Capteurs.poses++; Capteurs.roulis += d * Math.max(1 / Capteurs.poses, Math.min(1, plat / 9.8) * (tenu ? 0.04 : 0.2)); } // les premières mesures font une moyenne : le départ est juste
         }
+        // Un téléphone levé d'un coup : l'accélération vers le haut seule, donc dès le début du geste, et jamais à la retombée.
+        var monte = (a.x * g[0] + a.y * g[1] + a.z * g[2]) / (G || 1) - G; if (monte < 2) Capteurs.pret = true; if (monte > 5 && Capteurs.pret && t - (Capteurs.leveA || 0) > 250) { Capteurs.pret = false; Capteurs.leveA = t; if (Capteurs.leve) Capteurs.leve(); }
         lisse += (m - lisse) * 0.08;
         Capteurs.force = Math.max(ecart, (Capteurs.force || 0) * 0.88); // la violence du geste en cours
         if (ecart > 9 && t - dernier > 85) { dernier = t; if (Capteurs.secousse) Capteurs.secousse(); }

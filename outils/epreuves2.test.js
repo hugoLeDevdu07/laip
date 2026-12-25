@@ -36,6 +36,17 @@ test('la liane : en l’air au passage, et elle passe vraiment sous les pieds à
   const K = E.sauteur(3, 40, 0), v = K.T[0].t; K.sauter(v + 0.05); assert.equal(K.avancer(v + R), 'bien', 'un doigt en retard d’un vingtième de seconde est pardonné'); K.sauter(v + 0.05 + E.LIANE.air); assert.equal(K.sauts, 1); K.avancer(v + 0.05 + E.LIANE.air + E.LIANE.sol + 0.01); assert.equal(K.sauts, 2, 'le saut demandé trop tôt part à l’atterrissage');
 });
 
+test('la liane : après une chute, on a toujours le temps de se relever et de sauter avant de pouvoir retomber', () => {
+  for (const g of GRAINES) for (const p of [0, 1, 2]) {
+    const J = E.sauteur(g, 40, p); let tombe = null, chutes = 0; for (let s = 0; s < 41; s += 0.01) { const q = J.avancer(s); if (q !== 'fauche') continue; const t = J.T[J.k - 1].t; if (tombe !== null) { assert.ok(t - tombe > E.LIANE.chute + 0.6, `deux chutes en ${t - tombe} s`); assert.ok(J.T.some((x) => x.t > tombe + E.LIANE.chute && x.t < t), 'un passage pour rien avant'); } tombe = t; chutes++; } assert.ok(chutes > 5);
+  }
+  const J = E.sauteur(3, 40, 0), R = E.LIANE.retard; J.avancer(J.T[0].t + R); assert.equal(J.chutes, 1); let k = 1; while (J.T[k].t < J.T[0].t + E.LIANE.chute) assert.equal(J.avancer(J.T[k++].t + R), 'passe'); J.points = 20; J.sauter(J.T[k].t - 0.2); assert.equal(J.avancer(J.T[k].t + R), 'mieux', 'le passage gratuit peut rapporter'); assert.equal(J.avancer(J.T[k + 1].t + R), 'fauche', 'il ne protège qu’une fois');
+});
+
+test('la liane ne se joue qu’en levant le téléphone', () => {
+  assert.equal(DEFIS.liane.mouvement, true); const code = readFileSync(new URL('../public/epreuves2-jeu.js', import.meta.url), 'utf8'), m = code.slice(code.indexOf('M.liane = function'), code.indexOf('V.liane = function')); assert.ok(m.includes('Capteurs.leve = sauter')); assert.ok(!/doigt\([^)]*sauter/.test(m)); assert.ok(!/ou touche|au doigt/.test(DEFIS.liane.consigne));
+});
+
 test('la liane accélère et ralentit vraiment, sans à-coup', () => {
   for (const g of GRAINES) { const T = E.passages(g, 40, 0), w = []; for (let i = 1; i < 2000; i++) w.push((T.angles[i] - T.angles[i - 1]) / E.LIANE.pas); const v = w.slice(300); assert.ok(Math.max(...v) / Math.min(...v) > 1.8, 'elle varie trop peu'); for (let i = 1; i < w.length; i++) assert.ok(Math.abs(w[i] - w[i - 1]) < 0.06, 'elle saute d’une vitesse à l’autre'); assert.ok(T.allures.some((a) => a.genre === 'vite') && T.allures.some((a) => a.genre === 'lent')); }
 });
