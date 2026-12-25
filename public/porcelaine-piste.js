@@ -3,16 +3,16 @@
 // s : mètres depuis le départ ; x : de gauche à droite ; y : la hauteur au-dessus de la piste.
 var PorcelainePiste = (function () {
   var PALIER = 8, DEPART = 5, FINALE = 13;
-  // Huit épreuves, sept gestes. long : la longueur en mètres.
-  var EPREUVES = { pendules: { long: 58 }, bols: { long: 27.6 }, fil: { long: 44 }, glisse: { long: 118 }, voile: { long: 78 }, valse: { long: 26 }, bulle: { long: 66 }, dragon: { long: 40 } };
+  // Neuf épreuves, sept gestes. long : la longueur en mètres.
+  var EPREUVES = { pendules: { long: 58 }, bols: { long: 27.6 }, fil: { long: 44 }, glisse: { long: 118 }, voile: { long: 78 }, valse: { long: 26 }, bulle: { long: 66 }, dragon: { long: 40 }, tapis: { long: 60 } };
   // Trois services de table, trois lumières, et des épreuves différentes à chaque fois. Le nombre est la difficulté, de 0 à 2.
   var LIEUX = [
-    { cle: 'bleu', nom: 'Le service bleu', regle: 'Secoue, tape, penche : on fait connaissance avec la vaisselle.', epreuves: [['pendules', 0], ['bols', 0], ['fil', 0], ['glisse', 0]] },
+    { cle: 'bleu', nom: 'Le service bleu', regle: 'Secoue, tape, penche : on fait connaissance avec la vaisselle.', epreuves: [['pendules', 0], ['bols', 0], ['fil', 0], ['tapis', 0], ['glisse', 0]] },
     { cle: 'celadon', nom: 'Le jardin de jade', regle: 'Du souffle, des tours sur soi-même, et un dragon à ne pas réveiller.', epreuves: [['voile', 0], ['dragon', 1], ['valse', 1], ['pendules', 1]] },
-    { cle: 'laque', nom: 'La nuit de laque', regle: 'Une bulle, un fil et une tempête. On chante, on tremble, on souffle.', epreuves: [['bulle', 1], ['fil', 2], ['voile', 2], ['pendules', 2]] },
+    { cle: 'laque', nom: 'La nuit de laque', regle: 'Une bulle, un fil et une tempête. On chante, on tremble, on souffle.', epreuves: [['bulle', 1], ['fil', 2], ['voile', 2], ['tapis', 2]] },
   ];
-  // La course unique : les quatre gestes les plus parlants, dans un décor tiré au sort.
-  var UNIQUE = [['pendules', 1], ['voile', 1], ['fil', 1], ['glisse', 1]];
+  // La course unique : quatre gestes, les plus parlants, dans un décor tiré au sort.
+  var UNIQUE = [['tapis', 1], ['voile', 1], ['fil', 1], ['glisse', 1]];
   var BOULE = { a: 4.6, r: 1.35, long: 0.95 }, ROULEAU = { v: 4.4, tous: 2.7, r: 0.8, chute: 0.55, haut: 3.5 }, TAMPON = { r: 1.2 }, RONDE = { tour: 330 }, ANNEAU = 0.95, COQUE = { l: 0.85, d: 1.6, sucre: 0.95, bord: 4.6 };
   function suite(g) { g = (g >>> 0) || 1; return function () { g = (g + 0x6D2B79F5) >>> 0; var t = Math.imul(g ^ (g >>> 15), 1 | g); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
   function r1(x) { return Math.round(x * 100) / 100; }
@@ -27,6 +27,18 @@ var PorcelainePiste = (function () {
         if (q === 'trou') { O.push({ q: 'trou', s: s, l: 1.9 }); s += 6.6; }
         if (q === 'tampon') { O.push({ q: 'tampon', s: s, T: r1(3.2 + h() * 0.5), p: r1(h()) }); s += 5.8; }
         if (q === 'rouleaux') { O.push({ q: 'rouleau', s: s - 1, f: s + 13, p: r1(h()) }); s += 16; }
+      });
+      return O;
+    },
+    // Quatre morceaux, dans un ordre tiré au sort. Un tapis rouge recule : s'arrêter, c'est perdre du terrain. Un tapis vert emporte : il dépose devant le piège, avec la place de s'arrêter.
+    tapis: function (h, n) {
+      var O = [], s = 4, l = ['contre', 'avec', 'rouleaux', 'trou'], i, j, x; for (i = 3; i > 0; i--) { j = Math.floor(h() * (i + 1)); x = l[i]; l[i] = l[j]; l[j] = x; }
+      function boule(d, lent) { O.push({ q: 'boule', s: r1(d), T: r1(3.6 + (lent || 0) - n * 0.3 + h() * 0.5), p: r1(h()) }); }
+      l.forEach(function (q) {
+        if (q === 'contre') { O.push({ q: 'tapis', s: r1(s), f: r1(s + 9), v: r1(-1.3 - n * 0.15) }); boule(s + 5.4, 0.5); s += 11.4; }
+        if (q === 'avec') { O.push({ q: 'tapis', s: r1(s), f: r1(s + 8), v: r1(2.6 + n * 0.3) }); boule(s + 10.8); s += 13.1; }
+        if (q === 'rouleaux') { O.push({ q: 'tapis', s: r1(s + 1.4), f: r1(s + 12.4), v: r1(-1 - n * 0.15) }, { q: 'rouleau', s: r1(s), f: r1(s + 14), p: r1(h()) }); s += 16; }
+        if (q === 'trou') { O.push({ q: 'tapis', s: r1(s), f: r1(s + 7), v: r1(2.6 + n * 0.3) }, { q: 'trou', s: r1(s + 8.5), l: 1.9 }); s += 13; }
       });
       return O;
     },
@@ -78,7 +90,7 @@ var PorcelainePiste = (function () {
   }
   // Sur le fil : ce qui pousse (le vent, le papillon posé), puis la réponse du balancier. Pencher fait tourner tout de suite, sans élan à rattraper.
   function poussee(E, s, t) { var f = rafale(t) * (0.5 + E.niv * 0.22) * Math.min(1, s / 4), i, d; for (i = 0; i < E.O.length; i++) { d = s - E.O[i].s; if (d > 0 && d < 5.5) f += E.O[i].c * 1.05 * Math.min(1, d); } return f; }
-  function balancer(e, p, f, niv, court, dt) { var vise = e.a * (0.7 + 0.14 * niv) * (court ? 2.1 : 1) + f * 0.4 * (court ? 2 : 1) + p * 1.5; e.va += (vise - e.va) * Math.min(1, dt * 11); e.a += e.va * dt; }
+  function balancer(e, p, f, niv, court, dt) { var vise = e.a * (0.55 + 0.12 * niv) * (court ? 2.1 : 1) + f * 0.4 * (court ? 2 : 1) + p * 1.5; e.va += (vise - e.va) * Math.min(1, dt * 11); e.a += e.va * dt; }
   function rafale(t) { return Math.sin(t * 0.83) * 0.6 + Math.sin(t * 1.9 + 1.3) * 0.4; }
 
   return { PALIER: PALIER, DEPART: DEPART, FINALE: FINALE, EPREUVES: EPREUVES, LIEUX: LIEUX, UNIQUE: UNIQUE, BOULE: BOULE, ROULEAU: ROULEAU, TAMPON: TAMPON, RONDE: RONDE, ANNEAU: ANNEAU, COQUE: COQUE, heurte: heurte, poussee: poussee, balancer: balancer, suite: suite, parcours: parcours, haut: haut, doux: doux, boule: boule, angleBoule: angleBoule, rouleaux: rouleaux, roulis: roulis, tampon: tampon, oeil: oeil, rafale: rafale };

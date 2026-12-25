@@ -70,10 +70,20 @@ test('fil : une main lente tient debout, une main absente tombe, et l’on repar
   }
   const e = { a: 0, va: 0 }; for (let i = 0; i < 4; i++) P.balancer(e, 1, 0, 0, false, 0.05); assert.ok(e.a > 0.1, 'en deux dixièmes, le balancier a suivi la main');
 });
+test('le vide : les pieds dépassent, on tombe, et on ne casse qu’en bas', () => {
+  const m = new Monde({ graine: 3, epreuves: [['pendules', 0]], joueurs: [{ id: 1, ia: () => false }] }), g = m.g[0], E = m.C.E[0], o = E.O.find((q) => q.q === 'trou'); E.O = [o]; while (g.ph !== 'jeu') m.pas(0.05); g.s = E.d + o.s - 2; m.ev = []; let bord = null, bas = 0, t0 = 0, t1 = 0;
+  while (!m.ev.some((e) => e[0] === 'recolle')) { m.geste(g, { k: 1 }); const y = g.y; m.pas(0.05); if (g.tombe && bord === null) { bord = g.s - E.d - o.s; t0 = m.t; } if (g.ph === 'jeu') bas = Math.min(bas, g.y); assert.ok(!(g.ph === 'bris' && t1 === 0 && y > -2), 'il casse en bas, pas au bord'); if (g.ph === 'bris') t1 = m.t; }
+  assert.ok(bord > 0.35, 'le pied dépasse avant de basculer'); assert.ok(bas < -2); assert.ok(Math.abs(m.t - t0 - R.bris) < 0.16, 'la chute ne coûte pas plus qu’un choc');
+  g.s = E.d + o.s + 0.3; g.y = 0; g.abri = 0; g.v = 5; while (!g.tombe) { m.geste(g, { k: 1 }); m.pas(0.05); } m.geste(g, { j: 1 }); assert.ok(!g.tombe && g.saut > 0, 'un saut un rien trop tard sauve');
+});
+test('tapis : le rouge recule, le vert emporte et laisse la place de s’arrêter', () => {
+  for (let k = 1; k < 60; k++) { const E = P.parcours(k, [['tapis', k % 3]]).E[0], T2 = E.O.filter((o) => o.q === 'tapis'); assert.equal(T2.length, 4); assert.ok(T2.some((o) => o.v > 0) && T2.some((o) => o.v < 0)); for (const o of T2) { assert.ok(o.s > 0 && o.f < E.f - E.d); assert.ok(-o.v < R.marche * 0.4, 'on remonte toujours un tapis'); if (o.v > 0) { const p = E.O.find((q) => q.q !== 'tapis' && q.s > o.s); assert.ok(p.s - o.f > (p.q === 'boule' ? P.BOULE.long + 1 : 1), 'on descend du tapis avant le piège'); } } }
+  const m = new Monde({ graine: 5, epreuves: [['tapis', 1]], joueurs: [{ id: 1, ia: () => false }] }), g = m.g[0], E = m.C.E[0], T2 = E.O.filter((o) => o.q === 'tapis'); E.O = T2; while (g.ph !== 'jeu') m.pas(0.05); for (const o of T2) { g.s = E.d + o.s + 3; g.porte = 0; const s = g.s; for (let i = 0; i < 20; i++) m.pas(0.05); assert.ok((g.s - s) * o.v > 0.5, 'sans bouger, le tapis porte'); for (let i = 0; i < 200; i++) m.pas(0.05); assert.ok(o.v > 0 ? Math.abs(g.s - E.d - o.f) < 0.7 : Math.abs(g.s - E.d - o.s) < 0.2, 'il dépose à son bout'); }
+});
 test('moteur : des gestes au hasard ne cassent jamais rien, et la course s’arrête toujours', () => {
   for (let k = 1; k < 25; k++) {
     const h = suite(k * 7919), n = 1 + (k % 8), m = new Monde({ graine: k, epreuves: [0, 1, 2, 3].map(() => [TOUTES[Math.floor(h() * 8)], Math.floor(h() * 3)]), hasard: h, reste: 40, joueurs: Array.from({ length: n }, (_, id) => ({ id: id + 1, ia: () => id % 2 === 1 })) }); let avant = 0;
-    while (!m.fini) { const g = m.g[Math.floor(h() * n)]; m.geste(g, [{ k: 4 }, { j: 1 }, { c: h() < 0.5 ? 0 : 1, d: h() - 0.5 }, { p: h() * 4 - 2, r: 1 }, { b: h() * 3 }, { w: h() * 900 - 450 }, { p: NaN, b: 'x', w: Infinity, k: -3, c: 9 }][Math.floor(h() * 7)]); m.pas(0.05); m.ev = []; assert.ok(m.t > avant); avant = m.t; for (const x of m.g) assert.ok(Number.isFinite(x.s + x.x + x.y + x.a + x.v + x.va + x.vy) && x.s >= 0 && x.s <= m.C.fin && Math.abs(x.x) <= 5 && x.y >= -0.01 && x.y < 8, JSON.stringify(x)); }
+    while (!m.fini) { const g = m.g[Math.floor(h() * n)]; m.geste(g, [{ k: 4 }, { j: 1 }, { c: h() < 0.5 ? 0 : 1, d: h() - 0.5 }, { p: h() * 4 - 2, r: 1 }, { b: h() * 3 }, { w: h() * 900 - 450 }, { p: NaN, b: 'x', w: Infinity, k: -3, c: 9 }][Math.floor(h() * 7)]); m.pas(0.05); m.ev = []; assert.ok(m.t > avant); avant = m.t; for (const x of m.g) assert.ok(Number.isFinite(x.s + x.x + x.y + x.a + x.v + x.va + x.vy) && x.s >= 0 && x.s <= m.C.fin && Math.abs(x.x) <= 5 && x.y >= (x.tombe ? -5 : -0.01) && x.y < 8, JSON.stringify(x)); }
     assert.ok(m.t <= LIMITE + 0.1); for (const g of m.g) assert.ok(note(g, m.C) >= 0);
   }
 });
