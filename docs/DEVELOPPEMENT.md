@@ -172,7 +172,7 @@ L'île au trésor (`ile`), Nuit de pêche (`peche`), La pression parfaite (`bier
 - Le bonneteau se durcit par la vitesse, plus que par le nombre de gobelets (3, puis 4 et 4) : un échange toutes les 0,63 s, puis 0,42 s, puis 0,27 s, et 6, 11, puis 16 échanges.
 - Essayer un seul mini-jeu : `PARTY_DEFIS=ile PARTY_FORMATS=tous npm start`.
 
-## La seconde série d'épreuves (depuis la 0.6.59)
+## La seconde série d'épreuves (depuis la 0.6.60)
 
 Le stand de tir (`tir`), La crêpe volante (`crepe`), La liane (`liane`), Combien de moutons ? (`moutons`) et Le grand barbouillage (`peinture`) se jouent dans La Bête et au Marathon. Même découpage que la première série : `public/epreuves2.js` (règles et hasard), `lib/epreuves2.js` (le PC), `lib/epreuves2-robots.js` (joueurs IA), `public/epreuves2-dessin.js` (décors), `public/epreuves2-jeu.js` (manettes, télé, démonstrations).
 
