@@ -3,6 +3,7 @@ Le même jeu se joue de deux façons, avec les mêmes règles et les mêmes poin
 - Mode immersif (kit.social vaut false) : le téléphone se suffit à lui-même, avec le terrain ou la question. La télé, si elle est là, raconte la partie. Sans télé, tout reste jouable.
 - Un secret (rôle, carte, réponse en cours) n'est jamais sur la télé, ni dans vue(etat, null), ni dans la vue d'un autre joueur, dans aucun des deux modes.
 - La télé se lit à 3 mètres : textes de 26 pixels au moins, tout tient dans 1280 × 720 sans défiler, même avec 12 joueurs. Elle dit qui mène, ce qui se passe et combien de temps il reste. Son plus grand élément occupe au moins la moitié de l'écran, et l'ensemble va presque d'un bord à l'autre : pas de bandes vides de chaque côté.
+- LAIP réduit l'image sur une petite télé, pour garder 1280 pixels de large : ne prévois pas de version réduite.
 - La télé a un léger retard sur les téléphones : pas de duel de réflexe au centième entre les deux.
 - Le téléphone social n'est jamais à moitié vide ni réduit à « Regarde la télé » : les commandes occupent la place sous le pouce, et quand il n'y a rien à faire il montre en grand ce qui concerne ce joueur (son choix, son verre, sa place, son personnage). Un dessin de son seul personnage va dans un élément de classe `perso` : `h('div.perso', {}, kit.scene3d(…))`, sinon le contrôle le prend pour le terrain.
 - Sur le téléphone immersif, le terrain se voit en entier, même en 360 × 560 et pendant un débat ou un vote : c'est lui qui rétrécit, pas l'écran qui défile.

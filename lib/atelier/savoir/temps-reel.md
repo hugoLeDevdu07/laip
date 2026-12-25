@@ -5,6 +5,9 @@
 - Deux allures sur un joystick (marche et course) : la plus lente occupe tout le cercle, 75 pixels de rayon au moins ; la rapide commence quand le pouce en sort, et ne s'arrête qu'une fois le pouce bien rentré. Un seuil au milieu du cercle se franchit sans le vouloir.
 - Des bords francs : la logique borne chaque déplacement, personne ne traverse un mur, même quand dt vaut 500.
 - Phases : depart (3000 ms, chacun voit déjà où il est ; un court échauffement peut la précéder, pour régler un capteur), jeu (45 à 90 secondes), bilan. Si une manche peut finir avant l'heure (élimination), montre d'abord le dernier choc, puis le bilan.
+- La table peut choisir la durée : une première phase « reglages » de 12 secondes au plus, deux ou trois durées franchement différentes (3, 5 ou 8 manches), et parfois « sans limite de temps ». Tous les votes partent dans une seule action, à égalité la plus courte gagne, et les robots votent aussitôt pour la durée normale. « depart » vient juste après.
+- Une position envoyée à l'écran s'arrondit toujours vers le bas, comme dans la règle qui décide : un arrondi au plus proche peut dire « tu es en haut » à un joueur que le serveur retient en bas.
+- Ce que l'on voit ouvert est ouvert pour tous : un obstacle partagé a un seul état, celui qui est dessiné, jamais un état par joueur.
 - Une montée en difficulté, puis un moment de bascule dans le dernier tiers, annoncé à la voix.
 - Un dégât continu se compte en secondes, pas en points : une base sans défense tient au moins vingt secondes, et le joueur voit d'où vient la perte. Le milieu du terrain ne coûte rien à personne ; pour que la partie se conclue, les dégâts montent peu à peu à la fin.
 - Un duel sans limite de temps doit quand même finir : les dégâts montent peu à peu, sans plafond, et une arène vide coûte aux deux camps. Mesurer aussi deux joueurs prudents et deux joueurs absents, pas seulement des IA qui attaquent.

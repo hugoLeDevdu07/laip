@@ -227,7 +227,7 @@ Quatre étages, du moins cher au plus cher :
 
 1. **Le savoir-faire** (`lib/atelier/savoir/*.md`) : le contrat technique, et une fiche par sujet (leçons des vraies soirées, équilibre, télé et téléphone, rythme, dessin, 3D, capteurs, temps réel, tours, textes, secrets). `STYLES` dans `agents.js` dit quelles fiches vont à quel style. Changer ce que l'atelier sait faire, c'est changer une fiche.
 2. **Les modèles** (`lib/atelier/exemples/`) : le développeur les imite, donc leur soin fixe le niveau.
-3. **Les contrôles** (`controles.js`, `bac.js`, `public/essai.js`), sans appel à Claude : bilan de chaque manche (vraie valeur, gains dans l'ordre du classement, le dernier à zéro, somme juste), temps affiché égal au temps réel, 3, 2, 1 avant la vitesse, un robot habile bat des maladroits, un joueur inactif perd, télé, téléphone, petit téléphone et mode social examinés.
+3. **Les contrôles** (`controles.js`, `bac.js`, `public/essai.js`), sans appel à Claude : bilan de chaque manche (vraie valeur, gains dans l'ordre du classement, le dernier à zéro, somme juste), temps affiché égal au temps réel, 3, 2, 1 avant la vitesse, un robot habile bat des maladroits, un joueur inactif perd, télé, téléphone, petit téléphone et mode social examinés. Une table de débutants doit voir la fin. Chaque réglage voté avant la partie est joué pour de vrai (`simuler` avec `regle`, même tirage) : un choix sans effet, ou des durées presque égales, sont refusés. En 3D, `s._regard()` compte les personnages que la caméra montre.
 4. **Le relecteur** voit le code, les mesures et quatre images de la partie (`photos.js`), puis le correcteur applique ses remarques par remplacements ciblés.
 
 **Quand le PC est chargé** (`lib/priorite.js`) : le bac d'une partie en cours passe devant, les essais de l'atelier, leur navigateur et Claude cèdent la place. Un appel au bac a 4 secondes, et `moteur.js` arrête le programme après 10 : ces délais comptent le temps réel, un délai plus court coupe un jeu sain.
@@ -236,7 +236,9 @@ Quatre étages, du moins cher au plus cher :
 
 **Capteurs d'un jeu créé** : `kit.micro`, `kit.camera`, `kit.incliner`, `kit.volant`, `kit.tourner`. LAIP lit dans l'écran ceux qui servent (`besoins`) et les fait autoriser pendant les règles. Le cadre du jeu n'y accède pas lui-même : `cree.js` lui envoie la force de la voix, une image de 160 × 120 et les angles.
 
-**3D** : `kit.scene3d` charge `public/trois.js` (three.js) seulement pour les jeux qui l'appellent. Modèle : `exemples/etoiles3d.*`.
+**3D** : `kit.scene3d` charge `public/trois.js` (three.js) seulement pour les jeux qui l'appellent. Modèle : `exemples/etoiles3d.*`. `s.suivre` tourne autour du joueur sans le traverser et s'approche devant ce qui est déclaré par `s.obstacle`.
+
+**Petite télé** : sous 1280 pixels de large, `cree.js` garde un cadre de 1280 et le réduit. Ce que l'atelier a contrôlé reste vrai sur toutes les télés.
 
 Un jeu créé porte `contrat: 2` ; ceux d'avant gardent leurs anciens contrôles. `social: true` dit que ses écrans connaissent le mode social (`kit.social`).
 

@@ -71,7 +71,7 @@ var KIT = (function () {
   function valeur(a) { return typeof a === 'function' ? a() : a; }
   function cadence(ms) { var t = 0, m = null, garde = null; return function (a, force) { if (!a) return; garde = a; if (force) { clearTimeout(m); m = null; t = Date.now(); return agir(a); } if (m) return; m = setTimeout(function () { m = null; t = Date.now(); agir(garde); }, Math.max(0, ms - (Date.now() - t))); }; }
   function unefois(cle, f) { if (cle === undefined || vus[cle]) return; vus[cle] = 1; f(); }
-  var kit = { h: h, moi: null, tele: false, social: false, joueurs: [], teleVisible: false, capteurs: false, micOuvert: false, camOuverte: false, agir: agir,
+  var kit = { h: h, moi: null, tele: false, social: false, joueurs: [], teleVisible: false, capteurs: false, penche: 0, micOuvert: false, camOuverte: false, agir: agir,
     joueur: function (id) { return kit.joueurs.filter(function (j) { return j.id === String(id); })[0] || { id: String(id), nom: 'Parti', emoji: '👻', couleur: '#8fa39b' }; },
     nom: function (id) { return kit.joueur(id).nom; },
     pion: function (id, o) { var j = kit.joueur(id); o = o || {}; return h('span.pion-kit' + (o.nom ? '.avec-nom' : '') + (o.grand ? '.grand' : '') + (o.eteint ? '.eteint' : '') + (j.id === kit.moi ? '.moi' : ''), { cle: 'p' + j.id }, h('span.pion', { style: '--c:' + j.couleur }, j.emoji), o.nom ? h('b', {}, j.id === kit.moi ? 'Toi' : j.nom) : null); },
@@ -115,7 +115,8 @@ var KIT = (function () {
       }), c = p._fixe; c._l = l; c._h = ht; c._d = dessiner; c._toucher = toucher; c.style.touchAction = toucher ? 'none' : ''; c.style.aspectRatio = l + ' / ' + ht; c.style.setProperty('--ratio', l / ht); return p;
     },
     // Glisse vers la valeur visée, pour des mouvements fluides entre deux nouvelles du serveur. À appeler dans une toile.
-    doux: function (cle, but, saut) { var d = doux[cle], t = performance.now(); if (typeof but !== 'number' || !isFinite(but)) return 0; if (!d || t - d.t > 1000 || Math.abs(but - d.v) > (saut || Infinity)) { doux[cle] = { v: but, t: t }; return but; } d.v += (but - d.v) * (1 - Math.exp(-(t - d.t) / 70)); d.t = t; return d.v; },
+    // Deux lissages courts à la suite : moitié moins d'à-coups qu'un seul deux fois plus long, sans plus de retard.
+    doux: function (cle, but, saut) { var d = doux[cle], t = performance.now(); if (typeof but !== 'number' || !isFinite(but)) return 0; if (essai || !d || t - d.t > 1000 || Math.abs(but - d.v) > (saut || Infinity)) { doux[cle] = { a: but, v: but, t: t }; return but; } var k = 1 - Math.exp(-(t - d.t) / 35); d.a += (but - d.a) * k; d.v += (d.a - d.v) * k; d.t = t; return d.v; },
     saisie: function (cle, o) {
       var p = fixe('saisie' + cle, function () {
         var i = document.createElement('input'), b = h('button.bouton', { type: 'button' }, o.bouton || 'Envoyer'), e = h('div.saisie', {}, i, b); i.autocomplete = 'off'; i.enterKeyHint = 'send';
@@ -223,14 +224,25 @@ var KIT = (function () {
     fete: function (cle, emoji) { if (essai) return; unefois('f' + cle, function () { var f = h('div.fete'), i; for (i = 0; i < 26; i++) f.appendChild(h('span', { style: 'left:' + Math.random() * 100 + '%;animation-delay:' + Math.random() * 0.5 + 's;font-size:' + (18 + Math.random() * 30) + 'px' }, emoji || ['🎉', '✨', '⭐', '🎊'][i % 4])); setTimeout(function () { if (document.querySelector('.bilan-kit')) f.className += ' derriere'; document.body.appendChild(f); }, 0); setTimeout(function () { f.remove(); }, 3200); }); },
     // Inclinaison du téléphone, si le joueur l'a activée (kit.capteurs) : rappelle(x, y) de -1 à 1, et secoue() à chaque secousse.
     incliner: function (rappel, secoue) { kit._incline = rappel; kit._secoue = secoue; },
+    // Pencher à gauche ou à droite, pour l'équilibre ou la barre : la main validée sur le funambule de Porcelaine. rappel(p) reçoit de -1 à 1, vingt fois par seconde ; kit.penche garde la valeur du moment, pour kit.devancer.
+    // Le zéro suit la façon de tenir le téléphone tant que o.regler est vrai (pendant la consigne ou le départ) ; 1,5 degré ne fait rien, o.plein degrés donnent le maximum.
+    pencher: function (rappel, o) { kit._penche = rappel; kit._penchant = o || {}; },
+    // La position de mon personnage, calculée ici sans attendre le Wi-Fi, avec la même loi que la logique : loi(x, dt) rend la nouvelle valeur, dt en secondes. À appeler une fois par image.
+    // Une nouvelle du serveur décrit le passé : on la compare à ce que l'on affichait 110 millisecondes plus tôt, et on corrige doucement. o.saut : au-delà de cet écart, on corrige de moitié. o.borne : [min, max].
+    devancer: function (cle, recu, loi, o) {
+      o = o || {}; var d = avance[cle], t = performance.now(), dt, u, e; if (essai || muet || !d || t - d.t > 500) { avance[cle] = { x: recu, t: t, vue: vue, h: [[t, recu]] }; return recu; }
+      function garde(x) { return o.borne ? Math.max(o.borne[0], Math.min(o.borne[1], x)) : x; }
+      for (dt = (t - d.t) / 1000; dt > 0; dt -= u) { u = Math.min(0.02, dt); d.x = garde(loi(d.x, u)); } d.t = t; d.h.push([t, d.x]); while (d.h.length > 2 && d.h[1][0] < t - 110) d.h.shift();
+      if (d.vue !== vue) { d.vue = vue; e = recu - d.h[0][1]; e *= Math.abs(e) > (o.saut || Infinity) ? 0.5 : 0.15; d.x = garde(d.x + e); d.h.forEach(function (q) { q[1] += e; }); } return d.x;
+    },
     // Le téléphone tenu comme un volant : rappel(angle), de -90 (à gauche) à 90 (à droite). Et le joueur qui tourne sur lui-même : rappel(degrés parcourus depuis le début, positifs vers la droite).
     volant: function (rappel) { kit._volant = rappel; }, tourner: function (rappel) { kit._tourne = rappel; },
     couleur: function (nom) { return getComputedStyle(document.documentElement).getPropertyValue('--' + nom).trim() || '#fff'; } };
-  var envoiIncline = cadence(90), envoiVolant = cadence(70), envoiTour = cadence(110), tour0 = null, calques = {}, calqueN = 0, eclats = [], dessins = {};
+  var avance = {}, zeroPenche = 0, dernierPenche = null, envoiPenche = cadence(50), envoiIncline = cadence(90), envoiVolant = cadence(70), envoiTour = cadence(110), tour0 = null, calques = {}, calqueN = 0, eclats = [], dessins = {};
   // ---------- la 3D ----------
   function monde(c) {
     var T = window.THREE; if (!T) throw new Error('la 3D n’est pas chargée : appelle kit.scene3d en toutes lettres dans le code de l’écran');
-    var rendu3 = new T.WebGLRenderer({ canvas: c, antialias: true, powerPreference: 'high-performance' }), s = { THREE: T, scene: new T.Scene(), camera: new T.PerspectiveCamera(55, 1, 0.1, 400), rendu: rendu3, t: 0 }, mats = {}, gerbes = [], vise = null;
+    var rendu3 = new T.WebGLRenderer({ canvas: c, antialias: true, powerPreference: 'high-performance' }), s = { THREE: T, scene: new T.Scene(), camera: new T.PerspectiveCamera(55, 1, 0.1, 400), rendu: rendu3, t: 0, _persos: [], _murs: [] }, mats = {}, gerbes = [], oeil = null, rayon = new T.Raycaster();
     rendu3.shadowMap.enabled = true; rendu3.shadowMap.type = T.PCFSoftShadowMap; rendu3.toneMapping = T.NoToneMapping; s.camera.position.set(0, 8, 12); s.camera.lookAt(0, 0, 0);
     var disque = null; function rond() { if (disque) return disque; var a = document.createElement('canvas'); a.width = a.height = 32; var g = a.getContext('2d'); g.fillStyle = '#fff'; g.beginPath(); g.arc(16, 16, 15, 0, 7); g.fill(); return disque = new T.CanvasTexture(a); }
     function ombre(m) { m.castShadow = true; m.receiveShadow = true; return m; }
@@ -256,13 +268,32 @@ var KIT = (function () {
       corps.position.y = 0.7; pg.scale.set(1, 0.7, 1.4); pd.scale.copy(pg.scale); pg.position.x = -0.22; pd.position.x = 0.22; g.add(corps, pg, pd, tete); // l'emoji fait toujours face à la caméra : on reconnaît le joueur de partout
       if (o.nom !== false) { var n = s.texte(id === kit.moi ? 'Toi' : j.nom, { couleur: j.couleur, taille: 0.55, devant: true }); n.position.y = 2.25; g.add(n); }
       g.bouger = function (t, q) { q = q || {}; var p = q.marche ? Math.sin(t * 14) : 0; pg.position.z = 0.04 + p * 0.24; pd.position.z = 0.04 - p * 0.24; pg.position.y = 0.15 + Math.max(0, p) * 0.14; pd.position.y = 0.15 + Math.max(0, -p) * 0.14; corps.position.y = 0.7 + Math.abs(p) * 0.06; corps.rotation.z = q.etourdi ? Math.sin(t * 11) * 0.25 : p * 0.06; tete.position.set(q.etourdi ? Math.sin(t * 11) * -0.2 : 0, 1.45 + Math.abs(p) * 0.08 + Math.sin(t * 2.4 + (+id || 0)) * 0.02, 0); tete.material.rotation = q.etourdi ? Math.sin(t * 11) * 0.4 : p * 0.08; }; g.bouger(0);
-      if (o.taille) g.scale.setScalar(o.taille); return g;
+      if (o.taille) g.scale.setScalar(o.taille); g._id = String(id); s._persos.push(g); return g;
     };
+    // Un décor qui peut cacher le joueur (mur, pont, immeuble) : la caméra de s.suivre passe devant au lieu d'y entrer.
+    s.obstacle = function (objet) { s._murs.push(objet); return objet; };
     // La caméra glisse derrière une cible. o : { recul, hauteur, angle, avance, vite } ; angle en radians, 0 regarde vers +z.
+    // Elle tourne autour de la cible, par le chemin le plus court : un demi-tour ne la fait jamais passer à travers le joueur, ni se retourner.
     s.suivre = function (x, y, z, o, dt) {
-      o = o || {}; var a = o.angle || 0, d = o.recul === undefined ? 7 : o.recul, av = o.avance === undefined ? 3 : o.avance, p = new T.Vector3(x - Math.sin(a) * d, y + (o.hauteur === undefined ? 4 : o.hauteur), z - Math.cos(a) * d), b = new T.Vector3(x + Math.sin(a) * av, y + 0.8, z + Math.cos(a) * av), k = vise && dt ? 1 - Math.exp(-dt * (o.vite || 6)) : 1;
-      if (!vise || vise.distanceTo(b) > 25) { vise = b.clone(); s.camera.position.copy(p); } else { vise.lerp(b, k); s.camera.position.lerp(p, k); } s._secousse = (s._secousse || 0) * Math.exp(-(dt || 0) * 7); if (s._secousse > 0.01) { s.camera.position.x += Math.sin(s.t * 71) * s._secousse; s.camera.position.y += Math.sin(s.t * 83) * s._secousse; } s.camera.lookAt(vise);
-      if (s.soleil) { s.soleil.target.position.set(vise.x, 0, vise.z); s.soleil.position.set(vise.x + s._zone * 0.6, s._zone * 1.2, vise.z + s._zone * 0.5); }
+      o = o || {}; var a = o.angle || 0, d = o.recul === undefined ? 7 : o.recul, ht = o.hauteur === undefined ? 4 : o.hauteur, av = o.avance === undefined ? 3 : o.avance, k = oeil && dt ? 1 - Math.exp(-dt * (o.vite || 6)) : 1, cam = s.camera.position;
+      if (!oeil || !dt || Math.hypot(oeil.x - x, oeil.y - y, oeil.z - z) > 25) oeil = { x: x, y: y, z: z, a: a, d: d, h: ht, v: av, pres: 1 };
+      else { var ecart = Math.atan2(Math.sin(a - oeil.a), Math.cos(a - oeil.a)), pas = 3 * dt; oeil.a += Math.max(-pas, Math.min(pas, ecart * k)); oeil.x += (x - oeil.x) * k; oeil.y += (y - oeil.y) * k; oeil.z += (z - oeil.z) * k; oeil.d += (d - oeil.d) * k; oeil.h += (ht - oeil.h) * k; oeil.v += (av - oeil.v) * k; }
+      var sx = Math.sin(oeil.a), sz = Math.cos(oeil.a), tete = new T.Vector3(oeil.x, oeil.y + 0.8, oeil.z), but = new T.Vector3(oeil.x - sx * oeil.d, oeil.y + oeil.h, oeil.z - sz * oeil.d), libre = 1;
+      if (s._murs.length) { var vers = but.clone().sub(tete), loin = vers.length(); rayon.set(tete, vers.normalize()); rayon.far = loin; s._murs.forEach(function (m) { m.updateMatrixWorld(); }); var mur = rayon.intersectObjects(s._murs, true)[0]; if (mur) libre = Math.max(0.15, (mur.distance - 0.4) / loin); }
+      oeil.pres = !dt || libre < oeil.pres ? libre : oeil.pres + (libre - oeil.pres) * k; cam.copy(tete).lerp(but, oeil.pres); // devant un mur, elle s'approche tout de suite, puis recule doucement
+      s._secousse = (s._secousse || 0) * Math.exp(-(dt || 0) * 7); if (s._secousse > 0.01) { cam.x += Math.sin(s.t * 71) * s._secousse; cam.y += Math.sin(s.t * 83) * s._secousse; } s.camera.up.set(0, 1, 0); s.camera.lookAt(oeil.x + sx * oeil.v, oeil.y + 0.8, oeil.z + sz * oeil.v);
+      if (s.soleil) { s.soleil.target.position.set(oeil.x, 0, oeil.z); s.soleil.position.set(oeil.x + s._zone * 0.6, s._zone * 1.2, oeil.z + s._zone * 0.5); }
+    };
+    // Pour les essais : une fois la caméra posée, quels personnages voit-on vraiment ? Un décor opaque devant, un personnage hors du cadre ou une image à l'envers se comptent ici.
+    s._regard = function () {
+      var c = s.camera, r = { persos: 0, vus: 0, moi: null, envers: false }; s.scene.updateMatrixWorld(true); c.updateMatrixWorld(true); r.envers = new T.Vector3(0, 1, 0).applyQuaternion(c.getWorldQuaternion(new T.Quaternion())).y < -0.05;
+      function dehors(g) { for (var p = g; p; p = p.parent) { if (!p.visible) return true; if (p === s.scene) return false; } return true; }
+      s._persos.forEach(function (g) {
+        if (dehors(g)) return; var tige = g; while (tige.parent !== s.scene) tige = tige.parent; // son véhicule ne le cache pas
+        var p = g.localToWorld(new T.Vector3(0, 1.1, 0)), e = p.clone().project(c), o = c.getWorldPosition(new T.Vector3()), l = o.distanceTo(p), vu = Math.abs(e.x) < 1 && Math.abs(e.y) < 1 && Math.abs(e.z) < 1; r.persos++;
+        if (vu) { rayon.set(o, p.clone().sub(o).normalize()); rayon.far = l * 0.96; rayon.camera = c; vu = !rayon.intersectObjects(s.scene.children.filter(function (x) { return x !== tige && x.visible; }), true).some(function (x) { var m = x.object, u; if (!m.isMesh && !m.isInstancedMesh || !m.material) return false; for (u = m; u; u = u.parent) if (u._id !== undefined || !u.visible) return false; return ![].concat(m.material).some(function (q) { return q.transparent || q.visible === false; }); }); }
+        if (vu) r.vus++; if (g._id === kit.moi) r.moi = r.moi || vu;
+      }); return r;
     };
     s.secouer = function (cle, force) { unefois('3s' + cle, function () { s._secousse = force || 0.35; }); };
     s.gerbe = function (cle, x, y, z, o) { unefois('3g' + cle, function () { o = o || {}; var n = Math.min(60, o.n || 18), g = new T.BufferGeometry(), a = new Float32Array(n * 3), v = [], i; for (i = 0; i < n; i++) { a[i * 3] = x; a[i * 3 + 1] = y; a[i * 3 + 2] = z; v.push([(Math.random() - 0.5) * 7, 2 + Math.random() * 6, (Math.random() - 0.5) * 7]); } g.setAttribute('position', new T.BufferAttribute(a, 3)); var m = new T.Points(g, new T.PointsMaterial({ color: o.couleur || '#ffd84d', size: o.taille || 0.4, transparent: true, map: rond(), depthWrite: false })); m.frustumCulled = false; s.scene.add(m); gerbes.push({ m: m, v: v, t: 0 }); }); };
@@ -285,6 +316,10 @@ var KIT = (function () {
     if (!essai) alleger(c, s, dt);
     try { c._d3(c._o, s, dt); s._peindre(dt); c._info = [s.rendu.info.render.calls, s.rendu.info.render.triangles]; } catch (e) { plainte('monde 3D', e); c._d3 = null; }
   }
+  function penche(a) {
+    if (!kit._penche) return; var o = kit._penchant; if (o.regler) zeroPenche += (Math.max(-14, Math.min(14, a)) - zeroPenche) * 0.25;
+    a -= zeroPenche; var u = Math.max(0, Math.min(1, (Math.abs(a) - 1.5) / (o.plein || 24))), p = Math.round((a < 0 ? -1 : 1) * u * (0.7 + 0.3 * u) * 100) / 100; kit.penche = p; if (p !== dernierPenche) { dernierPenche = p; envoiPenche(kit._penche(p)); }
+  }
   function compter(e) { var r = e._compte.fin - performance.now(), n = r > 0 ? String(Math.min(9, Math.ceil(r / 1000))) : 'GO'; if (e.textContent !== n) { e.textContent = n; return true; } }
   // Deux joueurs ne portent jamais la même couleur : les joueurs IA reçoivent une teinte libre.
   var TEINTES = ['#4fe3ff', '#ffd23f', '#7dff8a', '#ff7fd1', '#b69bff', '#ff9d4d', '#5b8cff', '#ff5c7a', '#c9f24d', '#3fd6b0', '#f4ead2', '#d06bff'];
@@ -294,7 +329,7 @@ var KIT = (function () {
   function rendre() {
     if (!vue || !rendu) return;
     if (presse && Date.now() - presse < 700) { enAttente = true; return; } // un doigt est posé sur un bouton à clic : on ne le déplace pas sous lui. Un bouton qu'on tient ne gèle rien : on joue pendant ce temps
-    enAttente = false; kit._incline = kit._secoue = kit._volant = kit._tourne = null; Object.keys(fixes).forEach(function (k) { fixes[k]._ici = false; });
+    enAttente = false; kit._incline = kit._penche = kit._secoue = kit._volant = kit._tourne = null; Object.keys(fixes).forEach(function (k) { fixes[k]._ici = false; });
     var n; try { n = rendu(vue, kit); } catch (e) { return plainte(kit.tele ? 'écran de la télé' : 'écran du téléphone', e); }
     enfants(racine, (Array.isArray(n) ? n : [n]).filter(Boolean).map(function (x) { return x.nodeType ? x : document.createTextNode(String(x)); })); barres(); // tout de suite : un iPhone peut afficher ce rendu avant la prochaine image, et la barre clignoterait
   }
@@ -323,6 +358,8 @@ var KIT = (function () {
     }
     return hors;
   }
+  // Laisse à la caméra le temps d'arriver, sans dessiner, puis regarde ce qu'elle montre.
+  function regards() { return [].slice.call(racine.querySelectorAll('canvas.trois')).filter(function (c) { return c._s && c._d3 && c.clientWidth; }).map(function (c) { try { for (var i = 0; i < 12; i++) c._d3(c._o, c._s, i < 11 ? 0.1 : 0); return c._s._regard(); } catch (e) { plainte('monde 3D', e); return null; } }).filter(Boolean); }
   // Contrôle automatique : l'écran est-il lisible, tient-il dans le cadre, et que font ses boutons ?
   function inspecter() {
     var L = window.innerWidth, H = window.innerHeight, trop = [], petit = [], coupe = [], bas = [], serre = [], sortis = [], caches = [], decor = 0, tranche = 0, scene = 0, fond = 0, H0 = 0, B0 = H, bande = racine.querySelector('.plein > .haut'), pied = racine.querySelector('.plein > .bas'), gauche = L, droite = 0, tout = racine.querySelectorAll('*'), i;
@@ -341,13 +378,13 @@ var KIT = (function () {
       if (clic && Math.min(r.width, r.height) < (e.classList.contains('case') ? 30 : 40)) serre.push(e.textContent.trim().slice(0, 40) || 'sans texte');
     }
     if (bande) H0 = bande.getBoundingClientRect().bottom; if (pied) B0 = pied.getBoundingClientRect().top;
-    sonde = []; var cl = [].slice.call(racine.querySelectorAll('*')), nb = 0; cl.forEach(function (e) { if (e._essai) { nb++; try { e._essai(); } catch (x) { plainte('geste', x); } } else if (e._on && e._on.click && !e.disabled && !e.classList.contains('tenir')) { nb++; e._on.click.call(e, { type: 'click', target: e, currentTarget: e, preventDefault: function () {}, stopPropagation: function () {} }); } });
-    return { texte: racine.textContent.trim().length, elements: tout.length, boutons: nb, actions: sonde.slice(0, 60), deborde: trop.slice(0, 5), petit: petit.slice(0, 5), coupe: coupe.slice(0, 5), bas: bas.slice(0, 8), serre: serre.slice(0, 5), sortis: sortis.slice(0, 5), caches: caches.slice(0, 5), decor: decor, tranche: tranche, vide: Math.round((1 - fond / H) * 100), bandes: [Math.round(H0 / H * 100), Math.round((H - B0) / H * 100)], large: scene > 0.25 ? Math.round(Math.max(0, droite - gauche) / L * 100) : 100, lent: Object.keys(dessins).reduce(function (m, k) { var d = dessins[k]; return d[0] > 12 ? Math.max(m, Math.round(d[1] / (d[0] - 5) * 10) / 10) : m; }, 0), hauteur: Math.round(document.documentElement.scrollHeight), cadre: H, lourd: [].slice.call(racine.querySelectorAll('canvas.trois')).reduce(function (m, c) { var i = c._info || [0, 0]; return [Math.max(m[0], i[0]), Math.max(m[1], i[1])]; }, [0, 0]), toiles: racine.querySelectorAll('canvas').length, extrait: racine.innerText.replace(/\s+/g, ' ').slice(0, 300) };
+    sonde = []; var cl = [].slice.call(racine.querySelectorAll('*')), nb = 0; cl.forEach(function (e) { if (e._essai) { nb++; try { e._essai(); } catch (x) { plainte('geste', x); } } else if (e._on && !e.disabled && !e.classList.contains('tenir')) { var geste = ['click', 'pointerdown', 'pointerup'].filter(function (t) { return e._on[t]; })[0]; if (geste === 'click' || geste && e.nodeName === 'BUTTON') { nb++; try { var q = e.getBoundingClientRect(); e._on[geste].call(e, { type: geste, target: e, currentTarget: e, pointerId: 1, clientX: q.left + q.width / 2, clientY: q.top + q.height / 2, preventDefault: function () {}, stopPropagation: function () {} }); } catch (x) { plainte('geste', x); } } } }); // un bouton qui répond dès l'appui compte autant qu'un clic
+    return { texte: racine.textContent.trim().length, elements: tout.length, boutons: nb, actions: sonde.slice(0, 60), deborde: trop.slice(0, 5), petit: petit.slice(0, 5), coupe: coupe.slice(0, 5), bas: bas.slice(0, 8), serre: serre.slice(0, 5), sortis: sortis.slice(0, 5), caches: caches.slice(0, 5), decor: decor, tranche: tranche, vide: Math.round((1 - fond / H) * 100), bandes: [Math.round(H0 / H * 100), Math.round((H - B0) / H * 100)], large: scene > 0.25 ? Math.round(Math.max(0, droite - gauche) / L * 100) : 100, lent: Object.keys(dessins).reduce(function (m, k) { var d = dessins[k]; return d[0] > 12 ? Math.max(m, Math.round(d[1] / (d[0] - 5) * 10) / 10) : m; }, 0), hauteur: Math.round(document.documentElement.scrollHeight), cadre: H, regard: regards(), lourd: [].slice.call(racine.querySelectorAll('canvas.trois')).reduce(function (m, c) { var i = c._info || [0, 0]; return [Math.max(m[0], i[0]), Math.max(m[1], i[1])]; }, [0, 0]), toiles: racine.querySelectorAll('canvas').length, extrait: racine.innerText.replace(/\s+/g, ' ').slice(0, 300) };
   }
   window.addEventListener('message', function (e) {
     if (e.source !== parent0) return; var m = e.data || {};
     if (m.type === 'vue') { kit.moi = m.moi; kit.tele = !m.moi; kit.joueurs = teinter(m.joueurs); kit.teleVisible = !!m.teleVisible; kit.social = !!m.social; kit.capteurs = !!m.capteurs; kit.micOuvert = !!m.micro; kit.camOuverte = !!m.camera; essai = !!m.essai; muet = !!m.muet; document.body.className = kit.tele ? 'tele' : 'tel'; vue = m.vue; rendre(); }
-    if (m.type === 'capteurs') { if (m.secousse) { if (kit._secoue) agir(kit._secoue()); } else { if (kit._incline) envoiIncline(kit._incline(m.x, m.y)); if (kit._volant && typeof m.roulis === 'number') envoiVolant(kit._volant(Math.round(Math.max(-90, Math.min(90, m.roulis))))); if (kit._tourne && typeof m.tourne === 'number') { if (tour0 === null) tour0 = m.tourne; envoiTour(kit._tourne(Math.round(tour0 - m.tourne))); } } }
+    if (m.type === 'capteurs') { if (m.secousse) { if (kit._secoue) agir(kit._secoue()); } else { if (kit._incline) envoiIncline(kit._incline(m.x, m.y)); if (typeof m.cote === 'number') penche(m.cote); if (kit._volant && typeof m.roulis === 'number') envoiVolant(kit._volant(Math.round(Math.max(-90, Math.min(90, m.roulis))))); if (kit._tourne && typeof m.tourne === 'number') { if (tour0 === null) tour0 = m.tourne; envoiTour(kit._tourne(Math.round(tour0 - m.tourne))); } } }
     if (m.type === 'camera') for (var z in fixes) if (fixes[z]._image && fixes[z].isConnected) fixes[z]._image(m.l, m.h, m.px);
     if (m.type === 'micro') for (var k in fixes) if (fixes[k]._entendre && fixes[k].isConnected && kit.micOuvert) fixes[k]._entendre(Math.max(0, Math.min(1, +m.v || 0)), +m.h || 0);
     if (m.type === 'inspecter') dire({ type: 'inspection', n: m.n, r: inspecter() });
