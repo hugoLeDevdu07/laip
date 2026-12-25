@@ -64,12 +64,16 @@ pf.diffuser = () => {
 };
 const connectes = () => [...new Set([...pf.flux].filter((f) => f.joueur).map((f) => f.joueur))];
 function salonDe(f) {
-  if (f.vue === 'tv') return pf.salons.get(f.salon) || [...pf.salons.values()].sort((a, b) => (b.phase !== 'attente') - (a.phase !== 'attente') || b.creeA - a.creeA)[0] || null;
+  // La télé suit la partie en cours. Sinon, ce qui vient de bouger : un podium oublié ne cache pas la partie que l'on prépare ensuite.
+  const enCours = (s) => !['attente', 'fin'].includes(s.phase);
+  if (f.vue === 'tv') return pf.salons.get(f.salon) || [...pf.salons.values()].sort((a, b) => enCours(b) - enCours(a) || b.depuis - a.depuis)[0] || null;
   return [...pf.salons.values()].find((s) => s.joueur(f.joueur)) || null;
 }
 // Ce joueur a-t-il ouvert l'application LAIP AR (dossier ios/) ? Un iPhone qui perd le Wi-Fi garde son rôle quinze secondes.
 const finAR = new Map();
 pf.ar = (id) => [...pf.flux].some((x) => x.vue === 'ar' && x.joueur === id) || Date.now() - (finAR.get(id) || 0) < 15000;
+// L'a-t-il ouverte il y a peu ? iOS endort l'application dès que l'on repasse sur la page : elle n'est pas perdue pour autant.
+pf.arRecente = (id) => pf.ar(id) || Date.now() - (finAR.get(id) || 0) < 45 * 60000;
 // Combien de télés montrent cette partie : le mode social en a besoin d'une.
 pf.teles = (s) => [...pf.flux].filter((x) => x.vue === 'tv' && salonDe(x) === s).length;
 function envoyer(f) {

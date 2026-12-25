@@ -96,6 +96,8 @@ async function brancher(jeton, moi, vue = 'tel') {
   t.jusqua = async (f, quoi) => { for (let i = 0; i < 1500; i++) { if (t.etat && f(t.etat)) return t.etat; await new Promise((o) => setTimeout(o, 20)); } assert.fail('attente trop longue : ' + quoi + ' ' + JSON.stringify(t.etat.salon).slice(0, 900) + journal.slice(-900)); }; return t;
 }
 const joueur = async (pseudo, vue) => { const { jeton, moi } = await poster('/api/joueurs', { pseudo, emoji: '🦊', couleur: '#ff6a4d' }); return brancher(jeton, moi, vue); };
+// Quitter pour de bon : un salon laissé ouvert prendrait la télé de l'essai suivant.
+const partir = async (...l) => { for (const x of l) { await x.agir({ type: 'quitter' }); x.fermer(); } };
 const morceaux = () => { const p = Plan.temoin(), l = []; for (let i = 0; i < p.code.length; i++) if (p.code[i]) l.push(i, p.code[i] * 100 + p.haut[i]); return l; };
 
 test('code à usage unique : la page ouvre l’application, une seule fois', async () => {
@@ -119,10 +121,33 @@ for (const jeu of ['traque', 'tresor', 'lave']) test(`${jeu} : un iPhone et deux
   await a.jusqua((e) => e.salon.phase === 'jeu', 'jeu'); await b.agir({ type: 'pause' }); await a.jusqua((e) => e.salon.pause, 'pause'); const t0 = a.trames.length; await new Promise((o) => setTimeout(o, 200)); assert.ok(a.trames.length <= t0 + 1, 'la pause fige le jeu'); await b.agir({ type: 'pause' });
   await a.jusqua((e) => e.salon.phase === 'fin', 'fin'); clearInterval(passe); assert.equal(S().classement.length, 3); assert.ok(a.trames.length > 20); assert.equal(a.erreur, null); assert.equal(secret, false, 'personne ne voit ce qui doit rester caché');
   if (jeu !== 'tresor') assert.ok(S().classement.some((x) => x.pos > 0)); if (jeu === 'lave') assert.deepEqual([...vus].sort(), [0, 1, 2]);
-  await a.agir({ type: 'rejouer' }); await a.jusqua((e) => e.salon.phase === 'attente', 'attente'); await a.agir({ type: 'demarrer' }); await a.jusqua((e) => e.salon.phase === 'annonce', 'le plan sert encore'); assert.ok(!/Erreur dans la partie/.test(journal), journal.slice(-900)); for (const x of [a, b, c]) x.fermer();
+  await a.agir({ type: 'rejouer' }); await a.jusqua((e) => e.salon.phase === 'attente', 'attente'); await a.agir({ type: 'demarrer' }); await a.jusqua((e) => e.salon.phase === 'annonce', 'le plan sert encore'); assert.ok(!/Erreur dans la partie/.test(journal), journal.slice(-900)); await partir(a, b, c);
 });
 
 test('sans iPhone : les joueurs IA marchent dans un salon imaginaire', { timeout: 60000 }, async () => {
-  const a = await joueur('Curieux'); await a.agir({ type: 'creer', jeu: 'traque' }); await a.agir({ type: 'demarrer' }, 400); await a.agir({ type: 'bot' }); await a.agir({ type: 'regler', duree: 'court' }); await a.agir({ type: 'demarrer' }); await a.jusqua((e) => e.salon.phase === 'annonce', 'annonce'); assert.equal(a.etat.salon.demo, true); assert.equal(a.etat.salon.moi.ar, false);
-  const passe = setInterval(() => { if (['annonce', 'bilan'].includes(a.etat.salon?.phase)) a.agir({ type: 'pret' }).catch(() => {}); }, 60); await a.jusqua((e) => e.salon.phase === 'fin', 'fin'); clearInterval(passe); assert.equal(a.etat.salon.manche, 3); assert.ok(!/Erreur dans la partie/.test(journal), journal.slice(-900)); a.fermer();
+  const a = await joueur('Curieux'); await a.agir({ type: 'creer', jeu: 'traque' }); await a.agir({ type: 'bot' }); await a.agir({ type: 'regler', duree: 'court' }); await a.agir({ type: 'demarrer' }); await a.jusqua((e) => e.salon.phase === 'annonce', 'annonce'); assert.equal(a.etat.salon.demo, true); assert.equal(a.etat.salon.moi.ar, false);
+  const passe = setInterval(() => { if (['annonce', 'bilan'].includes(a.etat.salon?.phase)) a.agir({ type: 'pret' }).catch(() => {}); }, 60); await a.jusqua((e) => e.salon.phase === 'fin', 'fin'); clearInterval(passe); assert.equal(a.etat.salon.manche, 3); assert.ok(!/Erreur dans la partie/.test(journal), journal.slice(-900)); await partir(a);
+});
+
+test('lancer avant d’ouvrir l’application : la télé montre l’image, la partie attend l’iPhone', { timeout: 60000 }, async () => {
+  const a = await joueur('Pressé'), tv = await brancher('', null, 'tv'); await a.agir({ type: 'creer', jeu: 'lave' }); await a.jusqua((e) => e.salon, 'salon'); const id = a.etat.salon.id;
+  await tv.jusqua((e) => e.salon && e.salon.id === id, 'la télé suit la partie préparée'); assert.equal(tv.etat.salon.phase, 'attente'); assert.equal(tv.etat.salon.ar, true); await a.jusqua((e) => e.salon.teles > 0, 'la page sait que la télé est là');
+  // Avant : « Ouvre LAIP AR sur au moins un iPhone », et rien ne se passait.
+  await a.agir({ type: 'demarrer' }); await a.jusqua((e) => e.salon.phase === 'calage', 'calage'); assert.equal(a.etat.salon.demo, false); assert.equal(a.etat.salon.pretAJouer, false); await a.agir({ type: 'pret' }, 400);
+  await a.agir({ type: 'terminer' }); await a.jusqua((e) => e.salon.phase === 'attente', 'retour aux réglages, sans podium'); await a.agir({ type: 'demarrer' });
+  const { code } = await poster('/api/ar/code', {}, a.jeton), r = await poster('/api/ar/entrer', { code }), app = await brancher(r.jeton, r.moi, 'ar'); await a.jusqua((e) => e.salon.joueurs[0].appli, 'l’application arrive après le départ');
+  await app.agir({ type: 'jeu', v: { cale: true, lidar: true } }); const m = morceaux(); for (let i = 0; i < m.length; i += 800) await app.agir({ type: 'jeu', v: { plan: m.slice(i, i + 800) } }); await a.jusqua((e) => e.salon.pretAJouer, 'plan'); await app.agir({ type: 'pret' }); await a.jusqua((e) => e.salon.phase === 'annonce', 'annonce'); assert.equal(a.etat.salon.moi.ar, true);
+  // iOS endort l'application quand on repasse sur la page : avec un joueur IA, on attend l'iPhone au lieu de partir dans le salon imaginaire.
+  await a.agir({ type: 'terminer' }); await a.jusqua((e) => e.salon.phase === 'fin', 'fin'); app.fermer(); await a.agir({ type: 'rejouer' }); await a.jusqua((e) => !e.salon.joueurs[0].appli, 'application endormie'); await a.agir({ type: 'regler', replan: true }); await a.agir({ type: 'bot' }); await a.agir({ type: 'demarrer' }); await a.jusqua((e) => e.salon.phase === 'calage', 'on attend l’iPhone'); await partir(a); tv.fermer();
+});
+
+test('personne n’a l’application : du calage au salon imaginaire, pour l’hôte seul', { timeout: 60000 }, async () => {
+  const a = await joueur('Hôte'), b = await joueur('Invité'); await a.agir({ type: 'creer', jeu: 'tresor' }); await a.jusqua((e) => e.salon, 'salon'); await b.agir({ type: 'rejoindre', salon: a.etat.salon.id }); await a.agir({ type: 'demarrer' }); await a.jusqua((e) => e.salon.phase === 'calage', 'calage');
+  await b.agir({ type: 'jeu', v: { imaginaire: true } }); await a.agir({ type: 'jeu', v: { imaginaire: true } }); await a.jusqua((e) => e.salon.phase === 'annonce', 'annonce'); assert.equal(a.etat.salon.demo, true); assert.equal(a.etat.salon.joueurs.length, 3); await partir(a, b);
+});
+
+test('un podium oublié ne garde pas la télé', { timeout: 60000 }, async () => {
+  const a = await joueur('Ancien'), b = await joueur('Nouveau'), tv = await brancher('', null, 'tv'), pas = setInterval(() => a.agir({ type: 'pret' }).catch(() => {}), 60);
+  await a.agir({ type: 'creer', jeu: 'traque' }); await a.agir({ type: 'bot' }); await a.agir({ type: 'demarrer' }); await a.jusqua((e) => e.salon.phase !== 'attente', 'départ'); clearInterval(pas); await a.agir({ type: 'terminer' }); await a.jusqua((e) => e.salon.phase === 'fin', 'podium');
+  await tv.jusqua((e) => e.salon.id === a.etat.salon.id, 'le podium se voit'); await b.agir({ type: 'creer', jeu: 'lave' }); await b.jusqua((e) => e.salon, 'salon'); await tv.jusqua((e) => e.salon.id === b.etat.salon.id, 'puis la partie suivante'); await partir(a, b); tv.fermer();
 });
