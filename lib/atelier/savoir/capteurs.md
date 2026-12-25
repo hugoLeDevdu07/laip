@@ -12,3 +12,8 @@ Le téléphone est la meilleure manette de la soirée : il entend, voit, penche 
 - La caméra : une couleur à trouver dans la pièce, un mouvement à faire ou à éviter (« 1, 2, 3, soleil »), une photo qui devient une carte, un portrait, une énigme. Les photos ne sortent pas de la maison et disparaissent avec la partie ; ne les montre qu'aux joueurs, avec un ton bienveillant.
 - L'inclinaison dose, le volant dirige, la rotation fait lever les gens, la secousse surprend. Un seul capteur principal par manche, et on peut en changer d'une manche à l'autre.
 - Vibre à chaque choc, à chaque prise, à chaque danger proche : une vibration courte pour un contact (40), longue pour un coup (250).
+- Pencher, la référence validée par de vrais joueurs (le funambule et le bateau de Porcelaine), avec kit.pencher et kit.devancer. L'inclinaison p commande une vitesse, jamais une accélération.
+  - Équilibre : a est l'écart (chute à 0,9), f ce qui pousse (vent, poids). À chaque pas : `vise = 0.55 * a + 0.4 * f + 1.5 * p; va += (vise - va) * Math.min(1, 11 * dt); a += va * dt`, dt en secondes. Plus dur : 0,12 de plus sur le facteur de a, par niveau. Une poussée arrive et repart en pente douce, et reste sous 0,65 : au-delà, on la juge trop lourde.
+  - Barre : la main vise un endroit. `vise = borne((p * demiLargeur - x) * 4, -vmax, vmax); vx += (vise - vx) * Math.min(1, 7 * dt); x += vx * dt`. Contre un obstacle, on glisse le long.
+  - Le téléphone affiche son propre personnage avec kit.devancer et exactement ces lois (kit.penche pour p, la vitesse gardée dans une variable) ; les autres joueurs passent par kit.doux.
+  - Les robots corrigent avec un retard de 0,25 à 0,4 seconde, comme une vraie main : c'est avec eux qu'on règle la difficulté.

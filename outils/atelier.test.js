@@ -392,3 +392,11 @@ test('la caméra 3D contourne le joueur sans le traverser et passe devant un mur
   const mur = new T.Mesh(new T.BoxGeometry(10, 10, 0.5), new T.MeshBasicMaterial()); mur.position.set(0, 0, 3); s.scene.add(mur); s.obstacle(mur); s.suivre(0, 0, 0, { angle: Math.PI }, 1 / 60); assert.ok(p.z < 2.75, 'devant le mur : ' + p.z);
   let t = 0; const doux = new Function('performance', 'essai', 'doux', 'return {' + source.match(/^    doux: function.*$/m)[0] + '}.doux')({ now: () => t }, false, {}), v = []; for (let i = 0, d = 0; i < 300; i++) { t = i * 16.7; const x = doux('x', Math.floor(t / 50) * 15); if (i > 100) v.push(x - d); d = x; } assert.ok(Math.min(...v) > 0.8 * 5 && Math.max(...v) < 1.2 * 5, 'allure régulière');
 });
+
+test('kit.devancer répond tout de suite et finit au même endroit que le serveur, malgré le retard du Wi-Fi', () => {
+  const source = readFileSync(new URL('../public/kit.js', import.meta.url), 'utf8'), corps = source.match(/^    devancer: function[\s\S]*?^    },/m)[0]; let t = 0;
+  const kit = new Function('performance', 'horloge', `var essai = false, muet = false, avance = {}, vue = null; var k = {${corps}}; return { voir: function (v) { vue = v; }, devancer: k.devancer };`)({ now: () => t });
+  let serveur = 0, vu = 0; const envois = [], main = (ms) => (ms > 1000 && ms < 2000 ? 1 : 0); let depart = null, saut = 0, der = 0;
+  for (let i = 0; i < 1200; i++) { t = i * 4; serveur += main(t - 60) * 3 * 0.004; if (i % 12 === 0) envois.push([t + 50, serveur]); while (envois.length && envois[0][0] <= t) { vu = envois.shift()[1]; kit.voir({}); } if (i % 4) continue; const x = kit.devancer('x', vu, (y, dt) => y + main(t) * 3 * dt); if (depart === null && x > 0.05) depart = t; saut = Math.max(saut, Math.abs(x - der)); der = x; }
+  assert.ok(depart < 1050, 'le personnage part en ' + (depart - 1000) + ' ms'); assert.ok(Math.abs(der - serveur) < 0.05, 'même arrivée : ' + der + ' et ' + serveur); assert.ok(saut < 0.12, 'sans à-coup : ' + saut);
+});

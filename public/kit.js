@@ -69,7 +69,7 @@ var KIT = (function () {
   function valeur(a) { return typeof a === 'function' ? a() : a; }
   function cadence(ms) { var t = 0, m = null, garde = null; return function (a, force) { if (!a) return; garde = a; if (force) { clearTimeout(m); m = null; t = Date.now(); return agir(a); } if (m) return; m = setTimeout(function () { m = null; t = Date.now(); agir(garde); }, Math.max(0, ms - (Date.now() - t))); }; }
   function unefois(cle, f) { if (cle === undefined || vus[cle]) return; vus[cle] = 1; f(); }
-  var kit = { h: h, moi: null, tele: false, social: false, joueurs: [], teleVisible: false, capteurs: false, micOuvert: false, camOuverte: false, agir: agir,
+  var kit = { h: h, moi: null, tele: false, social: false, joueurs: [], teleVisible: false, capteurs: false, penche: 0, micOuvert: false, camOuverte: false, agir: agir,
     joueur: function (id) { return kit.joueurs.filter(function (j) { return j.id === String(id); })[0] || { id: String(id), nom: 'Parti', emoji: '👻', couleur: '#8fa39b' }; },
     nom: function (id) { return kit.joueur(id).nom; },
     pion: function (id, o) { var j = kit.joueur(id); o = o || {}; return h('span.pion-kit' + (o.nom ? '.avec-nom' : '') + (o.grand ? '.grand' : '') + (o.eteint ? '.eteint' : '') + (j.id === kit.moi ? '.moi' : ''), { cle: 'p' + j.id }, h('span.pion', { style: '--c:' + j.couleur }, j.emoji), o.nom ? h('b', {}, j.id === kit.moi ? 'Toi' : j.nom) : null); },
@@ -221,10 +221,21 @@ var KIT = (function () {
     fete: function (cle, emoji) { if (essai) return; unefois('f' + cle, function () { var f = h('div.fete'), i; for (i = 0; i < 26; i++) f.appendChild(h('span', { style: 'left:' + Math.random() * 100 + '%;animation-delay:' + Math.random() * 0.5 + 's;font-size:' + (18 + Math.random() * 30) + 'px' }, emoji || ['🎉', '✨', '⭐', '🎊'][i % 4])); setTimeout(function () { if (document.querySelector('.bilan-kit')) f.className += ' derriere'; document.body.appendChild(f); }, 0); setTimeout(function () { f.remove(); }, 3200); }); },
     // Inclinaison du téléphone, si le joueur l'a activée (kit.capteurs) : rappelle(x, y) de -1 à 1, et secoue() à chaque secousse.
     incliner: function (rappel, secoue) { kit._incline = rappel; kit._secoue = secoue; },
+    // Pencher à gauche ou à droite, pour l'équilibre ou la barre : la main validée sur le funambule de Porcelaine. rappel(p) reçoit de -1 à 1, vingt fois par seconde ; kit.penche garde la valeur du moment, pour kit.devancer.
+    // Le zéro suit la façon de tenir le téléphone tant que o.regler est vrai (pendant la consigne ou le départ) ; 1,5 degré ne fait rien, o.plein degrés donnent le maximum.
+    pencher: function (rappel, o) { kit._penche = rappel; kit._penchant = o || {}; },
+    // La position de mon personnage, calculée ici sans attendre le Wi-Fi, avec la même loi que la logique : loi(x, dt) rend la nouvelle valeur, dt en secondes. À appeler une fois par image.
+    // Une nouvelle du serveur décrit le passé : on la compare à ce que l'on affichait 110 millisecondes plus tôt, et on corrige doucement. o.saut : au-delà de cet écart, on corrige de moitié. o.borne : [min, max].
+    devancer: function (cle, recu, loi, o) {
+      o = o || {}; var d = avance[cle], t = performance.now(), dt, u, e; if (essai || muet || !d || t - d.t > 500) { avance[cle] = { x: recu, t: t, vue: vue, h: [[t, recu]] }; return recu; }
+      function garde(x) { return o.borne ? Math.max(o.borne[0], Math.min(o.borne[1], x)) : x; }
+      for (dt = (t - d.t) / 1000; dt > 0; dt -= u) { u = Math.min(0.02, dt); d.x = garde(loi(d.x, u)); } d.t = t; d.h.push([t, d.x]); while (d.h.length > 2 && d.h[1][0] < t - 110) d.h.shift();
+      if (d.vue !== vue) { d.vue = vue; e = recu - d.h[0][1]; e *= Math.abs(e) > (o.saut || Infinity) ? 0.5 : 0.15; d.x = garde(d.x + e); d.h.forEach(function (q) { q[1] += e; }); } return d.x;
+    },
     // Le téléphone tenu comme un volant : rappel(angle), de -90 (à gauche) à 90 (à droite). Et le joueur qui tourne sur lui-même : rappel(degrés parcourus depuis le début, positifs vers la droite).
     volant: function (rappel) { kit._volant = rappel; }, tourner: function (rappel) { kit._tourne = rappel; },
     couleur: function (nom) { return getComputedStyle(document.documentElement).getPropertyValue('--' + nom).trim() || '#fff'; } };
-  var envoiIncline = cadence(90), envoiVolant = cadence(70), envoiTour = cadence(110), tour0 = null, calques = {}, calqueN = 0, eclats = [], dessins = {};
+  var avance = {}, zeroPenche = 0, dernierPenche = null, envoiPenche = cadence(50), envoiIncline = cadence(90), envoiVolant = cadence(70), envoiTour = cadence(110), tour0 = null, calques = {}, calqueN = 0, eclats = [], dessins = {};
   // ---------- la 3D ----------
   function monde(c) {
     var T = window.THREE; if (!T) throw new Error('la 3D n’est pas chargée : appelle kit.scene3d en toutes lettres dans le code de l’écran');
@@ -302,6 +313,10 @@ var KIT = (function () {
     if (!essai) alleger(c, s, dt);
     try { c._d3(c._o, s, dt); s._peindre(dt); c._info = [s.rendu.info.render.calls, s.rendu.info.render.triangles]; } catch (e) { plainte('monde 3D', e); c._d3 = null; }
   }
+  function penche(a) {
+    if (!kit._penche) return; var o = kit._penchant; if (o.regler) zeroPenche += (Math.max(-14, Math.min(14, a)) - zeroPenche) * 0.25;
+    a -= zeroPenche; var u = Math.max(0, Math.min(1, (Math.abs(a) - 1.5) / (o.plein || 24))), p = Math.round((a < 0 ? -1 : 1) * u * (0.7 + 0.3 * u) * 100) / 100; kit.penche = p; if (p !== dernierPenche) { dernierPenche = p; envoiPenche(kit._penche(p)); }
+  }
   function compter(e) { var r = e._compte.fin - performance.now(), n = r > 0 ? String(Math.min(9, Math.ceil(r / 1000))) : 'GO'; if (e.textContent !== n) { e.textContent = n; return true; } }
   // Deux joueurs ne portent jamais la même couleur : les joueurs IA reçoivent une teinte libre.
   var TEINTES = ['#4fe3ff', '#ffd23f', '#7dff8a', '#ff7fd1', '#b69bff', '#ff9d4d', '#5b8cff', '#ff5c7a', '#c9f24d', '#3fd6b0', '#f4ead2', '#d06bff'];
@@ -311,7 +326,7 @@ var KIT = (function () {
   function rendre() {
     if (!vue || !rendu) return;
     if (presse && Date.now() - presse < 700) { enAttente = true; return; } // un doigt est posé sur un bouton à clic : on ne le déplace pas sous lui. Un bouton qu'on tient ne gèle rien : on joue pendant ce temps
-    enAttente = false; kit._incline = kit._secoue = kit._volant = kit._tourne = null; Object.keys(fixes).forEach(function (k) { fixes[k]._ici = false; });
+    enAttente = false; kit._incline = kit._penche = kit._secoue = kit._volant = kit._tourne = null; Object.keys(fixes).forEach(function (k) { fixes[k]._ici = false; });
     var n; try { n = rendu(vue, kit); } catch (e) { return plainte(kit.tele ? 'écran de la télé' : 'écran du téléphone', e); }
     enfants(racine, (Array.isArray(n) ? n : [n]).filter(Boolean).map(function (x) { return x.nodeType ? x : document.createTextNode(String(x)); })); barres(); // tout de suite : un iPhone peut afficher ce rendu avant la prochaine image, et la barre clignoterait
   }
@@ -366,7 +381,7 @@ var KIT = (function () {
   window.addEventListener('message', function (e) {
     if (e.source !== parent0) return; var m = e.data || {};
     if (m.type === 'vue') { kit.moi = m.moi; kit.tele = !m.moi; kit.joueurs = teinter(m.joueurs); kit.teleVisible = !!m.teleVisible; kit.social = !!m.social; kit.capteurs = !!m.capteurs; kit.micOuvert = !!m.micro; kit.camOuverte = !!m.camera; essai = !!m.essai; muet = !!m.muet; document.body.className = kit.tele ? 'tele' : 'tel'; vue = m.vue; rendre(); }
-    if (m.type === 'capteurs') { if (m.secousse) { if (kit._secoue) agir(kit._secoue()); } else { if (kit._incline) envoiIncline(kit._incline(m.x, m.y)); if (kit._volant && typeof m.roulis === 'number') envoiVolant(kit._volant(Math.round(Math.max(-90, Math.min(90, m.roulis))))); if (kit._tourne && typeof m.tourne === 'number') { if (tour0 === null) tour0 = m.tourne; envoiTour(kit._tourne(Math.round(tour0 - m.tourne))); } } }
+    if (m.type === 'capteurs') { if (m.secousse) { if (kit._secoue) agir(kit._secoue()); } else { if (kit._incline) envoiIncline(kit._incline(m.x, m.y)); if (typeof m.cote === 'number') penche(m.cote); if (kit._volant && typeof m.roulis === 'number') envoiVolant(kit._volant(Math.round(Math.max(-90, Math.min(90, m.roulis))))); if (kit._tourne && typeof m.tourne === 'number') { if (tour0 === null) tour0 = m.tourne; envoiTour(kit._tourne(Math.round(tour0 - m.tourne))); } } }
     if (m.type === 'camera') for (var z in fixes) if (fixes[z]._image && fixes[z].isConnected) fixes[z]._image(m.l, m.h, m.px);
     if (m.type === 'micro') for (var k in fixes) if (fixes[k]._entendre && fixes[k].isConnected && kit.micOuvert) fixes[k]._entendre(Math.max(0, Math.min(1, +m.v || 0)), +m.h || 0);
     if (m.type === 'inspecter') dire({ type: 'inspection', n: m.n, r: inspecter() });
