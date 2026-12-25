@@ -10,26 +10,27 @@
  },
  "nom": "Tortues Turbo",
  "regles": [
-  "Trois circuits, trois manches ; la première tortue à l'eau lance les 12 dernières secondes.",
+  "Trois manches : la table vote à chaque fois pour un circuit parmi trois. Chaque circuit a son piège, dit avant le départ.",
   "Pose le pouce pour courir et glisse pour tourner. Lâché, ta tortue s'arrête.",
   "Une bulle va à la première qui la touche ! Un objet en main, un en réserve. La bulle d'or cache le sien.",
   "Pastèque : un appui pour viser, à l'arrêt, un autre pour tirer. Le reste se lance en courant.",
   "CHARGE bouscule et vole un objet. En l'air, le même bouton fait une figure, qui donne un turbo.",
+  "La première à l'eau lance les 12 dernières secondes.",
   "4 points au premier, 0 au dernier, doublés à la manche 3."
  ],
  "reponses": [],
- "version": 8,
+ "version": 9,
  "cree": 1798126200000,
  "etat": "essai",
  "quoi": "fabriquer",
  "echec": null,
  "etapes": [],
  "icone": "🐢",
- "accroche": "Fonce vers la mer, garde un objet en réserve et vise le premier à la pastèque !",
+ "accroche": "Neuf circuits fous à voter, du récif à l'espace : fonce vers l'eau et vise le premier à la pastèque !",
  "min": 2,
  "max": 12,
- "minutes": 4,
- "equilibre": "Chaque objet a été mesuré sur des centaines de courses de robots : le garder rapporte de 0,02 à 0,19 point, et la bulle d'or, dont on ignore le contenu, à peine plus qu'une bulle ordinaire. Une bulle va à la première qui la touche, puis revient avec un autre objet 1 à 2,5 secondes après : la dernière en ramasse presque autant que la première. La pastèque arrête sa cible 3,6 s, mais son tireur s'arrête pour viser : elle ne rapporte presque rien au hasard, et trois fois plus à qui vise bien. La noix de coco et le crabe se lancent sans ralentir et arrêtent 1,4 s au plus. Les mouettes visent le premier une fois sur deux environ, sinon une autre, et on les évite en tournant : en simulation, la tortue de tête au quart de la course gagne plus souvent que les autres, sans être sûre de rien. L'étoile et la mouette ne sortent que de la bulle d'or.",
+ "minutes": 5,
+ "equilibre": "Neuf circuits de même longueur, 55 à 62 secondes pour la première, où la place à table ne change rien au gain. Chaque nouveauté a été chronométrée avec une tortue bien menée, qui la suit puis l'ignore : le courant du récif rapporte 0,8 s par course, la file verte des sushis 2,6 s, les nuages rebondissants 2,1 s, les anneaux de l'espace 1 s, lire la rafale 0,3 s ; ignorer la lave coûte 0,9 s et marcher dans la sauce 0,7 s. Les tapis à sushis sont à somme nulle : une file avance, une est arrêtée, une recule, et chacune passe à son tour. Rien n'est tiré au sort : tout se voit venir. Chaque objet a été mesuré sur des centaines de courses de robots : le garder rapporte de 0,02 à 0,19 point, et la bulle d'or, dont on ignore le contenu, à peine plus qu'une bulle ordinaire. Une bulle va à la première qui la touche, puis revient avec un autre objet 1 à 2,5 secondes après : la dernière en ramasse presque autant que la première. La pastèque arrête sa cible 3,6 s, mais son tireur s'arrête pour viser : elle ne rapporte presque rien au hasard, et trois fois plus à qui vise bien. La noix de coco et le crabe se lancent sans ralentir et arrêtent 1,4 s au plus. Les mouettes visent le premier une fois sur deux environ, sinon une autre, et on les évite en tournant : en simulation, la tortue de tête au quart de la course gagne plus souvent que les autres, sans être sûre de rien. L'étoile et la mouette ne sortent que de la bulle d'or.",
  "adultes": false,
  "plan": "",
  "questions": [],
@@ -49,10 +50,25 @@
     "4 points au premier, 0 au dernier, doublés à la manche 3."
    ],
    "equilibre": "Chaque objet a été mesuré sur des centaines de courses de robots : le garder rapporte de 0,02 à 0,19 point, et la bulle d'or, dont on ignore le contenu, à peine plus qu'une bulle ordinaire. Une bulle va à la première qui la touche, puis revient avec un autre objet 1 à 2,5 secondes après : la dernière en ramasse presque autant que la première. La pastèque arrête sa cible 3,6 s, mais son tireur s'arrête pour viser : elle ne rapporte presque rien au hasard, et trois fois plus à qui vise bien. La noix de coco et le crabe se lancent sans ralentir et arrêtent 1,4 s au plus. Les mouettes visent le premier une fois sur deux environ, sinon une autre, et on les évite en tournant : en simulation, la tortue de tête au quart de la course gagne plus souvent que les autres, sans être sûre de rien. L'étoile et la mouette ne sortent que de la bulle d'or."
+  },
+  {
+   "v": 9,
+   "t": 1798164796720,
+   "quoi": "Six nouveaux circuits, avec leurs mécaniques, et le vote de la table",
+   "regles": [
+    "Trois manches : la table vote à chaque fois pour un circuit parmi trois. Chaque circuit a son piège, dit avant le départ.",
+    "Pose le pouce pour courir et glisse pour tourner. Lâché, ta tortue s'arrête.",
+    "Une bulle va à la première qui la touche ! Un objet en main, un en réserve. La bulle d'or cache le sien.",
+    "Pastèque : un appui pour viser, à l'arrêt, un autre pour tirer. Le reste se lance en courant.",
+    "CHARGE bouscule et vole un objet. En l'air, le même bouton fait une figure, qui donne un turbo.",
+    "La première à l'eau lance les 12 dernières secondes.",
+    "4 points au premier, 0 au dernier, doublés à la manche 3."
+   ],
+   "equilibre": "Neuf circuits de même longueur, 55 à 62 secondes pour la première, où la place à table ne change rien au gain. Chaque nouveauté a été chronométrée avec une tortue bien menée, qui la suit puis l'ignore : le courant du récif rapporte 0,8 s par course, la file verte des sushis 2,6 s, les nuages rebondissants 2,1 s, les anneaux de l'espace 1 s, lire la rafale 0,3 s ; ignorer la lave coûte 0,9 s et marcher dans la sauce 0,7 s. Les tapis à sushis sont à somme nulle : une file avance, une est arrêtée, une recule, et chacune passe à son tour. Rien n'est tiré au sort : tout se voit venir. Chaque objet a été mesuré sur des centaines de courses de robots : le garder rapporte de 0,02 à 0,19 point, et la bulle d'or, dont on ignore le contenu, à peine plus qu'une bulle ordinaire. Une bulle va à la première qui la touche, puis revient avec un autre objet 1 à 2,5 secondes après : la dernière en ramasse presque autant que la première. La pastèque arrête sa cible 3,6 s, mais son tireur s'arrête pour viser : elle ne rapporte presque rien au hasard, et trois fois plus à qui vise bien. La noix de coco et le crabe se lancent sans ralentir et arrêtent 1,4 s au plus. Les mouettes visent le premier une fois sur deux environ, sinon une autre, et on les évite en tournant : en simulation, la tortue de tête au quart de la course gagne plus souvent que les autres, sans être sûre de rien. L'étoile et la mouette ne sortent que de la bulle d'or."
   }
  ],
- "publie": 1798126200000,
- "versionPublique": 8,
+ "publie": 1798164796720,
+ "versionPublique": 9,
  "plaintes": [],
  "rendu": "3d"
 }
