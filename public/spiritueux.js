@@ -55,10 +55,10 @@ Modules.spiritueux = (function () {
       }
     }
     horloge = setInterval(battre, 50);
-    function poser(e) { if (S.phase !== 'seance' || S.pause || mode !== 'doigt' || doigt) return; e.preventDefault(); doigt = { id: e.pointerId, x: e.clientX, y: e.clientY }; try { zone.setPointerCapture(e.pointerId); } catch (x) { /* vieux navigateur */ } }
+    function poser(e) { if (S.phase !== 'seance' || S.pause || mode !== 'doigt' || doigt) return; doigt = { id: e.pointerId, x: e.clientX, y: e.clientY }; }
     function glisser(e) { if (!doigt || e.pointerId !== doigt.id) return; e.preventDefault(); regler((e.clientX - doigt.x) / 85, (e.clientY - doigt.y) / 85); }
-    function lever(e) { if (doigt && e.pointerId === doigt.id) { doigt = null; regler(0, 0); } }
-    zone.addEventListener('pointerdown', poser); zone.addEventListener('pointermove', glisser); ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(function (n) { zone.addEventListener(n, lever); });
+    function lever() { doigt = null; regler(0, 0); }
+    Doigt.suivre(zone, { tenu: function () { return doigt ? doigt.id : null; }, pose: poser, bouge: glisser, leve: lever });
     function touche(e) { if (/^Arrow/.test(e.key) && S.phase === 'seance') { touches[e.key] = e.type === 'keydown'; e.preventDefault(); } } window.addEventListener('keydown', touche); window.addEventListener('keyup', touche);
     function reprendreSouffle() { if (S.phase === 'seance' && S.seance.type === 'transe' && !S.pause && Date.now() - (reprendreSouffle.t || 0) > 110) { reprendreSouffle.t = Date.now(); api('/api/action', { type: 'jeu', v: { s: 1 } }).catch(function () { /* la suivante passera */ }); vibrer(15); } }
     secouer.addEventListener('pointerdown', function (e) { e.preventDefault(); reprendreSouffle(); }); secouer.addEventListener('click', function (e) { if (!e.detail) reprendreSouffle(); });

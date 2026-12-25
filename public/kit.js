@@ -65,6 +65,8 @@ var KIT = (function () {
     e.addEventListener('lostpointercapture', verifier); document.addEventListener('lostpointercapture', function (ev) { if (ev.target === document) verifier(); }); // la page le reçoit quand l'élément a été retiré
     window.addEventListener('blur', function () { if (tenu() !== null) lacher(); }); document.addEventListener('visibilitychange', function () { if (document.hidden && tenu() !== null) lacher(); });
     ['pointerup', 'pointercancel'].forEach(function (t) { document.addEventListener(t, function (ev) { if (ev.pointerId === tenu()) lacher(); }); });
+    // Plus aucun doigt sur l'écran : si la commande se croit encore tenue, c'est par un fantôme.
+    ['touchend', 'touchcancel'].forEach(function (t) { document.addEventListener(t, function (ev) { var d = tenu(); if (d !== null && !ev.touches.length) setTimeout(function () { if (tenu() === d) lacher(); }, 50); }, true); });
   }
   function valeur(a) { return typeof a === 'function' ? a() : a; }
   function cadence(ms) { var t = 0, m = null, garde = null; return function (a, force) { if (!a) return; garde = a; if (force) { clearTimeout(m); m = null; t = Date.now(); return agir(a); } if (m) return; m = setTimeout(function () { m = null; t = Date.now(); agir(garde); }, Math.max(0, ms - (Date.now() - t))); }; }
@@ -95,8 +97,9 @@ var KIT = (function () {
         function placer() { e.style.setProperty('--mx', cx - boite.left + 'px'); e.style.setProperty('--my', cy - boite.top + 'px'); }
         // L'arrêt est dit deux fois : si le premier message se perd ou se fait doubler par un geste, le second remet tout à zéro.
         function lache(ev) { if (!actif || ev && ev.pointerId !== doigt) return; actif = false; der = ''; e.firstChild.style.transform = ''; e.classList.remove('tenu'); envoi(e._r(0, 0), true); if (!essai) setTimeout(function () { if (!actif && e.isConnected) envoi(e._r(0, 0), true); }, 180); }
+        // Un nouveau doigt prend toujours la main : l'ancien a pu disparaître sans que l'iPhone le dise.
         e.addEventListener('pointerdown', function (ev) {
-          if (actif) return; actif = true; doigt = ev.pointerId; boite = e.getBoundingClientRect(); try { e.setPointerCapture(ev.pointerId); } catch (x) { /* souris simulée */ }
+          if (actif) lache(); actif = true; doigt = ev.pointerId; boite = e.getBoundingClientRect(); try { e.setPointerCapture(ev.pointerId); } catch (x) { /* souris simulée */ }
           if (flot) { ray = 52; cx = ev.clientX; cy = ev.clientY; placer(); } else { ray = boite.width / 2; cx = boite.left + ray; cy = boite.top + boite.height / 2; } e.classList.add('tenu'); bouge(ev);
         }); e.addEventListener('pointermove', bouge); e.addEventListener('pointerup', lache); e.addEventListener('pointercancel', lache); perdu(e, function () { return actif ? doigt : null; }, lache); sansLoupe(e);
         e._essai = function () { agir(e._r(1, 0)); agir(e._r(-0.5, 0.8)); }; return e;
