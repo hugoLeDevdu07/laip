@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { beteVierge } from '../lib/bete.js';
 import { profilVierge } from '../lib/memoire.js';
 import { JEUX, Salon } from '../lib/salon.js';
-for (const x of ['evasion', 'zombies', 'ascenseur', 'spiritueux', 'toz', 'undercover', 'comptoirs', 'colosse', 'noel', 'marathon', 'ar']) await import(`../lib/${x}.js`);
+for (const x of ['evasion', 'zombies', 'ascenseur', 'spiritueux', 'toz', 'undercover', 'comptoirs', 'colosse', 'noel', 'marathon', 'ar', 'ar-nuit']) await import(`../lib/${x}.js`);
 
 const rien = () => {};
 const plateforme = () => ({ bete: beteVierge(), diffuser: rien, evenement: rien, trame: rien, fermerSalon: rien, ia: { preparer: rien, inventer: rien, bilan: rien }, db: { memoriser: rien, reglage: () => null, enregistrerPartie: () => 1, ajouterLecon: rien } });
