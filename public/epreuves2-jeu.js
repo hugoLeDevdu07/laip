@@ -5,7 +5,7 @@
   var maintenant = O.maintenant, depuis = O.depuis, vers = O.vers, notes = O.notes, SONS = O.SONS, setTimeout = Pause.setTimeout;
   function mouvement() { return Capteurs.actif && Capteurs.incline; }
   function aide(g, x, L, H, y) { if (x) D.texte(g, x, L / 2, H * (y || 0.93), Math.min(L * 0.062, H * 0.05), '#f6efdc', '#10231f', L * 0.92); }
-  function finir(S) { S.fin(); Capteurs.secousse = null; Effets.vibrer([60, 40, 160]); }
+  function finir(S) { S.fin(); Capteurs.secousse = Capteurs.leve = null; Effets.vibrer([60, 40, 160]); }
 
   // ---------- Le stand de tir ----------
   // Où pointe le téléphone, en degrés : à droite de son départ, et vers le haut. Le gyroscope donne la rotation autour de la verticale ; iPhone et Android comptent la pesanteur à l'envers l'un de l'autre.
@@ -112,25 +112,25 @@
   var ALLURE = { vite: ['Elle accélère !', [[392, 0, 0.07], [523, 0.07, 0.07], [698, 0.14, 0.12]]], lent: ['Elle ralentit…', [[698, 0, 0.09], [523, 0.09, 0.09], [392, 0.18, 0.16]]], normal: ['Rythme normal', [[523, 0, 0.09]]] };
   function changer(al) { if (al) notes(ALLURE[al.genre][1], 'triangle'); }
   M.liane = function (d, envoyer, s) {
-    var T = d.public.secondes, P = E.sauteur(d.public.graine, T, d.public.palier), h1 = depuis(d.ecoule), sec0 = h1(), moi = O.moiDe(s), S = O.scene({ tel: true }, peindre), B = O.bulles(), fini = false, final = false, bat = 0, allure = null, sauts = P.sauts, noter = O.garder(d, P, ['points', 'bons', 'mieux', 'chutes', 'sauts', 'ms']); while (P.k < P.T.length && P.T[P.k].t < sec0) P.k++; // une page rechargée reprend au prochain passage
+    var T = d.public.secondes, P = E.sauteur(d.public.graine, T, d.public.palier), h1 = depuis(d.ecoule), sec0 = h1(), moi = O.moiDe(s), S = O.scene({ tel: true }, peindre), B = O.bulles(), fini = false, final = false, bat = 0, allure = null, sauts = P.sauts, noter = O.garder(d, P, ['points', 'bons', 'mieux', 'chutes', 'sauts', 'ms']); while (P.k < P.T.length && P.T[P.k].t < sec0) { P.k++; P.abri = true; } // une page rechargée reprend au prochain passage, sans risque
     function sauter() { if (!fini) P.sauter(h1()); }
-    Capteurs.secousse = sauter; S.doigt(sauter);
+    Capteurs.leve = sauter; S.doigt(function () { if (!fini) B.dire(mouvement() ? 'Lève le téléphone !' : 'Mouvement non activé', '#bfe6ff'); }); // le doigt ne fait pas sauter
     function peindre(g, L, H, t) {
       var sec = h1(), q; if (sec >= T) return terminer(); while ((q = P.avancer(sec))) { if (q === 'mieux' || q === 'bien') { B.dire(q === 'mieux' ? 'Pile ! +' + P.gain : '+' + P.gain, q === 'mieux' ? '#7fffc0' : '#ffe36b', q === 'mieux'); notes(q === 'mieux' ? [[784, 0, 0.07], [1175, 0.05, 0.14]] : [[659, 0, 0.1]]); if (P.serie && P.serie % 10 === 0) B.dire(P.serie + ' de suite !', '#ffc94a', true); } else if (q === 'fauche') { B.dire('Fauché ! −10', '#ff8a6b', true); notes(SONS.mal); Effets.vibrer([150, 40, 200]); } }
       if (P.sauts !== sauts) { sauts = P.sauts; notes([[330, 0, 0.06], [560, 0.04, 0.09]], 'triangle'); Effets.vibrer(30); }
       if (sec > T - E.LIANE.final && !final) { final = true; B.dire('Final : tout compte double !', '#ffc94a', true); notes(SONS.bravo, 'triangle'); Effets.vibrer([80, 60, 80]); }
       var A = E.angleLiane(P.T, sec), n = Math.floor(A + 0.5), w = (A - E.angleLiane(P.T, sec - 0.03)) / 0.03, al = E.allureLiane(P.T, sec); if (al !== allure) { allure = al; changer(al); } if (n !== bat && n > 0) { bat = n; notes([[180, 0, 0.08], [120, 0.04, 0.06]], 'triangle'); }
-      noter(); Direct.envoyer([P.sauts, P.auSol(sec) ? 1 : 0, P.points, P.serie]); D.jungle(g, L, H, t, { seul: true, angle: A, vite: w, colere: final || (al && al.genre === 'vite'), k: Math.min(0.2, L / H * 0.34), joueurs: [{ j: moi, x: 0.5, h: P.hauteur(sec), tombe: P.auSol(sec), moi: true }] });
-      O.pastille(g, O.points(P.points), L, H); B.peindre(g, L / 2, H * 0.29, Math.min(L * 0.1, H * 0.07), t); aide(g, sec - sec0 < 5 && !P.sauts ? mouvement() ? 'Lève le téléphone d’un coup sec pour sauter' : 'Touche l’écran pour sauter' : al && sec - al.t < 2 ? ALLURE[al.genre][0] : '', L, H, 0.95);
+      noter(); Direct.envoyer([P.sauts, P.auSol(sec) ? 1 : P.abri ? 2 : 0, P.points, P.serie]); D.jungle(g, L, H, t, { seul: true, angle: A, vite: w, colere: final || (al && al.genre === 'vite'), k: Math.min(0.2, L / H * 0.34), joueurs: [{ j: moi, x: 0.5, h: P.hauteur(sec), tombe: P.auSol(sec), abri: P.abri, moi: true }] });
+      O.pastille(g, O.points(P.points), L, H); B.peindre(g, L / 2, H * 0.29, Math.min(L * 0.1, H * 0.07), t); aide(g, sec - sec0 < 5 && !P.sauts ? 'Lève le téléphone d’un coup sec pour sauter' : P.auSol(sec) ? 'Relève-toi…' : P.abri ? 'Reprends ton souffle : ce passage ne coûte rien' : al && sec - al.t < 2 ? ALLURE[al.genre][0] : '', L, H, 0.95);
     }
     function terminer() { if (fini) return; fini = true; finir(S); envoyer({ n: P.points, b: P.bons, p: P.mieux, c: P.chutes, ms: Math.min(T * 1000, P.ms) }); }
-    return { el: S.el, fin: function () { fini = true; S.fin(); } };
+    return { el: S.el, fin: function () { fini = true; Capteurs.leve = null; S.fin(); } };
   };
   V.liane = function (s) {
     var P = s.defi.public, T = E.passages(P.graine, P.secondes, P.palier), B = O.bulles(), final = false, bat = 0, allure = null;
     return O.tele(s, { score: function (v) { return v[2]; } }, function (g, L, H, t, dt, sec, JJ, R) {
       if (sec > P.secondes - E.LIANE.final && !final) { final = true; B.dire('Final : tout compte double !', '#ffc94a', true); notes(SONS.bravo, 'triangle'); } var A = E.angleLiane(T, sec), n = Math.floor(A + 0.5), N = JJ.length, al = E.allureLiane(T, sec); if (al !== allure) { allure = al; changer(al); if (al && !final) B.dire(ALLURE[al.genre][0], al.genre === 'vite' ? '#ff9d6e' : '#bfe6ff'); } if (n !== bat && n > 0) { bat = n; notes([[180, 0, 0.08], [120, 0.04, 0.06]], 'triangle'); }
-      D.jungle(g, L, H, t, { angle: A, vite: (A - E.angleLiane(T, sec - 0.03)) / 0.03, colere: final || (al && al.genre === 'vite'), k: Math.min(0.155, 0.62 * L / H / N * 0.85), noms: true, joueurs: JJ.map(function (j, i) { var o = R[j.id], v = o.v || [0, 0, 0, 0]; if (v[0] !== o.n) { if (o.n !== undefined) o.a = t; o.n = v[0]; } var q = (t - (o.a || -9)) / E.LIANE.air; return { j: j, x: 0.19 + 0.62 * (i + 0.5) / N, bas: N > 6 && i % 2 ? 0.03 : 0, h: q > 0 && q < 1 ? 4 * q * (1 - q) : 0, tombe: v[1] > 0 }; }) });
+      D.jungle(g, L, H, t, { angle: A, vite: (A - E.angleLiane(T, sec - 0.03)) / 0.03, colere: final || (al && al.genre === 'vite'), k: Math.min(0.155, 0.62 * L / H / N * 0.85), noms: true, joueurs: JJ.map(function (j, i) { var o = R[j.id], v = o.v || [0, 0, 0, 0]; if (v[0] !== o.n) { if (o.n !== undefined) o.a = t; o.n = v[0]; } var q = (t - (o.a || -9)) / E.LIANE.air; return { j: j, x: 0.19 + 0.62 * (i + 0.5) / N, bas: N > 6 && i % 2 ? 0.03 : 0, h: q > 0 && q < 1 ? 4 * q * (1 - q) : 0, tombe: v[1] === 1, abri: v[1] === 2 }; }) });
       JJ.forEach(function (j, i) { var v = R[j.id].v; if (v && v[3] >= 8) D.texte(g, v[3] + ' de suite', L * (0.19 + 0.62 * (i + 0.5) / N), H * 0.6 - (i % 2) * H * 0.04, Math.min(H * 0.032, L * 0.55 / N * 0.3), '#ffe36b', '#10231f'); }); B.peindre(g, L / 2, H * 0.26, H * 0.075, t);
     });
   };

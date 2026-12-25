@@ -61,6 +61,7 @@
   // ---------- La liane ----------
   // Deux singes font tourner une liane : il faut être en l'air quand elle passe. Un passage vaut 5 points, 8 si le saut est bien centré, 10 de moins si elle te fauche.
   // Elle accélère et ralentit sans jamais s'arrêter net : c'est l'œil qui donne le moment, pas un rythme appris par cœur.
+  // Après une chute, le premier passage une fois debout ne coûte rien : on voit la liane passer, on reprend le rythme, et on ne se fait jamais faucher deux fois de suite sans avoir pu sauter.
   // Un saut dans le vide essouffle : sauter sans arrêt laisse les pieds au sol la moitié du temps, donc 5 × 1/2 − 10 × 1/2, une perte.
   var LIANE = { air: 0.46, sol: 0.12, souffle: 0.6, chute: 1.05, mieux: 0.075, final: 8, retard: 0.08, garde: 0.16, max: 1.46, pas: 0.02 }, ALLURES = { normal: 1, vite: 1.5, lent: 0.6 };
   // Les passages, tirés d'une vitesse qui glisse d'une allure à l'autre. T.angles : l'angle de la liane tous les LIANE.pas ; T.allures : quand elle change.
@@ -77,7 +78,7 @@
   function angleLiane(T, s) { var i = borne(s / LIANE.pas, 0, T.angles.length - 1.001), n = Math.floor(i), A = T.angles[n] + (T.angles[n + 1] - T.angles[n]) * (i - n); return A + 0.3 * Math.sin(A * 2 * PI) / (2 * PI); }
   function allureLiane(T, s) { var g = null; T.allures.forEach(function (a) { if (s >= a.t) g = a; }); return g; }
   function sauteur(graine, secondes, palier) {
-    var T = passages(graine, secondes, palier), J = { T: T, k: 0, points: 0, bons: 0, mieux: 0, chutes: 0, sauts: 0, serie: 0, max: 0, a: -9, tombe: -9, ms: 0, utile: true, voulu: -9 };
+    var T = passages(graine, secondes, palier), J = { T: T, k: 0, points: 0, bons: 0, mieux: 0, chutes: 0, sauts: 0, serie: 0, max: 0, a: -9, tombe: -9, ms: 0, utile: true, voulu: -9, abri: false };
     J.hauteur = function (s) { var q = (s - J.a) / LIANE.air; return q > 0 && q < 1 ? 4 * q * (1 - q) : 0; };
     J.auSol = function (s) { return s - J.tombe < LIANE.chute; };
     // Demandé un peu trop tôt, le saut part dès que les pieds touchent terre.
@@ -85,19 +86,20 @@
     J.avancer = function (s) { // on attend un instant avant de juger : le doigt ou le téléphone ont toujours un peu de retard sur l'œil
       if (s - J.voulu < LIANE.garde && s - J.a >= LIANE.air + (J.utile ? LIANE.sol : LIANE.souffle)) J.sauter(s);
       if (J.k >= T.length || s < T[J.k].t + LIANE.retard) return null; var p = T[J.k++], q = p.t - J.a, fois = p.t > secondes - LIANE.final ? 2 : 1; if (p.t - J.tombe < LIANE.chute) return 'passe';
-      if (q >= -LIANE.retard && q < LIANE.air) { J.utile = true; var bien = Math.abs(q - LIANE.air / 2) <= LIANE.mieux; J.gain = (bien ? 8 : 5) * fois; J.points += J.gain; J.bons++; if (bien) J.mieux++; J.serie++; J.max = Math.max(J.max, J.serie); J.ms = Math.round(p.t * 1000); return bien ? 'mieux' : 'bien'; }
-      J.points = Math.max(0, J.points - 10); J.chutes++; J.serie = 0; J.tombe = p.t; return 'fauche';
+      if (q >= -LIANE.retard && q < LIANE.air) { J.utile = true; J.abri = false; var bien = Math.abs(q - LIANE.air / 2) <= LIANE.mieux; J.gain = (bien ? 8 : 5) * fois; J.points += J.gain; J.bons++; if (bien) J.mieux++; J.serie++; J.max = Math.max(J.max, J.serie); J.ms = Math.round(p.t * 1000); return bien ? 'mieux' : 'bien'; }
+      if (J.abri) { J.abri = false; return 'abri'; }
+      J.points = Math.max(0, J.points - 10); J.abri = true; J.utile = true; J.chutes++; J.serie = 0; J.tombe = p.t; return 'fauche';
     };
     return J;
   }
 
   // ---------- Les moutons ----------
   // On compte les moutons blancs qui sautent la barrière. Les noirs et les loups déguisés ne comptent pas, ni, dès la deuxième manche, les peureux : blancs, mais ils font demi-tour devant la barrière.
-  // Chaque manche va nettement plus vite : 1,7 animal par seconde, puis 2,9, puis 4, et dans les deux sens après la première.
+  // Chaque manche va nettement plus vite : 2,1 animaux par seconde, puis 3,5, puis presque 5, toujours dans les deux sens.
   function troupeau(graine, palier) {
-    var P = palier || 0, r = tirage(graine), N = Math.round(18 + 11 * P + r() * 4), sac = [], t = [], s = 1.6, pas = 1 / (1.7 + 1.15 * P), noirs = Math.round(N * (0.22 + 0.03 * r())), loups = Math.round(1 + P + r()), peureux = P >= 1 ? Math.round(P + r()) : 0, i;
+    var P = palier || 0, r = tirage(graine), N = Math.round(20 + 14 * P + r() * 4), sac = [], t = [], s = 1.6, pas = 1 / (2.1 + 1.35 * P), noirs = Math.round(N * (0.22 + 0.03 * r())), loups = Math.round(1 + 1.5 * P + r()), peureux = P >= 1 ? Math.round(1.5 * P + r()) : 0, i;
     for (i = 0; i < N; i++) sac.push(i < noirs ? 'noir' : i < noirs + loups ? 'loup' : i < noirs + loups + peureux ? 'peureux' : 'blanc'); sac = melanger(sac, r); if (sac[0] !== 'blanc') { i = sac.indexOf('blanc'); sac[i] = sac[0]; sac[0] = 'blanc'; }
-    for (i = 0; i < N; i++) { t.push({ t: s, quoi: sac[i], d: (2.7 - 0.5 * P) * (0.92 + r() * 0.16), voie: Math.floor(r() * 3), sens: P >= 1 && r() < 0.4 ? -1 : 1, taille: 0.92 + r() * 0.16 }); s += pas * (r() < 0.3 ? 0.35 : 0.75 + r() * 1.05); } // parfois deux à la suite
+    for (i = 0; i < N; i++) { t.push({ t: s, quoi: sac[i], d: (2.5 - 0.45 * P) * (0.92 + r() * 0.16), voie: Math.floor(r() * 3), sens: r() < 0.4 ? -1 : 1, taille: 0.92 + r() * 0.16 }); s += pas * (r() < 0.3 ? 0.35 : 0.75 + r() * 1.05); } // parfois deux à la suite
     var fin = 0; t.forEach(function (m) { fin = Math.max(fin, m.t + m.d); }); return { betes: t, bon: sac.filter(function (q) { return q === 'blanc'; }).length, fin: fin + 0.2 };
   }
   function melanger(t, r) { for (var i = t.length - 1; i > 0; i--) { var k = Math.floor(r() * (i + 1)), x = t[i]; t[i] = t[k]; t[k] = x; } return t; }
