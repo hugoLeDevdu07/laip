@@ -117,6 +117,8 @@ Tout est dans `public/effets.js` (téléphone et télé) et `lib/salon.js` (PC).
 
 **Sortir officiellement un jeu livré.** Ajoute `officiel` (la date de sortie, en millisecondes) au `jeu.json` de `offerts/<id>`. Au démarrage suivant, une seule fois par installation, le jeu passe avec ceux de LAIP et sa version livrée devient celle de tous. Une évolution faite sur place par quelqu'un qui n'a pas pris de version de LAIP reste la version jouée. Un jeu supprimé, retiré ou jamais publié ne bouge pas, et l'hôte peut toujours le remettre avec les créations.
 
+**Grandes images d'un jeu livré.** Le code d'un jeu tient en 400 000 caractères, images comprises. Pour une grande image, pose un `.webp` dans `public/images-jeux/<id>/` et montre-le en fond dans `style.css` : `url(/images-jeux/<id>/x.webp)`, avec une petite copie `data:` dessous, montrée le temps du chargement. Le cadre du jeu n'accepte aucune autre adresse. Change le nom du fichier si l'image change : le navigateur la garde un jour.
+
 **Jeux de l'atelier.** `kit.vibrer(ms, cle)` et `kit.cri(nom, cle)`. La pause y est automatique. En temps réel : `cadence: 20`, `kit.manche(cle, rappel, { flottant: true })`, et un canevas d'au moins 500 unités de large. `offerts/sumo-neon/ecran.js` montre comment glisser d'une vue à l'autre sans à-coups.
 
 Essais : `node --test outils/pause.test.js`.
@@ -229,6 +231,14 @@ Pour voter, le PC montre les dessins à Claude en images, sans aucun nom (`jury`
 - Les tics (`TICS`, `public/tv.js`) l'occupent pendant qu'un joueur choisit son dé.
 - `/hote`, sur le PC : la remettre bébé (`corpsNeuf`), ou lui rendre son ancien corps, gardé dans le réglage `bete-avant`. Les goûts, les parties et les profils ne bougent pas.
 
+## Le coup de pouce de la Bête
+
+- La Bête aide un peu les derniers et freine un peu les premiers, sans jamais décider à la place des joueurs. Réglages : `COUP_DE_POUCE`, `lib/equilibre.js`.
+- **Séisme.** Chacun glisse d'une ou deux cases ; plus on est loin devant la moyenne de la table, plus la glissade va vers l'arrière, et l'inverse pour ceux du bas (1,2 case en moyenne au plus). Table groupée : aucun effet.
+- **Événements.** La langue sur le premier et le cadeau au dernier deviennent plus fréquents quand la course s'étire.
+- **Nouvelles règles.** `orienter` (`lib/bete.js`) : une règle qui nomme le premier ou le dernier donne au dernier et prend au premier, y compris celles écrites par l'IA.
+- À vérifier après tout changement : `node outils/ecart-mesures.js 10000 4`. Le meilleur doit rester favori, et perdre exprès ne doit jamais payer.
+
 ## Le classement d'un mini-jeu
 
 `perf` donne une note à la réponse, et cette note seule fait la place. Elle suit ce que le joueur voit : millisecondes, pourcentage, nombre de clics, écart à la cible, bonne réponse puis temps. Le passé du joueur n'y entre pas : la difficulté se règle sur le niveau moyen de la table (`niveau` dans `lib/defis.js`), et tout le monde joue la même épreuve. À plusieurs manches, on additionne les places, puis la performance départage. Les ex æquo se partagent les gains de leurs places.
@@ -292,7 +302,10 @@ Un jeu créé porte `contrat: 2` ; ceux d'avant gardent leurs anciens contrôles
 Chaque joueur note un jeu de 1 à 5 étoiles et peut changer ou retirer sa note (`POST /api/note`, 0 pour retirer). Une seule note par joueur et par jeu, dans la table `notes`, sous l'identifiant du jeu sans numéro de version (`bete`, `cree:…`) : elle suit le jeu quand il évolue. Si un jeu en remplace un autre, `db.fondreNotes(ancien, nouveau)` déplace les avis.
 
 - L'état envoyé aux écrans porte `notes` (`{ jeu: [moyenne, nombre d'avis] }`) et `miennes`. `public/etoiles.js` affiche tout : `Etoiles.ligne(jeu)` sous une affiche, `Etoiles.reglage` et `Etoiles.trier` pour une liste.
-- « Mieux notés » suit la moyenne affichée, au dixième, puis le nombre d'avis. « Mes préférés » suit ses propres étoiles, puis la moyenne. Les jeux sans note ferment la liste. Le choix est gardé sur chaque téléphone.
+- Trois rangements, dans l'accueil et dans « Changer de jeu » : « Par thème », « Plus joués » et « Avis ». Les deux derniers ont une seconde rangée : pour tout le monde ou pour soi. Le choix est gardé sur chaque téléphone.
+- Par thème, chaque rayon commence à gauche par les favoris du joueur (4 ou 5 étoiles), puis ses jeux les plus joués, puis ceux de tout le serveur. Un jeu qu'il a noté 1 ou 2 passe en dernier.
+- « Avis » suit la moyenne affichée, au dixième, puis le nombre d'avis, ou ses propres étoiles puis la moyenne. Les jeux sans note ferment la liste.
+- Les parties viennent de la table `parties` : seules les parties finies comptent. L'état porte `jouees` et `mesJouees` (`{ jeu: nombre }`). Un mode compte pour son jeu, un jeu fondu dans un autre pour celui qui reste.
 - En fin de partie, `app.js` pose la demande de note sous le podium. Un nouveau jeu n'a rien à faire, sauf garder la classe `podium` sur son classement final.
 
 ## La réalité augmentée

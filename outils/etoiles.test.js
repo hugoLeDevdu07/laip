@@ -27,11 +27,12 @@ test('un jeu fondu dans un autre lui donne ses notes, l’avis le plus récent l
 });
 
 test('le rangement : mes préférés, les mieux notés, et les jeux sans note à la fin', () => {
-  const garde = {}, ctx = { localStorage: { getItem: () => null, setItem: (k, v) => { garde[k] = v; } }, document: { querySelectorAll: () => [] }, h: () => null };
+  const garde = {}, ctx = { localStorage: { getItem: () => null, setItem: (k, v) => { garde[k] = v; } }, document: { querySelectorAll: () => [] }, h: () => null, remplir: () => {} };
   runInNewContext(readFileSync(new URL('../public/etoiles.js', import.meta.url), 'utf8') + ';this.E = Etoiles;', ctx);
-  const E = ctx.E, L = ['a', 'b', 'c', 'd', 'e'].map((id) => ({ id })), ordre = () => E.trier(L).map((j) => j.id).join(''); let choisir; E.reglage((o, v, f) => { choisir = f; }, () => {});
-  E.suivre({ b: [4, 1], c: [4, 3], d: [5, 1] }, { b: 5, d: 2 });
-  assert.equal(ordre(), 'abcde'); assert.equal(E.range(), false);
+  const E = ctx.E, L = ['a', 'b', 'c', 'd', 'e'].map((id) => ({ id })), ordre = () => E.trier(L).map((j) => j.id).join(''); const rangees = {}, choisir = (v) => { rangees['.un'](/^joues/.test(v) ? 'joues' : 'avis'); rangees['.tri-qui'](v); }; E.reglage((o, v, f, c) => { rangees[c || '.un'] = f; }, () => {});
+  E.suivre({ b: [4, 1], c: [4, 3], d: [5, 1] }, { b: 5, d: 2 }, { a: 9, c: 3, d: 20, e: 4 }, { c: 2, d: 7 });
+  assert.equal(ordre(), 'bcaed', 'par thème : favori, mes parties, celles de tous, mal noté en dernier'); assert.equal(E.range(), false);
+  choisir('joues-tous'); assert.equal(ordre(), 'daecb'); assert.equal(garde['laip-tri'], 'joues-tous'); choisir('joues-moi'); assert.equal(ordre(), 'dcaeb');
   choisir('tous'); assert.equal(ordre(), 'dcbae'); assert.equal(garde['laip-tri'], 'tous');
   choisir('moi'); assert.equal(ordre(), 'bdcae');
 });
@@ -51,4 +52,12 @@ test('le serveur : il faut un compte, un vrai jeu et 1 à 5 étoiles, et tous le
     assert.deepEqual(r, { notes: { bete: [3.5, 2] }, miennes: { bete: 2 } });
     const e = await etat(a); assert.deepEqual([e.notes, e.miennes], [{ bete: [3.5, 2] }, { bete: 5 }]);
   } finally { serveur.kill(); }
+});
+
+test('les parties finies se comptent pour tous et par joueur, une fois chacune', () => {
+  const db = ouvrir(dossier()), [a, b] = ['Ana', 'Bob'].map((n) => db.creerJoueur(nouveau(n)));
+  const jouer = (jeu, ...ids) => db.enregistrerPartie({ jeu, debut: 1, manches: 1, regles: [], classement: [...ids.map((id) => ({ id })), { bot: true }].map((c) => ({ id: null, bot: false, nom: 'X', emoji: '🦊', place: 1, pos: 0, ...c })) });
+  assert.deepEqual(db.jouees(), {}); jouer('bete', a, b); jouer('blitz', a); jouer('bete', b);
+  assert.deepEqual(db.jouees(), { bete: 2, blitz: 1 }); assert.deepEqual(db.jouees(a), { bete: 1, blitz: 1 }); assert.deepEqual(db.jouees(b), { bete: 2 });
+  db.supprimerJoueur(b); assert.deepEqual(db.jouees(), { bete: 2, blitz: 1 }, 'les parties d’un joueur supprimé restent comptées'); db.fermer();
 });
