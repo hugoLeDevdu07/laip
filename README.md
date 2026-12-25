@@ -4,7 +4,7 @@ Des jeux de soirée qui tournent sur ton PC. Les téléphones du même Wi-Fi ser
 
 ## Les jeux
 
-- **La Bête** : un plateau, des dés, des cartes et plus de vingt mini-jeux, avec une créature qui retient ta façon de jouer et invente ses règles. **Blitz** et **Masques** en sont deux versions courtes.
+- **La Bête** : un plateau, des dés, des cartes et plus de vingt mini-jeux, avec une créature qui retient ta façon de jouer et invente ses règles. **Blitz** et **Masques** en sont deux modes, choisis avant de lancer.
 - **Marathon** : les mini-jeux à la suite, de cinq épreuves à deux heures.
 - **Undercover**, **Grillé !** et **Spiritueux** : mots secrets, questions et séance de spiritisme.
 - **La Guerre des comptoirs** : deux bars s'affrontent à travers les époques.

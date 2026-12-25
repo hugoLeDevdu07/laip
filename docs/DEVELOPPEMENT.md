@@ -11,7 +11,7 @@ Lancer : `npm install`, puis `npm start` (Node 22.13 ou plus). Tests : `npm test
 
 Variables : `PARTY_PORT` (7777 ; le HTTPS prend le suivant), `PARTY_DONNEES` (dossier de la base), `PARTY_CLAUDE` (chemin de la commande claude), `PARTY_DEFIS=gage,bluff` (impose les défis, pour la mise au point), `PARTY_FORMATS=duel,solo` (impose les formats), `PARTY_TEMPO=0.2` (accélère).
 
-**Ajouter un jeu entier**, avec son propre moteur : une classe qui hérite de `Salon` et s'inscrit dans `JEUX` avec `classe` (voir `lib/evasion.js`), et un module `Modules[jeu]` (`attente`, `telephone`, `tele`) dans `public/`. En temps réel, `pf.trame` diffuse vingt images par seconde et l'action `jeu` remonte les commandes à `s.action(id, v)`.
+**Ajouter un jeu entier**, avec son propre moteur : une classe qui hérite de `Salon` et s'inscrit dans `JEUX` avec `classe` (voir `lib/evasion.js`), et un module `Modules[jeu]` (`attente`, `telephone`, `tele`) dans `public/`. `JEUX[jeu].section` la range dans une section (voir « Les sections de jeux »). En temps réel, `pf.trame` diffuse vingt images par seconde et l'action `jeu` remonte les commandes à `s.action(id, v)`.
 
 - Évasion (identifiant interne `zombies`) : `lib/zombies-lieu.js` (la distillerie tirée au sort, chemins, ligne de vue), `lib/zombies-monde.js` (une manche : bruit, vue, morsures, objets, zombies et joueurs IA, sans réseau), `lib/zombies-niveaux.js` (les six lieux et leur nouveauté, et leurs réglages : pour en ajouter un, une entrée dans `EFFETS` et `NIVEAUX`, son écart dans `ECARTS` de `zombies-modes.js`, sa règle dans `zombies-monde.js`, son thème et sa scène dans `zombies-dessin.js`), `lib/zombies-modes.js` (les cinq modes : combien de zombies, la part de fuyards dehors visée, la difficulté qui l'atteint, et l'adaptation au groupe), `lib/zombies.js` (camps, manches, choix du lieu, points), `public/zombies-corps.js` (murs et déplacements, le même code sur le PC et les téléphones), `public/zombies-dessin.js` (décor, personnages, affiche), `public/zombies.js` et `public/zombies.css`. Tests : `outils/zombies.test.js`. Équilibre (valeur des objets, chances et points par camp, calage de la difficulté) : `node outils/zombies-mesures.js`. Il se règle avec des joueurs simulés aussi maladroits que de vraies personnes (`GAUCHE`), jamais avec les joueurs IA.
 - Labyrinthe (identifiant interne `evasion`, son premier nom) : `lib/evasion-monde.js` (labyrinthe, chasseuses, bonus, sans réseau), `lib/evasion.js` (camps, manches, scores), `public/evasion.js` et `public/evasion.css`. Tests : `outils/evasion.test.js`. Équilibre (valeur des bonus, chances et points par camp) : `node outils/evasion-mesures.js`.
@@ -236,6 +236,20 @@ Un jeu créé porte `contrat: 2` ; ceux d'avant gardent leurs anciens contrôles
 - **L'ambiance** prend la couleur la plus vive de l'affiche du milieu de l'écran. L'affiche touchée vole jusqu'à la salle d'attente (`partir`, `arriver`) : le nouvel écran la reçoit s'il a une `.affiche-jeu.grande`. Un refus du PC annule le vol.
 - Toutes les animations s'éteignent avec le réglage « réduire les animations » du téléphone. Jamais de `transform` sur `#app`.
 - Tests : `outils/accueil.test.js`, dont une visite dans un vrai navigateur avec `LAIP_NAVIGATEUR=<chemin>`.
+
+## Les sections de jeux
+
+`lib/sections.js` tient la liste des sections, dans l'ordre affiché. Rien d'autre à modifier pour ranger un jeu :
+
+- **Un jeu de LAIP** écrit sa section dans sa fiche : `JEUX.monjeu = { section: 'action', nom: … }`. Choix : `plateau`, `action` (courses et bagarres), `frissons` (fuites, monstres), `bluff` (rôles secrets), `questions`, `strategie` (cartes, duels), `ensemble` (tous contre le jeu), `piece` (réalité augmentée). `outils/sections.test.js` échoue si un jeu l'oublie.
+- **Un jeu de l'atelier** la reçoit de son style, choisi à la création (`PAR_STYLE`). Personne n'a rien à faire.
+- **Un jeu qui ne dit rien** suit sa musique, sinon va dans « À découvrir ». Il ne disparaît jamais. Une section vide ne s'affiche pas.
+
+`public/rayons.js` dessine les sections dans l'accueil et dans « Changer de jeu ». Par thème, une rangée par section ; rangés par étoiles, un seul classement.
+
+**Les modes d'un jeu.** Blitz et Masques sont des modes de La Bête : `JEUX.blitz.mode = { de: 'bete', nom, icone, texte }`. Un mode garde son identifiant (historique, musique, marathon, habitudes des joueurs), mais n'a pas de carte à lui : il se choisit dans la salle d'attente. Ses étoiles vont au jeu (`racine`). Au premier démarrage, les étoiles déjà données aux deux modes sont copiées vers La Bête ; à deux avis du même joueur, le plus récent gagne.
+
+**Les crédits** (`public/credits.js`) s'ouvrent en bas de l'accueil. Le bouton de don n'existe que si `DON` contient une adresse.
 
 ## Les étoiles des jeux
 
