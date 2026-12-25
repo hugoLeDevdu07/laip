@@ -19,3 +19,5 @@
 /* La deuxième série : recentrer la lunette, corriger et valider le compte des moutons. */
 .ep-bouton.ep-petit { left: auto; right: 10px; bottom: 10px; transform: none; min-width: 0; min-height: 56px; padding: 8px 16px; font-size: 16px; opacity: .85; }
 .ep-bouton.ep-moins { left: 14px; transform: none; min-width: 0; width: 86px; } .ep-bouton.ep-valider { left: 112px; right: 14px; transform: none; min-width: 0; padding: 10px; }
+.ep-boost { position: absolute; right: 14px; bottom: 5.5%; width: 104px; height: 104px; border-radius: 50%; padding: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; color: #fff; background: radial-gradient(circle, #1c4238 0 64%, transparent 65%), conic-gradient(#ffe36b var(--j, 360deg), rgba(246, 239, 220, .22) 0); box-shadow: 0 5px 0 rgba(0, 0, 0, .35); touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+.ep-boost b { font-size: 21px; font-weight: 800; line-height: 1.1; } .ep-boost small { font-size: 12px; opacity: .85; } .ep-boost:active { transform: translateY(3px); box-shadow: 0 2px 0 rgba(0, 0, 0, .35); } .ep-boost.ep-vide { opacity: .55; }

@@ -177,10 +177,12 @@ L'île au trésor (`ile`), Nuit de pêche (`peche`), La pression parfaite (`bier
 
 Le stand de tir (`tir`), La crêpe volante (`crepe`), La liane (`liane`), Combien de moutons ? (`moutons`) et Le grand barbouillage (`peinture`) se jouent dans La Bête et au Marathon. Même découpage que la première série : `public/epreuves2.js` (règles et hasard), `lib/epreuves2.js` (le PC), `lib/epreuves2-robots.js` (joueurs IA), `public/epreuves2-dessin.js` (décors), `public/epreuves2-jeu.js` (manettes, télé, démonstrations).
 
-- Capteurs : le stand vise avec la rotation du téléphone (58° pour toute la largeur, viseur adouci, bouton « Recentrer ») ; la crêpe se lance d'un coup de poignet dont la force (`Capteurs.force`) donne les tours ; la liane se saute en levant le téléphone ; le rouleau se pilote en penchant. Le doigt remplace chaque geste.
+- Capteurs : le stand vise avec la rotation du téléphone (58° pour toute la largeur, viseur adouci, bouton « Recentrer ») ; la crêpe se lance d'un coup de poignet dont la force (`Capteurs.force`) donne les tours ; la liane se saute en levant le téléphone. Le doigt remplace chaque geste. Le barbouillage se joue au joystick, jamais en penchant : l'écran tournait avec le téléphone.
+- La liane suit une vitesse continue (`T.angles`) qui passe d'une allure à l'autre (`T.allures`). Un saut en retard de moins de `LIANE.retard` compte, un saut demandé un peu tôt part à l'atterrissage.
+- Le barbouillage peint tout de suite sous le rouleau du joueur (`prevoir`), puis suit la grille du PC. Le boost va 1,7 fois plus vite avec un trait presque deux fois plus fin : l'utiliser rapporte à peine plus que s'en passer. Les départs se répartissent le long d'un rectangle, pour que chacun ait la même part de cour.
 - Le stand et le barbouillage se disputent en direct. Au stand, le premier qui touche une cible l'a : le PC tranche (`geste`). Pour la peinture, le PC tient la cour.
 - `D.partage` renvoie aussi les messages directs aux téléphones, `D.recoit` laisse le PC lire ou corriger un message direct, `D.calme` regroupe les états envoyés après un `geste` (`lib/salon.js`).
-- Seul Combien de moutons ? a des manches qui durcissent : troupeau plus rapide, puis loups déguisés, annoncés avant la manche.
+- Seul Combien de moutons ? a des manches qui durcissent : 1,7 animal par seconde, puis 2,9, puis 4 ; dès la deuxième, deux sens de passage et des peureux qui font demi-tour devant la barrière.
 - Équilibre, mesuré par `node outils/epreuves2-mesures.js` : éviter les mouffettes rapporte deux fois plus que tirer sur tout ; assiettes et canards se valent, le canard d'or paie un peu son détour ; un triple salto paie une main sûre et coûte à une maladroite ; sauter sans arrêt sur la liane ne rapporte rien ; une grande boucle de peinture vaut une ligne droite, le risque en plus.
 
 ## Des manches de plus en plus dures
