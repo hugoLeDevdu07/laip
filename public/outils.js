@@ -422,3 +422,40 @@ function feuilleDessin(o) {
 }
 function refleter(traits) { return traits.map(function (t) { return { c: t.c, p: t.p.map(function (v, i) { return i % 2 ? v : 300 - v; }) }; }); }
 function toile(traits, taille) { var c = h('canvas.dessin', { width: taille || 300, height: taille || 300 }); tracer(c, traits); return c; }
+
+// ---------- un doigt posé sur une commande ----------
+// Un téléphone oublie parfois de dire qu'un doigt s'est levé : loupe de l'iPhone, notification, geste du système. La commande
+// restait alors tenue par un doigt fantôme, et refusait tous les autres jusqu'à la pause. Ici, un nouveau doigt prend toujours la main,
+// et un fantôme est relâché dès qu'on sait qu'il n'est plus là.
+// o.tenu() : l'identifiant du doigt qui commande, ou null. o.pose(e) le prend, ou refuse. o.bouge(e). o.leve(e) : e est null si le doigt a disparu.
+// o.sauf : ce qui, dans l'élément, garde ses propres appuis (les boutons les gardent toujours).
+var Doigt = (function () {
+  var suivis = [], dernier = null, poses = 0;
+  function tous(f) { suivis.slice().forEach(function (s) { var d = s.o.tenu(); if (d !== null) f(s, d); }); }
+  function perdre() { tous(function (s) { s.la = {}; s.o.leve(null); }); }
+  function garder(s) { if (suivis.indexOf(s) < 0) { suivis = suivis.filter(function (x) { return x.e.isConnected || Date.now() - x.t < 60000; }); suivis.push(s); } s.t = Date.now(); }
+  if (window.PointerEvent) {
+    window.addEventListener('pointerdown', function (e) { dernier = e.pointerId; poses++; }, true);
+    ['pointerup', 'pointercancel'].forEach(function (n) { window.addEventListener(n, function (e) { suivis.forEach(function (s) { delete s.la[e.pointerId]; }); tous(function (s, d) { if (d === e.pointerId) s.o.leve(e); }); }, true); });
+    // Un seul doigt sur l'écran : c'est celui qui vient de se poser, les autres sont des fantômes. Plus aucun doigt : tous le sont.
+    window.addEventListener('touchstart', function (e) { if (e.touches.length === 1) tous(function (s, d) { if (d !== dernier) { s.la = {}; s.o.leve(null); } }); }, { capture: true, passive: true });
+    ['touchend', 'touchcancel'].forEach(function (n) { window.addEventListener(n, function (e) { if (e.touches.length) return; var p = poses; setTimeout(function () { if (p === poses) perdre(); }, 50); }, { capture: true, passive: true }); });
+    window.addEventListener('blur', perdre); window.addEventListener('pagehide', perdre); document.addEventListener('visibilitychange', function () { if (document.hidden) perdre(); });
+  }
+  function suivre(e, o) {
+    var s = { e: e, o: o, la: {}, t: 0 }; garder(s);
+    function prendre(x) { o.pose(x); if (o.tenu() !== x.pointerId) return false; try { e.setPointerCapture(x.pointerId); } catch (y) { /* vieux navigateur, ou doigt simulé */ } return true; }
+    e.addEventListener('pointerdown', function (x) {
+      var b = x.target.closest && x.target.closest('button' + (o.sauf ? ', ' + o.sauf : '')); if (b && b !== e && e.contains(b)) return;
+      garder(s); var d = o.tenu(); if (d !== null && d !== x.pointerId) o.leve(null); s.la[x.pointerId] = 1; if (prendre(x)) x.preventDefault();
+    });
+    e.addEventListener('pointermove', function (x) {
+      var d = o.tenu(); if (d === null && o.bouge && s.la[x.pointerId] && x.buttons) { prendre(x); return; } // resté posé après une pause, ou après le passage d'un autre doigt : il reprend la main
+      if (d === x.pointerId && o.bouge) o.bouge(x);
+    }, { passive: false });
+    e.addEventListener('lostpointercapture', function (x) { if (o.tenu() !== x.pointerId) return; try { e.setPointerCapture(x.pointerId); } catch (y) { delete s.la[x.pointerId]; o.leve(null); } });
+    e.addEventListener('touchstart', function (x) { if (o.tenu() !== null && x.cancelable) x.preventDefault(); }, { passive: false }); // sans quoi un appui long ouvre la loupe de l'iPhone, qui interrompt le geste
+    return e;
+  }
+  return { suivre: suivre };
+})();

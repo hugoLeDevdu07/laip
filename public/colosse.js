@@ -63,10 +63,10 @@ Modules.colosse = (function () {
       if (l > 0.12 && m && S.monde && m[0] < 2 && !(m[6] & 4)) { visee = K.viser(S.monde.geant, m[1] / 100, m[0] ? m[2] / 100 : 0.6, v[0], v[1], function (i) { return i !== K.COURONNE || T.r < 0 || T.k >= S.monde.regles.REGNE.abri * 10; }, m[0] === 1 ? m[3] : -1); if (visee < 0 && !(m[0] === 0 && v[1] > 0.25)) pave.classList.add('rien'); }
     }
     function joue() { return S.phase === 'jeu' && !S.pause && rangMoi() >= 0; }
-    terrain.addEventListener('pointerdown', function (e) { if (!joue() || roi() || doigt) return; e.preventDefault(); doigt = { id: e.pointerId, x: e.clientX, y: e.clientY, v: null }; try { terrain.setPointerCapture(e.pointerId); } catch (x) { /* vieux navigateur */ } geste({ n: ++n, d: 1 }); montrerVisee(); if (mien() && mien()[0] === 3 && mien()[6] & 8) Effets.vibrer('touche'); });
-    terrain.addEventListener('pointermove', function (e) { if (!doigt || e.pointerId !== doigt.id) return; lire(e); montrerVisee(); var t = performance.now(); if (t - envoi > 70) { envoi = t; geste({ n: ++n, a: doigt.v }); } });
-    function lever(e) { if (!doigt || e.pointerId !== doigt.id) return; var v = e.type === 'pointercancel' ? [0, 0] : lire(e); doigt = null; geste({ n: ++n, l: v }); if (visee !== null && visee >= 0) Effets.vibrer('touche'); montrerVisee(); }
-    terrain.addEventListener('pointerup', lever); terrain.addEventListener('pointercancel', lever);
+    function poser(e) { if (!joue() || roi() || doigt) return; doigt = { id: e.pointerId, x: e.clientX, y: e.clientY, v: null }; geste({ n: ++n, d: 1 }); montrerVisee(); if (mien() && mien()[0] === 3 && mien()[6] & 8) Effets.vibrer('touche'); }
+    function glisser(e) { lire(e); montrerVisee(); var t = performance.now(); if (t - envoi > 70) { envoi = t; geste({ n: ++n, a: doigt.v }); } }
+    function lever(e) { var v = !e || e.type === 'pointercancel' ? [0, 0] : lire(e); doigt = null; geste({ n: ++n, l: v }); if (visee !== null && visee >= 0) Effets.vibrer('touche'); montrerVisee(); }
+    Doigt.suivre(terrain, { sauf: '.cl-voile', tenu: function () { return doigt && doigt.id !== 'clavier' ? doigt.id : null; }, pose: poser, bouge: glisser, leve: lever }); // un doigt perdu ne fait pas sauter
 
     // ----- le trône -----
     function gifler(i) { if (!roi() || !joue()) return; if (T.w[0] || T.g) return; Effets.vibrer('touche'); geste({ g: i }); }

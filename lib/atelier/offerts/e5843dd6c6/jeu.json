@@ -1,6 +1,6 @@
 {
  "id": "e5843dd6c6",
- "demande": "Un quiz de culture générale en deux équipes, Plume et Gomme : paris, estimations, cartes, frises et vols de points.",
+ "demande": "Un long quiz de culture générale en deux équipes, Plume et Gomme : treize épreuves, dates, histoire, monde, drapeaux, énigmes, origine des mots et vols de points.",
  "style": "quiz",
  "ambiance": "papier",
  "createur": {
@@ -10,25 +10,26 @@
  },
  "nom": "Plume contre Gomme",
  "regles": [
-  "Plume affronte Gomme : l'équipe à la meilleure moyenne de points gagne.",
-  "Au Pari, tu mises Prudent (+2 ou −1) ou Sûr (+3 ou −3). En finale, tu mises Prudent (+4 ou −2) ou Audacieux (+6 ou −6).",
-  "À l'Estimation et à la Carte, le plus proche prend 3 points et le plus loin 0. À la Frise, tu marques le nombre de cartes bien placées, moins une.",
-  "Au Vol, une bonne réponse rapporte +2 et tu prends 1 point à un rival. Une fausse coûte −1, et tu caches un cadenas sur un coéquipier.",
-  "À chaque épreuve, l'équipe en tête donne +1 à ses membres (+2 en finale). Le dernier de la table ne marque pas."
+  "Plume affronte Gomme : l'équipe à la meilleure moyenne de points gagne. La table vote la durée, de 5 à plus de 30 minutes, et le temps pour répondre.",
+  "Réponds, mise, place ta punaise ou ton année : tu peux tout changer tant que tout le monde n'a pas validé.",
+  "Au plus proche (estimations, années, cartes de France et du monde), le meilleur prend 3 points et le plus loin 0.",
+  "Aux questions, une erreur coûte toujours : au Pari, Prudent fait +2 ou −1, Sûr fait +3 ou −3. À l'énigme, plus tu réponds tôt, plus tu gagnes et plus tu risques.",
+  "Au Vol, une bonne réponse te laisse voler 1 point à un rival. En finale, tout compte double.",
+  "À chaque épreuve, l'équipe en tête donne un bonus à ses membres, et le dernier de la table ne marque pas."
  ],
  "reponses": [],
- "version": 5,
+ "version": 6,
  "cree": 1798128200000,
  "etat": "essai",
  "quoi": "fabriquer",
  "echec": null,
  "etapes": [],
  "icone": "✏️",
- "accroche": "Deux équipes, six épreuves, des voleurs en classe et une finale qui compte double !",
+ "accroche": "Deux équipes, treize épreuves, un tour du monde, des voleurs en classe et une finale qui compte double !",
  "min": 2,
  "max": 12,
- "minutes": 5,
- "equilibre": "Sûr et Audacieux ne rapportent plus que Prudent que si tu as au moins deux chances sur trois d'avoir juste : dans le doute, reste Prudent. Au Vol, tu ne perds jamais plus de 2 points, et un cadenas bloque le premier voleur qui vise ton protégé. En simulation, Gomme gagne en moyenne 2,4 points par épreuve et Plume 2,3 : les deux camps se valent.",
+ "minutes": 12,
+ "equilibre": "Au hasard, une question à quatre réponses fait perdre en moyenne un quart de point : mieux vaut savoir que deviner. Sûr et Audacieux ne rapportent plus que Prudent que si tu as au moins deux chances sur trois d'avoir juste. À l'énigme, répondre au premier indice vaut mieux qu'attendre dès que tu es sûr à deux chances sur trois. En simulation, chaque épreuve donne 2 à 5 points en moyenne, la finale 7, et Plume et Gomme gagnent aussi souvent l'une que l'autre.",
  "adultes": false,
  "plan": "",
  "questions": [],
@@ -60,9 +61,23 @@
     "À chaque épreuve, l'équipe en tête donne +1 à ses membres (+2 en finale). Le dernier de la table ne marque pas."
    ],
    "equilibre": "Sûr et Audacieux ne rapportent plus que Prudent que si tu as au moins deux chances sur trois d'avoir juste : dans le doute, reste Prudent. Au Vol, tu ne perds jamais plus de 2 points, et un cadenas bloque le premier voleur qui vise ton protégé. En simulation, Gomme gagne en moyenne 2,4 points par épreuve et Plume 2,3 : les deux camps se valent."
+  },
+  {
+   "v": 6,
+   "t": 1798236000000,
+   "quoi": "Treize épreuves au lieu de six, plus de 1 300 questions, cinq durées, trois rythmes de réponse, une carte du monde et une punaise que l'on peut déplacer",
+   "regles": [
+    "Plume affronte Gomme : l'équipe à la meilleure moyenne de points gagne. La table vote la durée, de 5 à plus de 30 minutes, et le temps pour répondre.",
+    "Réponds, mise, place ta punaise ou ton année : tu peux tout changer tant que tout le monde n'a pas validé.",
+    "Au plus proche (estimations, années, cartes de France et du monde), le meilleur prend 3 points et le plus loin 0.",
+    "Aux questions, une erreur coûte toujours : au Pari, Prudent fait +2 ou −1, Sûr fait +3 ou −3. À l'énigme, plus tu réponds tôt, plus tu gagnes et plus tu risques.",
+    "Au Vol, une bonne réponse te laisse voler 1 point à un rival. En finale, tout compte double.",
+    "À chaque épreuve, l'équipe en tête donne un bonus à ses membres, et le dernier de la table ne marque pas."
+   ],
+   "equilibre": "Au hasard, une question à quatre réponses fait perdre en moyenne un quart de point : mieux vaut savoir que deviner. Sûr et Audacieux ne rapportent plus que Prudent que si tu as au moins deux chances sur trois d'avoir juste. À l'énigme, répondre au premier indice vaut mieux qu'attendre dès que tu es sûr à deux chances sur trois. En simulation, chaque épreuve donne 2 à 5 points en moyenne, la finale 7, et Plume et Gomme gagnent aussi souvent l'une que l'autre."
   }
  ],
  "publie": 1798128200000,
- "versionPublique": 5,
+ "versionPublique": 6,
  "plaintes": []
 }

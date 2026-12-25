@@ -19,8 +19,10 @@ var Tele = (function () {
 
   // Le corps du moment : celui qui grandit de partie en partie, déguisé par la folie de la dernière règle.
   function corps(s, bete) { return Object.assign({}, bete, { folie: s && s.folie }); }
-  function poussee(s) { var n = s.nouvelle, p = n.pousse; return h('div.poussee', {}, p && p.stade ? h('p.mue', {}, '✨ La Bête grandit : la voilà ' + p.stade + ' !') : null, n.folie ? h('p', {}, n.folie[0] + ' ' + n.folie[1]) : null, p ? h('p.monte', {}, 'Et pour toujours : ' + p.organe + '.') : null); }
-  function age(bete) { return h('p.age-bete', {}, bete.nomStade + ', stade ' + (bete.stade + 1) + ' sur ' + bete.stades); }
+  function poussee(s) { var n = s.nouvelle, p = n.pousse; return h('div.poussee', {}, p && p.stade ? h('p.mue', {}, '✨ La Bête grandit : la voilà ' + p.stade + ' !') : null, n.folie ? h('p', {}, n.folie[0] + ' ' + n.folie[1]) : null, p ? h('p.monte', {}, 'Et pour toujours : ' + p.organe + '.') : null, n.jauge ? jauge(n.jauge) : null); }
+  // Son chemin vers le stade suivant : de l'ancienne valeur à la nouvelle.
+  function jauge(q) { return h('div.jauge-bete', { style: '--de:' + q.de + ';--a:' + q.a }, h('span', {}, h('i')), h('small', {}, q.suivant ? 'Prochain stade : ' + q.suivant : 'Stade maximum')); }
+  function age(bete) { return h('div', {}, h('p.age-bete', {}, bete.nomStade + ', stade ' + (bete.stade + 1) + ' sur ' + bete.stades), jauge({ de: bete.avance, a: bete.avance, suivant: bete.suivant })); }
 
   // ---------- plateau ----------
   // `relief` : la même chose vue de trois quarts (relief.js). Tout ce qui suit ne connaît que des points à l'écran et leur échelle.
@@ -366,7 +368,7 @@ var Tele = (function () {
     } };
   }
   function qr(live) { return h('div.qr', {}, h('img', { src: '/qr.svg?' + Date.now(), alt: 'QR code pour rejoindre' }), h('span', {}, live.urls ? live.urls.http.replace('http://', '') : '')); }
-  function fin(s, live) { return { el: h('div.tv.fin-tv', {}, h('div.monstre.danse', { svg: dessinerBete(corps(s, live.bete)) }), podium(s)), maj: function (s) { this.el.replaceChild(podium(s), this.el.lastChild); } }; }
+  function fin(s, live) { return { el: h('div.tv.fin-tv', {}, h('div.fin-bete', {}, h('div.monstre.danse', { svg: dessinerBete(corps(s, live.bete)) }), age(live.bete)), podium(s)), maj: function (s) { this.el.replaceChild(podium(s), this.el.lastChild); } }; }
 
   return { corps: corps, poussee: poussee, scene: scene, verres: verres, presentation: presentation, decompte: decompte, etiquetteType: etiquetteType, typeDe: typeDe, affiche: affiche, revele: revele, partie: partie, attente: attente, fin: fin, qr: qr, podium: podium, lignes: lignes, corrige: corrige, rappels: rappels, evenements: evenements, nom: nom, format: format, equipes: equipes };
 })();

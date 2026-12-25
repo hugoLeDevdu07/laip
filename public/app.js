@@ -524,7 +524,7 @@
       remplir(el, h('h1', {}, 'Réglages du PC'), h('h2', {}, 'Réseau'), h('p', {}, 'Les téléphones ouvrent ', h('b', {}, 'http://' + x.ip + ':' + x.ports.http), '. Si le QR code ne mène nulle part, essaie une autre adresse.'),
         rang(x.reseau.map(function (n) { return { v: n.ip, t: n.nom + ' · ' + n.ip }; }), x.ip, function (v) { poster({ ip: v }).then(charger); }),
         h('h2', {}, 'Joueurs'), joueurs,
-        h('h2', {}, 'La Bête'), h('p', {}, x.bete.nomStade + ', stade ' + (x.bete.stade + 1) + ' sur ' + x.bete.stades + '. Elle grandit un peu à chaque partie.'),
+        h('h2', {}, 'La Bête'), h('p', {}, x.bete.nomStade + ', stade ' + (x.bete.stade + 1) + ' sur ' + x.bete.stades + '. Elle grandit vite au début, puis de moins en moins vite.' + (x.bete.suivant ? ' Prochain stade : ' + x.bete.suivant + ', ' + Math.floor(x.bete.avance * 100) + ' % du chemin fait.' : '')),
         h('div.rang', {}, h('button.secondaire', { type: 'button', disabled: x.bete.generation < 2, onclick: rajeunir }, 'La remettre bébé'), x.bete.avant ? h('button.secondaire', { type: 'button', onclick: function () { poster({ ancienCorps: true }); } }, 'Lui rendre son ancien corps') : null),
         h('h2', {}, 'Voix'), voixPC,
         h('h2', {}, 'Claude, avec ton abonnement'), h('label.case-a-cocher', {}, cl, ' Invente les règles et les questions de culture'), h('p', {}, x.ia.claudeTrouve ? 'Claude Code est installé sur ce PC. LAIP utilise le compte déjà connecté et les limites de ton abonnement.' : 'La commande « claude » est introuvable. Installe Claude Code, lance « claude » une fois dans un terminal pour te connecter, puis reviens ici.'),

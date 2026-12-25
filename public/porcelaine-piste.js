@@ -13,7 +13,7 @@ var PorcelainePiste = (function () {
   ];
   // La course unique : quatre gestes, les plus parlants, dans un décor tiré au sort.
   var UNIQUE = [['tapis', 1], ['voile', 1], ['fil', 1], ['glisse', 1]];
-  var BOULE = { a: 4.6, r: 1.35, long: 0.95 }, ROULEAU = { v: 4.4, tous: 2.7, r: 0.8, chute: 0.55, haut: 3.5 }, TAMPON = { r: 1.2 }, RONDE = { tour: 330 }, ANNEAU = 0.95, COQUE = { l: 0.85, d: 1.6, sucre: 0.95, bord: 4.6 };
+  var BOULE = { a: 4.6, r: 1.35, long: 0.95 }, ROULEAU = { v: 4.4, tous: 2.7, r: 0.8, chute: 0.55, haut: 3.5 }, TAMPON = { r: 1.2 }, RONDE = { tour: 330 }, ANNEAU = 0.95, PAPILLON = 0.65, COQUE = { l: 0.85, d: 1.6, sucre: 0.95, bord: 4.6 };
   function suite(g) { g = (g >>> 0) || 1; return function () { g = (g + 0x6D2B79F5) >>> 0; var t = Math.imul(g ^ (g >>> 15), 1 | g); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
   function r1(x) { return Math.round(x * 100) / 100; }
 
@@ -89,7 +89,7 @@ var PorcelainePiste = (function () {
     var c = Math.abs(o.x) > 2.6 ? (o.x > 0 ? -1 : 1) : dx || o.x < 0 ? (dx >= 0 ? 1 : -1) : -1, large = A * Math.sqrt(1 - ds * ds / B / B); return [ds < 0 && large - dx * c > 0.4, o.s - B * Math.sqrt(Math.max(0, 1 - dx * dx / A / A)), o.x + c * large, c];
   }
   // Sur le fil : ce qui pousse (le vent, le papillon posé), puis la réponse du balancier. Pencher fait tourner tout de suite, sans élan à rattraper.
-  function poussee(E, s, t) { var f = rafale(t) * (0.5 + E.niv * 0.22) * Math.min(1, s / 4), i, d; for (i = 0; i < E.O.length; i++) { d = s - E.O[i].s; if (d > 0 && d < 5.5) f += E.O[i].c * 1.05 * Math.min(1, d); } return f; }
+  function poussee(E, s, t) { var f = rafale(t) * (0.5 + E.niv * 0.22) * Math.min(1, s / 4), i, d; for (i = 0; i < E.O.length; i++) { d = s - E.O[i].s; if (d > 0 && d < 5.5) f += E.O[i].c * PAPILLON * Math.min(1, d / 2, (5.5 - d) / 0.8); } return f; }
   function balancer(e, p, f, niv, court, dt) { var vise = e.a * (0.55 + 0.12 * niv) * (court ? 2.1 : 1) + f * 0.4 * (court ? 2 : 1) + p * 1.5; e.va += (vise - e.va) * Math.min(1, dt * 11); e.a += e.va * dt; }
   function rafale(t) { return Math.sin(t * 0.83) * 0.6 + Math.sin(t * 1.9 + 1.3) * 0.4; }
 

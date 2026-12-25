@@ -27,9 +27,7 @@ var EpreuvesJeu = (function () {
     // Un doigt : ses coordonnées dans le dessin, en pixels.
     S.ou = function (e) { var r = c.getBoundingClientRect(); return [(e.clientX - r.left) / r.width * S.L, (e.clientY - r.top) / r.height * S.H]; };
     S.doigt = function (pose, bouge, leve) {
-      var id = null; el.addEventListener('pointerdown', function (e) { if (e.target.closest('button')) return; e.preventDefault(); if (id !== null) return; id = e.pointerId; try { el.setPointerCapture(id); } catch (x) { /* vieux navigateur */ } pose(S.ou(e), e); });
-      el.addEventListener('pointermove', function (e) { if (e.pointerId === id && bouge) bouge(S.ou(e), e); });
-      ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(function (n) { el.addEventListener(n, function (e) { if (e.pointerId !== id) return; id = null; if (leve) leve(); }); });
+      var id = null; Doigt.suivre(el, { tenu: function () { return id; }, pose: function (e) { id = e.pointerId; pose(S.ou(e), e); }, bouge: bouge && function (e) { bouge(S.ou(e), e); }, leve: function () { id = null; if (leve) leve(); } });
       ['touchstart', 'touchmove'].forEach(function (n) { el.addEventListener(n, function (e) { if (!e.target.closest('button')) e.preventDefault(); }, { passive: false }); }); // ni défilement, ni loupe
       el.addEventListener('contextmenu', function (e) { e.preventDefault(); });
     };
