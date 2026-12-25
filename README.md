@@ -10,6 +10,7 @@ Des jeux de soirée qui tournent sur ton PC. Les téléphones du même Wi-Fi ser
 - **La Guerre des comptoirs** : deux bars s'affrontent à travers les époques.
 - **Minuit moins cinq** : de 2 à 8, le jeu de Noël en 3D. Le Père Noël ronfle, volez ses traîneaux et livrez les cheminées. On penche, on secoue, on tape, on souffle, et on ne réveille pas le chat.
 - **Le Dernier Wagon** : de 2 à 8, en 3D. Des ratons laveurs dévalisent un train de luxe vu en coupe : on rafle, on se bouscule sur les toits, on hisse le butin au dirigeable, et on décroche le dernier wagon avec les copains dedans.
+- **Porcelaine** : de 2 à 8, en 3D. La nuit, le service à thé s'éveille et ses figurines font la course, chacune sur sa piste. Huit épreuves, sept gestes : secouer entre les boules, sauter de bol en bol, tenir en équilibre sur un fil d'or, dévaler une coulée, souffler dans une voile, tourner sur soi-même, chanter pour faire monter une bulle, se figer sous l'œil d'un dragon. Une figurine cassée se recolle à l'or, et garde ses cicatrices.
 - **Colosse** : de 2 à 8, grimpez en même temps sur un géant vivant, en 3D. Le premier en haut prend la couronne et le conduit pour faire tomber les autres.
 - **La Traque**, **Le Trésor** et **Sol en lave** : ton vrai salon devient le terrain, en réalité augmentée. Il faut au moins un iPhone avec l'application [LAIP AR](ios/) ; les autres joueurs ont un vrai rôle sur leur téléphone habituel. Sans iPhone, on peut les essayer dans un salon imaginaire.
 - **Labyrinthe**, **Évasion** et **L'ascenseur** : sortir avant de se faire attraper.

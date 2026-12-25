@@ -269,6 +269,18 @@ var Musique = (function () {
         if ((h === 'defi' || h === 'fin') && k === 0 && m % 8 === 4) for (var i = 0; i < 3; i++) T.note([7, 8], t + [0, 0.17, 0.3][i], i === 2 ? 0.55 : 0.13, 0.06, { onde: 'sawtooth', desaccord: 14, coupe: 2100, q: 2, tenue: 0.05, salle: 0.3 }); // la corne
       } },
 
+    // Une boîte à musique dans un salon de thé : la gamme de cinq notes, un koto pincé, des bols qui tintent, et le tambour quand on court.
+    porcelaine: { nom: 'Porcelaine', icone: '🫖', texte: 'Boîte à musique, koto et bols chantants', niveau: 0.5, salle: 0.6, duree: 1.8, tempo: { attente: 66, plateau: 84, defi: 116, bete: 96, fin: 104 },
+      chant: [[0, null, 2, null, 4, null, null, 2, 3, null, 2, null, 0, null, null, null], [4, null, 5, null, 7, null, 5, null, 4, null, null, 2, 3, null, null, null], [7, null, null, 5, 4, null, 5, null, 2, null, 4, null, 3, 2, 0, null], [2, null, 0, null, -1, null, 0, null, 2, null, null, null, 0, null, null, null]],
+      pas: function (M) {
+        var T = M.T, t = M.t, k = M.k, m = M.m, h = M.h, d = M.d, vif = h === 'defi' || h === 'bete' || h === 'fin', G = [0, 2, 4, 7, 9], B = [0, -3, 5, -5][Math.floor(m / 2) % 4], R = 62; function deg(n) { return R + G[((n % 5) + 5) % 5] + 12 * Math.floor(n / 5); }
+        var c = this.chant[m % 4][k]; if (c !== null && (h !== 'attente' || m % 2 === 0)) { T.cloche(deg(c) + 12, t, 0.9, 0.13, { rapport: 4, brillance: 0.7, claquant: 0.1, salle: 0.6, echo: 0.2, pan: 0.15 }); if (h === 'fin') T.cloche(deg(c) + 24, t, 0.5, 0.04, { rapport: 4, brillance: 0.5, claquant: 0.1, salle: 0.5, pan: -0.2 }); }
+        if ((vif ? [0, 3, 6, 8, 11, 14] : [0, 6, 10]).indexOf(k) >= 0) T.note(R - 12 + B + [0, 7, 12, 0, 7, 16][(k + m) % 6], t, 0.34, 0.12, { onde: 'triangle', coupe: 2600, vers: 500, q: 2, pan: -0.35, salle: 0.35 }); // le koto
+        if (k === 0) T.note(R - 24 + B, t, d * 12, 0.2, { onde: 'sine', attaque: 0.02, tenue: 0.2, salle: 0.2 }); if (k === 8 && m % 2) T.cloche(deg(9), t, 2.4, 0.05, { rapport: 2.76, brillance: 0.4, claquant: 0.02, salle: 0.9, pan: 0.5 }); // le bol chantant
+        if (vif) { if (k === 0 || k === 6 || k === 8) T.note(R - 26, t, 0.2, 0.34, { onde: 'sine', chute: -14, salle: 0.15 }); if (k % 2 === 0) T.souffle(t, 0.04, k % 4 ? 0.05 : 0.028, { filtre: 'bandpass', coupe: 7600, q: 2, attaque: 0.004, pan: 0.4 }); if (k === 4 || k === 12) T.note(R + 19, t, 0.05, 0.09, { onde: 'square', coupe: 2400, q: 3, chute: -4, pan: 0.25, salle: 0.25 }); if (k === 14 && m % 4 === 3) T.note(R + 14, t, 0.05, 0.09, { onde: 'square', coupe: 2400, q: 3, chute: -4, pan: 0.25, salle: 0.25 }); }
+        if (k === 0 && m % 2 === 0) T.note([R - 12 + B, R - 5 + B], t, d * 30, 0.02, { onde: 'sawtooth', desaccord: 8, coupe: 900, attaque: 0.6, tenue: 0.6, salle: 0.7 });
+      } },
+
     // Des airs de Noël tombés depuis longtemps dans le domaine public, rejoués à la boîte à musique, aux cordes et aux grelots.
     // Un air : sa mesure en pas, ses notes « demi-ton:durée » depuis la tonique, et un accord par mesure.
     noel: { nom: 'Noël', icone: '🎄', texte: 'Grelots et boîte à musique', niveau: 0.5, salle: 0.6, duree: 2.2, tempo: { attente: 58, plateau: 84, defi: 104, bete: 92, fin: 100 },
