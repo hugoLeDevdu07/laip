@@ -13,7 +13,7 @@ Des jeux de soirée qui tournent sur ton PC. Les téléphones du même Wi-Fi ser
 - **La Traque**, **Le Trésor** et **Sol en lave** : ton vrai salon devient le terrain, en réalité augmentée. Il faut au moins un iPhone avec l'application [LAIP AR](ios/) ; les autres joueurs ont un vrai rôle sur leur téléphone habituel. Sans iPhone, on peut les essayer dans un salon imaginaire.
 - **Labyrinthe**, **Évasion** et **L'ascenseur** : sortir avant de se faire attraper.
 - **Sumo Néon** : pousser les autres hors du ring, dans cinq lieux en 3D.
-- **Sprint Hurlant** : de 2 à 12, crier dans le micro pour courir, secouer pour grimper, se taire sous l'Œil rouge. Six lieux en 3D.
+- **Sprint Hurlant** : de 2 à 12, crier dans le micro pour courir, secouer pour grimper, se taire sous l'Œil rouge. Douze lieux en 3D, et des parties de 3, 5 ou 8 courses.
 - **Tortues Turbo** : de 2 à 12, une course de tortues vers la mer en 3D, avec dix objets à ramasser et à lancer.
 - **Plume contre Gomme** : de 2 à 12, deux équipes en classe, six épreuves de culture générale, des voleurs et une finale qui compte double.
 - **Pas une goutte** : de 5 à 12, un humain se cache à la table des vampires. Son verre plein le trahit.
