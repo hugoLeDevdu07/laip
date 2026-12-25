@@ -424,3 +424,10 @@ test('kit.devancer répond tout de suite et finit au même endroit que le serveu
   for (let i = 0; i < 1200; i++) { t = i * 4; serveur += main(t - 60) * 3 * 0.004; if (i % 12 === 0) envois.push([t + 50, serveur]); while (envois.length && envois[0][0] <= t) { vu = envois.shift()[1]; kit.voir({}); } if (i % 4) continue; const x = kit.devancer('x', vu, (y, dt) => y + main(t) * 3 * dt); if (depart === null && x > 0.05) depart = t; saut = Math.max(saut, Math.abs(x - der)); der = x; }
   assert.ok(depart < 1050, 'le personnage part en ' + (depart - 1000) + ' ms'); assert.ok(Math.abs(der - serveur) < 0.05, 'même arrivée : ' + der + ' et ' + serveur); assert.ok(saut < 0.12, 'sans à-coup : ' + saut);
 });
+
+test('les grandes images d’un jeu livré avec LAIP existent, et son cadre n’en laisse passer aucune autre', () => {
+  let n = 0; for (const id of readdirSync(new URL('../lib/atelier/offerts/', import.meta.url))) for (const x of ['ecran.js', 'style.css']) {
+    for (const [, u] of readFileSync(new URL(`../lib/atelier/offerts/${id}/${x}`, import.meta.url), 'utf8').matchAll(/url\(["']?(?!data:|#)([^"')]+)/g)) { n++; assert.ok(u.startsWith(`/images-jeux/${id}/`), u); assert.ok(readFileSync(new URL('../public' + u, import.meta.url)).length > 1000, u); }
+  }
+  assert.ok(n >= 10); assert.match(readFileSync(new URL('../public/cree.js', import.meta.url), 'utf8'), /img-src data: ' \+ o \+ '\/images-jeux\/;/);
+});
