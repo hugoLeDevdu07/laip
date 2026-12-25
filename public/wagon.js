@@ -61,7 +61,7 @@ Modules.wagon = (function () {
       if (window.PointerEvent) { e.addEventListener('pointerdown', function (x) { x.preventDefault(); x.stopPropagation(); if (g) { try { e.setPointerCapture(x.pointerId); } catch (y) { /* vieux navigateur */ } } f(); }); if (g) ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(function (y) { e.addEventListener(y, g); }); } else e.addEventListener('click', f);
       e.addEventListener('keydown', function (x) { if ((x.key === 'Enter' || x.key === ' ') && !x.repeat) { x.preventDefault(); x.stopPropagation(); f(); } }); if (g) e.addEventListener('keyup', g);
     }
-    function frapper() { if (!joue()) return; dire(); if (!(mien()[8] > 0)) { Effets.vibrer('touche'); bousculer.classList.remove('part'); void bousculer.offsetWidth; bousculer.classList.add('part'); } geste({ b: 1 }); }
+    function frapper() { if (!joue()) return; dire(); if (!(mien()[8] > 0)) { Effets.vibrer('touche'); bousculer.classList.remove('part'); void bousculer.offsetWidth; bousculer.classList.add('part'); if (sc) sc.bondir(); } geste({ b: 1 }); }
     function servir() { if (joue() && mien()[7]) { Effets.vibrer('touche'); dire(); geste({ o: 1 }); } }
     toucher(bousculer, frapper); toucher(objet, servir); toucher(action, agirIci, lacher);
 
@@ -75,7 +75,7 @@ Modules.wagon = (function () {
     function lever(e) { if (doigt && e.pointerId === doigt.id) { repos(); dire(true); } } manche.addEventListener('pointerup', lever); manche.addEventListener('pointercancel', lever);
     // Une direction part tout de suite si elle change vraiment, sinon quinze fois par seconde au plus.
     function dire(force) {
-      if (!joue() || tenu) return; var t = performance.now(), q = Math.round(X * 10) / 10 + ',' + Math.round(Y * 10) / 10, net = Math.sign(X) + ',' + (Y > 0.55 ? 1 : Y < -0.5 ? -1 : 0); if (q === dit && t - ditA < 900) return; if (!force && net === dire.net && t - ditA < 66) return; dit = q; dire.net = net; ditA = t; geste({ n: ++n, x: Math.round(X * 100) / 100, y: Math.round(Y * 100) / 100 });
+      if (!joue() || tenu) return; var haut = Y > 0.55; if (haut && !dire.haut && sc) sc.sauter(); dire.haut = haut; var t = performance.now(), q = Math.round(X * 10) / 10 + ',' + Math.round(Y * 10) / 10, net = Math.sign(X) + ',' + (Y > 0.55 ? 1 : Y < -0.5 ? -1 : 0); if (q === dit && t - ditA < 900) return; if (!force && net === dire.net && t - ditA < 66) return; dit = q; dire.net = net; ditA = t; geste({ n: ++n, x: Math.round(X * 100) / 100, y: Math.round(Y * 100) / 100 });
     }
     var touches = {}; function clavier(e) {
       if (!joue() || document.querySelector('.feuille')) return; var bas = e.type === 'keydown', k = e.key; if (/^Arrow/.test(k)) { e.preventDefault(); touches[k] = bas; X = (touches.ArrowRight ? 1 : 0) - (touches.ArrowLeft ? 1 : 0); Y = (touches.ArrowUp ? 1 : 0) - (touches.ArrowDown ? 1 : 0); montrer(); dire(true); return; }
@@ -119,7 +119,7 @@ Modules.wagon = (function () {
       if (q === 'objet' && a) { var o = OBJETS[CLES.indexOf(v[2])]; Effets.vibrer('touche'); if (o) proclamer(o[0] + ' ' + o[2], 'bien', 2400); } if (q === 'cru' && a) { Effets.vibrer('bien'); proclamer('🍾 La Cuvée du siècle ! Elle vaut six pièces', 'or', 2200); } if (q === 'coffre' && a) { Effets.vibrer('fin'); proclamer('Coffre ouvert, sers-toi vite !', 'or', 1300); }
       if (q === 'arrete' && a) { Effets.vibrer('peine'); proclamer('👮 Confisqué ! -' + v[2], 'rouge', 1600); } if (q === 'flic' && a) proclamer('Tu as assommé l’inspecteur', 'bien', 1200); if (q === 'emporte' && a) { Effets.vibrer('peine'); proclamer('Emporté avec le wagon ! -' + v[2], 'rouge', 2200); } if (q === 'tombe' && a) { Effets.vibrer('peine'); proclamer('Par-dessus bord ! -' + v[2], 'rouge', 2000); } if (q === 'revient' && a) Effets.vibrer('touche');
       if (q === 'coupe') { Effets.vibrer('choc'); if (v[2] === moi.id) proclamer(v[3].length ? 'Bon voyage ! +' + v[3].length + ' 🎈' : 'Décroché !', 'or', 2000); } if (q === 'boum') v[3].forEach(function (x) { if (x[0] === moi.id) { Effets.vibrer('peine'); proclamer('BOUM !' + (x[1] ? ' -' + x[1] : ''), 'rouge'); } }); if (q === 'frein') Effets.vibrer('choc');
-      if (q === 'grandcru' && !sc) proclamer('🍾 La Cuvée du siècle est dans le dernier wagon', 'or', 2000);
+      if (q === 'ballon' && v[2]) { Effets.vibrer('alerte'); proclamer('Dernier voyage ! Verse tout', 'or', 2600); } if (q === 'grandcru' && !sc) proclamer('🍾 La Cuvée du siècle est dans le dernier wagon', 'or', 2000);
     }
 
     // ----- les cartes, entre deux nuits -----
@@ -171,10 +171,10 @@ Modules.wagon = (function () {
     function nom(id) { var j = joueurDe(S, id); return j ? j.nom : 'Quelqu’un'; }
     function hurler(t, ton, ms) { clearTimeout(crie); remplir(gros, h('b' + (ton ? '.' + ton : ''), {}, t)); crie = setTimeout(function () { remplir(gros); }, ms || 1500); }
     function quand(v) {
-      bruiter(v, true); var q = v[0]; if (q === 'danger') hurler({ tunnel: '🚇 Tunnel ! À plat ventre sur les toits', frein: '🛑 Freins ! Tout le monde se baisse', vague: '🌊 Vague ! Sautez par-dessus' }[v[1]], 'rouge', 2600); if (q === 'alerte') hurler('🚃 Le dernier wagon se décroche !', 'rouge', 2600); if (q === 'ballon') hurler('🎈 Mémé arrive : filez sous la lumière', 'or', 2200);
+      bruiter(v, true); var q = v[0]; if (q === 'danger') hurler({ tunnel: '🚇 Tunnel ! À plat ventre sur les toits', frein: '🛑 Freins ! Tout le monde se baisse', vague: '🌊 Vague ! Sautez par-dessus' }[v[1]], 'rouge', 2600); if (q === 'alerte') hurler('🚃 Le dernier wagon se décroche !', 'rouge', 2600); if (q === 'ballon') hurler(v[2] ? '🎈 Dernier voyage ! Tout ce qui reste au sac est perdu' : '🎈 Mémé arrive : filez sous la lumière', v[2] ? 'rouge' : 'or', v[2] ? 3400 : 2200);
       if (q === 'grandcru') hurler('🍾 La Cuvée du siècle est dans le dernier wagon', 'or', 2400); if (q === 'cru') hurler('🍾 ' + nom(v[1]) + ' tient la Cuvée du siècle', 'or', 1700); if (q === 'choc' && v[3] >= 3) hurler(nom(v[1]) + ' fait lâcher ' + v[3] + ' pièces à ' + nom(v[2]), '', 1500); if (q === 'arrete') hurler('👮 ' + nom(v[1]) + ' se fait confisquer ' + v[2] + (v[2] > 1 ? ' pièces' : ' pièce'), '', 1700);
       if (q === 'coupe') { var l = v[3].map(nom); if (v[2]) hurler(l.length ? nom(v[2]) + ' décroche ' + (l.length > 2 ? l.length + ' rivaux' : l.join(' et ')) : nom(v[2]) + ' décroche le wagon', 'or', 2300); else if (l.length) hurler(l.join(', ') + (l.length > 1 ? ' partent' : ' part') + ' avec le wagon', '', 2000); }
-      if (S.options.voix && q === 'danger' && !S.pause) Voix.dire({ tunnel: 'Tunnel !', frein: 'Freins !', vague: 'Vague !' }[v[1]]);
+      if (S.options.voix && q === 'ballon' && v[2]) Voix.dire('Dernier voyage du dirigeable !'); if (S.options.voix && q === 'danger' && !S.pause) Voix.dire({ tunnel: 'Tunnel !', frein: 'Freins !', vague: 'Vague !' }[v[1]]);
     }
     function peindre() {
       if (!T || !S.monde) return; var g = S.monde.ratons, k = g.join(); if (k !== qui) { qui = k; E = {}; rangs.setAttribute('data-n', g.length); remplir(rangs, g.map(function (id) { var j = joueurDe(S, id); if (!j) return null; var b = h('b', {}, '0'), o = h('i'), s = h('s'), li = h('li', { style: '--c:' + j.couleur }, jetonJoueur(j), h('div', {}, h('small', {}, j.nom), s), b, o); E[id] = { li: li, b: b, o: o, s: s }; return li; })); }
