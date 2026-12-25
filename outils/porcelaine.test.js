@@ -53,6 +53,23 @@ test('micro : le téléphone le garde ouvert tant que la course en a besoin, et 
   const code = readFileSync(new URL('../public/outils.js', import.meta.url), 'utf8'), de = code.indexOf('  suivre: function (s) {', code.indexOf('var Essai = ')), ligne = code.slice(de, code.indexOf('  } };', de) + 3); let ferme = 0; const Micro = { flux: 1, fermer: () => ferme++ }, Camera = { flux: null, fermer() {} };
   const suivre = new Function('Micro', 'Camera', 'return ({' + ligne + '}).suivre')(Micro, Camera); for (const phase of ['annonce', 'decompte', 'jeu', 'arret', 'bilan']) suivre({ phase, micro: true }); assert.equal(ferme, 0); suivre({ phase: 'fin', micro: false }); assert.equal(ferme, 1); suivre(null); assert.equal(ferme, 2);
 });
+test('mer de thé : on passe là où l’on voit de l’eau, et un sucre ne renvoie jamais en arrière', () => {
+  const L = P.COQUE, seul = (epreuves, graine) => new Monde({ graine, epreuves, joueurs: [{ id: 1, ia: () => false }] });
+  for (let k = 1; k < 60; k++) for (const o of P.parcours(k, [['voile', k % 3]]).E[0].O.filter((x) => x.q === 'sucre')) {
+    const l = o.r * L.sucre + L.l; for (const c of [-1, 1]) if (Math.abs(o.x) < 2.6 || c === (o.x > 0 ? -1 : 1)) { const x = o.x + c * (l + 0.05); assert.ok(Math.abs(x) <= L.bord, 'la barque peut passer de ce côté'); assert.equal(P.heurte(o, o.s, x), null); }
+    if (Math.abs(o.x) >= 2.6) assert.ok(Math.abs(o.x) + o.r + 1.9 > 5.5, 'un sucre de berge ferme le passage à l’œil aussi');
+  }
+  for (let k = 1; k < 25; k++) for (const dx of [-1.2, -0.3, 0, 0.6, 1.5]) {
+    const m = seul([['voile', 0]], k), g = m.g[0]; while (g.ph !== 'jeu') m.pas(0.05); const E = m.C.E[0], o = E.O.find((q) => q.q === 'sucre'); E.O = [o]; g.s = E.d + o.s - 5; g.x = o.x + dx; g.v = 5; let s = g.s, n = 0;
+    while (g.s < E.d + o.s + 2.6 && n++ < 200) { m.geste(g, { p: (o.x + dx) / L.bord, b: g.vide ? 0 : 1 }); m.pas(0.05); assert.ok(g.s >= s - 1e-6, 'jamais en arrière'); s = g.s; } assert.ok(n < 120, 'même en visant le sucre, on finit par le contourner');
+  }
+});
+test('fil : une main lente tient debout, une main absente tombe, et l’on repart droit', () => {
+  for (let k = 1; k < 25; k++) {
+    const m = new Monde({ graine: k, epreuves: [['fil', k % 3]], joueurs: [{ id: 1, ia: () => false }] }), g = m.g[0], H = []; while (g.ph !== 'jeu') m.pas(0.05); while (g.ph !== 'marche' && m.t < 60) { H.push(g.a); m.geste(g, { p: -1.6 * H[Math.max(0, H.length - 7)] }); m.pas(0.05); } assert.equal(g.bris, 0, 'trois dixièmes de retard ne font pas tomber');
+  }
+  const e = { a: 0, va: 0 }; for (let i = 0; i < 4; i++) P.balancer(e, 1, 0, 0, false, 0.05); assert.ok(e.a > 0.1, 'en deux dixièmes, le balancier a suivi la main');
+});
 test('moteur : des gestes au hasard ne cassent jamais rien, et la course s’arrête toujours', () => {
   for (let k = 1; k < 25; k++) {
     const h = suite(k * 7919), n = 1 + (k % 8), m = new Monde({ graine: k, epreuves: [0, 1, 2, 3].map(() => [TOUTES[Math.floor(h() * 8)], Math.floor(h() * 3)]), hasard: h, reste: 40, joueurs: Array.from({ length: n }, (_, id) => ({ id: id + 1, ia: () => id % 2 === 1 })) }); let avant = 0;

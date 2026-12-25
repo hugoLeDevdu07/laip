@@ -13,7 +13,7 @@ var PorcelainePiste = (function () {
   ];
   // La course unique : les quatre gestes les plus parlants, dans un décor tiré au sort.
   var UNIQUE = [['pendules', 1], ['voile', 1], ['fil', 1], ['glisse', 1]];
-  var BOULE = { a: 4.6, r: 1.35, long: 0.95 }, ROULEAU = { v: 4.4, tous: 2.7, r: 0.8, chute: 0.55, haut: 3.5 }, TAMPON = { r: 1.2 }, RONDE = { tour: 330 }, ANNEAU = 0.95;
+  var BOULE = { a: 4.6, r: 1.35, long: 0.95 }, ROULEAU = { v: 4.4, tous: 2.7, r: 0.8, chute: 0.55, haut: 3.5 }, TAMPON = { r: 1.2 }, RONDE = { tour: 330 }, ANNEAU = 0.95, COQUE = { l: 0.85, d: 1.6, sucre: 0.95, bord: 4.6 };
   function suite(g) { g = (g >>> 0) || 1; return function () { g = (g + 0x6D2B79F5) >>> 0; var t = Math.imul(g ^ (g >>> 15), 1 | g); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
   function r1(x) { return Math.round(x * 100) / 100; }
 
@@ -37,8 +37,9 @@ var PorcelainePiste = (function () {
       var O = [], s = 12, x = 0, sens = h() < 0.5 ? -1 : 1; while (s < 112) { sens = h() < 0.75 ? -sens : sens; x = r1(Math.max(-3.7, Math.min(3.7, x + sens * (2.6 + h() * 2.2)))); if (Math.abs(x) > 3.6) sens = x > 0 ? 1 : -1; O.push({ q: 'porte', s: r1(s), x: x });
         if (h() < 0.55 + n * 0.12) O.push({ q: 'vase', s: r1(s + 4.6), x: r1(Math.max(-4, Math.min(4, x + (h() < 0.5 ? -1 : 1) * (1.9 + h())))) }); s += 9.6 - n * 0.5; } return O;
     },
+    // De chaque côté d'un sucre seul, la barque passe. Le second d'une paire touche la berge : on voit que c'est fermé, et l'entre-deux est large.
     voile: function (h, n) {
-      var O = [], s = 9, avant = 0; while (s < 72) { var x = r1((h() - 0.5) * 6.4); if (Math.abs(x - avant) < 1.6) x = r1(avant > 0 ? avant - 3 : avant + 3); O.push({ q: 'sucre', s: r1(s), x: x, r: r1(1 + h() * 0.35) }); if (n && h() < 0.45) O.push({ q: 'sucre', s: r1(s + 0.6), x: r1(x > 0 ? x - 4.6 : x + 4.6), r: 1 });
+      var O = [], s = 9, avant = 0; while (s < 72) { var x = r1((h() - 0.5) * 4.6); if (Math.abs(x - avant) < 1.6) x = r1(avant > 0 ? avant - 2.3 : avant + 2.3); O.push({ q: 'sucre', s: r1(s), x: x, r: r1(1 + h() * 0.35) }); if (n && h() < 0.6 && Math.abs(x) > 0.8) O.push({ q: 'sucre', s: r1(s + 0.6), x: r1(x > 0 ? x - 5.4 : x + 5.4), r: 1 });
         if (h() < 0.5) O.push({ q: 'courant', s: r1(s + 4.4), x: r1((h() - 0.5) * 6) }); avant = x; s += 8.4 - n * 0.5; } return O;
     },
     valse: function (h) { var O = [], i, c = h() < 0.5 ? 1 : -1, m = 0; for (i = 0; i < 4; i++) { O.push({ q: 'tour', s: 6.5 * i, c: c }); if (h() < 0.7 || m) { c = -c; m = 0; } else m = 1; } if (O[0].c === O[3].c && O[1].c === O[0].c && O[2].c === O[0].c) O[2].c = -O[2].c; return O; },
@@ -69,8 +70,17 @@ var PorcelainePiste = (function () {
   // Les réveils du dragon : [il remue, il ouvre l'œil, il le referme], pour toute la course.
   function yeux(h) { var l = [], t = 2; while (t < 420) { t += 1.7 + h() * 2.3; var r = t, o = r + 0.75 + h() * 0.35, f = o + 1.1 + h() * 0.9; l.push([r1(r), r1(o), r1(f)]); t = f; } return l; }
   function oeil(C, t) { var a = 0, b = C.yeux.length - 1; while (a < b) { var m = (a + b) >> 1; if (C.yeux[m][2] <= t) a = m + 1; else b = m; } return C.yeux[a]; }
+  // La barque contre un sucre : une coque ovale, un bloc rond, et rien d'invisible. s, x : la barque, dans l'épreuve.
+  // Rien, ou [de face ?, s où la coque s'arrête, x où elle est dégagée, le côté par où elle glisse]. plus : une marge.
+  function heurte(o, s, x, plus) {
+    var A = o.r * COQUE.sucre + COQUE.l + (plus || 0), B = o.r * COQUE.sucre + COQUE.d + (plus || 0), ds = s - o.s, dx = x - o.x; if (dx * dx / A / A + ds * ds / B / B >= 1) return null;
+    var c = Math.abs(o.x) > 2.6 ? (o.x > 0 ? -1 : 1) : dx || o.x < 0 ? (dx >= 0 ? 1 : -1) : -1, large = A * Math.sqrt(1 - ds * ds / B / B); return [ds < 0 && large - dx * c > 0.4, o.s - B * Math.sqrt(Math.max(0, 1 - dx * dx / A / A)), o.x + c * large, c];
+  }
+  // Sur le fil : ce qui pousse (le vent, le papillon posé), puis la réponse du balancier. Pencher fait tourner tout de suite, sans élan à rattraper.
+  function poussee(E, s, t) { var f = rafale(t) * (0.5 + E.niv * 0.22) * Math.min(1, s / 4), i, d; for (i = 0; i < E.O.length; i++) { d = s - E.O[i].s; if (d > 0 && d < 5.5) f += E.O[i].c * 1.05 * Math.min(1, d); } return f; }
+  function balancer(e, p, f, niv, court, dt) { var vise = e.a * (0.7 + 0.14 * niv) * (court ? 2.1 : 1) + f * 0.4 * (court ? 2 : 1) + p * 1.5; e.va += (vise - e.va) * Math.min(1, dt * 11); e.a += e.va * dt; }
   function rafale(t) { return Math.sin(t * 0.83) * 0.6 + Math.sin(t * 1.9 + 1.3) * 0.4; }
 
-  return { PALIER: PALIER, DEPART: DEPART, FINALE: FINALE, EPREUVES: EPREUVES, LIEUX: LIEUX, UNIQUE: UNIQUE, BOULE: BOULE, ROULEAU: ROULEAU, TAMPON: TAMPON, RONDE: RONDE, ANNEAU: ANNEAU, suite: suite, parcours: parcours, haut: haut, doux: doux, boule: boule, angleBoule: angleBoule, rouleaux: rouleaux, roulis: roulis, tampon: tampon, oeil: oeil, rafale: rafale };
+  return { PALIER: PALIER, DEPART: DEPART, FINALE: FINALE, EPREUVES: EPREUVES, LIEUX: LIEUX, UNIQUE: UNIQUE, BOULE: BOULE, ROULEAU: ROULEAU, TAMPON: TAMPON, RONDE: RONDE, ANNEAU: ANNEAU, COQUE: COQUE, heurte: heurte, poussee: poussee, balancer: balancer, suite: suite, parcours: parcours, haut: haut, doux: doux, boule: boule, angleBoule: angleBoule, rouleaux: rouleaux, roulis: roulis, tampon: tampon, oeil: oeil, rafale: rafale };
 })();
 if (typeof globalThis !== 'undefined') globalThis.PorcelainePiste = PorcelainePiste;
