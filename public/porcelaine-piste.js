@@ -13,7 +13,7 @@ var PorcelainePiste = (function () {
   ];
   // La course unique : les quatre gestes les plus parlants, dans un décor tiré au sort.
   var UNIQUE = [['pendules', 1], ['voile', 1], ['fil', 1], ['glisse', 1]];
-  var BOULE = { a: 4.6, r: 1.35, long: 0.95 }, ROULEAU = { v: 4.4, tous: 2.7, r: 0.8 }, TAMPON = { r: 1.2 }, RONDE = { tour: 330 }, ANNEAU = 0.95;
+  var BOULE = { a: 4.6, r: 1.35, long: 0.95 }, ROULEAU = { v: 4.4, tous: 2.7, r: 0.8, chute: 0.55, haut: 3.5 }, TAMPON = { r: 1.2 }, RONDE = { tour: 330 }, ANNEAU = 0.95;
   function suite(g) { g = (g >>> 0) || 1; return function () { g = (g + 0x6D2B79F5) >>> 0; var t = Math.imul(g ^ (g >>> 15), 1 | g); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
   function r1(x) { return Math.round(x * 100) / 100; }
 
@@ -59,6 +59,11 @@ var PorcelainePiste = (function () {
   function boule(o, t) { return BOULE.a * Math.sin((t / o.T + o.p) * 6.28319); }
   function angleBoule(o, t) { return Math.sin((t / o.T + o.p) * 6.28319); }
   function rouleaux(o, t) { var l = [], e = ROULEAU.v * ROULEAU.tous, p = o.f - ((ROULEAU.v * t + o.p * e) % e); while (p > o.s) { l.push(p); p -= e; } return l; }
+  // Les mêmes rouleaux, pour les yeux : [où, à quelle hauteur]. Le suivant pend toujours au-dessus du bout de la zone, tombe, rebondit, roule, puis disparaît dans une fente.
+  function roulis(o, t) {
+    var v = ROULEAU.v, e = v * ROULEAU.tous, d = (v * t + o.p * e) % e, reste = (e - d) / v, l = [[o.f, reste > ROULEAU.chute ? ROULEAU.haut + Math.max(0, reste - ROULEAU.tous + 0.6) * 11 : ROULEAU.haut * (1 - Math.pow(1 - reste / ROULEAU.chute, 2))]], p = o.f - d;
+    for (; p > o.s - 1.1; p -= e) { var u = (o.f - p) / v / 0.34; l.push([p, p < o.s ? (p - o.s) * 1.9 : u < 1 ? 0.4 * Math.sin(u * 3.14159) : 0]); } l.reste = reste; return l;
+  }
   // Le sceau : levé, il tombe d'un coup, marque, puis remonte. [hauteur de 0 à 1, 'leve' | 'tombe' | 'pose']
   function tampon(o, t) { var u = (t / o.T + o.p) % 1; return u < 0.5 ? [1, 'leve'] : u < 0.6 ? [1 + 0.12 * Math.sin((u - 0.5) * 31.4), 'leve'] : u < 0.66 ? [1 - Math.pow((u - 0.6) / 0.06, 2), 'tombe'] : u < 0.8 ? [0, 'pose'] : [doux((u - 0.8) / 0.2), u < 0.88 ? 'pose' : 'leve']; }
   // Les réveils du dragon : [il remue, il ouvre l'œil, il le referme], pour toute la course.
@@ -66,6 +71,6 @@ var PorcelainePiste = (function () {
   function oeil(C, t) { var a = 0, b = C.yeux.length - 1; while (a < b) { var m = (a + b) >> 1; if (C.yeux[m][2] <= t) a = m + 1; else b = m; } return C.yeux[a]; }
   function rafale(t) { return Math.sin(t * 0.83) * 0.6 + Math.sin(t * 1.9 + 1.3) * 0.4; }
 
-  return { PALIER: PALIER, DEPART: DEPART, FINALE: FINALE, EPREUVES: EPREUVES, LIEUX: LIEUX, UNIQUE: UNIQUE, BOULE: BOULE, ROULEAU: ROULEAU, TAMPON: TAMPON, RONDE: RONDE, ANNEAU: ANNEAU, suite: suite, parcours: parcours, haut: haut, doux: doux, boule: boule, angleBoule: angleBoule, rouleaux: rouleaux, tampon: tampon, oeil: oeil, rafale: rafale };
+  return { PALIER: PALIER, DEPART: DEPART, FINALE: FINALE, EPREUVES: EPREUVES, LIEUX: LIEUX, UNIQUE: UNIQUE, BOULE: BOULE, ROULEAU: ROULEAU, TAMPON: TAMPON, RONDE: RONDE, ANNEAU: ANNEAU, suite: suite, parcours: parcours, haut: haut, doux: doux, boule: boule, angleBoule: angleBoule, rouleaux: rouleaux, roulis: roulis, tampon: tampon, oeil: oeil, rafale: rafale };
 })();
 if (typeof globalThis !== 'undefined') globalThis.PorcelainePiste = PorcelainePiste;

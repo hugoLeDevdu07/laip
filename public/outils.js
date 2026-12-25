@@ -377,7 +377,7 @@ var Essai = {
   // Coupe le micro et la caméra dès qu'ils ne servent plus.
   suivre: function (s) {
     var d = s && s.defi, sert = d && d.joue && ['intro', 'depart', 'defi', 'manche'].indexOf(s.phase) >= 0 ? d.essai : s && s.cree && ['regles', 'cree'].indexOf(s.phase) >= 0 ? 'cree' : null, cree = sert === 'cree' ? s.cree.besoins || [] : null;
-    if (!(cree ? cree.indexOf('micro') >= 0 : sert === 'micro') && Micro.flux) Micro.fermer(); if (!(cree ? cree.indexOf('camera') >= 0 : sert === 'camera') && Camera.flux) Camera.fermer(); if (!cree) Camera.avant = false;
+    if (!(cree ? cree.indexOf('micro') >= 0 : sert === 'micro' || !!s && s.micro) && Micro.flux) Micro.fermer(); if (!(cree ? cree.indexOf('camera') >= 0 : sert === 'camera') && Camera.flux) Camera.fermer(); if (!cree) Camera.avant = false;
   } };
 function teinteDe(r, g, b) { // [teinte 0-360, saturation 0-1, clarté 0-1]
   var M = Math.max(r, g, b), m = Math.min(r, g, b), d = M - m, t = !d ? 0 : M === r ? ((g - b) / d + 6) % 6 : M === g ? (b - r) / d + 2 : (r - g) / d + 4;
