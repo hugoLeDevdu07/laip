@@ -44,7 +44,7 @@ import simd
         var la = Set<Int>(); for q in T["q"].l {
             let n = q[0].i, or = q[3].i > 1; la.insert(n)
             if gouttes[n] == nil { let e = Entity(), b = Formes.objet(.generateSphere(radius: or ? 0.045 : 0.034), or ? Peuple.or : Peuple.lueur); b.addChild(Formes.objet(.generateSphere(radius: 0.085), Formes.voile(or ? Formes.beurre : Peuple.lune, 0.16))); e.addChild(b); e.addChild(Peuple.anneau(0.075, 0.012, Formes.voile(or ? Formes.beurre : Peuple.lune, 0.6))); e.position = sol(q[1], q[2]); b.position.y = q[4].f / 100; racine.addChild(e); gouttes[n] = (e, b) }
-            guard let g = gouttes[n] else { continue }; let y = q[4].f / 100 + 0.055 + 0.012 * sin(c.t * 4 + Float(n)); g.bille.position.y += (y - g.bille.position.y) * min(1, c.dt * 10); g.bille.isEnabled = !q[5].b || sin(c.t * 16) > -0.2 // elle clignote avant de s'éteindre
+            guard let g = gouttes[n] else { continue }; g.e.position += (sol(q[1], q[2]) - g.e.position) * min(1, c.dt * 12); let y = q[4].f / 100 + 0.055 + 0.012 * sin(c.t * 4 + Float(n)); g.bille.position.y += (y - g.bille.position.y) * min(1, c.dt * 10); g.bille.isEnabled = !q[5].b || sin(c.t * 16) > -0.2 // elle clignote avant de s'éteindre
         }
         for (n, g) in gouttes where !la.contains(n) { g.e.removeFromParent(); gouttes[n] = nil }
     }
