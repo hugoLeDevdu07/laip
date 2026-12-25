@@ -16,6 +16,7 @@ import { passerDevant } from './lib/priorite.js';
 import { portrait, TRAITS } from './lib/memoire.js';
 import { bilan as bilanParis } from './lib/paris.js';
 import { CARTES, JEUX, Salon } from './lib/salon.js';
+import { racine, sectionDe, SECTIONS } from './lib/sections.js';
 import { changerReactions, lireReactions, smiley } from './lib/reactions.js';
 import './lib/evasion.js';
 import './lib/zombies.js';
@@ -45,6 +46,8 @@ const voix = creerVoix(() => { if (pf && pf.diffuser) pf.diffuser(); }, DONNEES)
 const db = ouvrir(DONNEES);
 pf = { db, bete: db.bete(), salons: new Map(), flux: new Set() };
 db.reglage('bete', pf.bete);
+// Une seule fois : les étoiles données à Blitz et à Masques rejoignent celles de La Bête. Les anciennes restent en base, sans être montrées.
+if (!db.reglage('modes-reunis')) { for (const id in JEUX) if (racine(JEUX, id) !== id) db.fondreNotes(id, racine(JEUX, id), true); db.reglage('modes-reunis', true); }
 pf.ia = creerIA(pf);
 pf.atelier = creerAtelier(pf, DONNEES);
 // Des fichiers plus récents que le programme en marche : l'application propose de redémarrer.
@@ -150,7 +153,7 @@ process.on('uncaughtExceptionMonitor', (e) => panne('PLANTAGE', e));
 const nommer = (x) => { const p = String(x || '').replace(/\s+/g, ' ').trim(); if (p.length < 1 || p.length > 16) throw new Refus('Choisis un pseudo de 1 à 16 caractères.'); return p; };
 const emojiValide = (e) => typeof e === 'string' && /^\p{Extended_Pictographic}/u.test(e) && e.length <= 8, couleurValide = (c) => typeof c === 'string' && /^#[0-9a-f]{6}$/i.test(c);
 const API = {
-  'GET /api/accueil': () => ({ urls: urls(), joueurs: db.joueurs().map(fiche), timbres: TIMBRES, jeux: Object.entries(JEUX).map(([id, j]) => ({ id, nom: j.nom, accroche: j.accroche, duree: j.duree, min: j.min || 2, max: j.max || null })), crees: pf.atelier.publics(), noms: pf.atelier.noms(), historique: db.historique(8), cartes: CARTES }),
+  'GET /api/accueil': () => ({ urls: urls(), joueurs: db.joueurs().map(fiche), timbres: TIMBRES, jeux: Object.entries(JEUX).map(([id, j]) => ({ id, nom: j.nom, accroche: j.accroche, duree: j.duree, min: j.min || 2, max: j.max || null, section: sectionDe(j), mode: j.mode || null })), sections: SECTIONS, crees: pf.atelier.publics(), noms: pf.atelier.noms(), historique: db.historique(8), cartes: CARTES }),
   'POST /api/joueurs': async (req) => {
     const b = await corps(req), pseudo = nommer(b.pseudo);
     if (db.pseudoPris(pseudo)) throw new Refus('Ce pseudo existe déjà. Si c’est toi, choisis-le dans la liste.');
@@ -199,7 +202,7 @@ const API = {
     const id = moi(req, url), b = await corps(req);
     if (typeof b.jeu !== 'string' || !Object.hasOwn(JEUX, b.jeu) && !pf.atelier.fiche(b.jeu, id)) throw new Refus('Jeu inconnu.', 404);
     if (![0, 1, 2, 3, 4, 5].includes(b.etoiles)) throw new Refus('Une note va de 1 à 5 étoiles.');
-    db.noter(id, b.jeu, b.etoiles); pf.diffuser(); return { notes: db.notes(), miennes: db.notesDe(id) };
+    db.noter(id, racine(JEUX, b.jeu), b.etoiles); pf.diffuser(); return { notes: db.notes(), miennes: db.notesDe(id) };
   },
   // ---------- atelier ----------
   'GET /api/atelier': (req, url) => pf.atelier.vue(moi(req, url)),

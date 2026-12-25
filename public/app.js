@@ -73,7 +73,7 @@
   function sonore() { return page === '/tv' || !!(moi && live && live.salon && live.salon.hote === moi.id && !live.teles); }
   function flotter(emoji) { var e = h('div.flottant', { style: 'left:' + (10 + Math.random() * 80) + '%' }, emoji); document.body.appendChild(e); setTimeout(function () { e.remove(); }, 2400); }
 
-  Etoiles.brancher({ feuille: feuille, fermer: fermerFeuille, change: function () { rafraichir(); } });
+  Etoiles.brancher({ feuille: feuille, fermer: fermerFeuille, change: function () { rafraichir(); }, entree: entree });
   Reactions.brancher({ envoyer: function (e) { agir({ type: 'reaction', emoji: e }); }, feuille: feuille, fermer: fermerFeuille, enregistrer: function (l) { return api('/api/reactions', { liste: l }); } });
 
   // La télé vient de s'éteindre : chaque téléphone redevient complet, sans rien perdre de la partie.
@@ -175,26 +175,29 @@
       return h('li', {}, h('div', {}, h('b', {}, g.map(function (x) { return x.emoji + ' ' + x.nom; }).join(' et ')), g.length > 1 ? ' gagnent à ' : ' gagne à ', nomJeu(p.jeu)), h('small', {}, quand(p.fin) + ', ' + (/^cree:/.test(p.jeu) ? '' : pluriel(p.manches, 'tour') + ', ') + 'avec ' + (p.joueurs.filter(function (j) { return j.place !== 1; }).map(function (j) { return j.nom; }).join(', ') || 'personne d’autre')));
     })));
   }
+  // Le jeu dont celui-ci est un mode, ou lui-même.
+  function entree(id) { var j = accueil.jeux.filter(function (x) { return x.id === id; })[0]; return j && j.mode && j.mode.de !== id ? entree(j.mode.de) : j; }
   function nomJeu(id) { var j = accueil.jeux.filter(function (x) { return x.id === id; })[0]; return j ? j.nom : accueil.noms[id] || 'un jeu disparu'; }
   function redemarrer() { api('/api/redemarrer', {}).then(function () { dire('LAIP redémarre, la page revient toute seule dans quelques secondes.', 6000); }).catch(function (e) { dire(e.message, 5000); }); }
   function carteJeu(j, plus) { return h('div.carte-notee', {}, h('button.carte-jeu', { type: 'button', onclick: function (e) { Accueil.partir(e.currentTarget.firstChild); tenter({ type: 'creer', jeu: j.id }); } }, h('div.affiche-jeu', { svg: Affiches.de(j, live.bete) }), h('div', {}, h('b', {}, j.nom), h('span', {}, j.accroche), h('small', {}, plus))), Etoiles.ligne(j)); }
   // Trois étages, atteints par la barre du bas : les jeux, l'atelier, les joueurs. En revenant d'un profil ou de l'atelier, on retrouve sa place.
-  var hauteur = 0;
+  var hauteur = 0, section = '';
   function ecranHall() {
-    var enligne = h('div'), hist = h('div'), jeux = h('div'), ici = h('div'), maj = h('div'), signe = null, chantiers = Accueil.coinAtelier(),
+    var enligne = h('div'), hist = h('div'), ici = h('div'), maj = h('div'), signe = null, chantiers = Accueil.coinAtelier(),
       atelier = h('button.creer-jeu', { type: 'button', onclick: function () { aller({ type: 'atelier' }); } }, h('span.gros', {}, '✨'), h('span', {}, h('b', {}, 'Créer un nouveau jeu'), h('small', {}, 'Décris-le, Claude le programme')));
     function carte(j) { return carteJeu(j, j.createur ? (j.standard ? '' : 'Par ' + j.createur.pseudo + ', ') + j.duree + (j.adultes ? ', +18' : '') : j.duree + (j.min > 1 ? '' : ', seul ou à plusieurs')); }
-    // Rangés par étoiles, les jeux de LAIP et ceux créés ici se mélangent : c'est un seul classement.
+    // Les jeux créés ici ont aussi leur place dans les sections, d'après leur style.
+    var rayons = Rayons.creer({ jeux: function () { return Rayons.entrees(accueil); }, sections: function () { return accueil.sections; }, carte: carte, rang: rang, choisie: section, change: function (s) { section = s; }, apres: function () { if (vue) vue.cartes(); } });
     function vitrines() {
-      var k = JSON.stringify(accueil.crees) + Etoiles.signature(); if (k === signe) return; signe = k;
+      var k = JSON.stringify([accueil.jeux, accueil.crees]) + Etoiles.signature(); if (k === signe) return; signe = k;
       var crees = accueil.crees.filter(function (j) { return !j.standard; }); remplir(ici, crees.length ? [h('h3', {}, 'Créés ici'), h('div.vitrine', {}, Etoiles.trier(crees).map(carte))] : null);
-      remplir(jeux, h('div.vitrine', {}, (Etoiles.range() ? Etoiles.trier(accueil.jeux.concat(accueil.crees)) : accueil.jeux.concat(accueil.crees.filter(function (j) { return j.standard; }).reverse())).map(carte))); vue.cartes();
+      rayons.voir();
     }
     var taniere = Accueil.taniere(h('header.barre', {}, h('b.logo', {}, 'LAIP'), Son.bouton(), h('button.moi', { type: 'button', onclick: function () { aller({ type: 'profil', id: moi.id }); } }, jetonJoueur(moi), h('span', {}, moi.pseudo))), live), el = h('main.hall', {}, taniere.el, maj,
-      h('section', { 'data-coin': 'jeux' }, h('h2', {}, 'Choisis un jeu'), Etoiles.reglage(rang, vitrines), jeux),
+      h('section', { 'data-coin': 'jeux' }, h('h2', {}, 'Choisis un jeu'), rayons.el),
       h('section.ac-atelier', { 'data-coin': 'atelier' }, h('h2', {}, 'L’atelier'), chantiers.el, atelier, ici),
       h('section', { 'data-coin': 'joueurs' }, enligne, h('div.qr-invite', {}, h('p', {}, 'Fais scanner ce code pour inviter quelqu’un.'), Tele.qr(live)), boutonCapteurs(), Reactions.entree(), hist),
-      h('p.note.centre', {}, 'LAIP ' + String(window.LAIP_version).split('-')[0] + ' · ', h('button.lien', { type: 'button', onclick: function () { Fraicheur.essai = ''; Fraicheur.recharger('main' + Date.now()); } }, 'Recharger l’application'))), vue = Accueil.observer(el);
+      h('p.note.centre', {}, 'LAIP ' + String(window.LAIP_version).split('-')[0] + ' · ', h('button.lien', { type: 'button', onclick: function () { Fraicheur.essai = ''; Fraicheur.recharger('main' + Date.now()); } }, 'Recharger l’application'), ' · ', h('button.lien', { type: 'button', onclick: function () { feuille('Crédits', Credits.contenu()); } }, 'Crédits et contact'))), vue = Accueil.observer(el);
     return { el: el, monte: function () { if (hauteur) window.scrollTo(0, hauteur); else Accueil.situer('jeux', true); hauteur = 0; }, fin: function () { hauteur = live && live.salon || !moi ? 0 : window.scrollY; vue.fin(); taniere.fin(); },
       maj: function () {
         taniere.maj(live, moi); chantiers.maj(live.atelier);
@@ -276,11 +279,10 @@
     var retouche = h('div'), joueurs = h('div.grille'), sansMouvement = h('p.note'), combien = h('h2'), haut = h('div'), chef = h('div'), pied = h('div'), dernier = '', dernierJeu = '', capteurs = boutonCapteurs();
     function regler(k) { return function (v) { var a = { type: 'regler' }; a[k] = v; agir(a).then(function () { dernier = ''; }); }; }
     function changer() {
-      var v = h('div.vitrine.petite');
-      function voir() { remplir(v, Etoiles.trier(accueil.jeux.concat(accueil.crees)).map(function (j) {
-        return h('div.carte-notee', {}, h('button.carte-jeu' + (j.id === live.salon.jeu ? '.choisi' : ''), { type: 'button', onclick: function () { fermerFeuille(); regler('jeu')(j.id); } }, h('div.affiche-jeu', { svg: Affiches.de(j, live.bete) }), h('div', {}, h('b', {}, j.nom), h('small', {}, j.duree))), Etoiles.ligne(j, changer));
-      })); } voir();
-      feuille('Changer de jeu', h('div', {}, Etoiles.reglage(rang, voir), v));
+      var actuel = (entree(live.salon.jeu) || { id: live.salon.jeu }).id, r = Rayons.creer({ jeux: function () { return Rayons.entrees(accueil); }, sections: function () { return accueil.sections; }, rang: rang, classe: '.petite', carte: function (j) {
+        return h('div.carte-notee', {}, h('button.carte-jeu' + (j.id === actuel ? '.choisi' : ''), { type: 'button', onclick: function () { fermerFeuille(); if (j.id !== actuel) regler('jeu')(j.id); } }, h('div.affiche-jeu', { svg: Affiches.de(j, live.bete) }), h('div', {}, h('b', {}, j.nom), h('small', {}, j.duree))), Etoiles.ligne(j, changer));
+      } }); r.voir();
+      feuille('Changer de jeu', r.el);
     }
     function doubles(absents) {
       feuille('Inviter le double d’un absent', h('div', {}, h('p', {}, 'La Bête imite sa façon de jouer, d’après sa mémoire.'), h('div.grille', {}, absents.map(function (j) { return h('button.profil', { type: 'button', onclick: function () { fermerFeuille(); agir({ type: 'bot', fantome: j.id }); } }, jetonJoueur(j), h('b', {}, j.pseudo), h('small', {}, j.portrait)); }))));
@@ -290,7 +292,7 @@
     return { el: h('main.simple.attente-jeu', {}, h('header.barre', {}, h('b.logo', {}, 'LAIP'), Son.bouton(), h('button.lien', { type: 'button', onclick: function () { agir({ type: 'quitter' }); } }, 'Quitter')), haut, combien, joueurs, capteurs, sansMouvement, chef, retouche, pied),
       maj: function (s) {
         var hote = s.hote === moi.id, M = moduleDe(s), O = s.options, J = accueil.jeux.concat(accueil.crees).filter(function (j) { return j.id === s.jeu; })[0] || s.cree || { id: s.jeu, nom: s.nomJeu, accroche: '' }, min = (s.cree || J).min || 2, max = (s.cree || J).max || 12, graduees = !s.cree && s.jeu !== 'ascenseur'; // une seule pénalité par partie : rien à multiplier
-        if (dernierJeu !== s.jeu + hote) { dernierJeu = s.jeu + hote; remplir(retouche, s.cree ? Atelier.bouton(s.cree, moi, { feuille: feuille, fermer: fermerFeuille }) : null); remplir(haut, h('div.affiche-jeu.grande', { svg: Affiches.de(J, live.bete) }), h('div.barre.titre-jeu', {}, h('h1', {}, s.nomJeu), hote ? h('button.secondaire', { type: 'button', onclick: changer }, 'Changer de jeu') : null), h('p', {}, J.accroche), Etoiles.ligne(J)); }
+        if (dernierJeu !== s.jeu + hote) { dernierJeu = s.jeu + hote; remplir(retouche, s.cree ? Atelier.bouton(s.cree, moi, { feuille: feuille, fermer: fermerFeuille }) : null); remplir(haut, h('div.affiche-jeu.grande', { svg: Affiches.de(J, live.bete) }), h('div.barre.titre-jeu', {}, h('h1', {}, s.nomJeu), hote ? h('button.secondaire', { type: 'button', onclick: changer }, 'Changer de jeu') : null), h('p', {}, J.accroche), Etoiles.ligne(entree(J.id) || J)); }
         var absents = accueil.joueurs.filter(function (j) { return j.parties > 0 && !s.joueurs.some(function (x) { return x.id === j.id || x.nom === 'Double de ' + j.pseudo; }); }), place = s.joueurs.length < max;
         combien.textContent = pluriel(s.joueurs.length, 'joueur');
         var fixes = ['bete', 'blitz', 'marathon'].indexOf(s.jeu) >= 0 ? s.joueurs.filter(function (j) { return j.mouvement === false && j.connecte; }) : [];
@@ -299,7 +301,9 @@
           hote && place ? tuile('🤖', 'Ajouter un joueur IA', function () { agir({ type: 'bot' }); }) : null, hote && place && absents.length ? tuile('👻', 'Double d’un absent', function () { doubles(absents); }) : null, tuile('📱', 'Inviter quelqu’un', function () { feuille('Inviter quelqu’un', h('div.invitation', {}, h('p', {}, 'Sur le même Wi-Fi, scanne ce code puis touche « Rejoindre ».'), Tele.qr(live))); }));
         var sig = JSON.stringify([O, s.jeu, hote, M && M.signature(s), s.joueurs.length, live.timbres, accueil.crees.length, Social.ici]); if (sig === dernier) return; dernier = sig;
         if (!hote) { remplir(chef, M ? M.attente(s, moi, rang, regler) : null, h('p.vide', {}, Social.resume(s) + resume(s, M) + ' L’hôte lance la partie.')); remplir(pied); return; }
+        var modes = J.mode ? accueil.jeux.filter(function (j) { return j.mode && j.mode.de === J.mode.de; }) : [];
         remplir(chef,
+          modes.length > 1 ? h('section.reglages.ra-modes', {}, h('h2', {}, 'Mode de jeu'), rang(modes.map(function (j) { return { v: j.id, t: j.mode.icone + ' ' + j.mode.nom }; }), s.jeu, regler('jeu')), h('p.note', {}, J.mode.texte)) : null,
           h('section.reglages', {}, Social.reglage(s, rang, regler('ecran'), adresseTele())),
           M ? h('section.reglages', {}, M.attente(s, moi, rang, regler)) : null,
           M && M.sansDuree ? null : h('section.reglages', {}, h('label', {}, M && M.duree || 'Durée'), rang([{ v: 'court', t: 'Courte' }, { v: 'normal', t: 'Normale' }, { v: 'long', t: 'Longue' }], O.duree, regler('duree')), s.jeu === 'bete' ? h('small', {}, { court: '24', normal: '40', long: '60' }[O.duree] + ' cases à parcourir') : null),
