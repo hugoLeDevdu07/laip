@@ -20,3 +20,4 @@ Ces règles viennent de vraies soirées. Chacune corrige un défaut qui a déjà
 - Deux joueurs font le même geste presque ensemble, sans se voir : essaie ce cas. Il ne doit jamais se retourner contre eux.
 - Quand on est frappé, l'écran dit par qui et pourquoi (« Piégé par Zoé »). Sinon le joueur croit à un défaut.
 - Un geste rare (secouer, pencher) s'annonce en grand au moment où il sert, à la place du bouton. Une règle lue au début est oubliée.
+- Un choc se produit là où l'on voit le contact : dessiner la zone de choc (écume, ombre), laisser voir ce qui est droit devant, faire glisser le long d'un obstacle au lieu de renvoyer en arrière, et ne laisser que des passages franchement ouverts ou franchement fermés. Pour l'équilibre, l'inclinaison commande une vitesse, pas une accélération : avec le retard du Wi-Fi, une accélération fait osciller jusqu'à la chute.
