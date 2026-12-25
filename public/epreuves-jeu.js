@@ -41,7 +41,7 @@ var EpreuvesJeu = (function () {
   function bouton(texte, faire, classe) { var b = h('button.ep-bouton' + (classe || ''), { type: 'button' }, texte); b.addEventListener('pointerdown', function (e) { e.preventDefault(); e.stopPropagation(); faire(); }); b.addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); if (!e.repeat) faire(); } }); return b; }
   // Un téléphone qui recharge la page en pleine épreuve retrouve ce qu'il avait déjà gagné. cles : ce qu'on garde de l'objet o.
   function garder(d, o, cles) {
-    var nom = 'laip-epreuve', id = d.public.graine; try { var x = JSON.parse(sessionStorage.getItem(nom) || 'null'); if (x && x.id === id) cles.forEach(function (k) { if (typeof x.o[k] === 'number') o[k] = x.o[k]; }); } catch (e) { /* navigation privée */ }
+    var nom = 'laip-epreuve', id = d.public.graine; try { var x = JSON.parse(sessionStorage.getItem(nom) || 'null'); if (x && x.id === id) cles.forEach(function (k) { if (typeof x.o[k] === 'number' || Array.isArray(x.o[k])) o[k] = x.o[k]; }); } catch (e) { /* navigation privée */ }
     var vu = ''; return function () { var y = {}; cles.forEach(function (k) { y[k] = o[k]; }); var t = JSON.stringify({ id: id, o: y }); if (t === vu) return; vu = t; try { sessionStorage.setItem(nom, t); } catch (e) { /* navigation privée */ } };
   }
   function points(n) { return n + ' point' + (n > 1 ? 's' : ''); }

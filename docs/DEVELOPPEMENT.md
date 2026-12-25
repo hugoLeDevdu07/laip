@@ -193,6 +193,16 @@ Le stand de tir (`tir`), La crêpe volante (`crepe`), La liane (`liane`), Combie
 - Seul Combien de moutons ? a des manches qui durcissent : 2,1 animaux par seconde, puis 3,5, puis presque 5, dans les deux sens ; dès la deuxième, des peureux qui font demi-tour devant la barrière.
 - Équilibre, mesuré par `node outils/epreuves2-mesures.js` : éviter les mouffettes rapporte deux fois plus que tirer sur tout ; assiettes et canards se valent, le canard d'or paie un peu son détour ; un triple salto paie une main sûre et coûte à une maladroite ; sauter sans arrêt sur la liane ne rapporte rien ; une grande boucle de peinture vaut une ligne droite, le risque en plus.
 
+## La troisième série d'épreuves
+
+La photo de classe (`photo`), Le bal des momies (`bal`), La pièce montée (`gateau`), Le vol de poules (`poules`) et Midi pile (`degaine`) se jouent dans La Bête et au Marathon. Même découpage : `public/epreuves3.js` (règles et hasard), `lib/epreuves3.js` (le PC), `lib/epreuves3-robots.js` (joueurs IA), `public/epreuves3-dessin.js` (décors), `public/epreuves3-jeu.js` (manettes, télé, démonstrations).
+
+- Capteurs : le bal lit `Capteurs.agite`, la vivacité du téléphone sans la pesanteur ; sous `BAL.seuil`, on est une statue. Ne jamais faire vibrer le téléphone pendant une statue : la vibration se lirait comme un mouvement. Midi pile regarde si le haut du téléphone pointe vers le sol, avec deux seuils pour qu'une main qui tremble ne tire pas. Ces deux jeux demandent le mouvement sur tous les téléphones (`mouvement`).
+- Le bal joue sa propre musique, note par note (`orchestre`), sur la télé s'il y en a une, sinon sur les téléphones. `Musique.silence()` fait taire la bande son tant qu'on le rappelle.
+- Le vol de poules se dispute en direct (`partage`) : le PC tient la cour (`cour`) et ajoute à chaque pas ce qui vient de changer, sept nombres par changement. Les poules libres se promènent d'après la graine : rien à envoyer. Les enclos se tirent au sort, sur un ovale où aucune place ne vaut nettement mieux.
+- Dessins : une poule, un étage, un enclos, un prénom sont peints une fois (`timbre`) puis reposés au pixel près. Le texte est ce qui coûte le plus cher à chaque image.
+- Équilibre, mesuré par `node outils/epreuves3-mesures.js` : déclencher au hasard, danser sans arrêt, lâcher sans regarder ou dégainer au premier mot ne rapporte presque rien ; ne jamais voler de poules coûte la moitié des points, ne faire que voler en coûte un tiers ; rentrer dès la première poule ou attendre d'en avoir trois se vaut.
+
 ## Des manches de plus en plus dures
 
 `palier(s)` (`lib/defis.js`) va de 0, pour la première manche ou une manche unique, à 2 pour la dernière. Il est le même pour toute la table. Une famille qui se complique le lit dans `creer`, le range dans `d.public.palier`, et déclare `monte` : la phrase annoncée avant la manche suivante, sur la télé et les téléphones. Un piège nouveau doit y être dit : on ne perd jamais sur une règle qu'on ignorait.
