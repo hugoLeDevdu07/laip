@@ -117,6 +117,8 @@ Tout est dans `public/effets.js` (téléphone et télé) et `lib/salon.js` (PC).
 
 **Sortir officiellement un jeu livré.** Ajoute `officiel` (la date de sortie, en millisecondes) au `jeu.json` de `offerts/<id>`. Au démarrage suivant, une seule fois par installation, le jeu passe avec ceux de LAIP et sa version livrée devient celle de tous. Une évolution faite sur place par quelqu'un qui n'a pas pris de version de LAIP reste la version jouée. Un jeu supprimé, retiré ou jamais publié ne bouge pas, et l'hôte peut toujours le remettre avec les créations.
 
+**Grandes images d'un jeu livré.** Le code d'un jeu tient en 400 000 caractères, images comprises. Pour une grande image, pose un `.webp` dans `public/images-jeux/<id>/` et montre-le en fond dans `style.css` : `url(/images-jeux/<id>/x.webp)`, avec une petite copie `data:` dessous, montrée le temps du chargement. Le cadre du jeu n'accepte aucune autre adresse. Change le nom du fichier si l'image change : le navigateur la garde un jour.
+
 **Jeux de l'atelier.** `kit.vibrer(ms, cle)` et `kit.cri(nom, cle)`. La pause y est automatique. En temps réel : `cadence: 20`, `kit.manche(cle, rappel, { flottant: true })`, et un canevas d'au moins 500 unités de large. `offerts/sumo-neon/ecran.js` montre comment glisser d'une vue à l'autre sans à-coups.
 
 Essais : `node --test outils/pause.test.js`.
