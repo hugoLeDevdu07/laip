@@ -29,7 +29,7 @@ var WagonModeles = (function () {
   // Dehors, la lune et le ciel. Dans un wagon (sous le toit, entre les parois), rien de tout ça : deux lampes par wagon, à sa teinte, calculées ici. Aucune ombre à préparer, et chaque salon garde son ambiance.
   // u : { x0: décalage du wagon, une fois décroché }
   function matiere(cle, o) {
-    if (mats[cle]) return mats[cle]; o = o || {}; var x0 = { value: 0 }, m = new T.MeshStandardMaterial({ vertexColors: true, roughness: o.r === undefined ? 0.72 : o.r, metalness: o.m || 0, transparent: !!o.a, opacity: o.a || 1, side: o.deux ? T.DoubleSide : T.FrontSide, fog: !o.loin });
+    if (mats[cle]) return mats[cle]; o = o || {}; var x0 = { value: 0 }, m = new T.MeshStandardMaterial({ vertexColors: true, roughness: o.r === undefined ? 0.72 : o.r, metalness: o.m || 0, transparent: !!o.a, opacity: o.a || 1, side: o.deux ? T.DoubleSide : T.FrontSide, shadowSide: T.BackSide, fog: !o.loin });
     m.decal = x0; m.customProgramCacheKey = function () { return 'wagon' + (o.dehors ? '-d' : '') + (o.tourne ? '-t' : '') + (o.a ? '-a' : '') + (o.grain ? '-g' : '') + (o.loin ? '-l' : ''); };
     m.onBeforeCompile = function (s) {
       s.uniforms.uT = U.uT; s.uniforms.uTeintes = U.uTeintes; s.uniforms.uSombre = U.uSombre; s.uniforms.uLisere = U.uLisere; s.uniforms.uChaud = U.uChaud; s.uniforms.uBrume = U.uBrume; s.uniforms.x0 = x0;
