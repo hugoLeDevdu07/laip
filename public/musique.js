@@ -294,6 +294,21 @@ var Musique = (function () {
         if (vite) { if (k === 0 || !trois && k === 4) T.grosse(t, 0.36, { mat: true, duree: 0.2 }); if (trois ? k === 2 || k === 4 : k % 4 === 2) T.claire(t, 0.09, { sec: true, duree: 0.09, ton: 3000 }); if (k === 0 && m % 8 === 0) T.cymbale(t, 0.05, 0.9); }
         if (h === 'bete' && k === 0) T.note(C[0] + to - 36, t, d * 6, 0.14, { onde: 'sine', attaque: 0.05, tenue: 0.1 });
       } },
+
+    // Un train de nuit : la guitare qui pompe, la contrebasse qui marche, les balais sur les rails, et une clarinette qui n'en fait qu'à sa tête.
+    express: { nom: 'Express de nuit', icone: '🚂', texte: 'Swing manouche sur les rails', niveau: 0.5, salle: 0.45, duree: 1.5, tempo: { attente: 92, plateau: 108, defi: 138, bete: 96, fin: 126 },
+      grille: 'aaddeeaaddaabeae', accords: { a: [0, 3, 7, 9], d: [5, 8, 12, 14], e: [-5, -1, 2, 5], b: [1, 5, 8, 11] },
+      pas: function (M) {
+        var T = M.T, d = M.d, k = M.k, m = M.m, h = M.h, p = M.p, calme = h === 'attente', vite = h === 'defi' || h === 'fin', to = h === 'bete' ? -3 : 0, C = this.accords[this.grille.charAt(m % 16)], N = this.accords[this.grille.charAt((m + 1) % 16)], t = M.t + (k % 4 === 2 ? d * 0.62 : 0); // les croches boitent
+        if (k === 0 && m % 8 === 0) { p.a = phrase(calme ? 0.4 : vite ? 0.72 : 0.55, 2); p.b = phrase(0.5, 2); }
+        if (k % 4 === 0) { var marche = [C[0], C[1], C[2], N[0] + (N[0] > C[0] ? -1 : 1)][k / 4]; if (!calme || k % 8 === 0) T.note(marche + to - 24, t, d * 3.2, calme ? 0.2 : 0.3, { onde: 'triangle', coupe: 900, vers: 260 }); } // la contrebasse
+        if (k === 4 || k === 12) { T.note(C.map(function (x) { return x + to; }), t, 0.09, calme ? 0.03 : 0.05, { onde: 'sawtooth', coupe: 2400, vers: 700, pan: -0.35, salle: 0.15 }); if (!calme) T.claire(t, 0.07, { sec: true, duree: 0.08, ton: 3400 }); } else if (k % 8 === 0 && !calme) T.note(C.map(function (x) { return x + to; }), t, 0.13, 0.026, { onde: 'sawtooth', coupe: 1300, vers: 500, pan: -0.35 }); // la pompe
+        if (k % 4 === 0 || k % 4 === 2 && k % 8 > 4) T.souffle(t, k % 8 === 4 ? 0.13 : 0.07, k % 8 === 4 ? 0.06 : 0.035, { filtre: 'bandpass', coupe: 5200, q: 0.8, pan: 0.3 }); // les balais
+        if (!calme && (k === 0 || k === 2 || vite && (k === 8 || k === 10))) T.souffle(M.t, 0.09, k % 8 ? 0.05 : 0.08, { filtre: 'bandpass', coupe: 620, q: 1.4, pan: -0.2, salle: 0.2 }); // les rails
+        var L = m % 8 < 4 ? p.a : p.b, c = k % 2 === 0 && L ? L[m % 4][k] : null; if (c !== null && c !== undefined) { var x = chant([0, 2, 3, 5, 7, 8, 11], C, c, k % 8 === 0) + to + 12, long = d * (k % 4 ? 1.6 : 2.6); if (m % 16 < 8 || h === 'bete') T.note(x, t, long, 0.06, { onde: 'square', coupe: 1500, vers: 1000, attaque: 0.02, vibre: 9, salle: 0.35, echo: 0.1, pan: 0.12 }); else T.note(x, t, long * 0.9, 0.055, { onde: 'sawtooth', desaccord: 5, coupe: 2600, vers: 1500, attaque: 0.012, vibre: 14, salle: 0.35, pan: 0.2 }); if (h === 'fin') T.cloche(x + 12, t, 0.22, 0.035, { rapport: 4, brillance: 0.5, claquant: 0.1, pan: -0.2 }); }
+        if (vite && k === 0) T.grosse(t, 0.3, { mat: true, duree: 0.16 }); if (k === 0 && m % 16 === 0 && !calme) { T.cymbale(t, 0.05, 1); [0, 0.34].forEach(function (r, i) { T.note([12, 15, 18].map(function (y) { return y + to; }), t + r, i ? 0.7 : 0.22, 0.03, { onde: 'triangle', attaque: 0.03, tenue: 0.1, desaccord: 9, salle: 0.6, pan: 0.4 }); }); } // le sifflet, au loin
+        if (h === 'bete' && k === 0) T.note(C[0] - 36, t, d * 14, 0.13, { onde: 'sine', attaque: 0.05, tenue: 0.1 });
+      } },
   };
 
   // ---------- la lecture ----------
