@@ -16,9 +16,9 @@ test('étages : un monstre partout, visible à temps, et les mêmes étages pour
     // Équité : du premier signe au dernier moment pour fermer, il reste toujours de quoi réagir, quel que soit le piège.
     if (m.faux) { assert.ok(e <= 8); assert.ok(limite - (E.fin - m.mue) >= 550, `mue ${m.mue}`); }
     if (m.colle) assert.ok(limite - m.colle >= 550, `duo ${limite - m.colle}`);
-    if (m.porte) assert.ok(limite - (E.fin - m.d) >= 1000, `porte de côté ${m.d}`);
+    if (m.porte) assert.ok(limite - (E.fin - m.d) >= 900, `porte de côté ${m.d}`);
     if (m.statue) { const c = E.coupures; assert.equal(c.length, 5); assert.equal(c[4] + A.NOIR, E.fin); assert.ok(c[4] - c[3] - A.NOIR >= 1050, 'le temps de le voir tout près'); assert.ok(A.place(E, m, c[4] - 1).z < 2); for (let i = 1; i < 5; i++) assert.ok(c[i] - c[i - 1] >= 1000, 'moins d’une coupure par seconde'); }
-    assert.ok(limite - Math.max(0, m.t - m.d) > (m.porte ? 1000 : 1800), `étage ${e}`);
+    assert.ok(limite - Math.max(0, m.t - m.d) > (m.porte ? 900 : 1800), `étage ${e}`);
     for (const p of E.gens.filter((x) => x.passe)) { const der = avant.at(-1); assert.ok(p.t < der.t, 'fermer sur un monstre qui passe coûte au moins une personne'); assert.equal(A.place(E, p, p.t), null, 'il est parti avant d’arriver'); assert.ok(E.porte * p.x > 0); }
     // Le retardataire est toujours prenable : il reste une fenêtre d'au moins 0,3 seconde.
     if (avant.length) assert.ok(E.fin - avant.at(-1).t >= 300); for (const x of avant) assert.ok(Math.abs(A.place(E, x, x.t - 1).z) < 0.1);

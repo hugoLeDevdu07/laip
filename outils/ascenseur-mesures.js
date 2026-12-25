@@ -3,7 +3,7 @@
 import '../public/ascenseur-monde.js';
 const A = globalThis.AscenseurMonde;
 const gauss = () => { let s = 0; for (let i = 0; i < 12; i++) s += Math.random(); return s - 6; };
-export const REFLEXE = 480; // voir, comprendre, appuyer
+export const REFLEXE = 520; // voir, comprendre, appuyer
 
 // Où viser : avant le retardataire (prudent), ou entre lui et le monstre (osé). La porte grippée se ferme plus tôt.
 export function viser(E, ose) {

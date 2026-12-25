@@ -88,10 +88,10 @@
     function monstre(t, type, plus) { type = type || tirer(r, poids); var c = { type: type, monstre: true, t: Math.round(t), d: Math.round(MONSTRES[type].d * (1 - 0.018 * k)), x: cote * (0.2 + r() * 0.5), v: Math.floor(r() * 1e6) }; for (var q in plus) c[q] = plus[q]; gens.push(c); cote = -cote; return c; }
     if (venue === 'mue') { // mue : combien de temps avant la porte il se montre. Il reste au moins 0,55 s pour réagir, même au niveau le plus dur.
       var faux = tirer(r, { cadre: 3, telephone: 3, mamie: 1.5, livreur: 2, touriste: 3, infirmier: 2 }); // jamais les plus rapides : on doit avoir le temps de voir leur ombre
-      tueur = monstre(fin, parmi(DEGUISES), { faux: faux, mue: Math.round(Math.max(850, (1250 - 30 * k) * (0.5 + 0.5 * marge))), d: Math.round(HUMAINS[faux].d * (1.05 + r() * 0.2)), x: cote * (0.5 + r() * 0.25) });
+      tueur = monstre(fin, parmi(DEGUISES), { faux: faux, mue: Math.round(Math.max(850, ((reglage.calme ? 1250 : 1050) - 20 * k) * (0.5 + 0.5 * marge))), d: Math.round(HUMAINS[faux].d * (1.05 + r() * 0.2)), x: cote * (0.5 + r() * 0.25) });
     } else if (venue === 'duo') { // il marche plié en deux sur les talons du dernier humain, puis se déplie sur le seuil
       tueur = monstre(fin, parmi(['cou', 'torticolis', 'parasite', 'gueule', 'sourire']), { colle: dernier.t, d: dernier.d = Math.max(dernier.d, 4200), x: dernier.x, devant: dernier.type });
-    } else if (venue === 'cote') tueur = monstre(fin, parmi(['sourire', 'nounou', 'gueule', 'torticolis', 'cou']), { porte: true, d: Math.round((1750 - 25 * k) * (0.6 + 0.4 * marge)), x: porte * (0.25 + r() * 0.3) });
+    } else if (venue === 'cote') tueur = monstre(fin, parmi(['sourire', 'nounou', 'gueule', 'torticolis', 'cou']), { porte: true, d: Math.round((1500 - 20 * k) * (0.6 + 0.4 * marge)), x: porte * (0.25 + r() * 0.3) });
     else if (venue === 'statue') { // une place par coupure ; à la dernière, il est dans la cabine
       t = fin - NOIR; for (i = PLACES.length; i > 0; i--) { coupures.unshift(Math.round(t)); t -= NOIR + (i === PLACES.length ? 1100 : 750) + r() * 500; }
       tueur = monstre(fin, 'mannequin', { statue: true, d: fin });
