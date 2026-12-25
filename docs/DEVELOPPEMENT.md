@@ -172,11 +172,21 @@ L'île au trésor (`ile`), Nuit de pêche (`peche`), La pression parfaite (`bier
 - Le bonneteau se durcit par la vitesse, plus que par le nombre de gobelets (3, puis 4 et 4) : un échange toutes les 0,63 s, puis 0,42 s, puis 0,27 s, et 6, 11, puis 16 échanges.
 - Essayer un seul mini-jeu : `PARTY_DEFIS=ile PARTY_FORMATS=tous npm start`.
 
+## La seconde série d'épreuves (depuis la 0.6.59)
+
+Le stand de tir (`tir`), La crêpe volante (`crepe`), La liane (`liane`), Combien de moutons ? (`moutons`) et Le grand barbouillage (`peinture`) se jouent dans La Bête et au Marathon. Même découpage que la première série : `public/epreuves2.js` (règles et hasard), `lib/epreuves2.js` (le PC), `lib/epreuves2-robots.js` (joueurs IA), `public/epreuves2-dessin.js` (décors), `public/epreuves2-jeu.js` (manettes, télé, démonstrations).
+
+- Capteurs : le stand vise avec la rotation du téléphone (58° pour toute la largeur, viseur adouci, bouton « Recentrer ») ; la crêpe se lance d'un coup de poignet dont la force (`Capteurs.force`) donne les tours ; la liane se saute en levant le téléphone ; le rouleau se pilote en penchant. Le doigt remplace chaque geste.
+- Le stand et le barbouillage se disputent en direct. Au stand, le premier qui touche une cible l'a : le PC tranche (`geste`). Pour la peinture, le PC tient la cour.
+- `D.partage` renvoie aussi les messages directs aux téléphones, `D.recoit` laisse le PC lire ou corriger un message direct, `D.calme` regroupe les états envoyés après un `geste` (`lib/salon.js`).
+- Seul Combien de moutons ? a des manches qui durcissent : troupeau plus rapide, puis loups déguisés, annoncés avant la manche.
+- Équilibre, mesuré par `node outils/epreuves2-mesures.js` : éviter les mouffettes rapporte deux fois plus que tirer sur tout ; assiettes et canards se valent, le canard d'or paie un peu son détour ; un triple salto paie une main sûre et coûte à une maladroite ; sauter sans arrêt sur la liane ne rapporte rien ; une grande boucle de peinture vaut une ligne droite, le risque en plus.
+
 ## Des manches de plus en plus dures
 
 `palier(s)` (`lib/defis.js`) va de 0, pour la première manche ou une manche unique, à 2 pour la dernière. Il est le même pour toute la table. Une famille qui se complique le lit dans `creer`, le range dans `d.public.palier`, et déclare `monte` : la phrase annoncée avant la manche suivante, sur la télé et les téléphones. Un piège nouveau doit y être dit : on ne perd jamais sur une règle qu'on ignorait.
 
-- Durcissent : les cinq épreuves de la nuit, Réflexe, Culture, Horloge interne, Écho, Funambule, Boussole, Coffre-fort, Zone rouge, Crève les yeux, Pas de loup, La Bête a dit. Culture va d'une question facile à une dure, avec la même difficulté moyenne.
+- Durcissent : les cinq épreuves de la nuit, Combien de moutons ?, Réflexe, Culture, Horloge interne, Écho, Funambule, Boussole, Coffre-fort, Zone rouge, Crève les yeux, Pas de loup, La Bête a dit. Culture va d'une question facile à une dure, avec la même difficulté moyenne.
 - Ne changent pas : les séismes et les clics (seul le corps limite), Au pif, la chasse à la couleur, L'intrus, Dompteur, et tous les jeux de bluff et de vote.
 - Le record d'un joueur ne se note qu'au palier 0 (`noterPropre`), et l'objectif des manches dures baisse de ce qu'une main moyenne y perd, mesuré par `node outils/attention-mesures.js`. À la dernière manche, une main moyenne garde entre la moitié et neuf dixièmes de ses points, et l'attentif bat toujours le pressé.
 - À partir de `VICIEUX` (`public/attention.js`), les crânes trichent : le bouton de Zone rouge en devient un, et un œil se change en crâne 0,65 s après s'être ouvert (1,1 s en mode social). `visage(x, t)` dit ce qu'il faut voir, et rien ne compte pendant le changement.

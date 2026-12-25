@@ -276,6 +276,7 @@ var Tele = (function () {
     if (d.fam === 'dessin' && p.dessins) return h('div.galerie.petite', {}, p.dessins.slice().sort(function (a, b) { return r.voix[b.id] - r.voix[a.id]; }).slice(0, 4).map(function (x) { return h('div.tableau', {}, toile(x.traits, 300), h('small', {}, nom(s, x.id) + ' · ' + pluriel(r.voix[x.id], 'vote'))); }));
     if (d.fam === 'bluff') return h('div.carteajouer.' + r.sorte, {}, h('b', {}, r.carte), h('small', {}, 'carte ' + r.sorte));
     if (d.fam === 'gobelets') return EpreuvesJeu.perle(d);
+    if (d.fam === 'moutons') return EpreuvesJeu.troupeau(d, r.n);
     if (d.fam === 'intrus') return h('div.pastille.emoji', { svg: Intrus.svg(p.grille[r.i]) });
     return null;
   }

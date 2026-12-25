@@ -283,5 +283,5 @@ var EpreuvesDessin = (function () {
     return { x0: x0, pas: pas };
   }
 
-  return { ile: ile, radar: radar, peche: peche, moulinet: moulinet, bar: bar, zinc: zinc, ciels: ciels, bruleur: bruleur, cabaret: cabaret, texte: texte, nom: nom, jeton: jeton, boite: boite, rond: rond, piece: piece, coffre: coffre, croix: croix, eclair: eclair, etoile: etoile, EAU: EAU };
+  return { ile: ile, radar: radar, peche: peche, moulinet: moulinet, bar: bar, zinc: zinc, ciels: ciels, bruleur: bruleur, cabaret: cabaret, texte: texte, nom: nom, jeton: jeton, boite: boite, rond: rond, piece: piece, coffre: coffre, croix: croix, eclair: eclair, etoile: etoile, EAU: EAU, fond: fond, ovale: ovale, degrade: degrade, halo: halo, emoji: emoji, nuance: nuance, semis: semis };
 })();

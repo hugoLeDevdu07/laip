@@ -293,5 +293,6 @@ var EpreuvesJeu = (function () {
   function demo(fam) { if (!DEMOS[fam]) return null; var S = scene({}, DEMOS[fam]()); S.el.classList.add('ep-demo'); S.el.setAttribute('aria-hidden', 'true'); return S.el; }
 
   Object.keys(M).forEach(function (k) { Manettes[k] = M[k]; });
-  return { manettes: M, vivants: V, demo: demo, perle: perle };
+  // La deuxième série (epreuves2-jeu.js) se sert des mêmes outils, et ajoute ses manettes, ses scènes et ses démonstrations ici.
+  return { manettes: M, vivants: V, demos: DEMOS, demo: demo, perle: perle, outils: { maintenant: maintenant, depuis: depuis, vers: vers, moiDe: moiDe, notes: notes, SONS: SONS, scene: scene, bulles: bulles, pastille: pastille, bouton: bouton, garder: garder, points: points, pente: pente, tour: tour, tele: tele, telephone: telephone, legende: legende, MOI: MOI, LUI: LUI } };
 })();
