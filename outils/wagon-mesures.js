@@ -1,0 +1,17 @@
+// Le Dernier Wagon : ce que vaut chaque choix, mesuré sur des centaines de nuits jouées par des joueurs IA plus ou moins adroits.
+// node outils/wagon-mesures.js [nuits]
+import { Monde, note, OBJETS } from '../lib/wagon-monde.js';
+const moy = (l) => (l.length ? l.reduce((a, b) => a + b, 0) / l.length : 0), f = (x, d = 2) => x.toFixed(d).replace('.', ',');
+export function nuit(niveaux, lieu, plus = {}) { const m = new Monde({ lieu, echelle: plus.echelle || 1, graine: plus.graine, hasard: plus.hasard || Math.random, joueurs: niveaux.map((niveau, id) => ({ id: id + 1, niveau, ia: plus.ia ? () => plus.ia(id) : undefined })) }); if (plus.avant) plus.avant(m); while (!m.fini) { if (plus.pas) plus.pas(m); m.pas(0.05); if (plus.ev) for (const e of m.ev) plus.ev(e, m); m.ev = []; } return m; }
+if (process.argv[1] && process.argv[1].endsWith('wagon-mesures.js')) {
+  const N = +process.argv[2] || 200;
+  for (const l of [0, 1, 2]) for (const n of [2, 4, 8]) {
+    const c = {}, G = [], w = []; for (let i = 0; i < N; i++) { const m = nuit(Array(n).fill(0.45), l, { ev: (e) => { const k = e[0] === 'coupe' ? (e[2] ? 'levier' : 'coupe') : e[0]; c[k] = (c[k] || 0) + 1; } }); G.push(...m.g); w.push(Math.max(...m.g.map(note)) - Math.min(...m.g.map(note))); }
+    console.log(`lieu ${l}, ${n} joueurs : ${f(moy(G.map(note)), 1)} au dirigeable (écart premier-dernier ${f(moy(w), 1)}). Par joueur : ${['prend', 'choc', 'loupe', 'pare', 'contre', 'coffre', 'objet', 'cru', 'arrete', 'valse', 'emporte', 'tombe', 'grimpe'].map((k) => k + ' ' + f((c[k] || 0) / N / n, 1)).join(', ')} ; par nuit : levier ${f((c.levier || 0) / N, 1)}, coupe ${f((c.coupe || 0) / N, 1)}`);
+  }
+  for (const n of [2, 4, 8]) { let g = 0; const M = N * 3; for (let i = 0; i < M; i++) { const v = Array(n).fill(0.35); v[i % n] = 0.9; const x = nuit(v, i % 3).g.map(note); g += x[i % n] === Math.max(...x); } console.log(`un habile parmi ${n - 1} moyens gagne ${f(g / M * 100, 0)} % des nuits (${f(100 / n, 0)} % au hasard)`); }
+  // La valeur d'un objet : le même joueur en reçoit un toutes les 9 secondes, contre trois joueurs qui n'en ont pas.
+  for (const o of [null, ...OBJETS]) { const s = []; for (let i = 0; i < N * 6; i++) { let t = 0, k = 0; const m = nuit(Array(4).fill(0.5), i % 3, { pas: (w) => { for (const g of w.g.slice(1)) g.objet = null; const g = w.g[0]; if (g.objet && g.objet !== o) g.objet = null; if (w.t > t && o) { t = w.t + 9; if (!g.objet) { g.objet = o; } } }, ev: (e) => { if (e[0] === 'sert' && e[1] === 1) k++; } }); s.push((note(m.g[0]) - moy(m.g.slice(1).map(note))) / Math.max(1, k)); } console.log(`objet ${o || 'aucun'} : ${f(moy(s))} butin d'avance par objet`); }
+  // Et si on ne frappait jamais, ou si l'on ne tirait jamais le levier ?
+  for (const [nom, q] of [['frapper', 'frapper'], ['le levier', 'levier'], ['les coffres', 'coffre']]) { const s = []; for (let i = 0; i < N * 4; i++) { const m = nuit(Array(4).fill(0.5), i % 3, { avant: (w) => { const a = w.g[0]; if (q === 'frapper') { const o = w.frapper; w.frapper = function (g) { if (g !== a) o.call(w, g); }; } if (q === 'levier') { const o = w.auLevier; w.auLevier = function (g) { return g !== a && o.call(w, g); }; } if (q === 'coffre') { const o = w.coffrePres; w.coffrePres = function (g) { return g === a ? undefined : o.call(w, g); }; } } }); s.push(note(m.g[0]) - moy(m.g.slice(1).map(note))); } console.log(`se passer de ${nom} : ${f(moy(s))} butin par nuit`); }
+}

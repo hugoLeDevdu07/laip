@@ -59,3 +59,14 @@
 .tele .sanslim { font-size: 24px; line-height: 34px; }
 .tete .bouton.arret { margin-left: auto; width: auto; flex: none; min-height: 56px; padding: 0 14px; font-size: 16px; }
 .tete .bouton.arret.sur { background: #d3202a; color: #fff; }
+
+.trio { display: flex; gap: 8px; flex: 1 1 0; min-height: 0; }
+.trio .urne { flex: 1 1 0; min-width: 0; padding: 6px; gap: 4px; text-align: center; border-width: 4px; }
+.tel.vote .question { font-size: 20px; padding: 2px; } .tel.vote > .urne { padding: 6px; }
+.trio .urne .bouton { font-size: 34px; min-height: 48px; }
+.trio .urne span { font-size: 13px; }
+.urne.n3, .camp.n3 { background: #a83a6a; } .urne.n5, .camp.n5 { background: #8a3aa8; } .urne.n8, .camp.n8 { background: #5a3ac8; }
+.nombre { display: flex; align-items: baseline; justify-content: center; gap: 14px; }
+.nombre span { font-size: 40px; font-weight: 900; }
+.tele .camp .nombre { align-items: center; } .tele .camp .nombre b { font-size: 80px; line-height: 1; } .tele .camp .nombre b.mot { font-size: 46px; }
+.tele .vote .electeurs { zoom: .62; gap: 8px; min-height: 66px; flex-wrap: wrap; } .tele .vote { gap: 12px; } .tele .vote .question { font-size: 42px; padding: 0; } .tele .vote .camp { padding: 10px; gap: 6px; }
