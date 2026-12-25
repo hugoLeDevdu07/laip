@@ -148,8 +148,8 @@ import simd
 /// Des éclats qui volent puis retombent : lave, confettis, plumes.
 @MainActor final class Eclats {
     let racine = Entity(); private var l: [(e: ModelEntity, v: SIMD3<Float>, t: Float)] = []
-    func lancer(_ p: SIMD3<Float>, _ couleurs: [UIColor], nombre: Int = 26, force: Float = 2.2, lueur: Float = 1.2) {
-        let m = MeshResource.generateBox(size: 0.035, cornerRadius: 0.008), mats = couleurs.map { Formes.matiere($0, lueur: lueur) }
+    func lancer(_ p: SIMD3<Float>, _ couleurs: [UIColor], nombre: Int = 26, force: Float = 2.2, lueur: Float = 1.2, forme: MeshResource? = nil) {
+        let m = forme ?? MeshResource.generateBox(size: 0.035, cornerRadius: 0.008), mats = couleurs.map { Formes.matiere($0, lueur: lueur) }
         for k in 0..<nombre { let e = Formes.objet(m, mats[k % mats.count], p); e.scale *= Float.random(in: 0.6...1.7); racine.addChild(e); let a = Float.random(in: 0...(2 * .pi)), h = Float.random(in: 0.15...0.7); l.append((e, [cos(a) * h * force * 0.5, Float.random(in: 0.6...1.2) * force, sin(a) * h * force * 0.5], 0)) }
     }
     func vivre(_ dt: Float) {
