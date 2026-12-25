@@ -31,13 +31,27 @@ test('la crêpe : dorée, lancée, rattrapée, servie ; à côté de la poêle, 
 });
 
 test('la liane : en l’air au passage, et elle passe vraiment sous les pieds à cet instant', () => {
-  for (const g of GRAINES) for (const p of [0, 1, 2]) { const T = E.passages(g, 40, p); assert.ok(T.length > 22); T.forEach((x, i) => { assert.ok(Math.abs(E.angleLiane(T, x.t) - i) < 1e-6); if (i) assert.ok(x.t - T[i - 1].t > E.LIANE.air + E.LIANE.sol + 0.04, 'impossible d’enchaîner les deux sauts : ' + (x.t - T[i - 1].t)); }); for (let s = 0, a = -9; s < 40; s += 0.05) { const b = E.angleLiane(T, s); assert.ok(b >= a - 1e-9, 'la liane recule'); a = b; } }
-  const J = E.sauteur(3, 40, 0), t = J.T[0].t; J.sauter(t - 0.22); assert.equal(J.avancer(t), 'mieux'); assert.equal(J.points, 8); const u = J.T[1].t; J.sauter(u - 0.4); assert.equal(J.avancer(u), 'bien'); assert.equal(J.avancer(J.T[2].t), 'fauche'); assert.equal(J.points, 3); assert.ok(!J.sauter(J.T[2].t + 0.5), 'par terre');
+  for (const g of GRAINES) for (const p of [0, 1, 2]) { const T = E.passages(g, 40, p); assert.ok(T.length > 22); T.forEach((x, i) => { assert.ok(Math.abs(E.angleLiane(T, x.t) - i) < 1e-6); if (i) assert.ok(x.t - T[i - 1].t > E.LIANE.air + E.LIANE.sol + 0.05, 'impossible d’enchaîner les deux sauts : ' + (x.t - T[i - 1].t)); }); for (let s = 0, a = -9; s < 40; s += 0.05) { const b = E.angleLiane(T, s); assert.ok(b >= a - 1e-9, 'la liane recule'); a = b; } }
+  const J = E.sauteur(3, 40, 0), R = E.LIANE.retard, t = J.T[0].t; J.sauter(t - 0.23); assert.equal(J.avancer(t), null, 'on attend le retard du doigt'); assert.equal(J.avancer(t + R), 'mieux'); assert.equal(J.points, 8); const u = J.T[1].t; J.sauter(u - 0.42); assert.equal(J.avancer(u + R), 'bien'); assert.equal(J.avancer(J.T[2].t + R), 'fauche'); assert.equal(J.points, 3); assert.ok(!J.sauter(J.T[2].t + 0.5), 'par terre');
+  const K = E.sauteur(3, 40, 0), v = K.T[0].t; K.sauter(v + 0.05); assert.equal(K.avancer(v + R), 'bien', 'un doigt en retard d’un vingtième de seconde est pardonné'); K.sauter(v + 0.05 + E.LIANE.air); assert.equal(K.sauts, 1); K.avancer(v + 0.05 + E.LIANE.air + E.LIANE.sol + 0.01); assert.equal(K.sauts, 2, 'le saut demandé trop tôt part à l’atterrissage');
+});
+
+test('la liane accélère et ralentit vraiment, sans à-coup', () => {
+  for (const g of GRAINES) { const T = E.passages(g, 40, 0), w = []; for (let i = 1; i < 2000; i++) w.push((T.angles[i] - T.angles[i - 1]) / E.LIANE.pas); const v = w.slice(300); assert.ok(Math.max(...v) / Math.min(...v) > 1.8, 'elle varie trop peu'); for (let i = 1; i < w.length; i++) assert.ok(Math.abs(w[i] - w[i - 1]) < 0.06, 'elle saute d’une vitesse à l’autre'); assert.ok(T.allures.some((a) => a.genre === 'vite') && T.allures.some((a) => a.genre === 'lent')); }
+});
+
+test('le boost : plus vite, trait plus fin, et une jauge qui se vide puis se recharge', () => {
+  const G = E.grille(), R = { x: 10, y: 27, a: 0 }, S = { x: 10, y: 27, a: 0 }, peint = (fin) => { const g = E.grille(); E.trainee(g, 20, 27, 31, 27, 1, null, fin); return E.compter(g)[1]; }; for (let i = 0; i < 20; i++) { E.rouler(R, G, 1, null, 0.05, 0, true); E.rouler(S, G, 1, null, 0.05, 0, false); }
+  assert.ok((R.x - 10) / (S.x - 10) > 1.6); assert.ok(R.jauge < 0.5 && S.jauge === 1); assert.ok(peint(true) < peint(false) * 0.7); for (let i = 0; i < 30; i++) E.rouler(R, G, 1, null, 0.05, 0, true); assert.ok(!R.boost, 'vide'); for (let i = 0; i < 120; i++) E.rouler(R, G, 1, null, 0.05, 0, false); assert.equal(R.jauge, 1);
+});
+
+test('le barbouillage : aucune place de départ ne vaut mieux qu’une autre', () => {
+  for (const n of [2, 4]) { const r = fois(40, () => courEntiere(Array(n).fill(0.5)).points), m = r[0].map((_, i) => moy(r.map((p) => p[i]))); assert.ok(Math.max(...m) / Math.min(...m) < 1.35, `${n} : ${m.map(Math.round)}`); }
 });
 
 test('les moutons : le compte est bon, et chaque manche va nettement plus vite', () => {
   const rythme = [0, 1, 2].map((p) => moy(GRAINES.map((g) => { const T = E.troupeau(g, p).betes; return T.length / (T[T.length - 1].t - T[0].t); }))); assert.ok(rythme[1] / rythme[0] > 1.4 && rythme[2] / rythme[0] > 2, rythme.join());
-  for (const g of GRAINES) for (const p of [0, 1, 2]) { const T = E.troupeau(g, p); assert.equal(T.betes.filter((b) => b.quoi === 'blanc').length, T.bon); assert.ok(T.bon >= 8 && T.fin < 24); assert.ok(T.betes.some((b) => b.quoi === 'noir')); assert.equal(T.betes.some((b) => b.quoi === 'loup'), p >= 1); assert.ok(T.betes.every((b) => b.t + b.d < T.fin)); }
+  for (const g of GRAINES) for (const p of [0, 1, 2]) { const T = E.troupeau(g, p); assert.equal(T.betes.filter((b) => b.quoi === 'blanc').length, T.bon); assert.ok(T.bon >= 8 && T.fin < 24); assert.ok(T.betes.some((b) => b.quoi === 'noir')); assert.ok(T.betes.some((b) => b.quoi === 'loup')); assert.equal(T.betes.some((b) => b.quoi === 'peureux'), p >= 1, 'les peureux arrivent à la deuxième manche'); assert.ok(T.betes.every((b) => b.t + b.d < T.fin)); }
   const D = DEFIS.moutons, { s, d } = table('moutons', 4), b = d.secret.bon, f = d.secret.fin * 1000, reps = { 1: { n: b, t: f + 900 }, 2: { n: b, t: f + 4000 }, 3: { n: b - 2, t: f }, 4: { n: b + 30, t: f } }, notes = [1, 2, 3, 4].map((i) => D.perf(reps[i], d)); assert.ok(notes[0] > notes[1] && notes[1] > notes[2] && notes[2] > notes[3]); assert.equal(notes[3], 0); const r = D.juger(s, d, reps); assert.equal(r.revele.n, b); assert.ok(r.lignes[1].ok && !r.lignes[3].ok);
 });
 
@@ -45,8 +59,8 @@ test('le barbouillage : la grille du PC et celle des écrans restent les mêmes,
   const D = DEFIS.peinture, { s, d } = table('peinture', 3), G = E.grille(d.public.grille), ou = {}; let pots = 0, boucles = 0;
   for (const P of [d.P[0]]) assert.ok(P.t > 0);
   for (let t = 0.1; t < 40; t += 0.1) for (const j of s.joueurs) {
-    d.horloge = t; const a = t * 0.8 + j.id * 2, p = d.P[0], v = j.id === 1 && t > p.t && t < p.t + 1 ? [p.x, p.y, 0, 0] : [48 + Math.cos(a) * (12 + j.id * 6), 27 + Math.sin(a) * (8 + j.id * 4), 0, 0], w = D.recoit(s, d, j.id, v); assert.ok(w.length === 4 && w.every((x) => typeof x === 'number' && isFinite(x)));
-    if (w[3]) pots++; boucles += E.barbouiller(G, ...(ou[j.id] || w).slice(0, 2), w[0], w[1], d.public.rangs[j.id] + 1, w[3] > 0).length; ou[j.id] = w;
+    d.horloge = t; const a = t * 0.8 + j.id * 2, p = d.P[0], v = j.id === 1 && t > p.t && t < p.t + 1 ? [p.x, p.y, 0, 0, 0] : [48 + Math.cos(a) * (12 + j.id * 6), 27 + Math.sin(a) * (8 + j.id * 4), 0, 0, t % 5 < 1.5 ? 1 : 0], w = D.recoit(s, d, j.id, v); assert.ok(w.length === 5 && w.every((x) => typeof x === 'number' && isFinite(x)));
+    if (w[3]) pots++; boucles += E.barbouiller(G, ...(ou[j.id] || w).slice(0, 2), w[0], w[1], d.public.rangs[j.id] + 1, w[3] > 0, null, w[4] > 0).length; ou[j.id] = w;
   }
   assert.ok(pots > 0 && boucles > 0, `${pots} pots, ${boucles} carreaux en boucle`); const ecart = G.reduce((n, k, i) => n + (k !== d.G[i] ? 1 : 0), 0); assert.ok(ecart <= 4, ecart + ' carreaux d’écart'); assert.deepEqual(net(E.grille(E.ecrireGrille(d.G))), net(d.G));
   d.horloge = 45; assert.equal(D.recoit(s, d, 1, [1, 1, 0]), null, 'la cour est fermée'); assert.equal(D.recoit(s, d, 99, [1, 1, 0]), null, 'un inconnu');
@@ -71,6 +85,7 @@ test('équilibre : l’adresse paie, le hasard non, et le risque vaut son gain p
   for (const jouer of [crepes, sauter]) assert.ok(note(jouer, 0.85) > note(jouer, 0.25) * 1.15, jouer.name); assert.ok(note(sauter, 0.5, { partout: true }) < note(sauter, 0.5) * 0.2, 'sauter sans arrêt paie'); assert.equal(note(sauter, 0.5, { dort: true }), 0);
   const [bas, moyen, haut] = [0, 1, 2].map((h) => note(crepes, 0.5, { haut: h })); assert.ok(haut / bas > 0.8 && haut / bas < 1.2 && moyen / bas < 1.3, [bas, moyen, haut].join()); assert.ok(note(crepes, 0.2, { haut: 2 }) < note(crepes, 0.2, { haut: 0 }), 'une main maladroite ferait mieux de rester sage'); assert.ok(note(crepes, 0.9, { haut: 2 }) > note(crepes, 0.9, { haut: 0 }));
   const stand = fois(60, () => standEntier([0.5, 0.5, 0.5, 0.5], 0, [{ aveugle: true }, {}, {}, {}]).points); assert.ok(moy(stand.map((p) => p[0])) < moy(stand.map((p) => p[1])) * 0.7, 'tirer sur tout paie');
+  const saute = (o) => moy(fois(24, () => { const p = courEntiere([0.5, 0.5, 0.5, 0.5], 0, [{ boost: o }, { boost: 'jamais' }, { boost: o }, { boost: 'jamais' }]).points; return p[0] + p[2] - p[1] - p[3]; })) / 2; assert.ok(Math.abs(saute('toujours')) < 90, 'le boost paie trop, ou coûte trop');
   const cour = fois(12, () => courEntiere([0.5, 0.5], 0, [{ aveugle: true }, {}]).points); assert.ok(moy(cour.map((p) => p[1])) > moy(cour.map((p) => p[0])), 'rouler au hasard paie');
   const T = E.troupeau(5, 2); assert.ok(moy(fois(300, () => Math.abs(compterMoutons(T, 0.9, 2) - T.bon))) < moy(fois(300, () => Math.abs(compterMoutons(T, 0.1, 2) - T.bon))));
 });
