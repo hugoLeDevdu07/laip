@@ -56,6 +56,7 @@ const REP = {
   intrus: (d) => ({ i: H(d.public.n * d.public.n) }), voix: () => ({ p: H(100) }), couleur: () => ({ ok: H(2) === 1, ms: 3000 + H(9000) }), boussole: () => ({ deg: H(400) }), coffre: () => ({ n: H(4), ms: 9000 + H(9000) }), boss: () => ({ n: 9 + H(9), c: H(3), mort: !H(6) }), cible: () => ({ n: 20 + H(20), f: H(6), ms: 11000 + H(1000) }), yeux: () => ({ n: 5 + H(12), c: H(3), mort: !H(6), ms: 600 + H(300) }), sommeil: () => ({ m: H(101), ms: 20000 + H(6000), f: H(3) }), ordres: () => ({ n: H(8), f: H(4), ms: 600 + H(900) }), bombe: () => null,
   dessin: (d, s, id) => (d.public.etape === 'vote' ? { v: d.public.dessins.filter((x) => x.id !== id)[0].id } : { traits: [{ c: 1, p: [10, 10, 200, 200] }] }), imposteur: (d, s, id) => (d.public.etape === 'vote' ? { v: s.joueurs.filter((j) => j.id !== id)[0].id } : { ok: true }),
   ile: () => ({ fini: true }), peche: () => ({ n: 10 * H(12), k: H(7), ms: H(39000) }), biere: () => { const v = H(10); return { n: v * H(30), v, ms: H(39000) }; }, ballon: () => ({ n: 5 * H(30), c: H(5), r: H(5), ms: H(29000) }), gobelets: () => ({ c: H(3) }),
+  tir: () => ({ fini: true }), peinture: () => ({ fini: true }), crepe: () => { const k = H(6); return { n: k * H(44), k, r: H(4), ms: H(39000) }; }, liane: () => { const b = H(30); return { n: b * 5, b, p: 0, c: H(9), ms: H(39000) }; }, moutons: () => ({ n: 8 + H(20) }),
   jamais: () => ({ fait: H(2) === 1 }), prefere: () => ({ c: H(2) }),
 };
 // Un faux téléphone : écoute le flux et joue tout seul.
