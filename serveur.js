@@ -29,6 +29,7 @@ import './lib/colosse.js';
 import './lib/noel.js';
 import './lib/wagon.js';
 import './lib/carnaval.js';
+import './lib/volcan.js';
 import './lib/porcelaine.js';
 import './lib/marathon.js';
 import './lib/ar.js';
