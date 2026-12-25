@@ -18,7 +18,7 @@
   "À chaque course : 4 points au premier, 0 au dernier. La dernière course compte 1,5 fois."
  ],
  "reponses": [],
- "version": 9,
+ "version": 10,
  "cree": 1798126200000,
  "etat": "essai",
  "quoi": "fabriquer",
@@ -66,10 +66,25 @@
     "À chaque course : 4 points au premier, 0 au dernier. La dernière course compte 1,5 fois."
    ],
    "equilibre": "Crier à fond va plus vite, mais tu te retrouves à bout de souffle et tu restes bloqué 1,2 s : il faut savoir se taire pour respirer. Couper le courant profite aussi à ceux qui te suivent. Le ton se mesure par rapport au milieu de ta propre voix, trouvé à l'échauffement : une voix grave et une voix aiguë ont la même chance. Crier dans le mauvais ton te laisse 40 % de ta vitesse, après une seconde de tolérance. Une barrière est ouverte ou fermée pour toute la table à la fois, comme à l’écran : elle reste ouverte tant que quelqu’un la passe, et ne se rallume qu’après. La rallumer te coûte un saut et ne gêne que ceux qui arrivent une à deux secondes plus tard. Le turbo bien dosé te fait remonter, mais grillé il t'étourdit 2 s et compte pour deux fautes : à chaque manche, une pénalité de soirée va au seul joueur qui a le plus de fautes, s'il en a au moins deux. Le pont tient à voix basse : trop fort une demi-seconde, une planche cède et tu recules de 8 m, une seconde par terre, autant qu’une électrocution. La secousse arrive au même instant pour tous : bien sautée, elle te rend les 4 m que le saut t’a coûtés ; ratée, tu perds près d’une seconde. Le mégaphone arrête une seconde ceux qui sont devant toi et ne sert à rien au premier : sur des parties simulées, il rapporte environ 0,2 point par manche, et le turbo 0,3. Sans limite de temps, la manche attend tout le monde. Un joueur qui n’avance plus s’arrête où il est, 30 s après le premier arrivé (ou après 60 s sans bouger). Vingt secondes après le premier arrivé, les barrières s’ouvrent et tous ceux qui courent encore vont 1,5 fois plus vite : la même aide pour tous, donc le même classement. Pente finale : secouer seul ou crier seul avance à 7 m/s au plus ; les deux ensemble s’ajoutent, plus la moitié du plus faible, sans aucun hasard. Le ton demandé est tiré au hasard, le même pour tous au même moment : AAAAH environ quatre fois sur dix, sinon grave ou aigu à égalité. Douze lieux, tirés sans répétition : toute la table court au même endroit, donc un lieu plus dur ne favorise personne. Avec 3, 5 ou 8 courses, la dernière pèse 43 %, 27 % ou 18 % du total."
+  },
+  {
+   "v": 10,
+   "t": 1798236000000,
+   "quoi": "Vote et échauffement lisibles sur une petite télé",
+   "regles": [
+    "Atteins le drapeau, tout en haut, avant les autres : plus tu cries fort, plus tu vas vite.",
+    "D’abord, la table vote : 3, 5 ou 8 courses à la suite, avec chrono ou sans limite de temps.",
+    "Crie dans le ton demandé : GRAVE, AIGU, ou AAAAH (libre). Sur les échelles, secoue. Dans la pente finale, fais les deux : boost !",
+    "Saute sous le bouton pour ouvrir la barrière, et juste après pour la rallumer aux suivants.",
+    "Silence sous l’Œil, voix basse sur le pont, saute quand ça tremble.",
+    "À chaque course : 4 points au premier, 0 au dernier. La dernière course compte 1,5 fois."
+   ],
+   "equilibre": "Crier à fond va plus vite, mais tu te retrouves à bout de souffle et tu restes bloqué 1,2 s : il faut savoir se taire pour respirer. Couper le courant profite aussi à ceux qui te suivent. Le ton se mesure par rapport au milieu de ta propre voix, trouvé à l'échauffement : une voix grave et une voix aiguë ont la même chance. Crier dans le mauvais ton te laisse 40 % de ta vitesse, après une seconde de tolérance. Une barrière est ouverte ou fermée pour toute la table à la fois, comme à l’écran : elle reste ouverte tant que quelqu’un la passe, et ne se rallume qu’après. La rallumer te coûte un saut et ne gêne que ceux qui arrivent une à deux secondes plus tard. Le turbo bien dosé te fait remonter, mais grillé il t'étourdit 2 s et compte pour deux fautes : à chaque manche, une pénalité de soirée va au seul joueur qui a le plus de fautes, s'il en a au moins deux. Le pont tient à voix basse : trop fort une demi-seconde, une planche cède et tu recules de 8 m, une seconde par terre, autant qu’une électrocution. La secousse arrive au même instant pour tous : bien sautée, elle te rend les 4 m que le saut t’a coûtés ; ratée, tu perds près d’une seconde. Le mégaphone arrête une seconde ceux qui sont devant toi et ne sert à rien au premier : sur des parties simulées, il rapporte environ 0,2 point par manche, et le turbo 0,3. Sans limite de temps, la manche attend tout le monde. Un joueur qui n’avance plus s’arrête où il est, 30 s après le premier arrivé (ou après 60 s sans bouger). Vingt secondes après le premier arrivé, les barrières s’ouvrent et tous ceux qui courent encore vont 1,5 fois plus vite : la même aide pour tous, donc le même classement. Pente finale : secouer seul ou crier seul avance à 7 m/s au plus ; les deux ensemble s’ajoutent, plus la moitié du plus faible, sans aucun hasard. Le ton demandé est tiré au hasard, le même pour tous au même moment : AAAAH environ quatre fois sur dix, sinon grave ou aigu à égalité. Douze lieux, tirés sans répétition : toute la table court au même endroit, donc un lieu plus dur ne favorise personne. Avec 3, 5 ou 8 courses, la dernière pèse 43 %, 27 % ou 18 % du total."
   }
  ],
  "publie": 1798126200000,
- "versionPublique": 9,
+ "officiel": 1798236000000,
+ "versionPublique": 10,
  "plaintes": [],
  "rendu": "3d"
 }

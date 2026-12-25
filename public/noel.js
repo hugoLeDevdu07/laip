@@ -85,9 +85,9 @@ Modules.noel = (function () {
     function servir() { if (enVol() && mien()[4]) { Effets.vibrer('touche'); geste({ o: 1 }); } }
 
     // ----- la conduite : pencher, ou glisser le doigt n'importe où. Le doigt posé passe avant. -----
-    terrain.addEventListener('pointerdown', function (e) { if (!enVol() || doigt) return; e.preventDefault(); doigt = { id: e.pointerId, x: e.clientX, d: cible }; try { terrain.setPointerCapture(e.pointerId); } catch (x) { /* vieux navigateur */ } });
-    terrain.addEventListener('pointermove', function (e) { if (!doigt || e.pointerId !== doigt.id) return; var l = terrain.clientWidth * 0.42, v = doigt.d + (e.clientX - doigt.x) / l; cible = borne(v, -1, 1); if (cible !== v) { doigt.d = cible; doigt.x = e.clientX; } });
-    function lever(e) { if (doigt && e.pointerId === doigt.id) doigt = null; } terrain.addEventListener('pointerup', lever); terrain.addEventListener('pointercancel', lever);
+    function poser(e) { if (enVol() && !doigt) doigt = { id: e.pointerId, x: e.clientX, d: cible }; }
+    function glisser(e) { var l = terrain.clientWidth * 0.42, v = doigt.d + (e.clientX - doigt.x) / l; cible = borne(v, -1, 1); if (cible !== v) { doigt.d = cible; doigt.x = e.clientX; } }
+    Doigt.suivre(terrain, { sauf: '.no-voile', tenu: function () { return doigt ? doigt.id : null; }, pose: poser, bouge: glisser, leve: function () { doigt = null; } });
     var touches = {}; function clavier(e) {
       if (!joue() || document.querySelector('.feuille')) return; var bas = e.type === 'keydown', k = e.key; if (k === 'ArrowLeft' || k === 'ArrowRight') { e.preventDefault(); touches[k] = bas; if (ep && ep.cote && bas && !e.repeat) ep.cote(k === 'ArrowLeft' ? 0 : 1); return; }
       if ((k === 'e' || k === 'E' || k === 'p' || k === 'P') && bas && !e.repeat) { foncer(); return; } if (k === ' ' || k === 'ArrowDown') { e.preventDefault(); if (ep && ep.appuyer) return ep.appuyer(bas); if (bas && !e.repeat) { if (ep && ep.taper) ep.taper(); else larguer(); } } if ((k === 'ArrowUp' || k === 'Enter') && bas && !e.repeat) { if (ep && ep.secouer) ep.secouer(); else servir(); }
