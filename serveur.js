@@ -31,6 +31,7 @@ import './lib/wagon.js';
 import './lib/carnaval.js';
 import './lib/volcan.js';
 import './lib/porcelaine.js';
+import './lib/comete.js';
 import './lib/marathon.js';
 import './lib/ar.js';
 import './lib/ar-nuit.js';
