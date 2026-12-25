@@ -62,7 +62,7 @@ test('changer de nom garde le profil et refuse un nom déjà pris', async () => 
 
 test('la barre de réactions s’ouvre à la fin des défis, dans chaque jeu, et une personne ne peut pas inonder la télé', async () => {
   const { Salon } = await import('../lib/salon.js'), { SalonCree } = await import('../lib/atelier/salon-cree.js'), { Marathon } = await import('../lib/marathon.js');
-  const moments = { ascenseur: ['Ascenseur', 'fin', 'jeu'], toz: ['Toz', 'revele', 'verdict'], undercover: ['Undercover', 'bilan', 'vote'], spiritueux: ['Spiritueux', 'resultat', 'accuse'], evasion: ['Evasion', 'bilan', 'jeu'], zombies: ['Evasion', 'bilan', 'jeu'], comptoirs: ['Comptoirs', 'bilan', 'jeu'], colosse: ['Colosse', 'bilan', 'jeu'], noel: ['Noel', 'bilan', 'jeu'], wagon: ['Wagon', 'bilan', 'jeu'], porcelaine: ['Porcelaine', 'bilan', 'jeu'] };
+  const moments = { ascenseur: ['Ascenseur', 'fin', 'jeu'], toz: ['Toz', 'revele', 'verdict'], undercover: ['Undercover', 'bilan', 'vote'], spiritueux: ['Spiritueux', 'resultat', 'accuse'], evasion: ['Evasion', 'bilan', 'jeu'], zombies: ['Evasion', 'bilan', 'jeu'], comptoirs: ['Comptoirs', 'bilan', 'jeu'], colosse: ['Colosse', 'bilan', 'jeu'], noel: ['Noel', 'bilan', 'jeu'], wagon: ['Wagon', 'bilan', 'jeu'], volcan: ['Volcan', 'bilan', 'choix'], porcelaine: ['Porcelaine', 'bilan', 'jeu'] };
   const faux = (P, phase, plus) => Object.assign(Object.create(P), { phase, joueurs: [{ id: 1, nom: 'Ana' }] }, plus);
   for (const [jeu, [classe, oui, non]] of Object.entries(moments)) {
     const P = (await import('../lib/' + jeu + '.js'))[classe].prototype;
