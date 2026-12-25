@@ -191,6 +191,11 @@ const ECHELLES = {
   ile: (d, id) => [[80, 30000], [80, 31000], [50, 20000], [0, 0]].map(([n, ms]) => ({ get fini() { d.public.points[id] = n; d.quand[id] = ms; return true; } })),
   peche: () => [{ n: 80, k: 5, ms: 30000 }, { n: 80, k: 4, ms: 33000 }, { n: 70, k: 7, ms: 20000 }, { n: 0, k: 0, ms: 0 }], biere: () => [{ n: 200, v: 8, ms: 38000 }, { n: 199, v: 9, ms: 30000 }, { n: 60, v: 9, ms: 39000 }, { n: 0, v: 3, ms: 39000 }],
   ballon: () => [{ n: 95, c: 1, r: 3, ms: 25000 }, { n: 95, c: 0, r: 0, ms: 29000 }, { n: 60, c: 0, r: 0, ms: 9000 }, { n: 0, c: 8, r: 0, ms: 2000 }], gobelets: (d) => [900, 1000, 6000, 100].map((t, k) => ({ c: k < 3 ? d.secret.bonne : (d.secret.bonne + 1) % d.secret.n, t: d.secret.fin * 1000 + t })),
+  tir: (d, id) => [[90, 30000], [90, 31000], [50, 20000], [0, 0]].map(([n, ms]) => ({ get fini() { d.public.points[id] = n; d.quand[id] = ms; return true; } })),
+  crepe: () => [{ n: 110, k: 5, r: 1, ms: 30000 }, { n: 110, k: 4, r: 0, ms: 33000 }, { n: 60, k: 3, r: 3, ms: 20000 }, { n: 0, k: 0, r: 9, ms: 0 }], liane: () => [{ n: 150, b: 25, p: 12, c: 5, ms: 38000 }, { n: 149, b: 28, p: 4, c: 4, ms: 30000 }, { n: 60, b: 20, p: 0, c: 9, ms: 39000 }, { n: 0, b: 2, p: 0, c: 20, ms: 9000 }],
+  moutons: (d) => [[0, 900], [0, 2000], [1, 100], [4, 50]].map(([e, t]) => ({ n: d.secret.bon + e, t: d.secret.fin * 1000 + t })),
+  // Dans la cour, le PC compte les carreaux de sa propre grille.
+  peinture: (d, id) => [280, 200, 100, 20].map((n) => ({ get fini() { const r = d.public.rangs[id]; d.G.fill(r + 1, r * 6 * 48, r * 6 * 48 + n); return true; } })),
   couleur: () => [{ ok: true, ms: 2000 }, { ok: true, ms: 2100 }, { ok: true, ms: 20000 }, { ok: false, ms: 500 }], coffre: () => [{ n: 3, ms: 9000 }, { n: 3, ms: 9100 }, { n: 2, ms: 34000 }, { n: 1, ms: 34000 }],
 };
 test('le classement suit la performance de chaque mini-jeu, quel que soit le passé des joueurs', () => {

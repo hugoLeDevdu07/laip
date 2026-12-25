@@ -48,8 +48,8 @@ test('chaque mini-jeu montré en direct montre aussi les joueurs IA, et leur der
   for (const fam in GESTES) for (let n = 0; n < 40; n++) {
     const s = avecIA(), f = preparer(s, fam), D = DEFIS[fam], G = GESTES[fam], j = s.joueurs[2 + n % 2], r = fam === 'dessin' ? null : D.bot(j, f.d, s.arene()), fin = (G.duree && G.duree(r, f.d, j.id)) || (D.arrive && D.arrive(r)) || (f.d.public.secondes || 6) * 1000;
     assert.ok(fin > 0 && fin <= 42000, fam); if (!G.geste) continue;
-    let v = null, vus = new Set(); for (let t = 0; t <= fin; t += 140) { const x = G.geste(r, f.d, j.id, t, fin, D); if (x) { v = x; vus.add(x.join()); assert.ok(x.length && x.length <= 5 && x.every(parmi), `${fam} ${x}`); } }
-    v = G.geste(r, f.d, j.id, fin, fin, D); if (fam !== 'chrono' && v && v.some(Boolean)) assert.ok(vus.size > 1, `${fam} : il bouge`);
+    let v = null, vus = new Set(); for (let t = 0; t <= fin; t += 140) { const x = G.geste(r, f.d, j.id, t, fin, D, s.arene()); if (x) { v = x; vus.add(x.join()); assert.ok(x.length && x.length <= 5 && x.every(parmi), `${fam} ${x}`); } }
+    v = G.geste(r, f.d, j.id, fin, fin, D, s.arene()); if (fam !== 'chrono' && v && v.some(Boolean)) assert.ok(vus.size > 1, `${fam} : il bouge`);
     if (['clic', 'seisme', 'martele', 'secoue'].includes(fam)) assert.equal(v[1], r.n, fam); if (fam === 'sommeil') { assert.equal(v[1], Math.floor(r.m + 1e-6)); assert.equal(v[2], r.f); }
     if (['cible', 'yeux', 'ordres'].includes(fam)) assert.equal(v[1], Math.floor(D.perf(r) + 1e-9), fam); if (['equilibre', 'voix'].includes(fam)) assert.ok(Math.abs(v[2] - r.p / 100) < 0.001, fam); if (fam === 'coffre') assert.equal(v[0], r.n / 3);
   }

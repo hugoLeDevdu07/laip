@@ -4,9 +4,10 @@ var FAM = {
   bluff: ['🎭', '#b8a4ff'], secoue: ['📳', '#ff6a4d'], seisme: ['🌋', '#ff8a3d'], clic: ['👆', '#ffe08a'], martele: ['✋', '#f7c873'], equilibre: ['⚖️', '#a5dc7a'], chrono: ['⏱️', '#6fd3e0'], memoire: ['🎹', '#e8b55c'], gage: ['🎤', '#ff7f9c'], destin: ['🃏', '#f6efdc'],
   intrus: ['🔍', '#bfe36b'], voix: ['🎙️', '#ff8fd0'], couleur: ['🎨', '#ffb27a'], boussole: ['🧭', '#7fd8b4'], coffre: ['🔐', '#d8c48a'], boss: ['👹', '#ff5a5a'], bombe: ['💣', '#c9ced6'], dessin: ['✏️', '#a8e0ff'], imposteur: ['🕵️', '#c3b1ff'], cible: ['🔴', '#ff7a6b'], yeux: ['💀', '#d6e07a'], sommeil: ['😴', '#9fb4ff'], ordres: ['📢', '#ffa8d8'], jamais: ['🙊', '#ffd36b'], prefere: ['⚔️', '#7fc4ff'],
   ile: ['🏝️', '#ffd27a'], peche: ['🎣', '#7cc7ff'], biere: ['🍺', '#ffbe3d'], ballon: ['🎈', '#ff9aa8'], gobelets: ['🎩', '#ffd76a'],
+  tir: ['🦆', '#ffcf4a'], crepe: ['🥞', '#ffc27a'], liane: ['🐒', '#9be07a'], moutons: ['🐑', '#a9b8ff'], peinture: ['🎨', '#ff9ad0'],
 };
 // Les défis où l'on est classé. La cote ×3 y rapporte une carte si l'objectif personnel est battu.
-var COTES = ['reflexe', 'culture', 'estimation', 'secoue', 'seisme', 'clic', 'martele', 'equilibre', 'chrono', 'memoire', 'intrus', 'voix', 'couleur', 'boussole', 'coffre', 'cible', 'yeux', 'sommeil', 'ordres', 'ile', 'peche', 'biere', 'ballon', 'gobelets'];
+var COTES = ['reflexe', 'culture', 'estimation', 'secoue', 'seisme', 'clic', 'martele', 'equilibre', 'chrono', 'memoire', 'intrus', 'voix', 'couleur', 'boussole', 'coffre', 'cible', 'yeux', 'sommeil', 'ordres', 'ile', 'peche', 'biere', 'ballon', 'gobelets', 'tir', 'crepe', 'liane', 'moutons', 'peinture'];
 var EQUIPES = [['Corail', '#ff6a4d'], ['Menthe', '#7fd8b4']], ENCRES = ['#10231f', '#ff6a4d', '#2f8fd0', '#2f9e6b', '#e0a000'];
 // Une page ouverte avant une mise à jour se recharge seule, une fois. Si ça ne suffit pas, un bouton le propose : jamais de boucle, jamais de page figée.
 var Fraicheur = { essai: (location.search.match(/[?&]r=([^&]*)/) || [])[1] || '', recharger: function (raison) {
@@ -267,6 +268,7 @@ var Capteurs = { actif: false, beta: 0, gamma: 0, secousse: null, tourne: 0, vol
           if (plat > 3) { var d = (brut - Capteurs.roulis) % 360; if (d > 180) d -= 360; if (d < -180) d += 360; Capteurs.poses++; Capteurs.roulis += d * Math.max(1 / Capteurs.poses, Math.min(1, plat / 9.8) * (tenu ? 0.04 : 0.2)); } // les premières mesures font une moyenne : le départ est juste
         }
         lisse += (m - lisse) * 0.08;
+        Capteurs.force = Math.max(ecart, (Capteurs.force || 0) * 0.88); // la violence du geste en cours
         if (ecart > 9 && t - dernier > 85) { dernier = t; if (Capteurs.secousse) Capteurs.secousse(); }
       });
       window.addEventListener('deviceorientation', function (e) {
@@ -384,8 +386,9 @@ function teinteDe(r, g, b) { // [teinte 0-360, saturation 0-1, clarté 0-1]
 function ecartAngle(a, b) { var d = Math.abs(a - b) % 360; return d > 180 ? 360 - d : d; }
 
 // Télémétrie : ce que fait la main du joueur, une dizaine de fois par seconde, pour l'animer sur la télé.
-var Direct = { t: 0, envoyer: function (v) {
-  var t = Date.now(); if (t - Direct.t < 95 || Direct.occupe || !Direct.tele) return; Direct.t = t; Direct.occupe = true;
+// partage : l'épreuve se voit aussi sur les autres téléphones, donc on envoie même sans télé.
+var Direct = { t: 0, partage: false, envoyer: function (v) {
+  var t = Date.now(); if (t - Direct.t < 95 || Direct.occupe || !(Direct.tele || Direct.partage)) return; Direct.t = t; Direct.occupe = true;
   var fini = function () { Direct.occupe = false; };
   api('/api/action', { type: 'direct', v: v.map(function (x) { return Math.round(x * 1000) / 1000; }) }).then(fini, fini);
 } };

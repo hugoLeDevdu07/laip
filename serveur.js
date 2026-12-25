@@ -28,6 +28,7 @@ import './lib/comptoirs.js';
 import './lib/colosse.js';
 import './lib/noel.js';
 import './lib/wagon.js';
+import './lib/porcelaine.js';
 import './lib/marathon.js';
 import './lib/ar.js';
 import './lib/ar-nuit.js';
