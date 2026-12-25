@@ -7,7 +7,7 @@ import simd
 @MainActor final class SceneNuit: SceneDeJeu {
     let racine = Entity()
     private let m: Modele, monde: Monde, eclats = Eclats(), viseur = Entity(), anneau: ModelEntity
-    private var villages: [Village] = [], petits: [Monture] = [], chouettes: [Int: Chouette] = [:], astres: [Int: Astre] = [:], gouttes: [Int: (e: Entity, bille: ModelEntity)] = [:], balises: [(e: ModelEntity, k: Int)] = [], chat: ChatNoir?, lune: LuneTombee?, fleche: ModelEntity
+    private var villages: [Village] = [], petits: [Monture] = [], chouettes: [Int: Chouette] = [:], astres: [Int: Astre] = [:], gouttes: [Int: (e: Entity, bille: ModelEntity, halo: ModelEntity)] = [:], balises: [(e: ModelEntity, k: Int)] = [], chat: ChatNoir?, lune: LuneTombee?, fleche: ModelEntity
     init(_ m: Modele, _ monde: Monde) {
         self.m = m; self.monde = monde; anneau = Formes.objet(Formes.tour([[0.145, 0.004], [0.13, 0.004]], cotes: 36), Formes.matiere(Formes.beurre, lueur: 2.5)); anneau.orientation = simd_quatf(angle: .pi / 2, axis: [1, 0, 0]); viseur.addChild(anneau); viseur.isEnabled = false
         fleche = Formes.objet(Formes.cone(0.09, 0.2), Formes.matiere(Formes.beurre, lueur: 2)); fleche.orientation = simd_quatf(angle: .pi, axis: [1, 0, 0]); fleche.isEnabled = false
@@ -43,8 +43,8 @@ import simd
     private func allumer(_ T: J, _ c: Contexte) {
         var la = Set<Int>(); for q in T["q"].l {
             let n = q[0].i, or = q[3].i > 1; la.insert(n)
-            if gouttes[n] == nil { let e = Entity(), b = Formes.objet(.generateSphere(radius: or ? 0.045 : 0.034), or ? Peuple.or : Peuple.lueur); b.addChild(Formes.objet(.generateSphere(radius: 0.085), Formes.voile(or ? Formes.beurre : Peuple.lune, 0.16))); e.addChild(b); e.addChild(Peuple.anneau(0.075, 0.012, Formes.voile(or ? Formes.beurre : Peuple.lune, 0.6))); e.position = sol(q[1], q[2]); b.position.y = q[4].f / 100; racine.addChild(e); gouttes[n] = (e, b) }
-            guard let g = gouttes[n] else { continue }; g.e.position += (sol(q[1], q[2]) - g.e.position) * min(1, c.dt * 12); let y = q[4].f / 100 + 0.055 + 0.012 * sin(c.t * 4 + Float(n)); g.bille.position.y += (y - g.bille.position.y) * min(1, c.dt * 10); g.bille.isEnabled = !q[5].b || sin(c.t * 16) > -0.2 // elle clignote avant de s'éteindre
+            if gouttes[n] == nil { let e = Entity(), b = Formes.objet(.generateSphere(radius: or ? 0.045 : 0.034), or ? Peuple.or : Peuple.lueur), h = Peuple.halo(or ? 0.26 : 0.2, or ? Formes.beurre : Peuple.lune, 0.75); e.addChild(h); e.addChild(b); e.addChild(Peuple.anneau(0.075, 0.012, Formes.voile(or ? Formes.beurre : Peuple.lune, 0.6))); e.position = sol(q[1], q[2]); b.position.y = q[4].f / 100; racine.addChild(e); gouttes[n] = (e, b, h) }
+            guard let g = gouttes[n] else { continue }; g.e.position += (sol(q[1], q[2]) - g.e.position) * min(1, c.dt * 12); let y = q[4].f / 100 + 0.055 + 0.012 * sin(c.t * 4 + Float(n)); g.bille.position.y += (y - g.bille.position.y) * min(1, c.dt * 10); g.bille.isEnabled = !q[5].b || sin(c.t * 16) > -0.2; g.halo.isEnabled = g.bille.isEnabled; g.halo.position = g.bille.position; g.halo.orientation = Peuple.faceA(c.oeil, g.e.position + g.bille.position) // elle clignote avant de s'éteindre
         }
         for (n, g) in gouttes where !la.contains(n) { g.e.removeFromParent(); gouttes[n] = nil }
     }
@@ -80,19 +80,19 @@ import simd
     }
 
     func evenement(_ e: J, _ c: Contexte) {
-        let M = c.salon["monde"], moi = c.moi, G = M["geants"].l, P = M["petits"].l, mien = clan(c), rangP = { (id: String) -> Int? in P.firstIndex { $0[0].id == id }.flatMap { $0 < self.petits.count ? $0 : nil } }, nom = { (j: J) -> String in let n = self.m.joueur(j.id)["nom"].s; return n.isEmpty ? "La chouette" : n }
+        let M = c.salon["monde"], moi = c.moi, G = M["geants"].l, P = M["petits"].l, mien = clan(c), rangP = { (id: String) -> Int? in P.firstIndex { $0[0].id == id }.flatMap { $0 < self.petits.count ? $0 : nil } }, nom = { (j: J) -> String in let n = self.m.joueur(j.id)["nom"].s; return n.isEmpty ? "Un Minuscule" : n }
         func ici(_ p: SIMD3<Float>) -> SIMD3<Float> { monde.versMonde(p) }
         switch e[0].s {
         case "tinte": if let a = astres[e[1].i] { a.tinter(); m.sons.jouer(.bip, ici: ici(a.lieu), volume: 0.7) }
         case "tombe":
-            let or = e[3].i > 1; if let a = astres[e[1].i] ?? astres.values.min(by: { simd_distance($0.lieu, c.oeil + c.regard * 1.5) < simd_distance($1.lieu, c.oeil + c.regard * 1.5) }), e[2].id == moi { eclats.lancer(a.lieu, [or ? Formes.beurre : Peuple.lune, Formes.os], nombre: or ? 34 : 18, force: 1.8, lueur: 2.5) }
+            let or = e[3].i > 1; if let a = astres[e[1].i] ?? astres.values.min(by: { simd_distance($0.lieu, c.oeil + c.regard * 1.5) < simd_distance($1.lieu, c.oeil + c.regard * 1.5) }), e[2].id == moi { eclats.lancer(a.lieu, [or ? Formes.beurre : Peuple.lune, Formes.os], nombre: or ? 34 : 18, force: 1.8, lueur: 2.5, forme: Peuple.paillette) }
             if e[2].id == moi { m.sons.jouer(.cale); m.sons.prevenir(.success); if or { m.dire("Une dorée ! Elle vaut 2") } }
         case "prend": if let k = rangP(e[1].id) { m.sons.jouer(.miam, ici: ici(petits[k].lieu), volume: 0.6) }
         case "livre":
-            guard let k = rangP(e[1].id) else { return }; let q = P[k][1].i; guard q < villages.count else { return }; let p = villages[q].racine.position; villages[q].feter(); eclats.lancer(p + [0, 0.3, 0], [Peuple.clans[q], Formes.beurre], nombre: 14 + 5 * e[2].i, force: 1.8, lueur: 2); m.sons.jouer(q == mien ? .bravo : .bois, ici: ici(p), volume: q == mien ? 0.9 : 0.5); if q == mien { m.dire("\(nom(e[1])) : +\(e[2].i)") }
+            guard let k = rangP(e[1].id) else { return }; let q = P[k][1].i; guard q < villages.count else { return }; let p = villages[q].racine.position; villages[q].feter(); eclats.lancer(p + [0, 0.3, 0], [Peuple.clans[q], Formes.beurre], nombre: 14 + 5 * e[2].i, force: 1.8, lueur: 2, forme: Peuple.paillette); m.sons.jouer(q == mien ? .bravo : .bois, ici: ici(p), volume: q == mien ? 0.9 : 0.5); if q == mien { m.dire("\(nom(e[1])) : +\(e[2].i)") }
         case "tremble": if let k = rangP(e[1].id) { petits[k].trembler(); m.sons.jouer(.bois, ici: ici(petits[k].lieu), volume: 0.7) }
         case "renverse", "patte":
-            guard let k = rangP(e[1].id) else { return }; let p = petits[k].lieu; petits[k].trembler(); eclats.lancer(p + [0, 0.1, 0], [Peuple.lune, Peuple.clans[P[k][1].i]], nombre: 16, force: 1.6, lueur: 2); m.sons.jouer(e[0].s == "patte" ? .griffe : .filet, ici: ici(p)); if e[2].id == moi, e[0].s == "renverse" { m.sons.prevenir(.success); m.dire("Renversé ! Sa lumière est par terre") } else if P[k][1].i == mien { m.dire("\(nom(e[1])) est renversé", bien: false) }
+            guard let k = rangP(e[1].id) else { return }; let p = petits[k].lieu; petits[k].trembler(); eclats.lancer(p + [0, 0.1, 0], [Peuple.lune, Peuple.clans[P[k][1].i]], nombre: 16, force: 1.6, lueur: 2, forme: Peuple.paillette); m.sons.jouer(e[0].s == "patte" ? .griffe : .filet, ici: ici(p)); if e[2].id == moi, e[0].s == "renverse" { m.sons.prevenir(.success); m.dire("Renversé ! Sa lumière est par terre") } else if P[k][1].i == mien { m.dire("\(nom(e[1])) est renversé", bien: false) }
         case "chatouille": if e[1].id == moi { m.sons.prevenir(.error); m.sons.cogner() } else if let i = G.firstIndex(where: { $0[0].id == e[1].id }) { chouettes[i]?.tinter() }
         case "calme": if e[1].id == moi { m.sons.jouer(.cale) }
         case "coussin": chat?.cogner(); if let p = chat?.lieu { m.sons.jouer(.bois, ici: ici(p)) }
@@ -100,7 +100,7 @@ import simd
         case "miaou": if let k = rangP(e[1].id) { m.sons.jouer(.gratte, ici: chat.map { ici($0.lieu) }); if P[k][1].i == mien { m.dire("Le chat court après \(nom(e[1])) !", bien: false) } }
         case "lune": m.sons.jouer(.gong); m.dire("La Lune est tombée !")
         case "cran": lune?.tourner(); m.sons.jouer(.bois)
-        case "ouverte": if let p = lune?.racine.position { eclats.lancer(p + [0, 0.3, 0], [Formes.beurre, Formes.os, Peuple.lune], nombre: 44, force: 2.6, lueur: 3) }; m.sons.jouer(.bravo); if G.contains(where: { $0[0].id == e[1].id && $0[1].i == mien }) { m.dire("La Lune s’ouvre ! 4 lumières") } else { m.dire("Les \(Peuple.noms[1 - mien]) ouvrent la Lune", bien: false) }
+        case "ouverte": if let p = lune?.racine.position { eclats.lancer(p + [0, 0.3, 0], [Formes.beurre, Formes.os, Peuple.lune], nombre: 44, force: 2.6, lueur: 3, forme: Peuple.paillette) }; m.sons.jouer(.bravo); if G.contains(where: { $0[0].id == e[1].id && $0[1].i == mien }) { m.dire("La Lune s’ouvre ! 4 lumières") } else { m.dire("Les \(Peuple.noms[1 - mien]) ouvrent la Lune", bien: false) }
         case "partie": m.sons.jouer(.spectre, volume: 0.5)
         case "appel": if let k = rangP(e[1].id), P[k][1].i == mien { m.sons.jouer(.miam, ici: ici(petits[k].lieu)); m.sons.toucher(1); m.dire("\(nom(e[1])) t’appelle") }
         case "aube": m.sons.jouer(.gong); m.dire("L’aube ! Tout compte double")

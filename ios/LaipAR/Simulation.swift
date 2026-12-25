@@ -38,7 +38,10 @@ import UIKit
             let o = T["o"]; if !o.nul { return ([o[0].f / 100, 0.15, o[1].f / 100], 1.7) }
             return T["p"].l.compactMap { p -> SIMD3<Float>? in let x = p[0].f / 100, z = p[1].f / 100; return p[0].i < -5000 || c.plan.en(x, z).0 == .meuble && !p[3].b ? nil : [x, 0.15, z] }.min { simd_distance($0, c.oeil) < simd_distance($1, c.oeil) }.map { ($0, 1.7) } ?? tour
         case "minuscules":
-            let l = T["l"]; if !l.nul { return ([l[0].f / 100, 0.25, l[1].f / 100], 1.5) }
+            // Toutes les vingt secondes, il admire son village, puis un Minuscule : les images de l'essai montrent aussi ce petit monde.
+            let l = T["l"], quand = (M["duree"].f - T["t"].f).truncatingRemainder(dividingBy: 20), k = M["geants"].l.first { $0[0].id == c.moi }?[1].i ?? 0
+            if quand < 5 { let n = M["nids"][k]; return ([n[0].f / 100, 0.15, n[1].f / 100], 1.3) }; if quand < 9, let p = T["p"].l.max(by: { $0[2].i < $1[2].i }) { return ([p[0].f / 100, 0.15, p[1].f / 100], 1.1) }
+            if !l.nul { return ([l[0].f / 100, 0.25, l[1].f / 100], 1.5) }
             return T["e"].l.map { SIMD3<Float>($0[1].f / 100, $0[2].f / 100, $0[3].f / 100) }.min { simd_distance($0, c.oeil) < simd_distance($1, c.oeil) }.map { ($0, 1.5) } ?? tour
         case "tresor":
             if M["moi"].s == "cache", T["e"].i == 0 { return T["n"].i == 0 ? ([1.2, 0, 1.6], 1.2) : ([-1.6, 0, 3], 1.2) }

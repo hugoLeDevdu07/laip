@@ -13,8 +13,7 @@ struct JeuNuit: View {
             if let f = m.fleche, rire <= 0 { Image(systemName: "arrowtriangle.up.fill").font(.system(size: 60 * k)).foregroundStyle(Color.clan(clan)).shadow(color: .nuit, radius: 6).offset(y: -120 * k).rotationEffect(.radians(Double(f))).accessibilityLabel("Un des tiens t’appelle par là") }
             if rire > 0 { Rectangle().strokeBorder(Color.clan(1 - clan), lineWidth: 14).ignoresSafeArea(); Geste(icone: "hand.tap.fill", mot: "GRATTE-TOI !", c: .corail, reste: rire / 4) }
             else if lune && tenue { Cadran(r: m.roue) }
-            else if let mot = action(vise) { Geste(icone: "hand.tap.fill", mot: mot, c: vise.hasPrefix("m") ? .corail : .beurre).scaleEffect(0.72).offset(y: 150 * k) }
-            VStack { Spacer(); Consigne(t: rire > 0 ? "Hi hi hi ! Une plume te chatouille les pieds. Tape vite !" : souffle > 0 ? "Tu reprends ton souffle…" : phrase(vise, lune, tenue, clan)) }.padding(16)
+            VStack(spacing: 12) { Spacer(); if rire <= 0, souffle <= 0, let mot = action(vise) { Tape(mot: mot, c: vise.hasPrefix("m") ? .corail : .beurre) }; Consigne(t: rire > 0 ? "Hi hi hi ! Une plume te chatouille les pieds. Tape vite !" : souffle > 0 ? "Tu reprends ton souffle…" : phrase(vise, lune, tenue, clan)) }.padding(16)
         }.allowsHitTesting(false)
     }
     private func action(_ v: String) -> String? { v.hasPrefix("e") ? "TAPE !" : v.hasPrefix("m") ? "RENVERSE-LE !" : v == "chat" ? "ENDORS-LE !" : nil }
@@ -23,6 +22,14 @@ struct JeuNuit: View {
         if v.hasPrefix("e") { return "Sa lumière tombera juste dessous" }; if v.hasPrefix("m") { return "Un rival ! Cinq tapes, et il lâche sa lumière" }; if v == "chat" { return "Trois tapes, et le chat s’endort" }
         if m.fleche != nil { return "Quelqu’un t’appelle : suis la flèche" }; if !m.trame["l"].nul { return "La Lune est par terre. Vise-la, un des tiens doit la tenir." }
         return "Vise une étoile et tape, près d’un des tiens"
+    }
+}
+/// Le geste du moment, en bas : il ne cache pas ce que l'on vise.
+struct Tape: View {
+    let mot: String, c: Color; @State private var bat = false
+    var body: some View {
+        HStack(spacing: 10) { Image(systemName: "hand.tap.fill"); Text(mot) }.texte(27, .black).foregroundStyle(Color.nuit).padding(.horizontal, 24).padding(.vertical, 12).background(c, in: Capsule()).shadow(color: .nuit.opacity(0.5), radius: 8)
+            .scaleEffect(bat ? 1.05 : 0.97).onAppear { withAnimation(.easeInOut(duration: 0.17).repeatForever(autoreverses: true)) { bat = true } }
     }
 }
 /// Le score des deux clans, le sien d'abord.

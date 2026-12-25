@@ -423,7 +423,7 @@ struct Podium: View {
         VStack {
             Sortie(); Spacer()
             VStack(spacing: 10) {
-                if !m.salon["moi"]["tenu"].nul { Text("Cet iPhone est à \(m.salon["moi"]["tenu"].s). Rends-le !").texte(19, .heavy).foregroundStyle(Color.nuit).padding(12).frame(maxWidth: .infinity).plaque(.corail, rayon: 14) }
+                if !m.salon["moi"]["tenu"].nul { Text("Cet iPhone est à \(m.salon["moi"]["tenu"].s). Rends-le !").texte(19, .heavy).multilineTextAlignment(.center).foregroundStyle(Color.nuit).padding(12).frame(maxWidth: .infinity).plaque(.corail, rayon: 14) }
                 Text(m.salon["parole"].s).texte(30, .black).foregroundStyle(Color.beurre).multilineTextAlignment(.center)
                 ForEach(m.salon["classement"].l.indices, id: \.self) { i in let c = m.salon["classement"][i]; HStack { Text("\(c["place"].i)").texte(24, .black).frame(width: 30); Jeton(j: c); Text(c["nom"].s).texte(18, .heavy); Spacer(); Text("\(c["pos"].i)").texte(22, .black) } }
                 if m.chef { Button("Rejouer") { m.agir(["type": "rejouer"]) }.buttonStyle(Bouton()) }
