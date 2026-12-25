@@ -63,7 +63,7 @@ Modules.wagon = (function () {
     function mien() { var i = rangMoi(); return T && i >= 0 ? T.j[i] : null; }
     function joue() { return S.phase === 'jeu' && !S.pause && !!mien(); }
     function toucher(e, f, g) {
-      if (window.PointerEvent) { e.addEventListener('pointerdown', function (x) { x.preventDefault(); x.stopPropagation(); if (g) { try { e.setPointerCapture(x.pointerId); } catch (y) { /* vieux navigateur */ } } f(); }); if (g) ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(function (y) { e.addEventListener(y, g); }); } else e.addEventListener('click', f);
+      var id = null; if (window.PointerEvent && g) Doigt.suivre(e, { tenu: function () { return id; }, pose: function (x) { id = x.pointerId; f(); }, leve: function () { id = null; g(); } }); else if (window.PointerEvent) e.addEventListener('pointerdown', function (x) { x.preventDefault(); x.stopPropagation(); f(); }); else e.addEventListener('click', f);
       e.addEventListener('keydown', function (x) { if ((x.key === 'Enter' || x.key === ' ') && !x.repeat) { x.preventDefault(); x.stopPropagation(); f(); } }); if (g) e.addEventListener('keyup', g);
     }
     function frapper() { if (!joue()) return; dire(); if (!(mien()[8] > 0)) { Effets.vibrer('touche'); bousculer.classList.remove('part'); void bousculer.offsetWidth; bousculer.classList.add('part'); if (sc) sc.bondir(); } geste({ b: 1 }); }
@@ -75,9 +75,7 @@ Modules.wagon = (function () {
     function repos() { doigt = null; X = Y = 0; socle.style.left = socle.style.top = ''; socle.classList.remove('pris'); montrer(); }
     function montrer() { var k = (socle.offsetWidth || 120) * 0.3; pommeau.style.transform = 'translate(' + (X * k).toFixed(1) + 'px,' + (-Y * k).toFixed(1) + 'px)'; }
     function viser(e) { var k = (socle.offsetWidth || 120) * 0.36, dx = (e.clientX - doigt.x) / k, dy = -(e.clientY - doigt.y) / k, l = Math.sqrt(dx * dx + dy * dy); if (l > 1) { if (l > 1.45) { doigt.x += dx / l * (l - 1.45) * k; doigt.y -= dy / l * (l - 1.45) * k; } dx /= l; dy /= l; } X = Math.abs(dx) < 0.2 ? 0 : borne(dx * 1.25, -1, 1); Y = Math.abs(dy) < 0.3 ? 0 : borne(dy * 1.15, -1, 1); if (Math.abs(dy) < 0.5 && Math.abs(dx) > 0.6) Y = 0; montrer(); dire(); }
-    manche.addEventListener('pointerdown', function (e) { if (doigt) return; e.preventDefault(); var c = centre(e.clientX, e.clientY); doigt = { id: e.pointerId, x: c[0], y: c[1] }; socle.classList.add('pris'); try { manche.setPointerCapture(e.pointerId); } catch (x) { /* vieux navigateur */ } viser(e); });
-    manche.addEventListener('pointermove', function (e) { if (doigt && e.pointerId === doigt.id) viser(e); });
-    function lever(e) { if (doigt && e.pointerId === doigt.id) { repos(); dire(true); } } manche.addEventListener('pointerup', lever); manche.addEventListener('pointercancel', lever);
+    Doigt.suivre(manche, { tenu: function () { return doigt ? doigt.id : null; }, bouge: viser, leve: function () { repos(); dire(true); }, pose: function (e) { var c = centre(e.clientX, e.clientY); doigt = { id: e.pointerId, x: c[0], y: c[1] }; socle.classList.add('pris'); viser(e); } });
     // Une direction part tout de suite si elle change vraiment, sinon quinze fois par seconde au plus.
     function dire(force) {
       if (!joue() || tenu) return; var haut = Y > 0.55; if (haut && !dire.haut && sc) sc.sauter(); dire.haut = haut; var t = performance.now(), q = Math.round(X * 10) / 10 + ',' + Math.round(Y * 10) / 10, net = Math.sign(X) + ',' + (Y > 0.55 ? 1 : Y < -0.5 ? -1 : 0); if (q === dit && t - ditA < 900) return; if (!force && net === dire.net && t - ditA < 66) return; dit = q; dire.net = net; ditA = t; geste({ n: ++n, x: Math.round(X * 100) / 100, y: Math.round(Y * 100) / 100 });

@@ -49,6 +49,8 @@ Variables : `PARTY_PORT` (7777 ; le HTTPS prend le suivant), `PARTY_DONNEES` (do
 
 ## Pages périmées
 
+Tout joystick ou bouton qu'on tient passe par `Doigt.suivre` (outils.js) : un nouveau doigt prend toujours la main, et un doigt dont le téléphone a oublié d'annoncer le départ est relâché.
+
 Le serveur envoie sa version avec chaque état. Une page plus ancienne se recharge une fois (`Fraicheur`, outils.js), puis propose un bouton. Tout nouveau script s'ajoute dans index.html avec `?v=__VERSION__`.
 
 ## Affiches
