@@ -44,6 +44,21 @@ test('les étoiles déjà données à Blitz et à Masques rejoignent La Bête, u
   const s3 = await serveur(t, d); r = await s3.poster('/api/note', { jeu: 'colosse', etoiles: 0 }, bob); assert.deepEqual(r.notes.bete, [3, 1], 'une note retirée ne revient pas au redémarrage');
 });
 
+test('dans l’accueil : le plus joué à gauche de son thème, les modes comptés ensemble, et les tris pour tous ou pour soi', { skip: !process.env.LAIP_NAVIGATEUR && 'LAIP_NAVIGATEUR absent' }, async (t) => {
+  const d = mkdtempSync(join(tmpdir(), 'laip-sections-')), s = await serveur(t, d), ana = await s.joueur('Ana'), bob = await s.joueur('Bob');
+  const db = ouvrir(d), [x, y] = ['Ana', 'Bob'].map((n) => db.joueurs().find((j) => j.pseudo === n).id), jouer = (jeu, id, n) => { for (let i = 0; i < n; i++) db.enregistrerPartie({ jeu, debut: 1, manches: 1, regles: [], classement: [{ id, bot: false, nom: 'X', emoji: '🦊', place: 1, pos: 0 }] }); };
+  jouer('blitz', x, 2); jouer('bete', x, 1); jouer('zombies', y, 5); jouer('ascenseur', x, 1); jouer('marathon', y, 1); db.fermer();
+  const { chromium } = await import('playwright-core'), s2 = await serveur(t, d), nav = await chromium.launch({ executablePath: process.env.LAIP_NAVIGATEUR, args: ['--no-sandbox'] }); t.after(() => nav.close());
+  await s2.poster('/api/note', { jeu: 'marathon', etoiles: 5 }, ana);
+  const p = await (await nav.newContext({ viewport: { width: 390, height: 780 }, isMobile: true, hasTouch: true })).newPage(), casse = []; p.on('pageerror', (e) => casse.push(e.message)); await p.goto(s2.base + '/#t=' + ana); await p.waitForSelector('.ra-rayon');
+  const noms = (ou, n) => p.$$eval(ou + ' .carte-jeu b', (l, n) => l.slice(0, n).map((b) => b.textContent), n);
+  assert.deepEqual(await noms('[data-section=frissons]', 2), ['L’ascenseur', 'Évasion']); assert.deepEqual(await noms('[data-section=plateau]', 2), ['Marathon', 'La Bête']);
+  assert.equal(await p.textContent('[data-section=plateau] .carte-jeu:has-text("La Bête") .parties-jouees'), '▶ 3 parties, dont 3 avec toi');
+  await p.click('.tri-jeux button:has-text("Plus joués")'); assert.deepEqual(await noms('.ra', 2), ['Évasion', 'La Bête']);
+  await p.click('.tri-qui button:has-text("Par moi")'); assert.deepEqual(await noms('.ra', 2), ['La Bête', 'L’ascenseur']);
+  await p.click('.tri-jeux button:has-text("Avis")'); assert.equal(await p.textContent('.tri-qui [aria-pressed=true]'), 'Ma note'); assert.deepEqual(await noms('.ra', 1), ['Marathon']); assert.deepEqual(casse, []); assert.ok(bob);
+});
+
 test('les crédits : pas d’adresse personnelle, et pas de don sans lien', () => {
   const c = readFileSync(new URL('../public/credits.js', import.meta.url), 'utf8'); assert.doesNotMatch(c, /mailto:|[\w.]+@[\w.]+/); assert.match(c, /issues\/new/); assert.match(c, /DON \? lien/);
 });

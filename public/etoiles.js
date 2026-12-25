@@ -1,13 +1,22 @@
 // Les étoiles : chaque joueur note un jeu de 1 à 5, et les listes de jeux se rangent selon ces notes.
 // Le PC envoie les moyennes à tous les écrans et ses propres notes à chacun ; ici on les affiche, on les change et on trie.
 var Etoiles = (function () {
-  var TRIS = [{ v: 'habituel', t: 'Par thème' }, { v: 'moi', t: 'Mes préférés' }, { v: 'tous', t: 'Mieux notés' }], CLE = 'laip-tri';
-  var tous = {}, miennes = {}, sig = '', tri = 'habituel', o = {};
-  try { var g = localStorage.getItem(CLE); if (TRIS.some(function (t) { return t.v === g; })) tri = g; } catch (e) { /* navigation privée */ }
+  // Trois rangements ; les deux derniers existent pour tout le monde et pour soi.
+  var TRIS = [{ v: 'habituel', t: 'Par thème' }, { v: 'joues', t: 'Plus joués' }, { v: 'avis', t: 'Avis' }], CLE = 'laip-tri';
+  var QUI = { joues: [{ v: 'joues-tous', t: 'Par tout le monde' }, { v: 'joues-moi', t: 'Par moi' }], avis: [{ v: 'tous', t: 'Note de tous' }, { v: 'moi', t: 'Ma note' }] };
+  var tous = {}, miennes = {}, jouees = {}, mesJouees = {}, sig = '', tri = 'habituel', o = {};
+  try { var g = localStorage.getItem(CLE); if (QUI.joues.concat(QUI.avis).some(function (t) { return t.v === g; })) tri = g; } catch (e) { /* navigation privée */ }
   function moyenne(id) { return tous[id] ? tous[id][0] : 0; }
+  function groupe() { return tri === 'habituel' ? tri : /^joues/.test(tri) ? 'joues' : 'avis'; }
   function votes(id) { return tous[id] ? tous[id][1] : 0; }
   function bilan(id) { return votes(id) ? moyenne(id).toFixed(1).replace('.', ',') + ' sur 5, ' + votes(id) + ' avis' : 'Pas encore noté'; }
   function envoyer(id, n) { return api('/api/note', { jeu: id, etoiles: n }).then(function (r) { R.suivre(r.notes, r.miennes); if (o.change) o.change(); }); }
+  function cles(id) {
+    var n = miennes[id] || 0, moi = mesJouees[id] || 0, eux = jouees[id] || 0;
+    if (tri === 'joues-tous') return [eux, moi, 0]; if (tri === 'joues-moi') return [moi, eux, 0];
+    if (tri === 'habituel') return [n > 3 ? n : n && n < 3 ? -1 : 0, moi, eux];
+    return [tri === 'moi' ? n : 0, moyenne(id), votes(id)];
+  }
   // Un morceau d'écran qui se remet à jour tout seul quand une note change, sans que la liste bouge sous le doigt.
   function vivant(e, maj) { e.classList.add('etoiles-vivantes'); e.majEtoiles = maj; maj(); return e; }
   function choix(id, nom, apres) {
@@ -28,19 +37,31 @@ var Etoiles = (function () {
   }
   var R = {
     brancher: function (x) { o = x; }, // feuille(titre, contenu), fermer(), change() quand ce joueur a changé une note
-    suivre: function (t, m) {
-      var s = JSON.stringify([t, m]); if (s === sig) return; sig = s; tous = t || {}; miennes = m || {};
+    suivre: function (t, m, p, mp) {
+      p = p || jouees; mp = mp || mesJouees; var s = JSON.stringify([t, m, p, mp]); if (s === sig) return; sig = s; tous = t || {}; miennes = m || {}; jouees = p; mesJouees = mp;
       [].forEach.call(document.querySelectorAll('.etoiles-vivantes'), function (e) { e.majEtoiles(); });
     },
-    // Ce qui décide de l'ordre affiché. Les notes des autres n'y sont pas : elles changent le chiffre, et l'ordre au prochain passage.
-    signature: function () { return JSON.stringify([tri, miennes]); },
+    // Ce qui décide de l'ordre affiché. Les notes et les parties des autres n'y sont pas : elles changent le chiffre, et l'ordre au prochain passage.
+    // Par thème, noter un jeu ne le déplace pas non plus sous le doigt.
+    signature: function () { return JSON.stringify(tri === 'habituel' ? [tri] : [tri, miennes, mesJouees]); },
     range: function () { return tri !== 'habituel'; },
-    // Du mieux noté au moins bien, jeux sans note à la fin. À égalité : la moyenne, le nombre d'avis, puis l'ordre habituel.
+    // Du premier au dernier, jeux sans note ou jamais joués à la fin. À égalité : l'avis ou les parties de tous, puis l'ordre habituel.
+    // Par thème : ses favoris (4 ou 5 étoiles), puis ses plus joués, puis ceux de tout le monde ; un jeu qu'il a mal noté (1 ou 2) passe en dernier.
     trier: function (liste) {
-      if (tri === 'habituel') return liste.slice();
-      return liste.map(function (j, i) { return { j: j, i: i, k: [tri === 'moi' ? miennes[j.id] || 0 : 0, moyenne(j.id), votes(j.id)] }; }).sort(function (a, b) { return b.k[0] - a.k[0] || b.k[1] - a.k[1] || b.k[2] - a.k[2] || a.i - b.i; }).map(function (x) { return x.j; });
+      return liste.map(function (j, i) { return { j: j, i: i, k: cles(j.id) }; }).sort(function (a, b) { return b.k[0] - a.k[0] || b.k[1] - a.k[1] || b.k[2] - a.k[2] || a.i - b.i; }).map(function (x) { return x.j; });
     },
-    reglage: function (rang, change) { return h('div.tri-jeux', {}, h('span', {}, 'Ranger par'), rang(TRIS, tri, function (v) { tri = v; try { localStorage.setItem(CLE, v); } catch (e) { /* navigation privée */ } change(); })); },
+    reglage: function (rang, change) {
+      var el = h('div.tri-jeux');
+      function mettre(v) { tri = v; try { localStorage.setItem(CLE, v); } catch (e) { /* navigation privée */ } voir(); change(); }
+      function voir() {
+        var g = groupe(), moi = /moi$/.test(tri);
+        remplir(el, h('span', {}, 'Ranger par'), rang(TRIS, g, function (v) { if (v !== g) mettre(QUI[v] ? QUI[v][moi ? 1 : 0].v : v); }), QUI[g] ? rang(QUI[g], tri, mettre, '.tri-qui') : null);
+      } voir(); return el;
+    },
+    // Combien de parties finies, sous le nom du jeu.
+    parties: function (id) {
+      var el = h('small.parties-jouees'); return vivant(el, function () { var n = jouees[id] || 0, m = mesJouees[id] || 0; el.textContent = n ? '▶ ' + pluriel(n, 'partie') + (m ? ', dont ' + m + ' avec toi' : '') : 'Pas encore joué'; });
+    },
     // La ligne sous un jeu : la moyenne, le nombre d'avis et sa propre note. La toucher permet de noter.
     ligne: function (j, retour) {
       var el = h('button.ligne-etoiles', { type: 'button', onclick: function () { ouvrir(j, retour); } });

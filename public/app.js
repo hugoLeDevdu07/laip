@@ -55,7 +55,7 @@
       if (m.type === 'annonce') return dire(m.texte);
       if (m.type === 'effet') return Effets.recevoir(m, moi && moi.id, sonore());
       if (m.type === 'carte') { Son.jouer([[880, 0], [1175, 0.08]]); return dire(m.icone + ' ' + m.nom + ' joue ' + m.carte + (m.cible ? ' sur ' + m.cible : '') + (m.detail ? ' : ' + m.detail : ''), 4200); }
-      if (m.type !== 'etat') return; Reactions.regler(m.reactions); Etoiles.suivre(m.notes, m.miennes);
+      if (m.type !== 'etat') return; Reactions.regler(m.reactions); Etoiles.suivre(m.notes, m.miennes, m.jouees, m.mesJouees);
       if (m.version !== window.LAIP_version && Fraicheur.recharger(m.version)) return; // LAIP a été mis à jour
       var avant = live; live = m; Voix.pc = !!m.voix; suivreSalon(m.salon); if (moi) Atelier.prevenir(m.atelier, local && local.type === 'atelier' && local.id); live.urls = accueil && accueil.urls; if (live.salon) { reglerTemps(live.salon); direMouvement(live.salon); } Essai.suivre(live.salon); Direct.tele = m.teles > 0; Social.suivre(m.ici);
       // Le son sort de la télé. Sans télé, c'est le téléphone de l'hôte qui joue la musique et lit les textes.
@@ -179,7 +179,7 @@
   function entree(id) { var j = accueil.jeux.filter(function (x) { return x.id === id; })[0]; return j && j.mode && j.mode.de !== id ? entree(j.mode.de) : j; }
   function nomJeu(id) { var j = accueil.jeux.filter(function (x) { return x.id === id; })[0]; return j ? j.nom : accueil.noms[id] || 'un jeu disparu'; }
   function redemarrer() { api('/api/redemarrer', {}).then(function () { dire('LAIP redémarre, la page revient toute seule dans quelques secondes.', 6000); }).catch(function (e) { dire(e.message, 5000); }); }
-  function carteJeu(j, plus) { return h('div.carte-notee', {}, h('button.carte-jeu', { type: 'button', onclick: function (e) { Accueil.partir(e.currentTarget.firstChild); tenter({ type: 'creer', jeu: j.id }); } }, h('div.affiche-jeu', { svg: Affiches.de(j, live.bete) }), h('div', {}, h('b', {}, j.nom), h('span', {}, j.accroche), h('small', {}, plus))), Etoiles.ligne(j)); }
+  function carteJeu(j, plus) { return h('div.carte-notee', {}, h('button.carte-jeu', { type: 'button', onclick: function (e) { Accueil.partir(e.currentTarget.firstChild); tenter({ type: 'creer', jeu: j.id }); } }, h('div.affiche-jeu', { svg: Affiches.de(j, live.bete) }), h('div', {}, h('b', {}, j.nom), h('span', {}, j.accroche), h('small', {}, plus), Etoiles.parties(j.id))), Etoiles.ligne(j)); }
   // Trois étages, atteints par la barre du bas : les jeux, l'atelier, les joueurs. En revenant d'un profil ou de l'atelier, on retrouve sa place.
   var hauteur = 0, section = '';
   function ecranHall() {
@@ -280,7 +280,7 @@
     function regler(k) { return function (v) { var a = { type: 'regler' }; a[k] = v; agir(a).then(function () { dernier = ''; }); }; }
     function changer() {
       var actuel = (entree(live.salon.jeu) || { id: live.salon.jeu }).id, r = Rayons.creer({ jeux: function () { return Rayons.entrees(accueil); }, sections: function () { return accueil.sections; }, rang: rang, classe: '.petite', carte: function (j) {
-        return h('div.carte-notee', {}, h('button.carte-jeu' + (j.id === actuel ? '.choisi' : ''), { type: 'button', onclick: function () { fermerFeuille(); if (j.id !== actuel) regler('jeu')(j.id); } }, h('div.affiche-jeu', { svg: Affiches.de(j, live.bete) }), h('div', {}, h('b', {}, j.nom), h('small', {}, j.duree))), Etoiles.ligne(j, changer));
+        return h('div.carte-notee', {}, h('button.carte-jeu' + (j.id === actuel ? '.choisi' : ''), { type: 'button', onclick: function () { fermerFeuille(); if (j.id !== actuel) regler('jeu')(j.id); } }, h('div.affiche-jeu', { svg: Affiches.de(j, live.bete) }), h('div', {}, h('b', {}, j.nom), h('small', {}, j.duree), Etoiles.parties(j.id))), Etoiles.ligne(j, changer));
       } }); r.voir();
       feuille('Changer de jeu', r.el);
     }

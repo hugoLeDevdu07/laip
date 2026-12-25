@@ -86,11 +86,13 @@ pf.ar = (id) => [...pf.flux].some((x) => x.vue === 'ar' && x.joueur === id) || D
 pf.arRecente = (id) => pf.ar(id) || Date.now() - (finAR.get(id) || 0) < 45 * 60000;
 // Combien de télés montrent cette partie : le mode social en a besoin d'une.
 pf.teles = (s) => [...pf.flux].filter((x) => x.vue === 'tv' && salonDe(x) === s).length;
+// Les parties d'un mode comptent pour son jeu, celles d'un jeu fondu dans un autre pour celui qui reste.
+function parEntree(n) { const r = {}; for (const id in n) { const e = racine(JEUX, pf.atelier.heritier(id)); r[e] = (r[e] || 0) + n[id]; } return r; }
 function envoyer(f) {
   const s = salonDe(f);
   const m = { type: 'etat', version: VERSION, profils: db.nombreJoueurs(), voix: voix.prete, timbres: voix.naturelle, poseVoix: voix.pose, maj: miseAJour, atelier: f.vue === 'tv' ? null : pf.atelier.resume(f.joueur), bete: vueBete(pf.bete),
     connectes: connectes().map((id) => { const j = db.joueur(id); return j && { id, pseudo: j.pseudo, emoji: j.emoji, couleur: j.couleur }; }).filter(Boolean),
-    notes: db.notes(), miennes: db.notesDe(f.joueur), reactions: lireReactions(db), pc: f.ici, proposes: f.ici ? pf.atelier.proposes() : 0, teles: [...pf.flux].filter((x) => x.vue === 'tv').length, ici: s ? pf.teles(s) : 0, salons: [...pf.salons.values()].map((x) => sans(() => x.resume())).filter(Boolean), salon: s ? sans(() => ({ ...s.vue(f.joueur), ...s.etatPause(), reagir: s.peutReagir(f.joueur) })) : null };
+    notes: db.notes(), miennes: db.notesDe(f.joueur), jouees: parEntree(db.jouees()), mesJouees: f.joueur ? parEntree(db.jouees(f.joueur)) : {}, reactions: lireReactions(db), pc: f.ici, proposes: f.ici ? pf.atelier.proposes() : 0, teles: [...pf.flux].filter((x) => x.vue === 'tv').length, ici: s ? pf.teles(s) : 0, salons: [...pf.salons.values()].map((x) => sans(() => x.resume())).filter(Boolean), salon: s ? sans(() => ({ ...s.vue(f.joueur), ...s.etatPause(), reagir: s.peutReagir(f.joueur) })) : null };
   f.rep.write(`data: ${JSON.stringify(m)}\n\n`);
 }
 pf.evenement = (s, m, teleSeule) => { for (const f of pf.flux) if ((!teleSeule || f.vue === 'tv') && salonDe(f) === s) f.rep.write(`data: ${JSON.stringify(m)}\n\n`); };
