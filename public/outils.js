@@ -5,9 +5,10 @@ var FAM = {
   intrus: ['🔍', '#bfe36b'], voix: ['🎙️', '#ff8fd0'], couleur: ['🎨', '#ffb27a'], boussole: ['🧭', '#7fd8b4'], coffre: ['🔐', '#d8c48a'], boss: ['👹', '#ff5a5a'], bombe: ['💣', '#c9ced6'], dessin: ['✏️', '#a8e0ff'], imposteur: ['🕵️', '#c3b1ff'], cible: ['🔴', '#ff7a6b'], yeux: ['💀', '#d6e07a'], sommeil: ['😴', '#9fb4ff'], ordres: ['📢', '#ffa8d8'], jamais: ['🙊', '#ffd36b'], prefere: ['⚔️', '#7fc4ff'],
   ile: ['🏝️', '#ffd27a'], peche: ['🎣', '#7cc7ff'], biere: ['🍺', '#ffbe3d'], ballon: ['🎈', '#ff9aa8'], gobelets: ['🎩', '#ffd76a'],
   tir: ['🦆', '#ffcf4a'], crepe: ['🥞', '#ffc27a'], liane: ['🐒', '#9be07a'], moutons: ['🐑', '#a9b8ff'], peinture: ['🎨', '#ff9ad0'],
+  photo: ['📸', '#8fd3ff'], bal: ['🕺', '#f2c14e'], gateau: ['🎂', '#ff9cc2'], poules: ['🐔', '#ffb35c'], degaine: ['🤠', '#e8915a'],
 };
 // Les défis où l'on est classé. La cote ×3 y rapporte une carte si l'objectif personnel est battu.
-var COTES = ['reflexe', 'culture', 'estimation', 'secoue', 'seisme', 'clic', 'martele', 'equilibre', 'chrono', 'memoire', 'intrus', 'voix', 'couleur', 'boussole', 'coffre', 'cible', 'yeux', 'sommeil', 'ordres', 'ile', 'peche', 'biere', 'ballon', 'gobelets', 'tir', 'crepe', 'liane', 'moutons', 'peinture'];
+var COTES = ['reflexe', 'culture', 'estimation', 'secoue', 'seisme', 'clic', 'martele', 'equilibre', 'chrono', 'memoire', 'intrus', 'voix', 'couleur', 'boussole', 'coffre', 'cible', 'yeux', 'sommeil', 'ordres', 'ile', 'peche', 'biere', 'ballon', 'gobelets', 'tir', 'crepe', 'liane', 'moutons', 'peinture', 'photo', 'bal', 'gateau', 'poules', 'degaine'];
 var EQUIPES = [['Corail', '#ff6a4d'], ['Menthe', '#7fd8b4']], ENCRES = ['#10231f', '#ff6a4d', '#2f8fd0', '#2f9e6b', '#e0a000'];
 // Une page ouverte avant une mise à jour se recharge seule, une fois. Si ça ne suffit pas, un bouton le propose : jamais de boucle, jamais de page figée.
 var Fraicheur = { essai: (location.search.match(/[?&]r=([^&]*)/) || [])[1] || '', recharger: function (raison) {
@@ -238,7 +239,7 @@ var Ambiance = { cle: null,
 setInterval(function () { Son.veiller(); }, 1500);
 
 // Capteurs de mouvement : seulement en HTTPS, et sur iPhone après un accord explicite.
-var Capteurs = { actif: false, beta: 0, gamma: 0, secousse: null, leve: null, tourne: 0, volant: null, roulis: null,
+var Capteurs = { actif: false, beta: 0, gamma: 0, secousse: null, leve: null, tourne: 0, volant: null, roulis: null, agite: 0,
   possible: function () { return window.isSecureContext && 'DeviceMotionEvent' in window; },
   demander: function () {
     var D = window.DeviceMotionEvent, O = window.DeviceOrientationEvent;
@@ -267,6 +268,8 @@ var Capteurs = { actif: false, beta: 0, gamma: 0, secousse: null, leve: null, to
           if (tenu) Capteurs.roulis -= v.gamma * dt;
           if (plat > 3) { var d = (brut - Capteurs.roulis) % 360; if (d > 180) d -= 360; if (d < -180) d += 360; Capteurs.poses++; Capteurs.roulis += d * Math.max(1 / Capteurs.poses, Math.min(1, plat / 9.8) * (tenu ? 0.04 : 0.2)); } // les premières mesures font une moyenne : le départ est juste
         }
+        // La vivacité du téléphone, en m/s² : ce qui change vite, sans la pesanteur. Une main posée reste sous 0,5 ; elle retombe un quart de seconde après l'arrêt.
+        var b = Capteurs.bas = Capteurs.bas || [a.x, a.y, a.z], q = 1 - Math.exp(-dt / 0.15), X = a.x - b[0], Y = a.y - b[1], Z = a.z - b[2]; b[0] += X * q; b[1] += Y * q; b[2] += Z * q; Capteurs.agite += (Math.sqrt(X * X + Y * Y + Z * Z) - Capteurs.agite) * (1 - Math.exp(-dt / 0.12));
         // Un téléphone levé d'un coup : l'accélération vers le haut seule, donc dès le début du geste, et jamais à la retombée.
         var monte = (a.x * g[0] + a.y * g[1] + a.z * g[2]) / (G || 1) - G; if (monte < 2) Capteurs.pret = true; if (monte > 5 && Capteurs.pret && t - (Capteurs.leveA || 0) > 250) { Capteurs.pret = false; Capteurs.leveA = t; if (Capteurs.leve) Capteurs.leve(); }
         lisse += (m - lisse) * 0.08;
