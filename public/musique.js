@@ -326,9 +326,9 @@ var Musique = (function () {
   };
 
   // ---------- la lecture ----------
-  var humeur = null, choix = null, style = null, table = null, volume = null, pas = 0, prochain = 0, memoire = {}, debut = 0, FORCES = [0, 0.27, 0.55, 0.9], force = 2, bas = false;
+  var humeur = null, choix = null, style = null, table = null, volume = null, pas = 0, prochain = 0, memoire = {}, debut = 0, FORCES = [0, 0.27, 0.55, 0.9], force = 2, bas = false, muette = 0;
   function autre() { return parmi(Object.keys(STYLES).filter(function (s) { return s !== style; })); }
-  function niveau() { return FORCES[force] * (bas ? 0.3 : 1); }
+  function niveau() { return muette ? 0 : FORCES[force] * (bas ? 0.3 : 1); }
   function lancer() {
     var c = Son.ctx, S = STYLES[style]; if (table) table.taire(c.currentTime);
     table = new Table(S, 30 / S.tempo[humeur]); pas = 0; memoire = {}; prochain = c.currentTime + 0.06;
@@ -361,6 +361,8 @@ var Musique = (function () {
     volume: function (n) { n = FORCES[n] ? n : 2; if (n === force) return; force = n; Musique.baisser(bas); },
     joue: function () { return !!table; },
     baisser: function (oui) { bas = oui; if (volume) volume.gain.setTargetAtTime(niveau(), Son.ctx.currentTime, 0.15); },
+    // Un mini-jeu joue sa propre musique : la bande son se tait tant qu'il le redemande, et revient d'elle-même.
+    silence: function () { var neuf = !muette; clearTimeout(muette); muette = setTimeout(function () { muette = 0; Musique.baisser(bas); }, 700); if (neuf) Musique.baisser(bas); },
     // Le réglage montré à l'hôte. rang et regler viennent de app.js.
     reglage: function (o, rang, regler) {
       var L = Object.keys(STYLES).map(function (id) { return [id, STYLES[id]]; }).concat([['surprise', { nom: 'Surprise', icone: '🎲', texte: 'Le style change en route' }]]);
