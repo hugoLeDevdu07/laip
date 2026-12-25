@@ -276,7 +276,10 @@ Un jeu créé porte `contrat: 2` ; ceux d'avant gardent leurs anciens contrôles
 Chaque joueur note un jeu de 1 à 5 étoiles et peut changer ou retirer sa note (`POST /api/note`, 0 pour retirer). Une seule note par joueur et par jeu, dans la table `notes`, sous l'identifiant du jeu sans numéro de version (`bete`, `cree:…`) : elle suit le jeu quand il évolue. Si un jeu en remplace un autre, `db.fondreNotes(ancien, nouveau)` déplace les avis.
 
 - L'état envoyé aux écrans porte `notes` (`{ jeu: [moyenne, nombre d'avis] }`) et `miennes`. `public/etoiles.js` affiche tout : `Etoiles.ligne(jeu)` sous une affiche, `Etoiles.reglage` et `Etoiles.trier` pour une liste.
-- « Mieux notés » suit la moyenne affichée, au dixième, puis le nombre d'avis. « Mes préférés » suit ses propres étoiles, puis la moyenne. Les jeux sans note ferment la liste. Le choix est gardé sur chaque téléphone.
+- Trois rangements, dans l'accueil et dans « Changer de jeu » : « Par thème », « Plus joués » et « Avis ». Les deux derniers ont une seconde rangée : pour tout le monde ou pour soi. Le choix est gardé sur chaque téléphone.
+- Par thème, chaque rayon commence à gauche par les favoris du joueur (4 ou 5 étoiles), puis ses jeux les plus joués, puis ceux de tout le serveur. Un jeu qu'il a noté 1 ou 2 passe en dernier.
+- « Avis » suit la moyenne affichée, au dixième, puis le nombre d'avis, ou ses propres étoiles puis la moyenne. Les jeux sans note ferment la liste.
+- Les parties viennent de la table `parties` : seules les parties finies comptent. L'état porte `jouees` et `mesJouees` (`{ jeu: nombre }`). Un mode compte pour son jeu, un jeu fondu dans un autre pour celui qui reste.
 - En fin de partie, `app.js` pose la demande de note sous le podium. Un nouveau jeu n'a rien à faire, sauf garder la classe `podium` sur son classement final.
 
 ## La réalité augmentée
