@@ -9,13 +9,14 @@ Des jeux de soirée qui tournent sur ton PC. Les téléphones du même Wi-Fi ser
 - **Undercover**, **Grillé !** et **Spiritueux** : mots secrets, questions et séance de spiritisme.
 - **La Guerre des comptoirs** : deux bars s'affrontent à travers les époques.
 - **Minuit moins cinq** : de 2 à 8, le jeu de Noël en 3D. Le Père Noël ronfle, volez ses traîneaux et livrez les cheminées. On penche, on secoue, on tape, on souffle, et on ne réveille pas le chat.
+- **Le Dernier Wagon** : de 2 à 8, en 3D. Des ratons laveurs dévalisent un train de luxe vu en coupe : on rafle, on se bouscule sur les toits, on hisse le butin au dirigeable, et on décroche le dernier wagon avec les copains dedans.
 - **Colosse** : de 2 à 8, grimpez en même temps sur un géant vivant, en 3D. Le premier en haut prend la couronne et le conduit pour faire tomber les autres.
 - **La Traque**, **Le Trésor** et **Sol en lave** : ton vrai salon devient le terrain, en réalité augmentée. Il faut au moins un iPhone avec l'application [LAIP AR](ios/) ; les autres joueurs ont un vrai rôle sur leur téléphone habituel. Sans iPhone, on peut les essayer dans un salon imaginaire.
 - **La Nuit des Minuscules** : deux petits peuples se disputent la lumière dans ton vrai salon. Avec l'iPhone, tu es le géant qui décroche les étoiles ; sans, tu es le Minuscule qui les rapporte au village. Deux clans, ou tous ensemble contre l'ordinateur, et les téléphones changent de mains entre deux nuits.
 - **Labyrinthe**, **Évasion** et **L'ascenseur** : sortir avant de se faire attraper.
 - **Sumo Néon** : pousser les autres hors du ring, dans cinq lieux en 3D.
-- **Sprint Hurlant** : de 2 à 12, crier dans le micro pour courir, secouer pour grimper, se taire sous l'Œil rouge. Six lieux en 3D.
-- **Tortues Turbo** : de 2 à 12, une course de tortues vers la mer en 3D, avec dix objets à ramasser et à lancer.
+- **Sprint Hurlant** : de 2 à 12, crier dans le micro pour courir, secouer pour grimper, se taire sous l'Œil rouge. Douze lieux en 3D, et des parties de 3, 5 ou 8 courses.
+- **Tortues Turbo** : de 2 à 12, une course de tortues en 3D sur neuf circuits à voter, du récif au volcan et à l'espace, chacun avec son piège, et dix objets à ramasser et à lancer.
 - **Plume contre Gomme** : de 2 à 12, deux équipes en classe, six épreuves de culture générale, des voleurs et une finale qui compte double.
 - **Pas une goutte** : de 5 à 12, un humain se cache à la table des vampires. Son verre plein le trahit.
 - **L'atelier** : décris un jeu en une phrase, Claude Code le programme sur ton PC, LAIP l'essaie, et tu y joues.
