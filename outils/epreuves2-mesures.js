@@ -17,7 +17,7 @@ export function standEntier(mains, palier = 0, options = [], secondes = 40) {
 export function courEntiere(mains, palier = 0, options = [], secondes = 40) {
   const n = mains.length, P = E.pots(g(), n), pris = {}, G = E.grille(); let boucles = 0; const eu = mains.map(() => 0), B = mains.map((a, i) => { const [x, y, cap] = E.departRouleau(i, n); return { a, x, y, cap }; });
   for (let s = 0; s < secondes; s += 0.1) B.forEach((b, i) => {
-    const { x, y } = b; roulerRobot(b, G, i + 1, E.potsA(P, pris, s), s, 0.1, options[i]); const p = E.potsA(P, pris, s).find((q) => Math.hypot(q.x - b.x, q.y - b.y) < E.COUR.prend); if (p) { pris[p.i] = 1; eu[i]++; } boucles += E.barbouiller(G, x, y, b.x, b.y, i + 1, !!p).length;
+    const { x, y } = b; roulerRobot(b, G, i + 1, E.potsA(P, pris, s), s, 0.1, options[i]); const p = E.potsA(P, pris, s).find((q) => Math.hypot(q.x - b.x, q.y - b.y) < E.COUR.prend); if (p) { pris[p.i] = 1; eu[i]++; } boucles += E.barbouiller(G, x, y, b.x, b.y, i + 1, !!p, null, b.boost).length;
   });
   const c = E.compter(G); return { points: B.map((_, i) => c[i + 1] || 0), pots: eu, boucles };
 }
@@ -36,6 +36,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const x = fois(K, () => standEntier([0.5, 0.5, 0.5, 0.5])); console.log('Tir : tirs par joueur', moy(x.map((r) => r.tirs)).toFixed(1), ', canards d’or pris', moy(x.map((r) => r.ors)).toFixed(1), 'sur 3');
   for (const n of [2, 4, 8, 12]) { const r = fois(Math.ceil(K / 4), () => courEntiere(Array(n).fill(0.5))); console.log(`Barbouillage à ${n} : ${moy(r.map((q) => moy(q.points))).toFixed(0)} carreaux chacun, ${moy(r.map((q) => moy(q.pots))).toFixed(1)} pots`); }
   console.log('Barbouillage, courir aux pots contre les ignorer :', duel(courEntiere, {}, { chasse: false }));
+  for (const q of ['jamais', 'toujours']) console.log(`Barbouillage, boost au bon moment contre ${q} :`, duel(courEntiere, {}, { boost: q })); console.log('Barbouillage, boost toujours contre jamais :', duel(courEntiere, { boost: 'toujours' }, { boost: 'jamais' }));
   for (const [nom, f] of [['Tir', standEntier], ['Barbouillage', courEntiere]]) { const h = fois(K, () => f([0.85, 0.45, 0.45, 0.45]).points); console.log(nom + ', le plus habile gagne :', moy(h.map((p) => +(p[0] === Math.max(...p)))).toFixed(2)); }
   for (const p of [0, 1, 2]) { const r = fois(K, () => { const t = E.troupeau(g(), p); return { t, a: [0.2, 0.5, 0.85].map((a) => Math.abs(compterMoutons(t, a, p) - t.bon)) }; }); console.log(`Moutons, manche ${p + 1} : ${moy(r.map((q) => q.t.bon)).toFixed(1)} blancs sur ${moy(r.map((q) => q.t.betes.length)).toFixed(1)}, ${moy(r.map((q) => q.t.fin)).toFixed(1)} s, écart maladroit / moyen / habile ${[0, 1, 2].map((i) => moy(r.map((q) => q.a[i])).toFixed(1)).join(' / ')}`); }
 }
