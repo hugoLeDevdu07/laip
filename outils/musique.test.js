@@ -17,6 +17,14 @@ test('chaque style proposé existe côté écran, avec ses cinq humeurs', () => 
   assert.deepEqual([...Object.keys(c.Musique.STYLES), 'surprise'], MUSIQUES);
   for (const [id, s] of Object.entries(c.Musique.STYLES)) for (const h of ['attente', 'plateau', 'defi', 'bete', 'fin']) assert.ok(s.tempo[h] > 40, id + ' ' + h);
 });
+test('aucune mélodie ne crie : toutes les notes restent sous 3600 hertz', () => {
+  const c = vm.createContext({ Math, Object }); vm.runInContext(readFileSync(new URL('../public/musique.js', import.meta.url), 'utf8'), c); const haut = {};
+  for (const id of ['porcelaine', 'noel', 'express']) for (const h of ['attente', 'plateau', 'defi', 'bete', 'fin']) {
+    const p = {}, voir = (n) => { for (const x of [].concat(n)) { const f = 220 * 2 ** (x / 12); assert.ok(f < 3600, `${id} ${h} : ${Math.round(f)} Hz`); haut[id] = Math.max(haut[id] || 0, f); } }, T = new Proxy({}, { get: (_, q) => (n) => { if (q === 'note' || q === 'cloche') voir(Array.from(n.length ? n : [n])); } });
+    for (let m = 0; m < 48; m++) for (let k = 0; k < 16; k++) c.Musique.STYLES[id].pas({ T, t: 0, d: 0.13, k, m, h, p });
+  }
+  assert.ok(haut.porcelaine < 1200, 'le salon de thé reste dans le médium');
+});
 test('un style par défaut pour chaque jeu', () => {
   assert.equal(musiqueDe('bete'), 'maison'); assert.equal(musiqueDe('ascenseur'), 'horreur'); assert.equal(musiqueDe('inconnu'), 'maison');
   assert.equal(musiqueDe('neuf', { musique: 'funk' }), 'funk'); assert.equal(musiqueDe('neuf', { musique: 'nawak' }), 'maison'); assert.equal(musiqueDe('cree:x', { style: 'arcade' }), 'arcade');

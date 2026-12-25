@@ -21,3 +21,6 @@ Ces règles viennent de vraies soirées. Chacune corrige un défaut qui a déjà
 - Quand on est frappé, l'écran dit par qui et pourquoi (« Piégé par Zoé »). Sinon le joueur croit à un défaut.
 - Un geste rare (secouer, pencher) s'annonce en grand au moment où il sert, à la place du bouton. Une règle lue au début est oubliée.
 - Un choc se produit là où l'on voit le contact : dessiner la zone de choc (écume, ombre), laisser voir ce qui est droit devant, faire glisser le long d'un obstacle au lieu de renvoyer en arrière, et ne laisser que des passages franchement ouverts ou franchement fermés. Pour l'équilibre, l'inclinaison commande une vitesse, pas une accélération : avec le retard du Wi-Fi, une accélération fait osciller jusqu'à la chute.
+- Une carte entre deux manches ne recouvre jamais le bouton de pause : l'en-tête passe devant, et la carte commence dessous.
+- Tomber dans un trou se voit : les pieds dépassent, le personnage bascule, tombe, et ne casse qu'en bas. Casser au bord ressemble à un mur invisible.
+- En musique, vérifier les hauteurs en hertz : une mélodie reste entre 200 et 1200 Hz. Au-dessus, elle fatigue en une minute.
