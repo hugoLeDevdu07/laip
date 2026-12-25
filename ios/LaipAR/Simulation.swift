@@ -37,6 +37,9 @@ import UIKit
             let b = T["b"]; if b[2].i == 3 || b[2].i == 2 && M["chasseurs"][b[3].i].id == c.moi { return ([b[0].f / 100, 0.5, b[1].f / 100], 1.4) }
             let o = T["o"]; if !o.nul { return ([o[0].f / 100, 0.15, o[1].f / 100], 1.7) }
             return T["p"].l.compactMap { p -> SIMD3<Float>? in let x = p[0].f / 100, z = p[1].f / 100; return p[0].i < -5000 || c.plan.en(x, z).0 == .meuble && !p[3].b ? nil : [x, 0.15, z] }.min { simd_distance($0, c.oeil) < simd_distance($1, c.oeil) }.map { ($0, 1.7) } ?? tour
+        case "minuscules":
+            let l = T["l"]; if !l.nul { return ([l[0].f / 100, 0.25, l[1].f / 100], 1.5) }
+            return T["e"].l.map { SIMD3<Float>($0[1].f / 100, $0[2].f / 100, $0[3].f / 100) }.min { simd_distance($0, c.oeil) < simd_distance($1, c.oeil) }.map { ($0, 1.5) } ?? tour
         case "tresor":
             if M["moi"].s == "cache", T["e"].i == 0 { return T["n"].i == 0 ? ([1.2, 0, 1.6], 1.2) : ([-1.6, 0, 3], 1.2) }
             return T["x"].l.first.map { ([$0[0].f / 100, $0[1].f / 100 + 0.12, $0[2].f / 100], 0.8) } ?? piste(T, c) ?? tour

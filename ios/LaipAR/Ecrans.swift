@@ -88,13 +88,13 @@ struct Connexion: View {
 /// Connecté, mais dans aucune partie en réalité augmentée.
 struct Attente: View {
     @EnvironmentObject var m: Modele
-    private var ouverts: [J] { m.etat["salons"].l.filter { ["traque", "tresor", "lave"].contains($0["jeu"].s) } }
+    private var ouverts: [J] { m.etat["salons"].l.filter { ["traque", "tresor", "lave", "minuscules"].contains($0["jeu"].s) } }
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
                 Enseigne()
                 if !m.salon.nul { Text("« \(m.salon["nomJeu"].s) » se joue sur la page LAIP, pas ici.").texte(19, .bold) }
-                if ouverts.isEmpty { Text("Aucune partie en réalité augmentée pour l’instant. Lance La Traque, Le Trésor ou Sol en lave depuis la page LAIP : elle apparaîtra ici.").texte(18, .medium) }
+                if ouverts.isEmpty { Text("Aucune partie en réalité augmentée pour l’instant. Lance La Traque, Le Trésor, Sol en lave ou La Nuit des Minuscules depuis la page LAIP : elle apparaîtra ici.").texte(18, .medium) }
                 ForEach(ouverts.indices, id: \.self) { i in let s = ouverts[i]
                     VStack(alignment: .leading, spacing: 10) {
                         Text(s["nomJeu"].s).texte(26, .black); HStack { ForEach(s["joueurs"].l.indices, id: \.self) { Text(s["joueurs"][$0]["emoji"].s).font(.title2) }; Text("chez \(s["hote"].s)").texte(16, .medium).opacity(0.8) }
@@ -125,6 +125,7 @@ struct Partie: View {
             case "calage": Caler { Scan() }
             case "annonce": Annonce()
             case "jeu": if m.dansLaPiece { Jeu() } else { Carton(titre: "Tu entres à la manche suivante", texte: "Cale ton téléphone en attendant.") }
+            case "echange": Echange()
             case "bilan": Bilan()
             case "fin": Podium()
             default: EmptyView()
@@ -170,7 +171,7 @@ struct Sortie: View {
     var body: some View {
         HStack { Spacer(); Button { menu = true } label: { Image(systemName: "ellipsis").texte(20, .black).frame(width: 46, height: 46).plaque(rayon: 23) }.accessibilityLabel("Menu") }
             .confirmationDialog("", isPresented: $menu) {
-                if ["annonce", "jeu", "bilan"].contains(m.phase) { Button(m.salon["pause"].b ? "Reprendre" : "Mettre en pause") { m.agir(["type": "pause"]) } }
+                if ["annonce", "echange", "jeu", "bilan"].contains(m.phase) { Button(m.salon["pause"].b ? "Reprendre" : "Mettre en pause") { m.agir(["type": "pause"]) } }
                 Button("Refaire le calage sur la télé") { m.monde.recaler() }; Button("Quitter la partie", role: .destructive) { m.agir(["type": "quitter"]) }; Button("Annuler", role: .cancel) {}
             }
     }
@@ -225,6 +226,7 @@ struct Annonce: View {
             case "rage": [("😡", "La Bête est enragée : elle attaque deux fois plus souvent."), ("👀", "Regarde-la en face : +1. Puis tape dessus tant qu’elle est sonnée : encore +1."), ("🕸️", "Filet coincé après une griffe ? Tape vite l’écran pour le démêler.")]
             default: [("🎯", "Garde un petit monstre dans le cercle. Dès qu’il est plein, tape l’écran : +1."), ("👀", "La Bête gronde ? Tourne-toi vers elle et regarde-la : +1. Puis tape dessus. Sinon elle te griffe : −1."), ("🛋️", "Tu n’as pas à te cacher. Ce sont eux qui filent sous les meubles.")]
             }
+        case "minuscules": ReglesNuit.lire(m.salon["nuit"].s)
         case "tresor": m.salon["monde"]["moi"].s == "cache" ? [("🗝️", "C’est toi qui caches : un vrai coffre, puis un faux qui mord."), ("👻", "Ensuite, vise le sol et tape : ton fantôme y va, et brouille leurs détecteurs."), ("⏳", "Plus ils mettent de temps à trouver le vrai, plus tu gagnes.")] : [("📳", "Suis les battements du détecteur. Un parchemin te montre la direction du vrai coffre."), ("👻", "Un fantôme brouille tout ? Vise-le et tape quatre fois."), m.salon["monde"]["serrure"].s == "sable" ? ("🏜️", "Les coffres sont ensablés : tape vite l’écran pour les dégager. L’un des deux mord.") : m.salon["monde"]["serrure"].s == "roue" ? ("🔐", "Tourne le téléphone comme une clé, et arrête-toi sur chaque cran. Un des deux coffres mord.") : ("🦷", "Tape vite pour forcer un coffre. Un des deux mord : tape encore pour qu’il te lâche.")]
         default: [("👣", "Va sur la pierre de ton choix avant la fin du décompte. Tape l’écran pour la valider."), ("🌋", "Une des trois va sauter. Si ce n’est pas la tienne, tu gagnes son chiffre."), ("🔥", "Tu as pris feu ? Tape l’écran pour l’éteindre.")]
         }
@@ -256,11 +258,11 @@ struct Jeu: View {
     private var points: Int { let M = m.salon["monde"], T = m.trame; return switch m.salon["jeu"].s { case "traque": M["chasseurs"].l.firstIndex { $0.id == m.moi }.map { T["c"][$0][7].i } ?? 0; case "lave": M["marcheurs"].l.firstIndex { $0.id == m.moi }.map { T["w"][$0][4].i } ?? 0; default: m.fiche["pos"].i } }
     var body: some View {
         ZStack {
-            switch m.salon["jeu"].s { case "traque": JeuTraque(); case "tresor": JeuTresor(); default: JeuLave() }
+            switch m.salon["jeu"].s { case "traque": JeuTraque(); case "tresor": JeuTresor(); case "minuscules": JeuNuit(); default: JeuLave() }
             VStack(spacing: 12) {
                 HStack(alignment: .center) {
                     if m.salon["jeu"].s != "lave" || m.trame["e"].i == 1 { Text("\(Int(m.trame["t"].d.rounded(.up)))").texte(34, .black).monospacedDigit().frame(minWidth: 60).padding(.horizontal, 12).padding(.vertical, 4).plaque() }
-                    Text("\(points) pt\(points > 1 ? "s" : "")").texte(22, .black).foregroundStyle(Color.beurre).padding(.horizontal, 14).padding(.vertical, 10).plaque(); Spacer(); Sortie().frame(width: 50)
+                    if m.salon["jeu"].s == "minuscules" { ScoreNuit() } else { Text("\(points) pt\(points > 1 ? "s" : "")").texte(22, .black).foregroundStyle(Color.beurre).padding(.horizontal, 14).padding(.vertical, 10).plaque() }; Spacer(); Sortie().frame(width: 50)
                 }
                 if let b = m.bulle { Text(b.texte).texte(27, .black).foregroundStyle(Color.nuit).padding(.horizontal, 20).padding(.vertical, 10).plaque(b.bien ? .menthe : .corail).transition(.scale.combined(with: .opacity)).id(b.n) }
                 Spacer()
@@ -421,6 +423,7 @@ struct Podium: View {
         VStack {
             Sortie(); Spacer()
             VStack(spacing: 10) {
+                if !m.salon["moi"]["tenu"].nul { Text("Cet iPhone est à \(m.salon["moi"]["tenu"].s). Rends-le !").texte(19, .heavy).foregroundStyle(Color.nuit).padding(12).frame(maxWidth: .infinity).plaque(.corail, rayon: 14) }
                 Text(m.salon["parole"].s).texte(30, .black).foregroundStyle(Color.beurre).multilineTextAlignment(.center)
                 ForEach(m.salon["classement"].l.indices, id: \.self) { i in let c = m.salon["classement"][i]; HStack { Text("\(c["place"].i)").texte(24, .black).frame(width: 30); Jeton(j: c); Text(c["nom"].s).texte(18, .heavy); Spacer(); Text("\(c["pos"].i)").texte(22, .black) } }
                 if m.chef { Button("Rejouer") { m.agir(["type": "rejouer"]) }.buttonStyle(Bouton()) }

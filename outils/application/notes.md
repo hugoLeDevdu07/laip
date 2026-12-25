@@ -6,4 +6,4 @@ Télécharge le fichier de ton système, ouvre-le, et la page de LAIP s'affiche.
 
 LAIP n'a pas de signature payante : Windows et macOS affichent un avertissement au premier lancement. La marche à suivre est dans le [README](https://github.com/hugoLeDevdu07/laip#installer). `SHA256SUMS.txt` permet de vérifier les fichiers.
 
-**La Traque, Le Trésor et Sol en lave** se jouent sur le plan de la pièce, depuis la page. Pour la réalité augmentée, il faut l'application iPhone LAIP AR. Elle ne s'installe pas d'ici : il faut un Mac avec Xcode et l'iPhone branché, voir le [guide](https://github.com/hugoLeDevdu07/laip/tree/main/ios).
+**La Traque, Le Trésor, Sol en lave et La Nuit des Minuscules** se jouent sur le plan de la pièce, depuis la page. Pour la réalité augmentée, il faut l'application iPhone LAIP AR. Elle ne s'installe pas d'ici : il faut un Mac avec Xcode et l'iPhone branché, voir le [guide](https://github.com/hugoLeDevdu07/laip/tree/main/ios).

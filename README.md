@@ -11,6 +11,7 @@ Des jeux de soirée qui tournent sur ton PC. Les téléphones du même Wi-Fi ser
 - **Minuit moins cinq** : de 2 à 8, le jeu de Noël en 3D. Le Père Noël ronfle, volez ses traîneaux et livrez les cheminées. On penche, on secoue, on tape, on souffle, et on ne réveille pas le chat.
 - **Colosse** : de 2 à 8, grimpez en même temps sur un géant vivant, en 3D. Le premier en haut prend la couronne et le conduit pour faire tomber les autres.
 - **La Traque**, **Le Trésor** et **Sol en lave** : ton vrai salon devient le terrain, en réalité augmentée. Il faut au moins un iPhone avec l'application [LAIP AR](ios/) ; les autres joueurs ont un vrai rôle sur leur téléphone habituel. Sans iPhone, on peut les essayer dans un salon imaginaire.
+- **La Nuit des Minuscules** : deux petits peuples se disputent la lumière dans ton vrai salon. Avec l'iPhone, tu es le géant qui décroche les étoiles ; sans, tu es le Minuscule qui les rapporte au village. Deux clans, ou tous ensemble contre l'ordinateur, et les téléphones changent de mains entre deux nuits.
 - **Labyrinthe**, **Évasion** et **L'ascenseur** : sortir avant de se faire attraper.
 - **Sumo Néon** : pousser les autres hors du ring, dans cinq lieux en 3D.
 - **Sprint Hurlant** : de 2 à 12, crier dans le micro pour courir, secouer pour grimper, se taire sous l'Œil rouge. Six lieux en 3D.
