@@ -141,4 +141,5 @@ test('la Bête ne grandit que si un vrai joueur est là', () => {
   const jouer = (tours, geste, connecte = () => true) => { const s = partie(4); for (let m = 1; m <= tours; m++) { s.manche = m; s.joueurs.forEach((j) => { j.connecte = connecte(m); }); if (geste(m)) s.present(); s.compterPresence(); if (m % 3 === 0) { s.mutation = { votes: {}, choix: [R, R] }; s.adopter(); } } const b = s.pf.bete; return b.generation === 1 ? b.seve : cout(1) + b.seve; };
   assert.equal(jouer(9, () => false), 0, 'personne ne joue'); assert.equal(jouer(9, () => true, () => false), 0, 'téléphones fermés'); assert.ok(Math.abs(jouer(6, () => true) - 2) < 0.01);
   assert.ok(Math.abs(jouer(6, (m) => m % 2 === 1) - 2) < 0.01, 'regarder un tour sur deux compte'); assert.ok(Math.abs(jouer(9, (m) => m === 1) - 2 / 3) < 0.01, 'abandonnée après le premier tour');
+  const s = partie(2); s.joueurs.forEach((j) => { j.connecte = true; }); s.manche = 12; s.present(); s.phase = 'fin'; s.rejouer(); s.manche = 1; s.compterPresence(); assert.ok(!s.toursJoues, 'les gestes de la partie d’avant ne comptent plus');
 });
