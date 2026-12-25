@@ -1,7 +1,7 @@
 // Ce que la Bête fait aux joueurs : chaque caprice, chaque règle, les bons prénoms, et des commentaires partagés entre tous.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { beteVierge, corps, corpsNeuf, cout, FOLIES, folie, grandir, stade, STADES, CIBLES, DECLENCHEURS, EFFETS, FILTRES, observer, validerRegle } from '../lib/bete.js';
+import { beteVierge, corps, corpsNeuf, cout, FOLIES, folie, grandir, stade, STADES, CIBLES, DECLENCHEURS, EFFETS, FILTRES, observer, validerRegle, vueBete } from '../lib/bete.js';
 import { DEFIS } from '../lib/defis.js';
 import { choisirSujets, creerIA } from '../lib/ia.js';
 import { profilVierge } from '../lib/memoire.js';
@@ -102,11 +102,24 @@ test('les plus surprenants d’abord, puis les autres', () => {
   const o = observer(s.joueurs, 40, s.faits); assert.ok(o.texte);
 });
 
-test('la Bête grandit lentement, sans rien perdre, et passe par les sept stades', () => {
-  const b = beteVierge(), arrivees = [], total = (g) => g.yeux + g.cornes + g.tentacules + g.piquants + g.dents + g.taches; let avant = total(b.genes), gouttes = 0;
-  while (stade(b) < STADES.length - 1) { const k = stade(b), c = cout(b.generation), r = grandir(b); gouttes++; assert.ok(total(b.genes) >= avant); avant = total(b.genes); assert.equal(!!r, b.seve === 0); assert.ok(b.seve < c); if (stade(b) > k) { assert.equal(r.stade, STADES[stade(b)].nom); arrivees.push(gouttes); } }
-  assert.deepEqual(arrivees, [6, 19, 39, 75, 123, 183]); for (let i = 0; i < 600; i++) grandir(b); assert.equal(total(b.genes), 50); assert.equal(stade(b), 6);
-  const neuf = corpsNeuf(b), garde = corps(b), g = { a: 1 }; Object.assign(b, { gouts: g, parties: 12, vus: ['x'] }, neuf); assert.equal(stade(b), 0); assert.equal(b.parties, 12); assert.equal(b.gouts, g); assert.deepEqual(b.vus, ['x']); Object.assign(b, garde); assert.equal(stade(b), 6); assert.equal(total(b.genes), 50);
+const total = (g) => ['yeux', 'cornes', 'tentacules', 'piquants', 'dents', 'taches', 'lunes', 'flammes'].reduce((n, k) => n + (g[k] || 0), 0);
+test('la Bête grandit vite au début, puis chaque stade dure environ deux fois plus que le précédent, sans rien perdre', () => {
+  const b = beteVierge(), arrivees = []; let avant = total(b.genes), chemin = 0, gouttes = 0;
+  while (stade(b) < STADES.length - 1) {
+    const k = stade(b), r = grandir(b); gouttes++; assert.ok(total(b.genes) >= avant); avant = total(b.genes); assert.ok(b.seve >= 0 && b.seve < cout(b.generation));
+    const x = stade(b) + vueBete(b).avance; assert.ok(x > chemin, 'chaque goutte se voit'); chemin = x; if (stade(b) > k) { assert.equal(r.stade, STADES[stade(b)].nom); arrivees.push(gouttes); }
+    if (stade(b) < 6) assert.ok(!b.genes.lunes && !b.genes.flammes, 'lunes et flammes attendent Légende');
+  }
+  assert.deepEqual(arrivees, [3, 12, 24, 48, 92, 182, 362, 726, 1446]); const duree = arrivees.map((x, i) => x - (arrivees[i - 1] || 0)); duree.slice(3).forEach((d, i) => assert.ok(d / duree[i + 2] > 1.7 && d / duree[i + 2] < 2.2));
+  assert.equal(vueBete(b).avance, 1); assert.equal(vueBete(b).suivant, null); for (let i = 0; i < 60000; i++) grandir(b); assert.equal(total(b.genes), 76); assert.equal(stade(b), 9);
+  const neuf = corpsNeuf(b), garde = corps(b), g = { a: 1 }; Object.assign(b, { gouts: g, parties: 12, vus: ['x'] }, neuf); assert.equal(stade(b), 0); assert.equal(b.parties, 12); assert.equal(b.gouts, g); assert.deepEqual(b.vus, ['x']); Object.assign(b, garde); assert.equal(stade(b), 9); assert.equal(total(b.genes), 76);
+});
+test('une Bête d’avant la nouvelle courbe garde son stade et ses organes', () => {
+  const anciens = [1, 3, 6, 10, 16, 24, 34];
+  for (let n = 1; n < 120; n++) {
+    const b = { ...beteVierge(), generation: n, seve: 5 }, ancien = anciens.filter((d) => n >= d).length - 1, organes = total(b.genes); if (n % 2) delete b.seve; assert.ok(stade(b) >= ancien); assert.ok(n >= 46 || stade(b) === ancien);
+    const v = vueBete(b); assert.ok(v.avance >= 0 && v.avance <= 1); for (let i = 0; i < 100; i++) grandir(b); assert.ok(total(b.genes) >= organes && b.generation > n && Number.isFinite(b.seve));
+  }
 });
 test('chaque règle apporte une folie, jamais deux fois la même en neuf règles', () => {
   const vues = [], suite = Array.from({ length: 300 }, () => folie(vues)); suite.forEach((f, i) => { assert.ok(f in FOLIES); assert.ok(!suite.slice(Math.max(0, i - 8), i).includes(f)); });

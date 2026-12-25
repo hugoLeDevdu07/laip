@@ -251,21 +251,20 @@ Modules.zombies = (function () {
     }
     var horloge = setInterval(function () { envoyer((cmd[0] || cmd[1]) && performance.now() - ditA > 400); }, 25);
     function placer(e, x, y) { e.style.left = x + 'px'; e.style.top = y + 'px'; }
-    function bas(e) { if (doigt || S.phase !== 'jeu' || e.target.closest && e.target.closest('button, .zo-voile')) return; e.preventDefault(); doigt = { id: e.pointerId, x: e.clientX, y: e.clientY, court: false }; R = manche.offsetWidth / 2; var r = el.getBoundingClientRect(); placer(manche, doigt.x - r.left, doigt.y - r.top); manche.firstChild.style.transform = ''; manche.classList.add('la'); el.classList.add('tient'); guide.classList.add('vu'); }
+    function bas(e) { if (doigt || S.phase !== 'jeu') return; doigt = { id: e.pointerId, x: e.clientX, y: e.clientY, court: false }; R = manche.offsetWidth / 2; var r = el.getBoundingClientRect(); placer(manche, doigt.x - r.left, doigt.y - r.top); manche.firstChild.style.transform = ''; manche.classList.add('la'); el.classList.add('tient'); guide.classList.add('vu'); }
     function bouge(e) {
       if (!doigt || e.pointerId !== doigt.id) return; e.preventDefault(); var x = e.clientX - doigt.x, y = e.clientY - doigt.y, d = Math.sqrt(x * x + y * y), r = el.getBoundingClientRect();
       if (d > R * 1.25) { doigt.x += x * (1 - R * 1.25 / d); doigt.y += y * (1 - R * 1.25 / d); placer(manche, doigt.x - r.left, doigt.y - r.top); x = e.clientX - doigt.x; y = e.clientY - doigt.y; d = R * 1.25; } // le joystick suit le doigt qui déborde
       var q = C.pousser(d, R, Math.min(e.clientX - r.left, r.right - e.clientX, e.clientY - r.top, r.bottom - e.clientY), doigt.court);
       if (q.court && !doigt.court) Effets.vibrer(15); doigt.court = q.court; manche.firstChild.style.transform = 'translate(' + x + 'px,' + y + 'px)'; manche.classList.toggle('court', q.court); commander(d ? x / d * q.m : 0, d ? y / d * q.m : 0);
     }
-    function leve(e) { if (!doigt || e.pointerId !== doigt.id) return; arreter(true); }
     var DIR = { ArrowUp: [0, -1], ArrowRight: [1, 0], ArrowDown: [0, 1], ArrowLeft: [-1, 0], z: [0, -1], w: [0, -1], d: [1, 0], s: [0, 1], q: [-1, 0], a: [-1, 0] };
     function touche(e) { var c = e.key.length === 1 ? e.key.toLowerCase() : e.key; if (S.phase !== 'jeu') return; if (DIR[c]) { e.preventDefault(); if (!e.repeat) { touches[c] = 1; lent = e.shiftKey; aller(); } } else if (c === ' ') { e.preventDefault(); if (!e.repeat) utiliser(); } else if (c === 'Shift') { lent = true; aller(); } }
     var lent = false; function aller() { var x = 0, y = 0; for (var c in touches) if (touches[c]) { x += DIR[c][0]; y += DIR[c][1]; } var d = Math.sqrt(x * x + y * y) || 1, v = lent ? 0.68 : 1; commander(x / d * v, y / d * v); }
     function lache(e) { var c = e.key.length === 1 ? e.key.toLowerCase() : e.key; if (DIR[c]) { touches[c] = 0; aller(); } else if (c === 'Shift') { lent = false; aller(); } }
     function arreter(garde) { if (garde !== true) touches = {}; el.classList.remove('tient'); doigt = null; manche.classList.remove('la', 'court'); commander(0, 0); }
     function utiliser() { if (S.phase === 'jeu') geste({ u: 1 }); }
-    if (window.PointerEvent) { el.addEventListener('pointerdown', bas); window.addEventListener('pointermove', bouge, { passive: false }); window.addEventListener('pointerup', leve); window.addEventListener('pointercancel', leve); action.addEventListener('pointerdown', function (e) { e.preventDefault(); utiliser(); }); } else action.addEventListener('click', utiliser);
+    if (window.PointerEvent) { Doigt.suivre(el, { sauf: '.zo-voile', tenu: function () { return doigt ? doigt.id : null; }, pose: bas, bouge: bouge, leve: function () { arreter(true); } }); action.addEventListener('pointerdown', function (e) { e.preventDefault(); utiliser(); }); } else action.addEventListener('click', utiliser);
     // Safari défile ou zoome parfois malgré touch-action : on l'en empêche pendant le jeu.
     function fige(e) { if (S.phase === 'jeu' && !(e.target.closest && e.target.closest('.zo-voile, .voile')) && e.cancelable) e.preventDefault(); } el.addEventListener('touchmove', fige, { passive: false });
     window.addEventListener('keydown', touche); window.addEventListener('keyup', lache); window.addEventListener('blur', arreter);
@@ -304,7 +303,7 @@ Modules.zombies = (function () {
     function compte(t) { if (S.monde && fus.n !== t.p + '/' + S.monde.fusibles) { fus.n = t.p + '/' + S.monde.fusibles; remplir(fus, compteur(t.p, S.monde.fusibles)); } }
     var garde = veilleur(function () { return S; });
     return { el: el, scene: sc, trame: function (t) { garde.vu(); sc.recevoir(t); if (t.raz) return; compte(t); var e = mienne(); afficherHumeurs(humeur, t, e && e[4] & CHASSE, S.monde ? S.monde.plan.salles.length : 0); if (e) statut.textContent = e[6] + ' pts'; bouton(); },
-      fin: function () { sc.fin(); garde.fin(); clearInterval(horloge); outils.fermer(); if (plein) plein.remove(); document.body.removeAttribute('data-etat'); window.removeEventListener('pointermove', bouge); window.removeEventListener('pointerup', leve); window.removeEventListener('pointercancel', leve); window.removeEventListener('keydown', touche); window.removeEventListener('keyup', lache); window.removeEventListener('blur', arreter); },
+      fin: function () { sc.fin(); garde.fin(); clearInterval(horloge); outils.fermer(); if (plein) plein.remove(); document.body.removeAttribute('data-etat'); window.removeEventListener('keydown', touche); window.removeEventListener('keyup', lache); window.removeEventListener('blur', arreter); },
       maj: function (s) {
         S = s; sc.charger(s); var q = s.phase + s.cle + s.pause + (s.phase === 'fin' ? JSON.stringify(s.classement) : ''); if (q !== cle) { cle = q; signe = null; arreter(); dit = [0, 0]; var c = couvrir(); voile.style.display = c ? '' : 'none'; remplir(voile, c); voile.scrollTop = 0; guide.classList.toggle('vu', s.phase !== 'jeu'); if (s.monde) compte(s.monde.trame); if (s.phase !== 'jeu') { humeur.q = null; remplir(humeur, []); } bouton(); }
         el.classList.toggle('repos', !s.monde); trinquer(); situer();

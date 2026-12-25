@@ -7,7 +7,7 @@ var Credits = (function () {
       lien(DEPOT + '/issues/new', '💬', 'Envoyer un message', 'Une idée, un bug, un mot gentil. Il faut un compte GitHub, et le message est public.'),
       lien(DEPOT, '⭐', 'LAIP sur GitHub', 'Le code, les nouvelles versions et le mode d’emploi.'),
       DON ? lien(DON, '❤️', 'Faire un don', 'Pour soutenir le projet, seulement si tu en as envie.') : null,
-      h('p.note', {}, 'Merci à Bricolage Grotesque (police, licence OFL), three.js (3D, MIT), Supertonic 3 de Supertone (voix, OpenRAIL-M) et au Lefff de Benoît Sagot, Inria (dictionnaire, LGPL-LR). LAIP est sous licence MIT.'));
+      h('p.note', {}, 'Merci à Bricolage Grotesque (police, licence OFL), three.js (3D, MIT), Noto Emoji de Google (visages de deux images d’entrée, Apache 2.0), Supertonic 3 de Supertone (voix, OpenRAIL-M) et au Lefff de Benoît Sagot, Inria (dictionnaire, LGPL-LR). LAIP est sous licence MIT.'));
   }
   return { contenu: contenu };
 })();

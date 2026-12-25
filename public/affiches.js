@@ -68,9 +68,11 @@ var Affiches = (function () {
     if (motif === 2) for (i = 0; i < 26; i++) { var x = (R() * 320).toFixed(0), y = (R() * 150).toFixed(0), t = 8 + R() * 20; s += i % 2 ? '<circle cx="' + x + '" cy="' + y + '" r="' + t.toFixed(0) + '" fill="' + T[i % 4] + '" opacity=".5"/>' : '<rect x="' + x + '" y="' + y + '" width="' + (t * 1.6).toFixed(0) + '" height="' + (t * 1.6).toFixed(0) + '" rx="5" fill="' + T[i % 4] + '" opacity=".5" transform="rotate(' + (R() * 90).toFixed(0) + ' ' + x + ' ' + y + ')"/>'; }
     return svg(nom || 'Jeu', s + '<circle cx="160" cy="78" r="53" fill="' + v.fond + '" opacity=".35"/><circle cx="160" cy="75" r="53" fill="' + v.surface + '" stroke="' + v.accent + '" stroke-width="5"/><text x="160" y="77" font-size="62" text-anchor="middle" dominant-baseline="central">' + echapper(j.icone || '🎲') + '</text>');
   }
-  var FIXES = { bete: bete, blitz: blitz, masques: masques };
+  // Les jeux de l'atelier devenus officiels ont une vraie image (public/affiches/), prise dans leur décor 3D. Le rectangle attend dessous et donne sa couleur à la page (Accueil.teintes). La télé dit « sumo-neon », le hall « cree:sumo-neon ».
+  function photo(titre, fichier, couleur) { return function () { return svg(titre, '<rect width="320" height="150" fill="' + couleur + '"/><image href="/affiches/' + fichier + '.webp?v=' + encodeURIComponent(window.LAIP_version || '') + '" width="320" height="150" preserveAspectRatio="xMidYMid slice"/>'); }; }
+  var FIXES = { bete: bete, blitz: blitz, masques: masques, 'sumo-neon': photo('Sumo Néon', 'sumo-neon', '#e83ab8'), d6257dd9ee: photo('Sprint Hurlant', 'sprint-hurlant', '#ff7a2e'), fc9cc01a07: photo('Tortues Turbo', 'tortues-turbo', '#1f9fe8') };
   return { de: function (j, genes) {
-    try { if (FIXES[j.id]) return FIXES[j.id](genes); var M = typeof Modules !== "undefined" && Modules[j.id]; if (M && M.affiche) return M.affiche(); if (M) return composee({ nom: j.nom, icone: M.icone, ambiance: 'nuit' }); } catch (e) { /* une affiche ratée n'empêche pas de jouer */ }
+    try { var fixe = FIXES[String(j.id).replace(/^cree:/, '')]; if (fixe) return fixe(genes); var M = typeof Modules !== "undefined" && Modules[j.id]; if (M && M.affiche) return M.affiche(); if (M) return composee({ nom: j.nom, icone: M.icone, ambiance: 'nuit' }); } catch (e) { /* une affiche ratée n'empêche pas de jouer */ }
     return composee(j);
   } };
 })();

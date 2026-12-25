@@ -50,11 +50,15 @@ Variables : `PARTY_PORT` (7777 ; le HTTPS prend le suivant), `PARTY_DONNEES` (do
 
 ## Pages périmées
 
+Tout joystick ou bouton qu'on tient passe par `Doigt.suivre` (outils.js) : un nouveau doigt prend toujours la main, et un doigt dont le téléphone a oublié d'annoncer le départ est relâché.
+
 Le serveur envoie sa version avec chaque état. Une page plus ancienne se recharge une fois (`Fraicheur`, outils.js), puis propose un bouton. Tout nouveau script s'ajoute dans index.html avec `?v=__VERSION__`.
 
 ## Affiches
 
 `Affiches.de(jeu)` (affiches.js) dessine l'entrée d'un jeu. Un module fournit la sienne avec `Modules[jeu].affiche()` : un SVG de 320 × 150, fond opaque, sans texte, identifiants préfixés par le jeu.
+
+Un jeu de l'atelier devenu officiel a une vraie image, prise dans son décor 3D : `public/affiches/<jeu>.webp`, 1024 × 480, sans texte, moins de 100 Ko, et une ligne `photo(...)` dans `FIXES`. Sa couleur donne l'ambiance de la page. Le sujet reste au milieu : les bords sont parfois coupés. La même image avec le titre, pour la page du dépôt, va dans `docs/images/`.
 
 ## La Bête : le tour, le décompte et le retour au plateau (depuis la 0.6)
 
@@ -107,6 +111,8 @@ Tout est dans `public/effets.js` (téléphone et télé) et `lib/salon.js` (PC).
 **Versions d'un jeu.** Modifier un jeu, le sien, celui d'un autre ou un jeu livré, le fait évoluer lui-même : même nom, numéro de version interne (`version` : la plus récente, essayée par son créateur et par le `pilote`, le dernier à l'avoir modifiée ; `versionPublique` : celle de tous). Chaque entrée de `versions` garde règles, équilibre et nombre de joueurs, et se reprend depuis la fiche du jeu. Un jeu de `offerts/` porte `livree`, la version de LAIP reçue : pour livrer une évolution, augmente `version` dans son `jeu.json`. Elle prend la place si personne n'a modifié le jeu, sinon elle est proposée (`proposee`) sans rien écraser. Les copies d'avant la 0.7 (`inspire`) rejoignent leur jeu d'origine au démarrage quand elles sont parties de la version jouée.
 
 **Passer un jeu de l'atelier avec les jeux de LAIP.** Un auteur d'un jeu publié le propose depuis sa fiche (`proposer`, `promotion.etat` vaut `demande`). L'hôte accepte ou refuse dans `/hote`, sur le PC seulement (`POST /api/hote` avec `promouvoir` et `oui`). Accepté, le jeu porte `standard` et s'affiche dans le hall avec les autres. Il reste un jeu de l'atelier : mêmes versions, même bac à sable. L'hôte peut revenir en arrière ; retirer ou supprimer le jeu l'enlève aussi.
+
+**Sortir officiellement un jeu livré.** Ajoute `officiel` (la date de sortie, en millisecondes) au `jeu.json` de `offerts/<id>`. Au démarrage suivant, une seule fois par installation, le jeu passe avec ceux de LAIP et sa version livrée devient celle de tous. Une évolution faite sur place par quelqu'un qui n'a pas pris de version de LAIP reste la version jouée. Un jeu supprimé, retiré ou jamais publié ne bouge pas, et l'hôte peut toujours le remettre avec les créations.
 
 **Jeux de l'atelier.** `kit.vibrer(ms, cle)` et `kit.cri(nom, cle)`. La pause y est automatique. En temps réel : `cadence: 20`, `kit.manche(cle, rappel, { flottant: true })`, et un canevas d'au moins 500 unités de large. `offerts/sumo-neon/ecran.js` montre comment glisser d'une vue à l'autre sans à-coups.
 
@@ -205,7 +211,7 @@ Pour voter, le PC montre les dessins à Claude en images, sans aucun nom (`jury`
 
 ## Le corps de la Bête
 
-- **Ce qui reste.** À chaque règle adoptée, une goutte de sève (`grandir`, `lib/bete.js`), un tiers par tour où un humain a joué depuis un téléphone connecté, au tour même ou au précédent (`present`, `lib/salon.js`). Les parties entre joueurs IA, les tours joués sans personne et les scripts sans écran ouvert ne la font pas grandir ; `cout(n)` gouttes font pousser un organe, jamais perdu. `STADES` donne les sept âges. Une partie normale à quatre donne 4,5 gouttes : 1, 4, 9, 17, 27 puis 41 parties environ pour passer au stade suivant.
+- **Ce qui reste.** À chaque règle adoptée, une goutte de sève (`grandir`, `lib/bete.js`), un tiers par tour où un humain a joué depuis un téléphone connecté, au tour même ou au précédent (`present`, `lib/salon.js`). Les parties entre joueurs IA, les tours joués sans personne et les scripts sans écran ouvert ne la font pas grandir ; `cout(n)` gouttes font pousser un organe, jamais perdu ; le surplus de sève sert au suivant. `STADES` donne les dix âges, l'organe où chacun commence et son prix en gouttes. La courbe est logarithmique : chaque stade dure environ deux fois plus que le précédent. Une partie normale à quatre donne 4,5 gouttes, donc les stades arrivent après 1, 3, 5, 11, 20, 40, 80, 160 puis 320 parties environ. Entre deux stades, `avance` (0 à 1) fait grandir son corps et sa jauge à chaque goutte. Pour ajouter un stade : une ligne à la fin de `STADES` (ne jamais changer les `des` existants, une Bête déjà grande reculerait), une taille dans `T` et un dessin dans `public/bete.js`.
 - **Ce qui passe.** Chaque règle déguise aussi la Bête (`FOLIES`) jusqu'à la règle suivante. Ajouter une folie : une ligne dans `FOLIES` et son dessin dans `public/bete.js`. Purement visuel, sans effet sur les gains.
 - Les tics (`TICS`, `public/tv.js`) l'occupent pendant qu'un joueur choisit son dé.
 - `/hote`, sur le PC : la remettre bébé (`corpsNeuf`), ou lui rendre son ancien corps, gardé dans le réglage `bete-avant`. Les goûts, les parties et les profils ne bougent pas.

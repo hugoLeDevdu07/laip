@@ -109,7 +109,7 @@ setInterval(() => { for (const f of pf.flux) if (f.version === 'ancienne') f.rep
 
 // ---------- outils HTTP ----------
 class Refus extends Error { constructor(m, code = 400) { super(m); this.code = code; } }
-const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.woff2': 'font/woff2', '.svg': 'image/svg+xml', '.png': 'image/png', '.json': 'application/json' };
+const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.woff2': 'font/woff2', '.svg': 'image/svg+xml', '.png': 'image/png', '.webp': 'image/webp', '.json': 'application/json' };
 const json = (rep, x, code = 200) => { rep.writeHead(code, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' }); rep.end(JSON.stringify(x)); };
 async function corps(req, max = 40000) {
   // Exiger du JSON empêche une page web quelconque d'agir ici à l'insu du joueur.
@@ -349,7 +349,7 @@ async function traiter(req, rep) {
     const chemin = ['/', '/tv', '/hote'].includes(url.pathname) ? 'index.html' : decodeURIComponent(url.pathname);
     const f = normalize(join(PUBLIC, chemin));
     if (!f.startsWith(PUBLIC + sep) || !extname(f) || !existsSync(f)) throw new Refus('Page introuvable.', 404);
-    rep.writeHead(200, { 'content-type': TYPES[extname(f)] || 'application/octet-stream', 'cache-control': extname(f) === '.woff2' ? 'max-age=86400' : 'no-store', ...(extname(f) === '.woff2' ? { 'access-control-allow-origin': '*' } : {}) });
+    rep.writeHead(200, { 'content-type': TYPES[extname(f)] || 'application/octet-stream', 'cache-control': ['.woff2', '.webp'].includes(extname(f)) ? 'max-age=86400' : 'no-store', ...(extname(f) === '.woff2' ? { 'access-control-allow-origin': '*' } : {}) });
     rep.end(chemin === 'index.html' ? readFileSync(f, 'utf8').replaceAll('__VERSION__', VERSION) : readFileSync(f));
   } catch (e) {
     const code = e.code >= 400 && e.code < 600 ? e.code : e instanceof URIError ? 400 : 400;
