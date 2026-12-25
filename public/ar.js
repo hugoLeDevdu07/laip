@@ -9,9 +9,10 @@ var Modules = window.Modules || {};
   function virgule(x) { return String(x).replace('.', ','); }
   function iPhone() { return /iPhone|iPod/.test(navigator.userAgent); }
 
+  // L'adresse qui a ouvert cette page marche forcément depuis ce téléphone ; celle que le PC se donne, pas toujours (VPN, deux réseaux).
   // Ouvrir l'application : la page demande un code à usage unique, l'application l'échange contre sa propre session.
   function ouvrir() {
-    api('/api/ar/code', {}).then(function (r) { var ip = /^[\d.]+$|^localhost$/.test(location.hostname); location.href = 'laip-ar://entrer?s=' + encodeURIComponent(ip ? r.serveur : location.origin) + '&c=' + r.code; setTimeout(function () { if (!document.hidden) dire('Rien ne s’ouvre ? LAIP AR n’est pas encore installée sur cet iPhone, ou son installation a plus de 7 jours.', 7000); }, 2500); }).catch(function (e) { dire(e.message); });
+    api('/api/ar/code', {}).then(function (r) { var ip = /^[\d.]+$/.test(location.hostname); location.href = 'laip-ar://entrer?s=' + encodeURIComponent(ip ? 'http://' + location.hostname + ':' + r.serveur.split(':').pop() : location.origin) + '&c=' + r.code; setTimeout(function () { if (!document.hidden) dire('Rien ne s’ouvre ? LAIP AR n’est pas encore installée sur cet iPhone, ou son installation a plus de 7 jours.', 7000); }, 2500); }).catch(function (e) { dire(e.message); });
   }
   function boutonAR(texte) { return iPhone() ? h('button.principal', { type: 'button', onclick: ouvrir }, '📱 ' + (texte || 'Ouvrir LAIP AR')) : null; }
 
@@ -87,12 +88,17 @@ var Modules = window.Modules || {};
   function etatCalage(s) { return h('ul.ar-calage', {}, s.joueurs.filter(function (j) { return j.appli; }).map(function (j) { return h('li' + (j.cale ? '.ok' : ''), {}, jetonJoueur(j), h('b', {}, j.nom), h('span', {}, j.cale ? (j.lidar ? 'calé, avec lidar' : 'calé, sans lidar') : 'doit viser l’image')); })); }
   function surface(s) { var m = s.plan ? s.plan.m2 : 0; return h('p.ar-surface', {}, h('b', {}, virgule(m) + ' m²'), m >= s.assez ? ' de sol dégagé. Plus vous en montrez, plus le terrain est grand.' : ' de sol dégagé, il en faut ' + s.assez + '. Passez les iPhone au-dessus du sol, puis des meubles.'); }
 
+  function sansTele(s) { return s.teles ? null : h('p.ar-manque', {}, '📺 Aucune télé ouverte. Sur la télé ou un ordinateur, ouvre ', h('b', {}, location.host + '/tv'), ' : les iPhone y visent une image.'); }
+  function branches(s) { return s.joueurs.some(function (j) { return j.appli; }); }
+
   // ---------- télé ----------
   // L'image repère garde toujours la même place et la même taille : les iPhone s'y recalent pendant toute la partie.
-  function tele(s0) {
+  function tele(s0, live) {
     var S = s0, sc = Scene(null), dit = h('p.dit'), temps = h('b.ar-temps'), voile = h('div.ar-voile'), scores = h('div.ar-scores'), aide = h('p'), cle = null, crie = null;
     function crier(t) { dit.textContent = t; clearTimeout(crie); crie = setTimeout(function () { dit.textContent = ''; }, 4200); }
     function carte() {
+      if (S.phase === 'attente') return h('div.scene.ar-accueil', { style: '--f:' + BEURRE }, h('h1', {}, S.nomJeu), h('div.ar-duo', {}, h('div', {}, h('p.consigne', {}, 'Avec un iPhone : touche « Ouvrir LAIP AR » sur la page, puis vise l’image à gauche.'), etatCalage(S), h('p', {}, S.joueurs.filter(function (j) { return !j.appli; }).map(function (j) { return h('span.ar-qui.oui', {}, jetonJoueur(j), h('small', {}, j.nom)); }))), Tele.qr(live)));
+      if (S.phase === 'calage' && !branches(S)) return h('div.scene', { style: '--f:' + BEURRE }, h('h1', {}, 'On attend un iPhone'), h('p.consigne', {}, 'Sur l’iPhone, touche « Ouvrir LAIP AR » sur la page, puis vise l’image à gauche.'));
       if (S.phase === 'calage') return S.plan && S.plan.l ? h('div.ar-bandeau', {}, h('h2', {}, 'La pièce apparaît'), surface(S), etatCalage(S)) : h('div.scene', { style: '--f:' + BEURRE }, h('h1', {}, 'Visez l’image avec vos iPhone'), h('p.consigne', {}, 'Placez-vous à un ou deux mètres, jusqu’à la vibration. Puis montrez-nous le sol.'), etatCalage(S));
       if (S.phase === 'annonce') return h('div.scene', { style: '--f:' + CORAIL }, h('p.categorie', {}, S.total > 1 ? 'Manche ' + S.manche + ' sur ' + S.total : S.nomJeu), h('h1', {}, S.parole), S.manche === 1 ? h('p.consigne', {}, S.regle) : null, h('p.ar-prudence', {}, S.prudence), h('p', {}, S.joueurs.map(function (j) { return h('span.ar-qui' + (j.pret || j.bot ? '.oui' : ''), {}, jetonJoueur(j), h('small', {}, j.ar ? 'dans la pièce' : 'sur le plan')); })));
       if (S.phase === 'bilan') return h('div.scene.bilan', { style: '--f:' + MENTHE }, h('p.categorie', {}, S.total > 1 ? 'Manche ' + S.manche + ' sur ' + S.total : S.nomJeu), h('h1', {}, S.resultat.titre), verres(S), lignes(S), S.resultat.sousTitre ? h('p.consigne', {}, S.resultat.sousTitre) : null);
@@ -109,11 +115,11 @@ var Modules = window.Modules || {};
     return { el: el, scene: sc, fin: function () { sc.fin(); clearTimeout(crie); },
       trame: function (t) { if (!sc.recevoir(t)) return; direct(t); t.ev.forEach(function (v) { var r = raconter(S, v, t); if (r[0]) { crier(r[0]); if (S.options.voix && ['gronde', 'trouve', 'marche', 'attention'].indexOf(v[0]) >= 0) Voix.dire(r[0]); } bruiter(r[1], true); }); },
       maj: function (s) {
-        S = s; sc.charger(s); aide.textContent = s.demo ? 'Salon imaginaire : aucun iPhone avec LAIP AR n’est branché.' : 'Perdu ? Vise cette image une seconde.'; aide.className = s.demo ? 'ar-demo' : '';
+        S = s; sc.charger(s); aide.textContent = s.phase === 'attente' ? 'Les iPhone visent cette image pour se repérer.' : s.demo ? 'Salon imaginaire : aucun iPhone avec LAIP AR n’est branché.' : 'Perdu ? Vise cette image une seconde.'; aide.className = s.demo && s.phase !== 'attente' ? 'ar-demo' : '';
         var sig = s.joueurs.map(function (j) { return j.id + j.nom + j.emoji; }).join(); if (scores.sig !== sig) { scores.sig = sig; remplir(scores, s.joueurs.map(function (j) { var b = scores['j' + j.id] = h('b', {}, ''); return h('p', {}, jetonJoueur(j), h('span', {}, j.nom), b); })); }
-        if (s.phase === 'jeu') direct(sc.trameDe()); else { temps.textContent = ''; s.joueurs.forEach(function (j) { scores['j' + j.id].textContent = s.phase === 'calage' ? '' : j.pos; }); }
+        if (s.phase === 'jeu') direct(sc.trameDe()); else { temps.textContent = ''; s.joueurs.forEach(function (j) { scores['j' + j.id].textContent = ['attente', 'calage'].indexOf(s.phase) >= 0 ? '' : j.pos; }); }
         if (s.pause) dit.textContent = 'Pause'; else if (dit.textContent === 'Pause') dit.textContent = '';
-        var k = s.phase + s.cle + (s.phase === 'calage' ? JSON.stringify([s.plan && s.plan.m2, s.joueurs]) : s.phase === 'annonce' ? s.joueurs.map(function (j) { return j.pret; }).join() : JSON.stringify(s.classement || s.verres)); if (k !== cle) { cle = k; var c = carte(); remplir(voile, c); voile.style.display = c ? '' : 'none'; voile.classList.toggle('bas', s.phase === 'calage' && !!(s.plan && s.plan.l)); }
+        var k = s.phase + s.cle + (['attente', 'calage'].indexOf(s.phase) >= 0 ? JSON.stringify([s.plan && s.plan.m2, s.joueurs]) : s.phase === 'annonce' ? s.joueurs.map(function (j) { return j.pret; }).join() : JSON.stringify(s.classement || s.verres)); if (k !== cle) { cle = k; var c = carte(); remplir(voile, c); voile.style.display = c ? '' : 'none'; voile.classList.toggle('bas', s.phase === 'calage' && !!(s.plan && s.plan.l)); }
       } };
   }
 
@@ -142,7 +148,8 @@ var Modules = window.Modules || {};
     function carte() {
       var j = qui(S, moi.id); if (S.pause) return h('div.ar-carte', {}, h('h1', {}, 'Pause'));
       function pret() { return j && j.pret ? h('p.attente', {}, 'Prêt. On attend les autres.') : h('button.principal', { type: 'button', onclick: function (e) { e.currentTarget.disabled = true; agir({ type: 'pret' }); } }, 'Prêt'); }
-      if (S.phase === 'calage') return h('div.ar-carte', {}, h('h1', {}, 'Les iPhone découvrent la pièce'), surface(S), etatCalage(S), j && j.appli ? null : boutonAR('J’ai l’application : ouvrir LAIP AR'), S.pretAJouer ? h('button.principal', { type: 'button', onclick: function () { agir({ type: 'pret' }); } }, 'Le plan est bon, on joue') : null);
+      if (S.phase === 'calage' && !branches(S)) return h('div.ar-carte', {}, h('h1', {}, 'On attend un iPhone'), h('p', {}, iPhone() ? 'Ouvre LAIP AR, puis vise l’image affichée sur la télé.' : 'Sur un iPhone qui a LAIP AR, ouvre la page LAIP, touche « Ouvrir LAIP AR », puis vise l’image de la télé.'), sansTele(S), boutonAR(), S.hote !== moi.id ? null : [h('button.secondaire', { type: 'button', onclick: function () { geste({ imaginaire: true }); } }, 'Essayer sans iPhone, dans un salon imaginaire'), h('button.lien', { type: 'button', onclick: function () { agir({ type: 'terminer' }); } }, 'Revenir aux réglages')]);
+      if (S.phase === 'calage') return h('div.ar-carte', {}, h('h1', {}, 'Les iPhone découvrent la pièce'), sansTele(S), surface(S), etatCalage(S), j && j.appli ? null : boutonAR('J’ai l’application : ouvrir LAIP AR'), S.pretAJouer ? h('button.principal', { type: 'button', onclick: function () { agir({ type: 'pret' }); } }, 'Le plan est bon, on joue') : null);
       if (S.phase === 'annonce') return h('div.ar-carte', {}, h('h1', {}, S.parole), h('p', {}, role(j)), h('p.ar-prudence', {}, S.prudence), j && j.ar ? boutonAR() : null, pret());
       if (S.phase === 'jeu' && j && j.ar) return h('div.ar-carte', {}, h('h1', {}, 'Ça se passe dans LAIP AR'), boutonAR());
       if (S.phase === 'bilan') return h('div.ar-carte', {}, h('h1', {}, S.resultat.titre), lignes(S), S.resultat.sousTitre ? h('p', {}, S.resultat.sousTitre) : null, pret());
@@ -170,18 +177,18 @@ var Modules = window.Modules || {};
       },
       maj: function (s) {
         S = s; sc.charger(s); if (s.phase === 'jeu') consigne(sc.trameDe()); else { titre.textContent = s.nomJeu; temps.textContent = ''; parler(''); remplir(pied); pied.k = null; }
-        var j = qui(s, moi.id), k = s.phase + s.cle + s.pause + (j && j.pret) + (j && j.ar) + (s.phase === 'calage' ? JSON.stringify([s.plan && s.plan.m2, s.joueurs, s.pretAJouer]) : '') + (s.monde && s.phase === 'annonce' ? s.monde.moi : ''); if (k !== cle) { cle = k; var c = carte(); remplir(voile, c); voile.style.display = c ? '' : 'none'; } trinquer();
+        var j = qui(s, moi.id), k = s.phase + s.cle + s.pause + (j && j.pret) + (j && j.ar) + (s.phase === 'calage' ? JSON.stringify([s.plan && s.plan.m2, s.joueurs, s.pretAJouer, s.teles]) : '') + (s.monde && s.phase === 'annonce' ? s.monde.moi : ''); if (k !== cle) { cle = k; var c = carte(); remplir(voile, c); voile.style.display = c ? '' : 'none'; } trinquer();
       } };
   }
 
   // ---------- salle d'attente ----------
   function attente(s, moi) {
     var n = s.joueurs.filter(function (j) { return j.appli; }).length, bots = s.joueurs.some(function (j) { return j.bot; }), hote = s.hote === moi.id;
-    return h('div', {}, h('h2', {}, 'Qui est dans la pièce ?'), h('p', {}, n ? pluriel(n, 'iPhone') + ' avec LAIP AR. Les autres jouent sur le plan de la pièce, depuis cette page.' : bots ? 'Aucun iPhone avec LAIP AR pour l’instant. Les joueurs IA marcheront dans un salon imaginaire, et tu joueras sur le plan.' : 'Aucun iPhone avec LAIP AR pour l’instant. Pour essayer sans, ajoute un joueur IA : il marchera dans un salon imaginaire.'),
-      boutonAR(), n ? h('p.note', {}, 'Allume la télé sur LAIP : les iPhone y visent une image pour se repérer tous pareil.') : null, h('p.ar-prudence', {}, s.prudence), hote && s.plan ? h('button.lien', { type: 'button', onclick: function () { agir({ type: 'regler', replan: true }); } }, 'On a changé de pièce : refaire le plan') : null);
+    return h('div', {}, h('h2', {}, 'Qui est dans la pièce ?'), h('p', {}, n ? pluriel(n, 'iPhone') + ' avec LAIP AR. Les autres jouent sur le plan de la pièce, depuis cette page.' : bots ? 'Aucun iPhone avec LAIP AR pour l’instant. Les joueurs IA marcheront dans un salon imaginaire, et tu joueras sur le plan.' : 'Aucun iPhone avec LAIP AR pour l’instant. Tu peux lancer quand même et l’ouvrir ensuite. Pour essayer sans, ajoute un joueur IA : il marchera dans un salon imaginaire.'),
+      boutonAR(), sansTele(s) || h('p.note', {}, 'La télé montre l’image à viser : les iPhone s’en servent pour se repérer tous pareil.'), h('p.ar-prudence', {}, s.prudence), hote && s.plan ? h('button.lien', { type: 'button', onclick: function () { agir({ type: 'regler', replan: true }); } }, 'On a changé de pièce : refaire le plan') : null);
   }
   var ICONES = { traque: '🐾', tresor: '🗝️', lave: '🌋' }, DEPARTS = { traque: 'Lâcher la Bête dans le salon', tresor: 'Cacher le trésor', lave: 'Faire fondre le sol' }, DUREES = { traque: 'Temps par manche', tresor: 'Temps pour chercher', lave: 'Nombre de vagues' };
   Object.keys(ICONES).forEach(function (jeu) {
-    Modules[jeu] = { icone: ICONES[jeu], affiche: D.AFFICHES[jeu], depart: DEPARTS[jeu], duree: DUREES[jeu], trinque: jeu === 'lave' ? 'À la fin, le dernier trinque.' : 'À chaque manche, le dernier trinque.', signature: function (s) { return [!!s.plan, s.joueurs.map(function (j) { return j.appli; })]; }, etiquette: function (j, s) { return (j.appli ? '📱 dans la pièce' : j.bot ? 'joueur IA' : 'sur le plan') + (j.id === s.hote ? ', hôte' : ''); }, attente: attente, telephone: telephone, tele: tele };
+    Modules[jeu] = { icone: ICONES[jeu], affiche: D.AFFICHES[jeu], depart: DEPARTS[jeu], duree: DUREES[jeu], trinque: jeu === 'lave' ? 'À la fin, le dernier trinque.' : 'À chaque manche, le dernier trinque.', signature: function (s) { return [!!s.plan, !!s.teles, s.joueurs.map(function (j) { return j.appli; })]; }, etiquette: function (j, s) { return (j.appli ? '📱 dans la pièce' : j.bot ? 'joueur IA' : 'sur le plan') + (j.id === s.hote ? ', hôte' : ''); }, attente: attente, telephone: telephone, tele: tele };
   });
 })();

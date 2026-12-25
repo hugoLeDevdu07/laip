@@ -89,7 +89,7 @@
     if (page === '/hote') return monter('hote', ecranHote);
     if (page === '/tv') {
       coinDuPC(!s || s.phase === 'attente');
-      if (!s || s.phase === 'attente') return monter('tv-attente' + (s ? s.id : ''), function () { return Tele.attente(live); });
+      if (!s || s.phase === 'attente' && !s.ar) return monter('tv-attente' + (s ? s.id : ''), function () { return Tele.attente(live); });
       if (moduleDe(s)) return monter('tv-' + s.jeu + s.id, function () { return moduleDe(s).tele(s, live); });
       if (s.phase === 'fin') return monter('tv-fin' + s.id + s.cle, function () { return Tele.fin(s, live); });
       return monter('tv-partie' + s.id + s.nbCases, function () { return Tele.partie(s, live.bete); });

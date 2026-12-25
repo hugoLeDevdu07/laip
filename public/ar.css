@@ -7,6 +7,8 @@
 .ar-scene { position: relative; flex: 1; min-height: 0; background: #0b1916; border-radius: 22px; overflow: hidden; }
 .ar-voile { position: absolute; top: 0; right: 0; bottom: 0; left: 0; overflow: auto; display: flex; padding: 8px; background: rgba(11, 25, 22, .72); } .ar-voile > * { margin: auto; }
 .ar-carte { width: 100%; background: var(--nuit); border: 4px solid var(--beurre); border-radius: 26px; padding: 18px 16px; text-align: center; } .ar-carte .podium li, .ar-lignes li { text-align: left; }
+.ar-manque { font-weight: 700; color: var(--corail); } .ar-carte .secondaire { margin-top: 10px; }
+.ar-tv .ar-duo { display: flex; align-items: center; justify-content: center; gap: 3vw; text-align: left; } .ar-tv .ar-duo .qr { flex: none; } .ar-tv .ar-duo .ar-calage { flex-wrap: wrap; }
 .ar-prudence { font-weight: 700; color: var(--beurre); } .ar-surface b { font-size: 1.5em; color: var(--menthe); font-variant-numeric: tabular-nums; }
 .ar-calage li { display: flex; align-items: center; gap: 10px; margin: 8px 0; padding: 8px 12px; border-radius: 16px; background: var(--mousse); } .ar-calage span:last-child { margin-left: auto; color: var(--corail); font-weight: 700; } .ar-calage .ok span:last-child { color: var(--menthe); }
 .ar-lignes li { display: flex; align-items: center; gap: 10px; margin: 8px 0; padding: 8px 12px; border-radius: 16px; background: var(--mousse); } .ar-lignes li div { flex: 1; min-width: 0; line-height: 1.2; } .ar-lignes small { display: block; } .ar-lignes li > b { font-size: 22px; font-variant-numeric: tabular-nums; } .ar-lignes .ok > b { color: var(--beurre); }
