@@ -1,7 +1,7 @@
 // Ce que la Bête fait aux joueurs : chaque caprice, chaque règle, les bons prénoms, et des commentaires partagés entre tous.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { beteVierge, corps, corpsNeuf, cout, FOLIES, folie, grandir, stade, STADES, CIBLES, DECLENCHEURS, EFFETS, FILTRES, observer, validerRegle, vueBete } from '../lib/bete.js';
+import { beteVierge, corps, corpsNeuf, cout, FOLIES, folie, grandir, orienter, regleAuHasard, stade, STADES, CIBLES, DECLENCHEURS, EFFETS, FILTRES, observer, validerRegle, vueBete } from '../lib/bete.js';
 import { DEFIS } from '../lib/defis.js';
 import { choisirSujets, creerIA } from '../lib/ia.js';
 import { profilVierge } from '../lib/memoire.js';
@@ -120,6 +120,16 @@ test('une Bête d’avant la nouvelle courbe garde son stade et ses organes', ()
     const b = { ...beteVierge(), generation: n, seve: 5 }, ancien = anciens.filter((d) => n >= d).length - 1, organes = total(b.genes); if (n % 2) delete b.seve; assert.ok(stade(b) >= ancien); assert.ok(n >= 46 || stade(b) === ancien);
     const v = vueBete(b); assert.ok(v.avance >= 0 && v.avance <= 1); for (let i = 0; i < 100; i++) grandir(b); assert.ok(total(b.genes) >= organes && b.generation > n && Number.isFinite(b.seve));
   }
+});
+test('la Bête aide un peu le bas du classement et freine un peu le haut', () => {
+  for (const effet of Object.keys(EFFETS)) for (const cible of Object.keys(CIBLES)) for (const filtre of Object.keys(FILTRES)) {
+    const r = orienter({ nom: 'r', quand: 'gagne', filtre, cible, effet, valeur: 1 }), bon = ['avance', 'carte', 'bouclier'].includes(effet); assert.ok(validerRegle(r));
+    if (['tete', 'dernier'].includes(cible)) assert.equal(r.cible, bon ? 'dernier' : 'tete'); else assert.equal(r.cible, cible);
+    if (cible === 'lui' && filtre !== 'toujours') assert.equal(r.filtre, bon || effet === 'vole' ? 'si_dernier' : 'si_en_tete');
+  }
+  for (let i = 0; i < 3000; i++) { const r = regleAuHasard(); assert.ok(!(['recule', 'vole', 'penalite'].includes(r.effet) && r.cible === 'dernier') && !(['avance', 'carte', 'bouclier'].includes(r.effet) && r.cible === 'tete'), r.texte); }
+  const seisme = (pos) => { const t = pos.map(() => 0); let n = 0; while (n < 4000) { const s = partie(4); s.joueurs.forEach((j, i) => { j.pos = pos[i]; }); s.caprice(); if (s.evt.type !== 'seisme') continue; n++; s.joueurs.forEach((j, i) => { t[i] += j.pos - pos[i]; assert.ok(Math.abs(j.pos - pos[i]) <= 2); }); } return t.map((x) => x / n); };
+  const g = seisme([24, 16, 14, 6]); assert.ok(g[0] < -0.9 && g[0] > -1.4 && g[3] > 0.9 && g[3] < 1.4 && Math.abs(g[1] + g[2]) < 0.3, g.join(' ')); assert.ok(seisme([10, 10, 10, 10]).every((x) => Math.abs(x) < 0.12), 'table groupée : rien ne change');
 });
 test('chaque règle apporte une folie, jamais deux fois la même en neuf règles', () => {
   const vues = [], suite = Array.from({ length: 300 }, () => folie(vues)); suite.forEach((f, i) => { assert.ok(f in FOLIES); assert.ok(!suite.slice(Math.max(0, i - 8), i).includes(f)); });

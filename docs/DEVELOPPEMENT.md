@@ -229,6 +229,14 @@ Pour voter, le PC montre les dessins à Claude en images, sans aucun nom (`jury`
 - Les tics (`TICS`, `public/tv.js`) l'occupent pendant qu'un joueur choisit son dé.
 - `/hote`, sur le PC : la remettre bébé (`corpsNeuf`), ou lui rendre son ancien corps, gardé dans le réglage `bete-avant`. Les goûts, les parties et les profils ne bougent pas.
 
+## Le coup de pouce de la Bête
+
+- La Bête aide un peu les derniers et freine un peu les premiers, sans jamais décider à la place des joueurs. Réglages : `COUP_DE_POUCE`, `lib/equilibre.js`.
+- **Séisme.** Chacun glisse d'une ou deux cases ; plus on est loin devant la moyenne de la table, plus la glissade va vers l'arrière, et l'inverse pour ceux du bas (1,2 case en moyenne au plus). Table groupée : aucun effet.
+- **Événements.** La langue sur le premier et le cadeau au dernier deviennent plus fréquents quand la course s'étire.
+- **Nouvelles règles.** `orienter` (`lib/bete.js`) : une règle qui nomme le premier ou le dernier donne au dernier et prend au premier, y compris celles écrites par l'IA.
+- À vérifier après tout changement : `node outils/ecart-mesures.js 10000 4`. Le meilleur doit rester favori, et perdre exprès ne doit jamais payer.
+
 ## Le classement d'un mini-jeu
 
 `perf` donne une note à la réponse, et cette note seule fait la place. Elle suit ce que le joueur voit : millisecondes, pourcentage, nombre de clics, écart à la cible, bonne réponse puis temps. Le passé du joueur n'y entre pas : la difficulté se règle sur le niveau moyen de la table (`niveau` dans `lib/defis.js`), et tout le monde joue la même épreuve. À plusieurs manches, on additionne les places, puis la performance départage. Les ex æquo se partagent les gains de leurs places.
