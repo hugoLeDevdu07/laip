@@ -30,6 +30,7 @@ import './lib/noel.js';
 import './lib/wagon.js';
 import './lib/marathon.js';
 import './lib/ar.js';
+import './lib/ar-nuit.js';
 import { creerAtelier } from './lib/atelier/index.js';
 
 const ICI = dirname(fileURLToPath(import.meta.url)), PUBLIC = join(ICI, 'public');

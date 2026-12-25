@@ -23,6 +23,19 @@ struct PlanPiece {
         }
         return m
     }
+    /// Les cases où le scan a reconnu un mur, une porte fermée ou une fenêtre : pleine hauteur, même si l'on n'en a vu que le bas.
+    /// Il faut plusieurs points par case : une facette mal reconnue ne dresse pas un mur au milieu du salon.
+    static func dresser(_ m: inout Morceau, _ murs: [SIMD3<Float>], assez: Int = 3) {
+        var n: [Int: Int] = [:]; for p in murs where p.y > 0.3 && p.y < plafond { if let i = numero(p.x, p.z) { n[i, default: 0] += 1 } }
+        for (i, k) in n where k >= assez { var v = m[i] ?? SIMD2(-1, 0); v.x = plafond - 0.05; m[i] = v }
+    }
+    /// Une surface verticale vue par ARKit, sans lidar : des points tout du long, si elle monte assez haut pour être un mur.
+    static func longer(_ bord: [SIMD3<Float>]) -> [SIMD3<Float>] {
+        guard let a = bord.first, let haut = bord.map(\.y).max(), let bas = bord.map(\.y).min(), haut > 1.2, haut - bas > 0.7 else { return [] }
+        func plat(_ p: SIMD3<Float>, _ q: SIMD3<Float>) -> Float { simd_distance(SIMD2(p.x, p.z), SIMD2(q.x, q.z)) }
+        let b = bord.max { plat($0, a) < plat($1, a) }!, c = bord.max { plat($0, b) < plat($1, b) }!, d = plat(b, c); guard d > 0.4 else { return [] }
+        return stride(from: Float(0), through: 1, by: 0.05 / d).map { let q = b + (c - b) * $0; return SIMD3(q.x, 1, q.z) }
+    }
     mutating func poser(_ m: Morceau, cle: String) { morceaux[cle] = m }
     mutating func oublier(_ cle: String) { morceaux[cle] = nil }
     mutating func vider() { morceaux = [:] }

@@ -91,7 +91,8 @@ struct Contexte {
     private func lancer(neuf: Bool) {
         guard let vue, ARWorldTrackingConfiguration.isSupported else { return }
         let c = ARWorldTrackingConfiguration(); c.planeDetection = [.horizontal, .vertical]; c.environmentTexturing = .automatic
-        if lidar { c.sceneReconstruction = .mesh }
+        // Le lidar dit aussi ce qu'est chaque facette : un mur vu à moitié reste un mur.
+        if lidar { c.sceneReconstruction = ARWorldTrackingConfiguration.supportsSceneReconstruction(.meshWithClassification) ? .meshWithClassification : .mesh }
         // Les vrais gens passent devant les bestioles, et la profondeur dit ce qui est caché.
         var s: ARConfiguration.FrameSemantics = lidar ? [.sceneDepth] : []
         if ARWorldTrackingConfiguration.supportsFrameSemantics(s.union(.personSegmentationWithDepth)) { s.insert(.personSegmentationWithDepth) }
@@ -118,12 +119,11 @@ struct Contexte {
         #if targetEnvironment(simulator)
         // Personne ne touche l'écran : le simulateur cache ses coffres tout seul, après avoir visé un moment.
         if m.phase == "jeu", m.salon["jeu"].s == "tresor", let k = cachette { if tours["vise"] == nil { tours["vise"] = temps }; if temps - tours["vise"]! > 5 { tours["vise"] = nil; m.agir(["type": "jeu", "v": ["cache": k]]) } }
-        if tous(0.45, "doigts") { taper(); secouer(); if m.trame["f"].b { geste("cran") } }
+        if tous(0.45, "doigts") { taper(); if m.trame["f"].b || aClef { geste("cran") } }
         let c = contexte(dt); simu.aVoir = (scene as? SceneLave)?.aVoir; simu.bouger(c, planVu); oeil = simu.oeil; regard = simu.regard; m.sons.ecouter(simu.camera.transformMatrix(relativeTo: nil))
         #else
+        // Seul le gyroscope sert, pour la serrure à tourner. Jamais de secousse : elle fait perdre ses repères à la caméra, et le sol se décale.
         chargerImage(); tourner(Float(mouvement.deviceMotion?.rotationRate.z ?? 0), dt)
-        // Une secousse franche, mais pas un lancer : la main garde le téléphone. Un aller-retour compte une fois ou deux.
-        if let a = mouvement.deviceMotion?.userAcceleration, a.x * a.x + a.y * a.y + a.z * a.z > 1.2, tous(0.16, "secousse") { secouer() }
         if let f = vue.session.currentFrame {
             regarder(f); let w = f.camera.transform; m.sons.ecouter(w)
             if let repere { oeil = repere.versCommun(SIMD3(w.columns.3.x, w.columns.3.y, w.columns.3.z)); regard = repere.directionCommune(-SIMD3(w.columns.2.x, w.columns.2.y, w.columns.2.z)); racine.transform = Transform(matrix: repere.matrice); surveiller(f) }
@@ -147,7 +147,7 @@ struct Contexte {
         let veut = ["annonce", "jeu"].contains(m.phase) && m.dansLaPiece ? "\(s["jeu"].s)\(s["manche"].i)" : ""
         if veut != sceneDe {
             sceneDe = veut; scene?.racine.removeFromParent(); scene = nil; m.fleche = nil; m.feu = 0; lumiere = .init()
-            if !veut.isEmpty { scene = switch s["jeu"].s { case "traque": SceneTraque(m, self); case "tresor": SceneTresor(m, self); default: SceneLave(m, self) }; racine.addChild(scene!.racine) }
+            if !veut.isEmpty { scene = switch s["jeu"].s { case "traque": SceneTraque(m, self); case "tresor": SceneTresor(m, self); case "minuscules": SceneNuit(m, self); default: SceneLave(m, self) }; racine.addChild(scene!.racine) }
         }
     }
     func razer() { sceneDe = "-"; changer() }
@@ -165,36 +165,38 @@ struct Contexte {
     func taper() {
         guard enJeu else { return }; let T = m.trame
         switch m.salon["jeu"].s {
-        case "traque": if let k = rang("chasseurs"), T["c"][k][5].i >= 100 || T["b"][2].i == 3 { m.sons.toucher(1); geste("tape") }
+        case "traque": if let k = rang("chasseurs"), T["c"][k][5].i >= 100 || T["c"][k][9].b || T["b"][2].i == 3 { m.sons.toucher(1); geste("tape") }
+        case "minuscules": if let k = rang("geants") { let g = T["g"][k]; if g[5].i > 0 { m.sons.toucher(1); geste("tape") } else if g[6].i == 0, !g[7].s.isEmpty, g[7].s != "lune" { m.sons.toucher(1); geste("tape") } }
         case "tresor":
             if m.salon["monde"]["moi"].s == "cache" { if T["e"].i == 1, let p = surface() { m.sons.toucher(); m.sons.jouer(.spectre, volume: 0.5); (scene as? SceneTresor)?.appeler(p); m.agir(["type": "jeu", "v": ["hante": [Double(p.x), Double(p.z)]]]) } }
-            else if T["f"].b { if serrure == "coups" { m.sons.toucher(1); m.sons.jouer(.bois, volume: 0.6); geste("tape") } }
+            else if let k = rang("chercheurs"), T["k"][k][4].i > 0 { m.sons.toucher(1); geste("tape") }
+            else if T["f"].b { if serrure != "roue" { m.sons.toucher(1); m.sons.jouer(serrure == "sable" ? .gratte : .bois, volume: 0.6); geste("tape") } }
             else if T["s"].b { m.sons.toucher(1); geste("tape") }
-        default: if T["e"].i == 1 { m.sons.toucher(); geste("tape") }
-        }
-    }
-    func secouer() {
-        guard enJeu else { return }; let T = m.trame
-        switch m.salon["jeu"].s {
-        case "traque": if let k = rang("chasseurs"), T["c"][k][9].b { m.sons.toucher(1); geste("secoue") }
-        case "tresor": if let k = rang("chercheurs"), T["k"][k][4].i > 0 || T["f"].b && serrure == "sable" { m.sons.toucher(1); if T["f"].b { m.sons.jouer(.gratte, volume: 0.7) }; geste("secoue") }
-        default: if m.feu > 0 { m.sons.toucher(1); m.feu = max(0, m.feu - 0.17); if m.feu < 0.05 { m.feu = 0; m.sons.jouer(.cale); m.dire("Éteint !") } }
+        default:
+            if m.feu > 0 { m.sons.toucher(1); m.feu = max(0, m.feu - 0.17); if m.feu < 0.05 { m.feu = 0; m.sons.jouer(.cale); m.dire("Éteint !") } }
+            if T["e"].i == 1 { m.sons.toucher(); geste("tape") }
         }
     }
 
     private var serrure: String { m.salon["monde"]["serrure"].s }
-    /// La serrure de la crypte : le téléphone est la clé. Le doigt sent chaque cran.
+    /// Le téléphone sert-il de clé ? Devant la serrure de la crypte, ou devant la Lune quand un des siens la tient.
+    private var aClef: Bool {
+        let T = m.trame; if m.salon["jeu"].s == "tresor" { return serrure == "roue" && T["f"].b }; guard m.salon["jeu"].s == "minuscules", let k = rang("geants") else { return false }
+        return T["g"][k][7].s == "lune" && T["l"][5 + m.salon["monde"]["geants"][k][1].i].b
+    }
+    /// Le doigt sent chaque cran.
     private func tourner(_ vitesse: Float, _ dt: Float) {
-        guard enJeu, m.salon["jeu"].s == "tresor", serrure == "roue", m.trame["f"].b else { if m.roue != Roue() { m.roue = Roue() }; return }
+        guard enJeu, aClef else { if m.roue != Roue() { m.roue = Roue() }; return }
         var r = m.roue; let avant = r.dessus, saute = r.tourner(vitesse, dt); if saute { m.sons.cogner(); m.sons.jouer(.bois); geste("cran") } else if r.dessus != avant { m.sons.toucher(0.6) }; m.roue = r
     }
 
     // ---------- ce que l'on envoie ----------
-    private func annoncerCalage() { Task { try? await m.serveur.jouer(["cale": true, "lidar": lidar, "gestes": true, "serrures": true]) } }
+    private func annoncerCalage() { Task { try? await m.serveur.jouer(["cale": true, "lidar": lidar, "gestes": true, "serrures": true, "minuscules": true]) } }
     private func envoyerPosition() {
         guard m.jeuAR, ["calage", "annonce", "jeu"].contains(m.phase) else { return }; numero += 1
         let a = [oeil.x, oeil.y, oeil.z, regard.x, regard.y, regard.z].map { (Double($0) * 1000).rounded() / 1000 }; var v: [String: Any] = ["p": a, "n": numero]
         if m.phase == "jeu", m.salon["jeu"].s == "traque" { v["vu"] = petitVise() ?? NSNull() }
+        if m.phase == "jeu", let s = scene as? SceneNuit { v["vu"] = s.viser(m.trame, m.salon["monde"], moi: m.moi, oeil, regard, visible: { !self.planVu.mur(SIMD2(self.oeil.x, self.oeil.z), SIMD2($0.x, $0.z)) && self.visible($0) }) ?? NSNull() }
         m.serveur.position(v)
     }
     private func petitVise() -> Any? {
@@ -240,6 +242,11 @@ struct Contexte {
         if let y, y < f.camera.transform.columns.3.y - 0.5 { solY = y }
         guard let repere else { return }; let inverse = repere.matrice.inverse
         for a in plans {
+            if a.alignment == .vertical {
+                // Sans lidar, ce sont les seuls murs que l'on connaisse.
+                if !lidar { let k = inverse * a.transform, bord = a.geometry.boundaryVertices.map { p -> SIMD3<Float> in let q = k * SIMD4(p, 1); return SIMD3(q.x, q.y, q.z) }; var m: PlanPiece.Morceau = [:]; PlanPiece.dresser(&m, PlanPiece.longer(bord), assez: 1); piece.poser(m, cle: "surface" + a.identifier.uuidString) }
+                continue
+            }
             if lidar && (a.alignment != .horizontal || abs((a.transform * SIMD4(a.center, 1)).y - repere.sol) > 0.1) { continue }
             let k = inverse * a.transform, l = PlanPiece.remplir(a.geometry.boundaryVertices, pas: 0.12).map { p -> SIMD3<Float> in let q = k * SIMD4(p, 1); return SIMD3(q.x, q.y, q.z) }
             piece.poser(PlanPiece.ranger(l), cle: "surface" + a.identifier.uuidString)
@@ -251,7 +258,18 @@ struct Contexte {
         let l = f.anchors.compactMap { $0 as? ARMeshAnchor }; guard let repere, !l.isEmpty else { return }; suivant = (suivant + 1) % l.count
         let a = l[suivant], g = a.geometry.vertices, k = repere.matrice.inverse * a.transform, base = g.buffer.contents().advanced(by: g.offset); var p: [SIMD3<Float>] = []; p.reserveCapacity(g.count)
         for i in 0..<g.count { let v = base.advanced(by: g.stride * i).assumingMemoryBound(to: Float.self), q = k * SIMD4(v[0], v[1], v[2], 1); p.append(SIMD3(q.x, q.y, q.z)) }
-        piece.poser(PlanPiece.ranger(p), cle: a.identifier.uuidString)
+        var m = PlanPiece.ranger(p); PlanPiece.dresser(&m, facettesDeMur(a.geometry, p)); piece.poser(m, cle: a.identifier.uuidString)
+    }
+    /// Le milieu de chaque facette que le lidar reconnaît comme un mur, une porte ou une fenêtre. `p` : les sommets, déjà dans le repère commun.
+    private func facettesDeMur(_ g: ARMeshGeometry, _ p: [SIMD3<Float>]) -> [SIMD3<Float>] {
+        guard let sortes = g.classification, g.faces.bytesPerIndex == 4, g.faces.indexCountPerPrimitive == 3 else { return [] }
+        let s = sortes.buffer.contents().advanced(by: sortes.offset), f = g.faces.buffer.contents(); var l: [SIMD3<Float>] = []
+        for i in 0..<min(g.faces.count, sortes.count) {
+            guard let k = ARMeshClassification(rawValue: Int(s.advanced(by: sortes.stride * i).assumingMemoryBound(to: UInt8.self).pointee)), k == .wall || k == .door || k == .window else { continue }
+            let t = f.advanced(by: i * 12).assumingMemoryBound(to: UInt32.self), a = Int(t[0]), b = Int(t[1]), c = Int(t[2]); guard max(a, b, c) < p.count else { continue }
+            l.append((p[a] + p[b] + p[c]) / 3)
+        }
+        return l
     }
     /// La profondeur mesurée par le lidar dans une direction, en mètres. `u`, `v` : de 0 à 1 dans l'image de la caméra.
     private func profondeur(_ carte: CVPixelBuffer, _ u: Float, _ v: Float) -> Float? {
@@ -264,7 +282,7 @@ struct Contexte {
         let c = f.camera.transform.inverse * SIMD4(repere.versMonde(p), 1), z = -c.z, k = f.camera.intrinsics, t = f.camera.imageResolution; guard z > 0.1 else { return false }
         CVPixelBufferLockBaseAddress(carte, .readOnly); defer { CVPixelBufferUnlockBaseAddress(carte, .readOnly) }
         guard let d = profondeur(carte, (k[0][0] * c.x / z + k[2][0]) / Float(t.width), (k[2][1] - k[1][1] * c.y / z) / Float(t.height)) else { return true }
-        return d > z - 0.3
+        return d > z - 0.15 // trente centimètres laissaient voir, et toucher, derrière une cloison
     }
     /// La sécurité : un obstacle devant soi pendant qu'on avance, ou une allure de course.
     private func surveiller(_ f: ARFrame) {

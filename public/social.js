@@ -10,7 +10,7 @@ var Social = (function () {
     if (S.ici && !attente) attente = setTimeout(function () { attente = null; S.ici = false; S.change(); }, 3500);
   };
   // Un jeu peut rester immersif : chacun a sa propre cabine dans L'ascenseur, et un jeu créé doit dire qu'il sait faire.
-  S.permis = function (s) { return s.cree ? !!s.cree.social : s.jeu !== 'ascenseur' && ['traque', 'tresor', 'lave'].indexOf(s.jeu) < 0; };
+  S.permis = function (s) { return s.cree ? !!s.cree.social : s.jeu !== 'ascenseur' && ['traque', 'tresor', 'lave', 'minuscules'].indexOf(s.jeu) < 0; };
   S.actif = function (s) { return !!s && S.ici && S.permis(s) && (s.options || {}).ecran === 'social'; };
   // Le mini-jeu en cours garde le mode de son départ ; sans télé, sa manette montre tout.
   S.manette = function (s) { return !!s.defi && !!s.defi.social && S.ici; };

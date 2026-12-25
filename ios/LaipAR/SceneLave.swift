@@ -88,7 +88,7 @@ import UIKit
     /// Il se dresse devant le joueur, à deux ou trois mètres, loin des pierres. Dans une petite pièce, au plus loin.
     private func dresser(_ c: Contexte) {
         guard !titan.debout else { return }; let vers = simd_normalize(SIMD2(c.regard.x, c.regard.z) + SIMD2(0.001, 0)); var mieux: (Float, SIMD2<Float>)?
-        for i in stride(from: 0, to: c.plan.cases.count, by: 3) where c.plan.nature(i).0 == .sol { let q = c.plan.centre(i), d = q - SIMD2(c.oeil.x, c.oeil.z), n = simd_length(d); guard n > 1.3, n < 4 else { continue }; let loin = pierres.map { simd_distance(SIMD2($0.e.position.x, $0.e.position.z), q) }.min() ?? 9, note = dot(d / n, vers) * 1.5 - abs(n - 2.4) + min(0.8, loin) * 2; if note > mieux?.0 ?? -99 { mieux = (note, q) } }
+        for i in stride(from: 0, to: c.plan.cases.count, by: 3) where c.plan.nature(i).0 == .sol { let q = c.plan.centre(i), ici = SIMD2(c.oeil.x, c.oeil.z), d = q - ici, n = simd_length(d); guard n > 1.3, n < 4, !c.plan.frole(q, 0.6), !c.plan.mur(ici, q) else { continue }; let loin = pierres.map { simd_distance(SIMD2($0.e.position.x, $0.e.position.z), q) }.min() ?? 9, note = dot(d / n, vers) * 1.5 - abs(n - 2.4) + min(0.8, loin) * 2; if note > mieux?.0 ?? -99 { mieux = (note, q) } }
         guard let q = mieux?.1 else { return }; titan.racine.position = [q.x, 0, q.y]; titan.debout = true; m.sons.jouer(.grogne, ici: monde.versMonde([q.x, 1, q.y])); m.sons.cogner()
     }
     private func melange(_ a: UIColor, _ b: UIColor, _ k: CGFloat) -> UIColor {

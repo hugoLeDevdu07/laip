@@ -39,11 +39,11 @@ jobs:
         run: |
           set -o pipefail
           xcodebuild -project ios/LaipAR.xcodeproj -scheme LaipAR -destination "id=$PETIT" -derivedDataPath construction test | tee essais.log | grep -E 'error:|Test Case.*(passed|failed)|TEST|XCTAssert' || { tail -60 essais.log; exit 1; }
-      - name: Trois parties entières contre le vrai serveur, sur les deux écrans
+      - name: Quatre parties entières contre le vrai serveur, sur les deux écrans
         run: |
           app=construction/Build/Products/Debug-iphonesimulator/LaipAR.app; code=0
           xcrun simctl bootstatus "$PETIT" -b; xcrun simctl install "$PETIT" "$app"; node outils/ar-simulateur.js "$PETIT" images/petit || code=1; xcrun simctl shutdown "$PETIT"
-          xcrun simctl bootstatus "$GRAND" -b; xcrun simctl install "$GRAND" "$app"; node outils/ar-simulateur.js "$GRAND" images/grand lave || code=1
+          xcrun simctl bootstatus "$GRAND" -b; xcrun simctl install "$GRAND" "$app"; node outils/ar-simulateur.js "$GRAND" images/grand lave,minuscules || code=1
           ls ~/Library/Logs/DiagnosticReports 2>/dev/null | grep -i laip && cp ~/Library/Logs/DiagnosticReports/LaipAR* images/ || true
           exit $code
       - name: Les images en petit dans le journal, pour qui ne peut pas ouvrir l'archive

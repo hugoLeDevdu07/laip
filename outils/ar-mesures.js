@@ -6,10 +6,10 @@ import { JUSTE, Lave, PIERRES, VAGUES, VISEES } from '../lib/ar-lave.js';
 
 const moy = (l) => l.reduce((a, b) => a + b, 0) / Math.max(1, l.length), r2 = (x) => Math.round(x * 100) / 100, plan = Plan.temoin();
 const liste = (n, p, plus = {}) => Array.from({ length: n }, (_, i) => ({ id: p + i, ia: true, ...plus }));
-// `doigts` : les chasseurs tapent et secouent comme un humain, 0,35 s de réaction puis quatre secousses par seconde.
+// `doigts` : les chasseurs tapent comme un humain, 0,35 s de réaction puis cinq tapes par seconde.
 export function traque(ch, pe, n = 40, duree = 90, tenir, doigts = false, ambiance = 'jour') {
   const C = [], P = [], charges = [0, 0], pas = 0.1;
-  for (let k = 0; k < n; k++) { const m = new Traque({ plan, chasseurs: liste(ch, 'c', { gestes: doigts }), petits: liste(pe, 'p'), duree, tenir, ambiance }); while (!m.fini) { m.pas(pas); if (doigts) for (const c of m.chasseurs) { c.pret = c.vise !== null && c.charge >= m.faut(c) ? (c.pret || 0) + pas : 0; if (c.pret > 0.35) m.geste(c.id, 'tape'); c.choc = c.coince ? (c.choc || 0) + pas : 0; if (c.choc > 0.6 && Math.random() < 4 * pas) m.geste(c.id, 'secoue'); } } C.push(...m.chasseurs.map((c) => c.points)); P.push(...m.petits.map((p) => p.points)); for (const c of m.chasseurs) { charges[0] += c.repousses; charges[1] += c.griffures; } }
+  for (let k = 0; k < n; k++) { const m = new Traque({ plan, chasseurs: liste(ch, 'c', { gestes: doigts }), petits: liste(pe, 'p'), duree, tenir, ambiance }); while (!m.fini) { m.pas(pas); if (doigts) for (const c of m.chasseurs) { c.pret = c.vise !== null && c.charge >= m.faut(c) ? (c.pret || 0) + pas : 0; if (c.pret > 0.35) m.geste(c.id, 'tape'); c.choc = c.coince ? (c.choc || 0) + pas : 0; if (c.choc > 0.6 && Math.random() < 5 * pas) m.geste(c.id, 'tape'); } } C.push(...m.chasseurs.map((c) => c.points)); P.push(...m.petits.map((p) => p.points)); for (const c of m.chasseurs) { charges[0] += c.repousses; charges[1] += c.griffures; } }
   return { chasseur: r2(moy(C)), petit: r2(moy(P)), parades: r2(charges[0] / Math.max(1, charges[0] + charges[1])) };
 }
 export function tresor(ar, web, n = 60, duree = 50) {
