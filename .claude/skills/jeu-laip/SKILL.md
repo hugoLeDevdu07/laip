@@ -12,3 +12,7 @@ Les règles de qualité vivent dans `lib/atelier/savoir/`. L'atelier les donne �
 4. Mesurer avant de livrer : `node outils/atelier-controle.js <dossier> <style> <images>` pour un jeu de l'atelier, un fichier `outils/<jeu>-mesures.js` pour les autres. Regarder les images.
 
 Quand une vraie partie révèle un nouveau défaut : corriger le jeu, ajouter une ligne à la fiche concernée, et, si une machine peut le voir, un contrôle dans `lib/atelier/controles.js` avec son essai dans `outils/atelier.test.js`.
+
+## Ranger le jeu dans l'accueil
+
+Un jeu de l'atelier va seul dans la section de son style. Un jeu de la plateforme écrit la sienne dans sa fiche, `JEUX[jeu].section` : `plateau`, `action`, `frissons`, `bluff`, `questions`, `strategie`, `ensemble` ou `piece` (voir `lib/sections.js`). Une variante d'un jeu qui existe déjà en est un mode (`JEUX[jeu].mode`), pas une nouvelle carte.

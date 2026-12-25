@@ -59,22 +59,56 @@ test('lave : courir annule la vague, rester immobile hors d’une pierre aussi',
   const q = w.pierres[0]; for (let k = 0; k < 30; k++) { s.placer(1, q.x, 1.4, q.z, 0, 0, 1); s.pas(0.1); } assert.equal(s.etape, 'marche'); s.geste(1, 'tape'); assert.equal(w.ancre, q.v); s.placer(1, q.x + 1, 1.4, q.z, 0, 0, 1); assert.notEqual(w.ancre, q.v); s.placer(1, q.x, 1.4, q.z, 0, 0, 1); s.geste(1, 'tape'); s.pas(0.1); assert.equal(s.etape, 'lave'); assert.equal(w.res.sur, q.v);
 });
 
-test('gestes : une tape lance le filet et force un coffre, une secousse libère', () => {
+test('gestes : une tape lance le filet, le démêle et force un coffre', () => {
   const p = Plan.temoin(), m = new Traque({ plan: p, chasseurs: [{ id: 1, gestes: true }], petits: [{ id: 2 }] }), q = m.petit(2), c = m.chasseur(1), d = Math.hypot(1.25, 1.2); m.bete.t = 99; m.croquettes = []; Object.assign(q, { x: 0, z: 1.4 });
   const vise = () => { m.placer(1, 0, 1.4, 2.6, 0, -1.25 / d, -1.2 / d); m.pas(0.1); }; vise(); m.geste(1, 'tape'); assert.equal(c.points, 0, 'cercle pas encore plein'); for (let k = 0; k < 40; k++) vise(); assert.equal(c.points, 0, 'sans tape, pas de prise'); m.geste(1, 'tape'); assert.equal(c.points, 1); assert.equal(q.etat, 'nid');
-  const avant = c.bloque; m.geste(1, 'secoue'); assert.equal(c.bloque, avant, 'secouer ne recharge pas le filet'); Object.assign(c, { coince: true, bloque: 5 }); for (let k = 0; k < 15; k++) m.geste(1, 'secoue'); assert.equal(c.bloque, 0);
+  const avant = c.bloque; m.geste(1, 'tape'); assert.equal(c.bloque, avant, 'taper ne recharge pas le filet');
+  // À cinq tapes par seconde, le filet revient aussi vite que sans les gestes. Une application d'avant peut encore secouer.
+  Object.assign(c, { coince: true, bloque: TRAQUE.coince }); let s = 0; while (c.bloque) { m.geste(1, 'tape'); c.bloque = Math.max(0, c.bloque - 0.2); s += 0.2; } assert.ok(Math.abs(s - TRAQUE.bloque) < 0.3, String(s)); Object.assign(c, { coince: true, bloque: 5 }); for (let k = 0; k < 15; k++) m.geste(1, 'secoue'); assert.equal(c.bloque, 0);
   const t = new Tresor({ plan: p, cacheur: { id: 1 }, chercheurs: [{ id: 2, ar: true, gestes: true }] }), x = t.chercheur(2); t.poser(1, 0, 1.4); t.poser(1, 1.6, 2); const la = (z) => { t.placer(2, z, 1.4, z ? 2.6 : 2, 0, -0.9, -0.4); t.pas(0.1); };
   for (let k = 0; k < 20; k++) la(0); assert.equal(x.trouve, null, 'regarder ne suffit plus'); assert.ok(x.force); for (let k = 0; k < 4; k++) { t.geste(2, 'tape'); la(0); } assert.equal(x.trouve, null); t.geste(2, 'tape'); la(0); assert.notEqual(x.trouve, null);
 });
 
 test('trésor : chaque serrure a son geste, le fantôme brouille et fuit, un parchemin montre le vrai', () => {
-  const p = Plan.temoin(); for (const [serrure, g, n] of [['coups', 'tape', 5], ['sable', 'secoue', 5], ['roue', 'cran', 3]]) {
+  const p = Plan.temoin(); for (const [serrure, g, n] of [['coups', 'tape', 5], ['sable', 'tape', 5], ['roue', 'cran', 3]]) {
     const t = new Tresor({ plan: p, cacheur: { id: 1 }, serrure, chercheurs: [{ id: 2, ar: true, gestes: true, serrures: true }] }), x = t.chercheur(2); t.poser(1, 0, 1.4); t.poser(1, 1.6, 2); t.fantome.attend = 99; const la = () => { t.placer(2, 0, 1.4, 2, 0, -0.9, -0.4); t.pas(0.1); }; la();
-    for (const faux of ['tape', 'secoue', 'cran']) if (faux !== g) for (let k = 0; k < 9; k++) { t.geste(2, faux); la(); } assert.equal(x.trouve, null, serrure); for (let k = 0; k < n; k++) { assert.equal(x.trouve, null, serrure); t.geste(2, g); la(); } assert.notEqual(x.trouve, null, serrure);
+    for (const faux of ['tape', 'secoue', 'cran']) if (faux !== g && serrure + faux !== 'sablesecoue') for (let k = 0; k < 9; k++) { t.geste(2, faux); la(); } // les applications d'avant secouent encore le sable
+    assert.equal(x.trouve, null, serrure); for (let k = 0; k < n; k++) { assert.equal(x.trouve, null, serrure); t.geste(2, g); la(); } assert.notEqual(x.trouve, null, serrure);
   }
   const t = new Tresor({ plan: p, cacheur: { id: 1 }, chercheurs: [{ id: 2, ar: true, gestes: true, serrures: true }] }), f = t.fantome; t.poser(1, -2, 4); t.poser(1, 1.6, 2); Object.assign(f, { la: true, x: 0, z: 1 }); t.hanter(2, 1, 1); assert.equal(f.va, null, 'seul le cacheur le dirige'); t.hanter(1, 0.5, 1); assert.deepEqual(f.va, { x: 0.5, z: 1 }); f.va = null;
   t.placer(2, 0, 1.4, 2.2, 0, -0.45, -0.89); assert.equal(t.brouille(t.chercheur(2)), true); for (let k = 0; k < 4; k++) t.geste(2, 'tape'); assert.equal(f.la, false); assert.equal(t.brouille(t.chercheur(2)), false);
   const q = t.parchemins[0]; assert.equal(t.parchemins.length, 2); assert.ok(t.lire(t.chercheur(2), q)); assert.equal(t.lire(t.chercheur(2), q), false); const e = q.a - Math.atan2(t.coffre.x - q.x, t.coffre.z - q.z); assert.ok(Math.abs(e) <= TRESOR.ecart / 57.3 + 1e-9);
+});
+
+// Deux pièces séparées par une cloison, une porte au bout, et un scan comme les vrais : la cloison n'est vue qu'à moitié, il en manque des cases.
+function deuxPieces() {
+  const p = new Plan(), bloc = (x, z, l, h, code, haut = 0) => { for (let a = x + 0.1; a < x + l; a += 0.2) for (let b = z + 0.1; b < z + h; b += 0.2) p.poser(p.case(a, b), code, haut); };
+  bloc(-4, 0, 8, 5, SOL); bloc(-0.2, 0, 0.2, 3.8, MUR, 24); bloc(-0.2, 1, 0.2, 0.8, MEUBLE, 6); bloc(-0.2, 2.4, 0.2, 0.2, SOL); bloc(-0.2, 3, 0.2, 0.4, 0); // une porte de 1,2 m au fond
+  bloc(-4.2, 0, 0.2, 5, MEUBLE, 9); bloc(1.6, 1.6, 1, 0.8, MEUBLE, 4); bloc(-2.6, 2, 0.8, 0.6, MEUBLE, 5); p.version = 1; return p;
+}
+test('murs : une cloison vue à moitié reste solide, une porte reste ouverte', () => {
+  const p = deuxPieces(), s = p.solides(); for (let z = 0.1; z < 3.8; z += 0.2) assert.ok(s[p.case(-0.1, z)], 'trou à ' + z.toFixed(1)); assert.ok(!s[p.case(-0.1, 4.3)], 'la porte'); assert.ok(s[p.case(-4.1, 2)], 'le bord du scan'); assert.ok(!s[p.case(2.1, 2)], 'la table'); assert.ok(!s[p.case(-2.3, 2.3)]);
+  assert.equal(p.mur({ x: -1, z: 1.4 }, { x: 1, z: 1.4 }), true); assert.equal(p.mur({ x: -1, z: 4.4 }, { x: 1, z: 4.4 }), false); assert.equal(p.mur({ x: 1, z: 2 }, { x: 3, z: 2 }), false, 'une table n’est pas un mur'); assert.match(p.vue().c, /[A-Z]/);
+  const c = p.chemin({ x: -1.5, z: 1.4 }, { x: 1.5, z: 1 }, (i) => p.marche(i)); assert.ok(c.some((q) => q.z > 3.9), 'on passe par la porte'); for (const q of c) assert.equal(s[p.case(q.x, q.z)], 0);
+});
+
+test('murs : pendant des parties entières, personne ne traverse et rien ne se touche au travers', () => {
+  const coupe = (p, a, b) => { for (let u = 0; u <= 1; u += 0.05) if (p.solides()[p.case(a.x + (b.x - a.x) * u, a.z + (b.z - a.z) * u)]) return true; return false; }, saute = (a, b) => dist(a, b) > 0.35; let pas = 0, prises = 0;
+  for (let k = 0; k < 12; k++) {
+    const p = deuxPieces(), m = new Traque({ plan: p, chasseurs: [{ id: 1, ia: true }, { id: 2, ia: true }], petits: [{ id: 3, ia: true }, { id: 4, ia: true }, { id: 5, ia: true }], ambiance: 'rage' });
+    while (!m.fini) {
+      const avant = [...m.petits, m.bete].map((e) => ({ x: e.x, z: e.z, etat: e.etat })); m.pas(0.1); pas++;
+      [...m.petits, m.bete].forEach((e, i) => { if (e.etat === 'nid') return; assert.equal(p.solides()[p.case(e.x, e.z)], 0, 'dans un mur'); if (m.t > 0.2 && avant[i].etat !== 'nid' && !saute(avant[i], e)) assert.ok(!coupe(p, avant[i], e), 'à travers un mur'); });
+      for (const v of m.ev) if (v[0] === 'griffe') assert.equal(p.mur(m.bete, m.chasseur(v[1])), false); prises += m.ev.filter((v) => v[0] === 'pris').length; m.ev = [];
+      if (k % 2 && Math.abs(m.t - 30) < 0.05) { for (let z = 0.1; z < 2; z += 0.2) p.poser(p.case(1.1, z), MUR, 20); p.version++; } // le scan découvre un mur en pleine partie
+    }
+    const t = new Tresor({ plan: p, cacheur: null, chercheurs: [{ id: 1, ia: true, ar: true }, { id: 2, ia: true }] }); while (!t.fini) { t.pas(0.1); if (t.fantome.la) assert.equal(p.solides()[p.case(t.fantome.x, t.fantome.z)], 0, 'le fantôme contourne'); }
+    const l = new Lave({ plan: p, marcheurs: [{ id: 1, ia: true }], volcans: [], vagues: 6 }); while (!l.fini) { l.pas(0.1); if (l.etape === 'marche' && l.t < 0.05) for (const q of l.marcheurs[0].pierres) assert.equal(p.mur(l.marcheurs[0], q), false, 'une pierre derrière un mur'); }
+  }
+  assert.ok(pas > 5000 && prises > 20, `${pas} pas, ${prises} prises`);
+  // Même si le lidar jure voir le petit, même s'il gratte, et même si la Bête est sonnée.
+  const p = deuxPieces(), m = new Traque({ plan: p, chasseurs: [{ id: 1, gestes: true }], petits: [{ id: 2 }] }), q = m.petit(2), c = m.chasseur(1); m.croquettes = []; Object.assign(q, { x: 0.5, z: 1.4, gratte: true, abri: 9 }); Object.assign(m.bete, { x: 0.7, z: 1.4, etat: 'sonne', t: 99, vie: 7 });
+  for (let k = 0; k < 50; k++) { q.gratte = true; const d = Math.hypot(1.5, 1.25); m.placer(1, -1, 1.4, 1.4, 1.5 / d, -1.25 / d, 0, 2); m.pas(0.1); m.geste(1, 'tape'); } assert.equal(c.points, 0); assert.equal(c.charge, 0); assert.equal(m.bete.vie, 7);
 });
 
 // ---------- réseau ----------
@@ -111,7 +145,7 @@ for (const jeu of ['traque', 'tresor', 'lave']) test(`${jeu} : un iPhone et deux
   await a.agir({ type: 'creer', jeu }); await a.jusqua((e) => e.salon, 'salon'); for (const x of [b, c]) await x.agir({ type: 'rejoindre', salon: S().id }); await a.agir({ type: 'regler', duree: 'court' }); await a.agir({ type: 'demarrer' });
   await a.jusqua((e) => e.salon.phase === 'calage', 'calage'); assert.equal(S().joueurs.find((j) => j.id === a.moi.id).ar, true); await a.agir({ type: 'pret' }, 400);
   await b.agir({ type: 'jeu', v: { plan: [0, 100] } }); await a.agir({ type: 'jeu', v: { cale: true, lidar: false } }); await a.agir({ type: 'pret' }, 400); const m = morceaux(); for (let i = 0; i < m.length; i += 800) await a.agir({ type: 'jeu', v: { plan: m.slice(i, i + 800) } });
-  await a.jusqua((e) => e.salon.pretAJouer, 'plan'); assert.ok(S().plan.m2 > 10); await a.agir({ type: 'pret' });
+  await a.jusqua((e) => e.salon.pretAJouer && e.salon.plan.m2 > 10, 'plan entier'); await a.agir({ type: 'pret' });
   let n = 0; const vus = new Set(), pose = (x, z, d) => a.agir({ type: 'jeu', v: { p: [x, 1.4, z, ...d], n: ++n } }).catch((e) => (a.erreur = e)), plan = Plan.temoin(); let secret = false;
   a.quand = (t) => { vus.add(t.e); if (t.jeu === 'lave') { const p = t.e === 1 && t.w[0][6][1]; pose(p ? p[0] / 100 : 0, p ? p[1] / 100 : 1.4, [0, 0, 1]); } else pose(0, 1.4, [0, -0.5, 0.8]); };
   b.quand = (t) => { const s = b.etat.salon; if (!s.monde || s.phase !== 'jeu') return; if (t.jeu === 'traque' && t.q[0]) b.agir({ type: 'jeu', v: { va: [t.q[0][1] / 100, t.q[0][2] / 100] } }).catch(() => {}); if (t.jeu === 'lave' && t.e === 0 && t.s < 0) b.agir({ type: 'jeu', v: { pierre: 1 } }).catch(() => {});

@@ -1,7 +1,7 @@
 // Les étoiles : chaque joueur note un jeu de 1 à 5, et les listes de jeux se rangent selon ces notes.
 // Le PC envoie les moyennes à tous les écrans et ses propres notes à chacun ; ici on les affiche, on les change et on trie.
 var Etoiles = (function () {
-  var TRIS = [{ v: 'habituel', t: 'Habituel' }, { v: 'moi', t: 'Mes préférés' }, { v: 'tous', t: 'Mieux notés' }], CLE = 'laip-tri';
+  var TRIS = [{ v: 'habituel', t: 'Par thème' }, { v: 'moi', t: 'Mes préférés' }, { v: 'tous', t: 'Mieux notés' }], CLE = 'laip-tri';
   var tous = {}, miennes = {}, sig = '', tri = 'habituel', o = {};
   try { var g = localStorage.getItem(CLE); if (TRIS.some(function (t) { return t.v === g; })) tri = g; } catch (e) { /* navigation privée */ }
   function moyenne(id) { return tous[id] ? tous[id][0] : 0; }
@@ -53,8 +53,9 @@ var Etoiles = (function () {
     // En fin de partie, sous le podium de n'importe quel jeu. Rien à fermer : on peut l'ignorer et rejouer.
     fin: function (racine, s) {
       var p = s && s.phase === 'fin' && racine.querySelector('.podium'); if (!p || p.parentNode.querySelector('.note-fin')) return;
-      var texte = h('small'); vivant(texte, function () { texte.textContent = miennes[s.jeu] ? 'Merci ! ' + bilan(s.jeu) : 'Touche une étoile pour noter'; });
-      p.parentNode.insertBefore(h('div.note-jeu.note-fin', {}, h('b', {}, 'Ta note pour ' + s.nomJeu), choix(s.jeu, s.nomJeu), texte), p.nextSibling);
+      var j = o.entree && o.entree(s.jeu) || { id: s.jeu, nom: s.nomJeu }; // les modes d'un jeu partagent ses étoiles
+      var texte = h('small'); vivant(texte, function () { texte.textContent = miennes[j.id] ? 'Merci ! ' + bilan(j.id) : 'Touche une étoile pour noter'; });
+      p.parentNode.insertBefore(h('div.note-jeu.note-fin', {}, h('b', {}, 'Ta note pour ' + j.nom), choix(j.id, j.nom), texte), p.nextSibling);
     },
   };
   return R;
