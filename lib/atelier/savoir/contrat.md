@@ -13,7 +13,7 @@ Le fichier définit `const jeu = { ... }` avec :
   - annonce : une phrase courte lue à voix haute quand elle change ; ne la fais changer qu'aux moments importants, et n'y mets jamais un secret.
   - bilan : null, sauf pendant l'écran de résultat d'une manche (voir plus bas).
 - robot(vue, id, ctx) → l'action qu'un joueur IA envoie d'après sa propre vue, ou null. Appelée environ une fois par seconde. ctx.niveau, entre 0 et 1, dit à quel point il joue bien : à 0 il se précipite et répond au hasard, à 1 il joue comme un joueur attentif et habile. Le niveau doit changer ses décisions pour de vrai : LAIP fait jouer un robot fort contre des faibles, et refuse le jeu si le fort ne gagne pas plus souvent.
-- fini(etat, ctx) → true quand la partie est finie. Une partie normale dure de 2 à 8 minutes. Elle finit toujours, même si personne ne joue.
+- fini(etat, ctx) → true quand la partie est finie. Une partie normale dure de 2 à 8 minutes ; une durée plus longue choisie par la table reste sous 40 minutes. Elle finit toujours, même si personne ne joue.
 - scores(etat, ctx) → { id: nombre } pour chaque joueur présent, à tout moment, même en début de partie. Plus grand veut dire mieux. LAIP affiche lui-même le podium final.
 - depart(etat, id, ctx), facultatif : un joueur est parti. Il n'est déjà plus dans ctx.joueurs. Le jeu continue sans l'attendre.
 

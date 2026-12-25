@@ -97,12 +97,15 @@ var ModuleCree = (function () {
   }
   function tele(s, live) {
     var cle = null, sc = null, S = s, corps = h('div.corps-cree'), verres = h('div.verres-tele'), pause = h('div.pause-tele', {}, 'Pause');
-    return { el: h('div.tv.tele-cree', {}, corps, verres, pause), fin: function () { if (sc) sc.fin(); }, trame: function (m) { if (sc) sc.voir(m, S); }, maj: function (s, live) {
+    // Une petite fenêtre, ou une télé très agrandie, montre la même image en plus petit : le jeu a toujours au moins les 1280 pixels de large pour lesquels il a été contrôlé.
+    function ajuster() { if (!sc) return; var z = Math.min(1, window.innerWidth / 1280), e = sc.el.style; e.flex = z < 1 ? 'none' : ''; e.width = z < 1 ? '1280px' : ''; e.height = z < 1 ? Math.round(window.innerHeight / z) + 'px' : ''; e.transformOrigin = '0 0'; e.transform = z < 1 ? 'scale(' + z + ')' : ''; }
+    window.addEventListener('resize', ajuster);
+    return { el: h('div.tv.tele-cree', {}, corps, verres, pause), fin: function () { window.removeEventListener('resize', ajuster); if (sc) sc.fin(); }, trame: function (m) { if (sc) sc.voir(m, S); }, maj: function (s, live) {
       S = s; pause.style.display = s.pause ? '' : 'none';
       if (cle !== s.phase + s.cle) {
         cle = s.phase + s.cle; if (sc) { sc.fin(); sc = null; }
         if (s.phase === 'regles') remplir(corps, h('div.accueil-cree', {}, h('span.enorme-icone', {}, s.cree.icone), h('h1', {}, s.nomJeu), regles(s.cree), sablier()));
-        if (s.phase === 'cree') { sc = scene(s, live, true); remplir(corps, sc.el); }
+        if (s.phase === 'cree') { sc = scene(s, live, true); remplir(corps, sc.el); ajuster(); }
         if (s.phase === 'fin') remplir(corps, h('div.accueil-cree', {}, podium(s)));
       }
       if (sc) sc.voir(s.trame, s);

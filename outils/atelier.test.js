@@ -8,7 +8,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { STYLES, concepteur, correcteur, decouper, developpeur, metteurEnScene, peintre, relecteur, retoucheur } from '../lib/atelier/agents.js';
-import { compiler, jugerBilan, jugerPartie, jugerRoles, mesurerRoles } from '../lib/atelier/controles.js';
+import { compiler, famillesDeReglages, jugerBilan, jugerCamera, jugerDebutants, jugerPartie, jugerReglages, jugerRoles, mesurerRoles } from '../lib/atelier/controles.js';
 import { creerAtelier } from '../lib/atelier/index.js';
 import { ajouterVersion, poserJeu } from './atelier-banc.js';
 import { creerIA } from '../lib/ia.js';
@@ -360,4 +360,35 @@ test('une scène 3D qui peine s’allège, une télé à 30 Hz garde tout', () =
   const bouge = (i) => ((i * 7) % 5 - 2) * 0.6;
   assert.equal(palier((i) => 33.3 + bouge(i)), 0, 'télé à 30 Hz'); assert.equal(palier((i) => (i % 20 ? 33.3 : 66.6)), 0, '30 Hz avec des à-coups'); assert.equal(palier(() => 16.7), 0, 'écran à 60 Hz');
   assert.equal(palier((i, t) => (t < 1000 ? 16.7 : 33.3)), 4, 'un écran rapide tombé à 30 images par seconde'); assert.equal(palier(() => 60), 4, 'un appareil lent');
+});
+
+test('un réglage voté par la table qui ne change rien est refusé, un vrai réglage passe', { timeout: 60000 }, async () => {
+  const jeu = (manches) => `const jeu = { cadence: 4, creer() { return { phase: 'reglages', finA: 8000, votes: {}, manches: 2 }; },
+    action(e, id, a) { if (e.phase === 'reglages' && a && a.type === 'duree') e.votes[id] = a.v; },
+    tic(e, dt, ctx) { if (e.phase === 'reglages' && ctx.maintenant >= e.finA) { e.phase = 'jeu'; const l = Object.values(e.votes).includes('longue'); e.manches = ${manches}; e.finA = ctx.maintenant + e.manches * 30000; } else if (e.phase === 'jeu' && ctx.maintenant >= e.finA) e.phase = 'fin'; },
+    vue(e, id, ctx) { return { phase: e.phase, manches: e.phase === 'jeu' ? e.manches : null, reste: Math.max(0, e.finA - ctx.maintenant) }; }, robot() { return { type: 'duree', v: 'courte' }; }, fini(e) { return e.phase === 'fin'; }, scores(e, ctx) { const r = {}; for (const j of ctx.joueurs) r[j.id] = +j.id; return r; } };`;
+  const familles = famillesDeReglages([{ type: 'duree', v: 'courte' }, { type: 'duree', v: 'longue' }, { type: 'duree', v: 'courte' }, { type: 'pret' }, { type: 'equipe', t: 'a' }, { type: 'equipe', t: 'b' }]); assert.deepEqual(familles, [[{ type: 'duree', v: 'courte' }, { type: 'duree', v: 'longue' }]]);
+  const essayer = async (code) => { const m = new Moteur(); try { await m.charger(code); const l = []; for (const action of familles[0]) { const s = await m.appeler('simuler', { n: 3, min: 2, graine: 21, mode: 'normal', minutes: 20, regle: action }); l.push({ action, duree: s.duree, marque: s.marque, resultat: JSON.stringify([s.scores, s.bilans]) }); } return l; } finally { m.fermer(); } };
+  const vrai = await essayer(jeu('l ? 6 : 2')); assert.ok(vrai[1].duree > vrai[0].duree + 100000); assert.deepEqual(jugerReglages([vrai]), []); assert.match(jugerReglages([await essayer(jeu('2'))]).join(), /Réglage sans effet/);
+  assert.match(jugerReglages([await essayer(jeu('l ? 3 : 2'))]).join(), /se sent à peine/);
+  assert.match(jugerReglages([[{ ...vrai[0] }, { ...vrai[1], duree: 70 * 60000 }]]).join(), /70 minutes/);
+});
+
+test('une table de débutants doit voir la fin', () => {
+  const b = (v) => [{ lignes: v.map((valeur) => ({ valeur })) }, { lignes: v.map((valeur) => ({ valeur })) }];
+  assert.deepEqual(jugerDebutants(6 * 60000, 4 * 60000, b(['32 s', '40 s', 'pas arrivé'])), []); assert.match(jugerDebutants(6 * 60000, 4 * 60000, b(['pas arrivé', 'pas arrivé', '40 s', 'Pas arrivée'])).join(), /n’arrivent jamais/); assert.match(jugerDebutants(25 * 60000, 5 * 60000, []).join(), /25 minutes/);
+});
+
+test('une caméra perdue ou à l’envers est nommée', () => {
+  const r = (x) => [{ persos: 3, vus: 2, moi: true, envers: false, ...x }]; assert.equal(jugerCamera(r({}), true), ''); assert.equal(jugerCamera([], true), ''); assert.match(jugerCamera(r({ vus: 0 }), true), /aucun personnage/); assert.match(jugerCamera(r({ moi: false }), false), /son propre personnage/); assert.match(jugerCamera(r({ envers: true }), true), /tête en bas/);
+});
+
+test('la caméra 3D contourne le joueur sans le traverser et passe devant un mur ; le lissage n’a ni saut ni dépassement', () => {
+  const source = readFileSync(new URL('../public/kit.js', import.meta.url), 'utf8'), T = {}; new Function('exports', 'module', 'console', readFileSync(new URL('../public/trois.js', import.meta.url), 'utf8'))(T, {}, { warn() {} });
+  const code = source.slice(source.indexOf('    s.obstacle = function'), source.indexOf('    s.secouer = function')), s = { camera: new T.PerspectiveCamera(), scene: new T.Scene(), t: 0, _persos: [], _murs: [] }; new Function('s', 'T', 'kit', 'var oeil = null, rayon = new T.Raycaster();' + code)(s, T, { moi: '1' });
+  const p = s.camera.position, haut = () => new T.Vector3(0, 1, 0).applyQuaternion(s.camera.quaternion).y; let pres = 99, saut = 0, avant;
+  s.suivre(0, 0, 0, { angle: 0 }, 0); avant = p.clone(); for (let i = 0; i < 120; i++) { s.suivre(0, 0, 0, { angle: Math.PI }, 1 / 60); pres = Math.min(pres, Math.hypot(p.x, p.z)); saut = Math.max(saut, p.distanceTo(avant)); avant = p.clone(); assert.ok(haut() > 0.3); }
+  assert.ok(pres > 6.5, 'demi-tour autour du joueur : ' + pres); assert.ok(saut < 0.6, 'sans saut : ' + saut); assert.ok(Math.abs(p.z - 7) < 0.3, 'arrivée derrière lui');
+  const mur = new T.Mesh(new T.BoxGeometry(10, 10, 0.5), new T.MeshBasicMaterial()); mur.position.set(0, 0, 3); s.scene.add(mur); s.obstacle(mur); s.suivre(0, 0, 0, { angle: Math.PI }, 1 / 60); assert.ok(p.z < 2.75, 'devant le mur : ' + p.z);
+  let t = 0; const doux = new Function('performance', 'essai', 'doux', 'return {' + source.match(/^    doux: function.*$/m)[0] + '}.doux')({ now: () => t }, false, {}), v = []; for (let i = 0, d = 0; i < 300; i++) { t = i * 16.7; const x = doux('x', Math.floor(t / 50) * 15); if (i > 100) v.push(x - d); d = x; } assert.ok(Math.min(...v) > 0.8 * 5 && Math.max(...v) < 1.2 * 5, 'allure régulière');
 });

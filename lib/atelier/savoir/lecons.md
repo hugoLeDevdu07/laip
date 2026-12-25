@@ -5,6 +5,11 @@ Ces règles viennent de vraies soirées. Chacune corrige un défaut qui a déjà
 - Jamais d'écran vide ni de joueur bloqué : après avoir répondu, on voit ce qu'on a choisi et qui l'on attend ; qui est éliminé garde quelque chose à faire ou revient vite.
 - Le temps affiché est le vrai temps : on peut jouer jusqu'à la dernière seconde, et la phase se termine quand la barre arrive à zéro. Seule exception : tout le monde a répondu.
 - Une épreuve de vitesse commence par une phase « depart » de 3 secondes, avec kit.depart, pour que tous partent ensemble. Pas de décompte avant un jeu de réflexion.
+- Un réglage voté avant la partie (durée, difficulté, lieu) change vraiment la partie, et l'écran dit ce qui a été retenu. LAIP rejoue la même partie avec chaque choix et refuse celui qui ne change rien.
+- Ce qui barre la route se voit venir : un rouleau, un bloc ou un ennemi arrive de loin, tombe d'en haut avec son ombre ou s'annonce une seconde avant. Rien ne surgit au milieu du chemin.
+- Après une chute ou un choc, on reprend tranquillement : une seconde et demie au moins sans danger, et le premier obstacle suivant ne coûte rien. Deux coups à la suite sans pouvoir réagir sont un défaut.
+- Tout le monde peut voir la fin : la limite de temps se règle sur une table qui débute, pas sur les robots habiles. Après le premier arrivé, les derniers reçoivent une aide (vitesse, barrières ouvertes) plutôt qu'une coupure.
+- Plus dur veut dire plus vite, ou un piège de plus, pas davantage d'objets identiques à suivre.
 - La vitesse ne suffit pas : il faut aussi regarder. Mets des pièges, des choses à ne pas toucher, des changements de consigne, avec un malus clair.
 - Le hasard ne décide pas : le joueur peut lire le danger avant qu'il arrive (une ombre, une couleur, un bruit), et l'éviter s'il est attentif.
 - On voit pourquoi on a gagné : la vraie valeur de chacun, la bonne réponse, le gain. C'est le rôle du bilan.
