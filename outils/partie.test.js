@@ -57,6 +57,7 @@ const REP = {
   dessin: (d, s, id) => (d.public.etape === 'vote' ? { v: d.public.dessins.filter((x) => x.id !== id)[0].id } : { traits: [{ c: 1, p: [10, 10, 200, 200] }] }), imposteur: (d, s, id) => (d.public.etape === 'vote' ? { v: s.joueurs.filter((j) => j.id !== id)[0].id } : { ok: true }),
   ile: () => ({ fini: true }), peche: () => ({ n: 10 * H(12), k: H(7), ms: H(39000) }), biere: () => { const v = H(10); return { n: v * H(30), v, ms: H(39000) }; }, ballon: () => ({ n: 5 * H(30), c: H(5), r: H(5), ms: H(29000) }), gobelets: () => ({ c: H(3) }),
   tir: () => ({ fini: true }), peinture: () => ({ fini: true }), crepe: () => { const k = H(6); return { n: k * H(44), k, r: H(4), ms: H(39000) }; }, liane: () => { const b = H(30); return { n: b * 5, b, p: 0, c: H(9), ms: H(39000) }; }, moutons: () => ({ n: 8 + H(20) }),
+  photo: () => { const k = H(9), p = H(k + 1); return { n: k * 5 + p * 10, k, p, ms: H(39000) }; }, bal: () => { const b = H(8); return { n: H(120) + b * 5, b, c: H(4), ms: H(39000) }; }, gateau: () => { const e = H(25); return { n: e * 5, e, p: 0, r: H(5), ms: H(39000) }; }, poules: () => ({ fini: true }), degaine: () => { const b = H(6); return { n: b * H(20), b, f: 5 - b, m: 400 + H(900), ms: b * (400 + H(900)) }; },
   jamais: () => ({ fait: H(2) === 1 }), prefere: () => ({ c: H(2) }),
 };
 // Un faux téléphone : écoute le flux et joue tout seul.

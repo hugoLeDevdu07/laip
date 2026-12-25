@@ -196,6 +196,10 @@ const ECHELLES = {
   moutons: (d) => [[0, 900], [0, 2000], [1, 100], [4, 50]].map(([e, t]) => ({ n: d.secret.bon + e, t: d.secret.fin * 1000 + t })),
   // Dans la cour, le PC compte les carreaux de sa propre grille.
   peinture: (d, id) => [280, 200, 100, 20].map((n) => ({ get fini() { const r = d.public.rangs[id]; d.G.fill(r + 1, r * 6 * 48, r * 6 * 48 + n); return true; } })),
+  photo: () => [{ n: 119, k: 8, p: 6, ms: 30000 }, { n: 119, k: 8, p: 6, ms: 36000 }, { n: 60, k: 8, p: 1, ms: 20000 }, { n: 0, k: 0, p: 0, ms: 0 }], bal: () => [{ n: 180, b: 6, c: 0, ms: 38000 }, { n: 179, b: 7, c: 0, ms: 30000 }, { n: 60, b: 2, c: 3, ms: 20000 }, { n: 0, b: 0, c: 0, ms: 0 }],
+  gateau: () => [{ n: 200, e: 22, p: 18, r: 0, ms: 38000 }, { n: 195, e: 25, p: 14, r: 1, ms: 30000 }, { n: 60, e: 10, p: 2, r: 4, ms: 39000 }, { n: 0, e: 0, p: 0, r: 9, ms: 0 }], degaine: () => [{ n: 80, b: 5, f: 0, m: 400, ms: 2500 }, { n: 80, b: 5, f: 0, m: 300, ms: 3500 }, { n: 30, b: 3, f: 2, m: 500, ms: 1800 }, { n: 0, b: 0, f: 5, m: 0, ms: 0 }],
+  // Dans la basse-cour, le PC compte les poules de chaque enclos.
+  poules: (d, id) => [5, 4, 2, 0].map((n, k) => ({ get fini() { const r = d.public.rangs[id], p = 1 + [0, 5, 9, 11][k]; for (let i = p; i < p + n; i++) d.F.poules[i] = [2, r, 0, 0, 0, 0]; return true; } })),
   couleur: () => [{ ok: true, ms: 2000 }, { ok: true, ms: 2100 }, { ok: true, ms: 20000 }, { ok: false, ms: 500 }], coffre: () => [{ n: 3, ms: 9000 }, { n: 3, ms: 9100 }, { n: 2, ms: 34000 }, { n: 1, ms: 34000 }],
 };
 test('le classement suit la performance de chaque mini-jeu, quel que soit le passé des joueurs', () => {

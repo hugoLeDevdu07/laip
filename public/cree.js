@@ -49,11 +49,16 @@ var Cree = (function () {
 // ---------- une partie d'un jeu créé, dans LAIP ----------
 var ModuleCree = (function () {
   function regles(c) { return h('div', {}, h('p.format', {}, 'Imaginé par ' + c.createur.emoji + ' ' + c.createur.pseudo), h('ol.regles-cree', {}, c.regles.map(function (r) { return h('li', {}, r); }))); }
+  // De combien de degrés le téléphone penche sur le côté, qu'il soit tenu droit ou presque à plat ; entre les deux, on passe d'une mesure à l'autre en douceur.
+  function cote() {
+    var r = Math.PI / 180, b = Capteurs.beta * r, x = Math.cos(b) * Math.sin((Capteurs.gamma || 0) * r), droit = Math.sqrt(x * x + Math.sin(b) * Math.sin(b)), a = Math.asin(Math.max(-1, Math.min(1, x))) / r, k = Capteurs.roulis === null ? 0 : Math.max(0, Math.min(1, (droit - 0.35) / 0.35)), d;
+    if (k) { k = k * k * (3 - 2 * k); d = ((Capteurs.roulis + 180) % 360 + 360) % 360 - 180; if (Math.abs(d) > 90) d -= d > 0 ? 180 : -180; a += (d - a) * k; } return a;
+  }
   function scene(s, live, tele) { // le cadre du jeu, et ce qu'on lui envoie
     var plaint = false, annonce = '', sonore = function () { return tele || live.salon && live.salon.hote === (live.salon.moi || {}).id && !Direct.tele; };
     var c = Cree.cadre(s.cree, { sonore: function () { return Son.actif && sonore(); }, crier: function () { return !tele || Son.actif; }, surAction: function (a) { api('/api/action', { type: 'jeu', v: a }).catch(function (e) { if (e.code) dire(e.message); }); },
       surErreur: function (t) { if (!plaint) { plaint = true; console.log(t); if (!tele) { api('/api/atelier/plainte', { id: s.cree.id, texte: t }).catch(function () {}); dire('Ce jeu a un défaut d’affichage. Son créateur pourra le réparer dans l’atelier.', 5000); } } } });
-    var pente = setInterval(function () { if (!tele && Capteurs.incline) c.envoyer({ type: 'capteurs', x: Math.max(-1, Math.min(1, Capteurs.gamma / 35)), y: Math.max(-1, Math.min(1, (Capteurs.beta - 35) / 35)), roulis: Capteurs.roulis === null ? null : penche(Capteurs.roulis), tourne: Capteurs.tourne }); }, 60);
+    var pente = setInterval(function () { if (!tele && Capteurs.incline) c.envoyer({ type: 'capteurs', x: Math.max(-1, Math.min(1, Capteurs.gamma / 35)), y: Math.max(-1, Math.min(1, (Capteurs.beta - 35) / 35)), roulis: Capteurs.roulis === null ? null : penche(Capteurs.roulis), tourne: Capteurs.tourne, cote: cote() }); }, 33);
     var voix = !tele && /micro/.test((s.cree.besoins || []).join()) ? setInterval(function () { if (Micro.analyse) { var fort = Micro.perdu ? 0 : Micro.niveau(); c.envoyer({ type: 'micro', v: fort, h: fort > 0.12 ? Micro.hauteur() : 0 }); } }, 50) : 0;
     // L'image de la caméra passe en petit du téléphone au cadre du jeu, sans sortir du téléphone. Seule une photo prise au bouton part vers le PC, et elle y reste.
     var oeil = null; if (!tele && /camera/.test((s.cree.besoins || []).join()) && Camera.flux) { var film = h('video', { playsinline: true, muted: true, autoplay: true }), petit = h('canvas', { width: 160, height: 120 }); film.muted = true; film.srcObject = Camera.flux; film.play().catch(function () {}); oeil = setInterval(function () { if (!film.videoWidth) return; var g = petit.getContext('2d', { willReadFrequently: true }), k = Math.max(160 / film.videoWidth, 120 / film.videoHeight), l = film.videoWidth * k, t = film.videoHeight * k; g.drawImage(film, (160 - l) / 2, (120 - t) / 2, l, t); c.envoyer({ type: 'camera', l: 160, h: 120, px: g.getImageData(0, 0, 160, 120).data.buffer }); }, 110); }
@@ -97,12 +102,15 @@ var ModuleCree = (function () {
   }
   function tele(s, live) {
     var cle = null, sc = null, S = s, corps = h('div.corps-cree'), verres = h('div.verres-tele'), pause = h('div.pause-tele', {}, 'Pause');
-    return { el: h('div.tv.tele-cree', {}, corps, verres, pause), fin: function () { if (sc) sc.fin(); }, trame: function (m) { if (sc) sc.voir(m, S); }, maj: function (s, live) {
+    // Une petite fenêtre, ou une télé très agrandie, montre la même image en plus petit : le jeu a toujours au moins les 1280 pixels de large pour lesquels il a été contrôlé.
+    function ajuster() { if (!sc) return; var z = Math.min(1, window.innerWidth / 1280), e = sc.el.style; e.flex = z < 1 ? 'none' : ''; e.width = z < 1 ? '1280px' : ''; e.height = z < 1 ? Math.round(window.innerHeight / z) + 'px' : ''; e.transformOrigin = '0 0'; e.transform = z < 1 ? 'scale(' + z + ')' : ''; }
+    window.addEventListener('resize', ajuster);
+    return { el: h('div.tv.tele-cree', {}, corps, verres, pause), fin: function () { window.removeEventListener('resize', ajuster); if (sc) sc.fin(); }, trame: function (m) { if (sc) sc.voir(m, S); }, maj: function (s, live) {
       S = s; pause.style.display = s.pause ? '' : 'none';
       if (cle !== s.phase + s.cle) {
         cle = s.phase + s.cle; if (sc) { sc.fin(); sc = null; }
         if (s.phase === 'regles') remplir(corps, h('div.accueil-cree', {}, h('span.enorme-icone', {}, s.cree.icone), h('h1', {}, s.nomJeu), regles(s.cree), sablier()));
-        if (s.phase === 'cree') { sc = scene(s, live, true); remplir(corps, sc.el); }
+        if (s.phase === 'cree') { sc = scene(s, live, true); remplir(corps, sc.el); ajuster(); }
         if (s.phase === 'fin') remplir(corps, h('div.accueil-cree', {}, podium(s)));
       }
       if (sc) sc.voir(s.trame, s);

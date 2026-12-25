@@ -323,12 +323,30 @@ var Musique = (function () {
         if (vite && k === 0) T.grosse(t, 0.3, { mat: true, duree: 0.16 }); if (k === 0 && m % 16 === 0 && !calme) { T.cymbale(t, 0.05, 1); [0, 0.34].forEach(function (r, i) { T.note([12, 15, 18].map(function (y) { return y + to; }), t + r, i ? 0.7 : 0.22, 0.03, { onde: 'triangle', attaque: 0.03, tenue: 0.1, desaccord: 9, salle: 0.6, pan: 0.4 }); }); } // le sifflet, au loin
         if (h === 'bete' && k === 0) T.note(C[0] - 36, t, d * 14, 0.13, { onde: 'sine', attaque: 0.05, tenue: 0.1 });
       } },
+
+    // Le défilé : les surdos, la caisse claire qui roule, le tamborim à contretemps, et une fanfare un peu ivre qui chante à deux voix.
+    carnaval: { nom: 'Grand défilé', icone: '🎺', texte: 'Fanfare et tambours de rue', niveau: 0.5, salle: 0.4, duree: 1.3, tempo: { attente: 92, plateau: 104, defi: 126, bete: 116, fin: 130 },
+      grille: 'CCGGGGCCFFCCGGCC', sombre: 'aaeeeeaaddaaeeaa', accords: { C: [0, 4, 7], F: [5, 9, 12], G: [-5, -1, 2], a: [-3, 0, 4], e: [-5, -1, 2], d: [2, 5, 9] },
+      // Un seul air, en seize mesures : durées en doubles croches, un point pour un silence.
+      air: '7:3 9:1 7:2 4:2 7:4 .:2 4:1 5:1|7:3 9:1 7:2 4:2 12:6 .:2|11:3 9:1 7:2 5:2 11:4 .:2 5:1 7:1|9:2 7:2 5:2 2:2 7:6 .:2|5:3 7:1 5:2 2:2 5:4 .:2 2:1 4:1|5:2 7:2 9:2 11:2 9:4 7:4|4:2 5:2 7:2 9:2 7:4 4:4|0:4 4:2 7:2 12:6 .:2|9:3 9:1 9:2 12:2 9:4 .:2 7:1 9:1|12:2 9:2 5:2 9:2 12:6 .:2|7:3 9:1 7:2 4:2 7:4 .:2 4:1 5:1|7:2 4:2 0:2 4:2 7:6 .:2|11:2 9:2 7:2 5:2 2:4 .:2 2:1 4:1|5:2 7:2 9:2 11:2 7:4 11:4|12:3 7:1 4:2 7:2 0:4 4:2 7:2|12:4 7:4 0:6 .:2',
+      lire: function () { if (this.lu) return this.lu; return (this.lu = this.air.split('|').map(function (l) { var r = {}, t = 0; l.split(' ').forEach(function (x) { var y = x.split(':'); if (y[0] !== '.') r[t] = [+y[0], +y[1]]; t += +y[1]; }); return r; })); },
+      pas: function (M) {
+        var T = M.T, t = M.t, d = M.d, k = M.k, h = M.h, m = M.m % 16, noir = h === 'bete', calme = h === 'attente', C = this.accords[(noir ? this.sombre : this.grille).charAt(m)], n = this.lire()[m][k], to = noir ? 0 : 3, vite = h === 'defi' || h === 'fin' || noir;
+        function mode(x) { return noir ? ({ 0: -3, 2: -1, 4: 0, 5: 2, 7: 4, 9: 5, 11: 7, 12: 9 }[x]) : x; } // le même air, en mineur, quand le Roi menace
+        if (n && !(M.m === 0 && !k && calme)) { var x = mode(n[0]) + to, l = d * n[1] * 0.86, y = C.map(function (c) { return c + to; }).filter(function (c) { return c < x; }).pop(); T.note(x, t, l, calme ? 0.05 : 0.075, { onde: 'sawtooth', desaccord: 8, coupe: calme ? 1300 : 2100, vers: 1000, attaque: 0.018, tenue: 0.03, vibre: 12, salle: 0.3, pan: -0.12 }); if (y !== undefined && !calme) T.note(y, t, l, 0.045, { onde: 'square', coupe: 1300, vers: 800, attaque: 0.02, salle: 0.3, pan: 0.2 }); if (h === 'fin' && k % 4 === 0) T.cloche(x + 12, t, 0.25, 0.04, { rapport: 4, brillance: 0.5, claquant: 0.1 }); }
+        if (k === 0 || k === 8) T.note((k ? C[2] - 12 : C[0]) + to - 24, t, d * 5, calme ? 0.18 : 0.28, { onde: 'triangle', coupe: 700, vers: 260 }); // le soubassophone
+        if (!calme && (k === 4 || k === 12 || k === 7 && vite)) T.note(C.map(function (c) { return c + to; }), t, 0.09, 0.032, { onde: 'sawtooth', coupe: 1800, vers: 700, pan: 0.35 }); // les cors, à contretemps
+        if (k === 8 || k === 0 && !calme) T.grosse(t, k ? 0.42 : 0.24, { mat: true, duree: k ? 0.3 : 0.16 }); if (vite && (k === 14 || k === 15 && m % 2)) T.grosse(t, 0.22, { mat: true, duree: 0.12 }); // les surdos se répondent
+        if (!calme) { var fort = k % 4 === 0 ? 0.05 : k % 4 === 3 ? 0.07 : 0.022; if (vite || k % 2 === 0) T.claire(t, fort, { sec: true, duree: 0.06, ton: 2600 }); if (m % 8 === 7 && k > 7) T.claire(t, 0.03 + k * 0.004, { sec: true, duree: 0.05, ton: 3000 }); }
+        if (vite && [0, 3, 6, 10, 12].indexOf(k) >= 0) T.souffle(t, 0.045, 0.07, { filtre: 'bandpass', coupe: 2300, q: 3, pan: -0.4 }); T.souffle(t, 0.05, k % 4 === 2 ? 0.045 : 0.018, { filtre: 'bandpass', coupe: 6400, q: 1.2, pan: 0.4 }); // le tamborim et les chocalhos
+        if (k === 0 && m % 8 === 0 && !calme) T.cymbale(t, 0.05, 1); if (noir && k % 8 === 0) T.note(C[0] - 24, t, d * 7, 0.12, { onde: 'sine', attaque: 0.03, tenue: 0.1 });
+      } },
   };
 
   // ---------- la lecture ----------
-  var humeur = null, choix = null, style = null, table = null, volume = null, pas = 0, prochain = 0, memoire = {}, debut = 0, FORCES = [0, 0.27, 0.55, 0.9], force = 2, bas = false;
+  var humeur = null, choix = null, style = null, table = null, volume = null, pas = 0, prochain = 0, memoire = {}, debut = 0, FORCES = [0, 0.27, 0.55, 0.9], force = 2, bas = false, muette = 0;
   function autre() { return parmi(Object.keys(STYLES).filter(function (s) { return s !== style; })); }
-  function niveau() { return FORCES[force] * (bas ? 0.3 : 1); }
+  function niveau() { return muette ? 0 : FORCES[force] * (bas ? 0.3 : 1); }
   function lancer() {
     var c = Son.ctx, S = STYLES[style]; if (table) table.taire(c.currentTime);
     table = new Table(S, 30 / S.tempo[humeur]); pas = 0; memoire = {}; prochain = c.currentTime + 0.06;
@@ -361,6 +379,8 @@ var Musique = (function () {
     volume: function (n) { n = FORCES[n] ? n : 2; if (n === force) return; force = n; Musique.baisser(bas); },
     joue: function () { return !!table; },
     baisser: function (oui) { bas = oui; if (volume) volume.gain.setTargetAtTime(niveau(), Son.ctx.currentTime, 0.15); },
+    // Un mini-jeu joue sa propre musique : la bande son se tait tant qu'il le redemande, et revient d'elle-même.
+    silence: function () { var neuf = !muette; clearTimeout(muette); muette = setTimeout(function () { muette = 0; Musique.baisser(bas); }, 700); if (neuf) Musique.baisser(bas); },
     // Le réglage montré à l'hôte. rang et regler viennent de app.js.
     reglage: function (o, rang, regler) {
       var L = Object.keys(STYLES).map(function (id) { return [id, STYLES[id]]; }).concat([['surprise', { nom: 'Surprise', icone: '🎲', texte: 'Le style change en route' }]]);

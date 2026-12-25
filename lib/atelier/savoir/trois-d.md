@@ -6,6 +6,7 @@ kit.scene3d('cle', largeur, hauteur, monter, animer, toucher) affiche un vrai mo
 - s.perso(id, { taille, nom: true }) : le personnage d'un joueur, à sa couleur, avec son emoji pour tête. Dans animer : perso.bouger(s.t, { marche, etourdi }). Pose-le dans ton propre véhicule ou sur ta propre bête : c'est un Group.
 - s.texte('Départ', { taille, couleur, devant }) : un texte qui fait toujours face à la caméra.
 - s.suivre(x, y, z, { angle, recul, hauteur, avance, vite }, dt) : la caméra glisse derrière une cible ; angle 0 regarde vers +z, Math.PI vers -z. Sinon, règle s.camera.position et s.camera.lookAt toi-même.
+- s.obstacle(objet) : déclare un mur, un pont, un immeuble, un arbre large. s.suivre s'approche alors du joueur au lieu d'entrer dedans. Pas pour les petits objets.
 - s.secouer(cle, force), s.gerbe(cle, x, y, z, { couleur, n, taille }) : une seule fois par clé.
 Pour que ce soit beau et fluide :
 - Lisse chaque position avec kit.doux, et oriente les personnages dans le sens où ils avancent.
@@ -14,6 +15,10 @@ Pour que ce soit beau et fluide :
 - Trois plans : ce qui se joue, le bord du terrain, l'horizon (collines, immeubles, gradins).
 - Chaque circuit ou lieu a sa palette, son ciel et ses obstacles : écris une fonction par lieu, et change la clé de kit.scene3d avec lui.
 - La télé montre tout le terrain ou suit le groupe de tête. Le téléphone, vertical, suit son joueur de près (900 × 900 à 900 × 1200), assez haut pour voir le danger arriver.
+- La caméra de la télé ne fait jamais face à la course et ne se retourne jamais : elle suit de derrière ou de côté, le haut du monde reste en haut, même dans une boucle. D'un joueur à l'autre, coupe franchement au lieu de traverser le décor, et reste au moins quatre secondes sur le même.
+- Sous un pont ou dans un tunnel, la caméra descend avec le joueur. LAIP vérifie qu'on voit bien un personnage : construis-les avec s.perso.
+- Chaque lieu a ses propres bêtes et ses propres dangers : une mouette au port, un requin au fond de l'eau. Même règle partout, autre dessin.
+- Un matériau se prépare à son premier dessin, ce qui arrête l'image : crée dans monter tout ce qui apparaîtra plus tard, et laisse-le visible une image.
 - Au plus 260 objets dessinés et 220000 triangles : au-delà, s.semer.
 - Un appareil qui peine passe tout seul à une image moins fine, puis sans ombres : le kit s'en charge. Un écran qui règle lui-même sa finesse ne prend pas une télé à 30 Hz pour un appareil lent : au-dessus de 24 images par seconde, rien ne baisse tant qu'aucune suite d'images rapides n'a été vue. Rien d'important ne doit donc tenir à une ombre ou à un détail minuscule.
 - La télé coupée en fenêtres redessine tout pour chacune : au-delà de deux, retire les ombres et allège les décors lointains.
