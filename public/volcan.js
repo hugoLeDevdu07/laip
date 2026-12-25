@@ -163,7 +163,7 @@ Modules.volcan = (function () {
     function hurler(t, ton, ms) { clearTimeout(crie); remplir(gros, h('b' + (ton ? '.' + ton : ''), {}, t)); crie = setTimeout(function () { remplir(gros); }, ms || 1700); }
     function quand(v) {
       bruiter(v, true); var M = S.monde; if (!M) return; if (v.q === 'carte') hurler(CARTES[v.c][0] + ' ' + nomDe(S, M.terres[v.p]) + ' joue ' + CARTES[v.c][1].toLowerCase(), 'or', 2000); if (v.q === 'brule') { var l = v.par.filter(function (p) { return p !== v.a; }); if (l.length) hurler('🔥 ' + nomDe(S, l[0]) + ' envoie la lave chez ' + nomDe(S, v.a), 'rouge', 1900); }
-      if (v.q === 'recolte') { quoi.textContent = '🍾 La récolte'; dit.textContent = M.film ? conter(M.film) : ''; } if (v.q === 'cave') classerRangs(M.cave); if (v.q === 'gronde') quoi.textContent = '🌋 ' + (M.film && M.film.tour === M.tours - 1 ? 'Dernière éruption !' : 'Éruption ' + ((M.film ? M.film.tour : M.tour) + 1));
+      if (v.q === 'recolte') { remplir(gros); bas.classList.remove('vo-efface'); gros.classList.remove('vo-bas-tv'); quoi.textContent = '🍾 La récolte'; dit.textContent = M.film ? conter(M.film) : ''; } if (v.q === 'cave') classerRangs(M.cave); if (v.q === 'gronde') { bas.classList.add('vo-efface'); gros.classList.add('vo-bas-tv'); }
     }
     function conter(f) { var par = {}, k; f.brules.forEach(function (b) { b.par.forEach(function (p) { if (p !== b.a) { k = p + '>' + b.a; par[k] = (par[k] || 0) + 1; } }); }); var l = Object.keys(par).sort(function (a, b) { return par[b] - par[a]; })[0]; if (l) { k = l.split('>'); return nomDe(S, +k[0]) + ' a brûlé ' + s1(par[l], 'pied') + ' chez ' + nomDe(S, +k[1]); } return f.brules.length ? 'Le volcan s’est servi tout seul' : 'Pas un pied de brûlé !'; }
     function classerRangs(cave) {
@@ -182,7 +182,7 @@ Modules.volcan = (function () {
     }
     var garde = setInterval(function () { if (S.phase === 'choix' && vuP !== (S.monde || {}).graine + '.' + (S.monde || {}).tour) peindre(); }, 400);
     return { el: h('div.tv.vo-tv', {}, zone, h('header', {}, h('b.logo', {}, 'LAIP'), sablier()), rangs, gros, bas, voile), scene: sc, fin: function () { sc.fin(); clearTimeout(crie); clearInterval(garde); },
-      maj: function (s) { S = s; sc.charger(s); var q = s.phase + s.cle + JSON.stringify([s.classement, s.verres]); if (q !== cle) { cle = q; if (s.phase !== 'choix') vuP = ''; remplir(voile, carte()); if (s.phase !== 'eruption') remplir(gros); if (s.phase === 'choix' && s.monde.tour === s.monde.tours - 1) hurler('Dernière éruption !', 'or', 2600); else if (s.phase === 'choix' && s.monde.lieu === 2 && s.monde.tour % 2) hurler('🌋 Une bouche s’ouvre à mi-pente', 'rouge', 2600); } peindre(); } };
+      maj: function (s) { S = s; sc.charger(s); var q = s.phase + s.cle + JSON.stringify([s.classement, s.verres]); if (q !== cle) { cle = q; bas.classList.remove('vo-efface'); gros.classList.remove('vo-bas-tv'); if (s.phase !== 'choix') vuP = ''; remplir(voile, carte()); if (s.phase !== 'eruption') remplir(gros); if (s.phase === 'choix' && s.monde.tour === s.monde.tours - 1) hurler('Dernière éruption !', 'or', 2600); else if (s.phase === 'choix' && s.monde.lieu === 2 && s.monde.tour % 2) hurler('🌋 Une bouche s’ouvre à mi-pente', 'rouge', 2600); } peindre(); } };
   }
 
   // ---------- salle d'attente ----------

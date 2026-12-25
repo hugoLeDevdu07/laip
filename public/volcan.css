@@ -36,3 +36,5 @@
 .vo-bandeau-tv { position: absolute; z-index: 2; left: 0; right: 0; width: fit-content; margin: 0 auto; bottom: 2.2vh; max-width: 92vw; min-height: 8vh; box-sizing: border-box; display: flex; align-items: center; gap: 2vw; padding: .8vh 1.8vw; border-radius: 1.5vw; background: rgba(43, 20, 32, .88); white-space: nowrap; } .vo-quoi { display: block; font-size: 2.3vw; line-height: 1.15; color: #ffd23f; } .vo-info { display: block; font-size: 1.6vw; font-weight: 700; } .vo-dit { min-width: 0; max-width: 52vw; font-size: 2vw; line-height: 1.15; font-weight: 700; white-space: normal; color: #fff6ea; } .vo-dit:empty, .vo-info:empty { display: none; }
 @media (prefers-reduced-motion: reduce) { .vo-bandeau b, .vo-gros b, .vo-titre h1, .vo-score.plus, .vo-rangs b.plus { animation: none !important; } }
 .vo-panneau > * { flex-shrink: 0; }
+/* Pendant la coulée, le bandeau laisse la place à l'île. */
+.vo-bandeau-tv { transition: opacity .3s; } .vo-bandeau-tv.vo-efface { opacity: 0; } .vo-gros.vo-bas-tv { bottom: 3vh; }
