@@ -19,9 +19,10 @@ var Accueil = (function () {
   function observer(main) {
     if (!('IntersectionObserver' in window)) return { cartes: function () {}, fin: function () {} };
     var entree = new IntersectionObserver(function (l) { l.forEach(function (x) { if (x.isIntersecting) { entree.unobserve(x.target); lever(x.target); } }); });
+    // Dans un rayon, seule la carte du milieu de l'écran compte, pas ses voisines.
     var milieu = new IntersectionObserver(function (l) {
       l.forEach(function (x) { x.target.classList.toggle('ac-centre', x.isIntersecting); if (!x.isIntersecting) return; if (x.target.dataset.coin) situer(x.target.dataset.coin); else if (x.target.teinte) eclairer(x.target.teinte); });
-    }, { rootMargin: '-42% 0px -57% 0px' });
+    }, { rootMargin: '-42% -49% -57% -49%' });
     return { cartes: function () {
       entree.disconnect(); milieu.disconnect(); [].forEach.call(main.querySelectorAll('[data-coin]'), function (s) { milieu.observe(s); });
       [].forEach.call(main.querySelectorAll('.carte-notee'), function (c) { if (!c.teinte) { c.teinte = teintes(c.querySelector('.affiche-jeu').innerHTML); c.style.setProperty('--ac', c.teinte); } entree.observe(c); milieu.observe(c); });

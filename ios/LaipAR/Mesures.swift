@@ -58,6 +58,13 @@ struct PlanVu: Equatable {
         return c >= 97 ? (.meuble, Float(c - 97) / 10) : (.mur, Float(c - 65) / 10)
     }
     func en(_ px: Float, _ pz: Float) -> (Nature, Float) { let a = Int(((px - x) / pas).rounded(.down)), b = Int(((pz - z) / pas).rounded(.down)); return a >= 0 && b >= 0 && a < l && b < h ? nature(b * l + a) : (.inconnu, 0) }
+    /// Un mur entre deux points ? La même règle que plan.mur sur le PC, qui a déjà bouché les trous du scan.
+    func mur(_ a: SIMD2<Float>, _ b: SIMD2<Float>) -> Bool {
+        let d = simd_distance(a, b); guard d > 0.5 else { return false }
+        return stride(from: Float(0.25), through: d - 0.25, by: 0.05).contains { let q = a + (b - a) * ($0 / d); return en(q.x, q.y).0 == .mur }
+    }
+    /// Un mur à moins de `r` mètres ?
+    func frole(_ p: SIMD2<Float>, _ r: Float) -> Bool { stride(from: -r, through: r, by: pas).contains { x in stride(from: -r, through: r, by: pas).contains { en(p.x + x, p.y + $0).0 == .mur } } }
     func centre(_ i: Int) -> SIMD2<Float> { SIMD2(x + (Float(i % l) + 0.5) * pas, z + (Float(i / l) + 0.5) * pas) }
 }
 

@@ -17,7 +17,7 @@ Un compte gratuit permet 3 iPhone, et l'application s'arrête au bout de 7 jours
 ## Jouer
 
 1. Lance LAIP sur le PC, avec la télé allumée.
-2. Sur l'iPhone, ouvre la page LAIP dans Safari, choisis La Traque, Le Trésor ou Sol en lave, et touche « Ouvrir LAIP AR ».
+2. Sur l'iPhone, ouvre la page LAIP dans Safari, choisis La Traque, Le Trésor, Sol en lave ou La Nuit des Minuscules, et touche « Ouvrir LAIP AR ».
 3. Vise l'image de la télé à un ou deux mètres, fais un pas de côté, puis montre le sol et les meubles.
 
 Dégage le passage : pas de verre ni de câble au sol. On marche, on ne court pas, on ne monte sur rien.
