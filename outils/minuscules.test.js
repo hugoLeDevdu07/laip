@@ -22,6 +22,11 @@ test('règles : une étoile tapée tombe, un Minuscule la rapporte, l’aube com
   const p = m.petit(2), q = m.gouttes[0]; q.vole = 0; Object.assign(p, { x: q.x, z: q.z }); m.vivre(p, 0.1); assert.deepEqual(p.sac, [1]); Object.assign(p, m.nids[0]); m.vivre(p, 0.1); assert.deepEqual(m.lumieres, [1, 0]); assert.equal(p.livre, 1);
   m.aube = true; p.sac = [2, 1]; m.vivre(p, 0.1); assert.equal(m.lumieres[0], 7); p.sac = [2]; m.gouttes = [{ n: 99, x: p.x, z: p.z, vaut: 2, reste: 9, vole: 0 }]; m.nids[0] = { x: 9, z: 9 }; m.vivre(p, 0.1); assert.deepEqual(p.sac, [2], 'un sac plein ne prend rien de plus');
 });
+test('physique : la lumière tombe de plus en plus vite, saute en cloche, et deux Minuscules ne se superposent pas', () => {
+  const m = nuit(), q = { x: 1, z: 1, haut: 1.6, vole: 0.8, total: 0.8 }; assert.equal(m.vol(q)[1], 1.6); q.vole = 0.4; const a = m.vol(q)[1]; q.vole = 0; const b = m.vol(q)[1]; assert.ok(1.6 - a < a - b && b === 0);
+  Object.assign(q, { de: { x: 0, z: 1 }, vole: 0.4, haut: 0.35 }); assert.deepEqual(m.vol(q).map((x) => Math.round(x * 100)), [50, 35, 100]);
+  const [x, y] = m.petits, i = m.plan.proche(0, 1.2, (k) => m.plan.marche(k)), c = m.plan.centre(i); Object.assign(x, { x: c.x, z: c.z }); Object.assign(y, { x: c.x + 0.01, z: c.z }); for (let k = 0; k < 40; k++) m.ecarter(0.1); assert.ok(dist(x, y) > NUIT.corps * 0.7, `écart ${dist(x, y)}`); for (const p of [x, y]) assert.ok(m.plan.marche(m.plan.case(p.x, p.z)));
+});
 test('règles : renverser, chatouiller, se gratter, jamais à travers un mur', () => {
   const m = nuit(); libre(m); m.etoiles = []; const p = m.petit(4), g = m.geant(1); Object.assign(p, { x: 0, z: 1.2, calme: 0, sac: [1, 2], ia: false }); m.nids = [{ x: -2, z: 1 }, { x: 2.4, z: 2 }]; g.vu = undefined;
   const tape = () => { m.t += 0.2; viser(m, 1, { x: p.x, y: 0.12, z: p.z }); g.vite = 0; m.geste(1, 'tape'); }; for (let k = 0; k < NUIT.renverse - 1; k++) tape(); assert.equal(p.dos, 0); tape(); assert.ok(p.dos > 0); assert.equal(m.gouttes.length, 2); assert.equal(g.bloque, NUIT.souffle); assert.equal(p.sac.length, 0);

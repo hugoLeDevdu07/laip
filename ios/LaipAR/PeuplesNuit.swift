@@ -11,6 +11,21 @@ extension UIColor { convenience init(hexa: String) { let v = Int(hexa.dropFirst(
     static let encre = Formes.matiere(UIColor(red: 0.063, green: 0.075, blue: 0.18, alpha: 1), rugueux: 0.3), blanc = Formes.matiere(Formes.os, rugueux: 0.25), peau = Formes.matiere(UIColor(red: 1, green: 0.89, blue: 0.77, alpha: 1))
     static let lueur = Formes.matiere(lune, rugueux: 0.3, lueur: 2.2), or = Formes.matiere(Formes.beurre, rugueux: 0.25, lueur: 2.2)
 
+    /// Un halo doux : un disque qui s'efface vers le bord. Il fait face au joueur, `faceA` le tourne.
+    private static let degrade: TextureResource? = {
+        let n = 128; var p = [UInt8](repeating: 0, count: n * n * 4)
+        for y in 0..<n { for x in 0..<n { let u = (Float(x) + 0.5) / Float(n) * 2 - 1, v = (Float(y) + 0.5) / Float(n) * 2 - 1, k = max(0, 1 - (u * u + v * v).squareRoot()), a = UInt8(k * k * 255), i = (y * n + x) * 4; p[i] = a; p[i + 1] = a; p[i + 2] = a; p[i + 3] = a } }
+        guard let f = CGDataProvider(data: Data(p) as CFData), let c = CGColorSpace(name: CGColorSpace.sRGB), let g = CGImage(width: n, height: n, bitsPerComponent: 8, bitsPerPixel: 32, bytesPerRow: n * 4, space: c, bitmapInfo: CGBitmapInfo(rawValue: CGImageAlphaInfo.premultipliedLast.rawValue), provider: f, decode: nil, shouldInterpolate: true, intent: .defaultIntent) else { return nil }
+        return try? TextureResource.generate(from: g, options: .init(semantic: .color))
+    }()
+    static func halo(_ r: Float, _ c: UIColor, _ force: Float) -> ModelEntity {
+        var m = UnlitMaterial(color: c); if let t = degrade { m.color = .init(tint: c, texture: .init(t)) }; m.blending = .transparent(opacity: .init(floatLiteral: degrade == nil ? 0 : force)); return Formes.objet(.generatePlane(width: r * 2, height: r * 2), m)
+    }
+    /// L'orientation d'un objet plat posé en `p`, tourné vers l'œil, hauteur comprise.
+    static func faceA(_ oeil: SIMD3<Float>, _ p: SIMD3<Float>) -> simd_quatf {
+        let d = oeil - p; return simd_quatf(angle: atan2(d.x, d.z), axis: [0, 1, 0]) * simd_quatf(angle: -atan2(d.y, simd_length(SIMD2<Float>(d.x, d.z))), axis: [1, 0, 0])
+    }
+    static let paillette = etoile(0.032, 0.011)
     /// Une boule étirée : le corps de presque tout le monde ici.
     static func oeuf(_ a: Float, _ b: Float, _ c: Float, _ m: RealityKit.Material, _ p: SIMD3<Float>) -> ModelEntity {
         let e = Formes.objet(.generateSphere(radius: 1), m, p); e.scale = SIMD3<Float>(a, b, c); return e
@@ -49,8 +64,8 @@ extension UIColor { convenience init(hexa: String) { let v = Int(hexa.dropFirst(
     func trembler() { choc = 1 }
 
     init(clan: Int, nom texte: String, couleur: UIColor) {
-        self.clan = clan; let teinte = Peuple.clans[clan]; halo = Formes.objet(.generateSphere(radius: 0.1), Formes.voile(Peuple.lune, 0.16), [0, 0.15, -0.05]); sac = (0..<3).map { k in Formes.objet(.generateSphere(radius: 0.027), Peuple.lueur, [k == 1 ? 0.016 : -0.008, 0.13 + Float(k) * 0.043, -0.075]) }
-        nom = Formes.texte(texte, 0.045, teinte); porteNom.addChild(nom); racine.addChild(Formes.ombre(0.095)); racine.addChild(corps); racine.addChild(porteNom); corps.addChild(halo); for s in sac { corps.addChild(s) }
+        self.clan = clan; let teinte = Peuple.clans[clan]; halo = Peuple.halo(0.26, Peuple.lune, 0.6); sac = (0..<3).map { k in Formes.objet(.generateSphere(radius: 0.027), Peuple.lueur, [k == 1 ? 0.016 : -0.008, 0.13 + Float(k) * 0.043, -0.075]) }
+        nom = Formes.texte(texte, 0.055, teinte); porteNom.addChild(nom); racine.addChild(Formes.ombre(0.095)); racine.addChild(corps); racine.addChild(porteNom); racine.addChild(halo); for s in sac { corps.addChild(s) }
         if clan == 0 { scarabee(teinte) } else { grenouille(teinte) }; cavalier(couleur)
         let hampe = Formes.objet(.generateBox(size: [0.006, 0.13, 0.006]), Peuple.blanc, [0, 0.06, 0]); plume.addChild(hampe); plume.addChild(Peuple.oeuf(0.02, 0.042, 0.007, Peuple.blanc, [0, 0.15, 0])); plume.position = [0.055, 0.12, 0.01]; plume.orientation = simd_quatf(angle: -0.4, axis: [0, 0, 1]); corps.addChild(plume)
         let or = Peuple.etoile(0.026, 0.008); for k in 0..<3 { let a = Float(k) * 2.094; vertiges.addChild(Formes.objet(or, Peuple.or, [cos(a) * 0.09, 0, sin(a) * 0.09])) }; vertiges.position.y = 0.24; vertiges.isEnabled = false; racine.addChild(vertiges)
@@ -82,7 +97,7 @@ extension UIColor { convenience init(hexa: String) { let v = Int(hexa.dropFirst(
         let saut: Float = clan == 1 ? abs(sin(t * 9)) * 0.055 * v : abs(sin(t * 20)) * 0.006 * v, respire: Float = 0.003 * sin(t * 3); corps.position = [choc * 0.012 * sin(t * 60), saut + respire + renverse * 0.1, 0]
         let cap = simd_quatf(angle: suivi.cap, axis: [0, 1, 0]), tour = simd_quatf(angle: renverse * Float.pi + (dos ? 0.2 * sin(t * 12) : 0), axis: [0, 0, 1]); corps.orientation = simd_slerp(corps.orientation, cap * tour, min(1, dt * 10)); let g: Float = 1 + choc * 0.15; corps.scale = [g, 2 - g, g]
         for (k, q) in pattes.enumerated() { let b = sin(t * (dos ? 16 : 20) + Float(k) * 2.1) * (dos ? 1 : v); q.position.y = clan == 0 ? 0.024 + max(0, b) * 0.014 : (k % 2 == 0 ? 0.034 : 0.01) + max(0, b) * 0.01 }
-        let d = oeil - suivi.p; porteNom.position.y = dos ? 0.34 : 0.3; porteNom.orientation = simd_quatf(angle: atan2(d.x, d.z), axis: [0, 1, 0]); let loin = simd_length(d); porteNom.scale = SIMD3<Float>(repeating: max(0.8, min(2, loin * 0.6)))
+        let d = oeil - suivi.p; porteNom.position.y = dos ? 0.36 : 0.35; halo.position = [0, 0.15, 0]; halo.orientation = Peuple.faceA(oeil, suivi.p + [0, 0.15, 0]); halo.scale = SIMD3<Float>(repeating: 0.75 + 0.2 * Float(charge)); porteNom.orientation = simd_quatf(angle: atan2(d.x, d.z), axis: [0, 1, 0]); let loin = simd_length(d); porteNom.scale = SIMD3<Float>(repeating: max(0.8, min(2, loin * 0.6)))
     }
 }
 
@@ -97,7 +112,7 @@ extension UIColor { convenience init(hexa: String) { let v = Int(hexa.dropFirst(
         for (k, p) in places.enumerated() { let m = Entity(); m.position = [p.0, 0, p.1]; m.addChild(Formes.ombre(p.2 * 0.5)); if clan == 0 { theiere(m, p.2, k) } else { champignon(m, p.2, k) }; racine.addChild(m); maisons.append(m) }
     }
     private func fenetre(_ m: Entity, _ s: Float, _ y: Float, _ z: Float) {
-        let f = Peuple.oeuf(s * 0.11, s * 0.13, s * 0.04, Village.eteinte, [0, y, z]), h = Formes.objet(.generateSphere(radius: s * 0.24), Formes.voile(Formes.beurre, 0.16), [0, y, z]); h.isEnabled = false; m.addChild(f); m.addChild(h); fenetres.append((f, h))
+        let f = Peuple.oeuf(s * 0.11, s * 0.13, s * 0.04, Village.eteinte, [0, y, z]), h = Peuple.halo(s * 0.5, Formes.beurre, 0.75); h.position = [0, y, z + s * 0.09]; h.isEnabled = false; m.addChild(f); m.addChild(h); fenetres.append((f, h))
         m.addChild(Formes.objet(.generateBox(size: [s * 0.018, s * 0.26, s * 0.012]), Peuple.encre, [0, y, z + s * 0.045])); m.addChild(Formes.objet(.generateBox(size: [s * 0.22, s * 0.018, s * 0.012]), Peuple.encre, [0, y, z + s * 0.045]))
     }
     /// Une théière de terre cuite. Le bec fume quand le feu est allumé.
@@ -133,7 +148,7 @@ extension UIColor { convenience init(hexa: String) { let v = Int(hexa.dropFirst(
     var lieu: SIMD3<Float> { racine.position + [0, y, 0] }
     func tinter() { choc = 1 }
     init(or: Bool) {
-        self.or = or; let c = or ? Formes.beurre : Peuple.lune; corps.addChild(Formes.objet(or ? Astre.doree : Astre.blanche, Formes.matiere(c, rugueux: 0.25, lueur: or ? 1.5 : 1.1))); corps.addChild(Formes.objet(.generateSphere(radius: 0.15), Formes.voile(c, 0.1)))
+        self.or = or; let c = or ? Formes.beurre : Peuple.lune; corps.addChild(Formes.objet(or ? Astre.doree : Astre.blanche, Formes.matiere(c, rugueux: 0.25, lueur: or ? 1.5 : 1.1))); let h = Peuple.halo(0.3, c, or ? 0.85 : 0.6); h.position.z = -0.05; corps.addChild(h)
         for x: Float in [-0.024, 0.024] { corps.addChild(Formes.objet(.generateSphere(radius: 0.0095), Peuple.encre, [x, 0.01, 0.034])) }; corps.addChild(Peuple.oeuf(0.014, 0.006, 0.005, Peuple.encre, [0, -0.016, 0.035]))
         fil = Formes.objet(.generateBox(size: [0.006, 1, 0.006]), Formes.voile(c, 0.35)); sol = Peuple.anneau(0.07, 0.016, Formes.voile(c, 0.7)); racine.addChild(fil); racine.addChild(sol); racine.addChild(corps)
     }
@@ -149,7 +164,7 @@ extension UIColor { convenience init(hexa: String) { let v = Int(hexa.dropFirst(
     let racine = Entity(); private let corps = Entity(); private var ailes: [Entity] = [], yeux: [Entity] = [], suivi = Suivi(), choc: Float = 0
     func tinter() { choc = 1 }
     init(clan: Int) {
-        let plumes = Formes.matiere(UIColor(red: 0.42, green: 0.353, blue: 0.525, alpha: 1), rugueux: 0.9), ventre = Formes.matiere(UIColor(red: 0.79, green: 0.733, blue: 0.88, alpha: 1), rugueux: 0.9), c = Formes.matiere(Peuple.clans[clan], rugueux: 0.6, lueur: 0.5)
+        let plumes = Formes.matiere(UIColor(red: 0.5, green: 0.42, blue: 0.63, alpha: 1), rugueux: 0.9), ventre = Formes.matiere(UIColor(red: 0.79, green: 0.733, blue: 0.88, alpha: 1), rugueux: 0.9), c = Formes.matiere(Peuple.clans[clan], rugueux: 0.6, lueur: 0.5)
         racine.addChild(corps); corps.addChild(Peuple.oeuf(0.12, 0.15, 0.11, plumes, .zero)); corps.addChild(Peuple.oeuf(0.085, 0.1, 0.06, ventre, [0, -0.035, 0.065])); let bec = Formes.objet(Formes.cone(0.018, 0.045), Peuple.or, [0, 0.045, 0.115]); bec.orientation = simd_quatf(angle: 2.4, axis: [1, 0, 0]); corps.addChild(bec)
         for x: Float in [-1, 1] {
             let o = Entity(); o.position = [x * 0.05, 0.065, 0.09]; o.addChild(Peuple.oeuf(0.045, 0.045, 0.018, Peuple.blanc, .zero)); o.addChild(Peuple.oeuf(0.028, 0.028, 0.012, Formes.matiere(Peuple.clans[clan], lueur: 2.4), [0, 0, 0.012])); o.addChild(Peuple.oeuf(0.014, 0.014, 0.008, Peuple.encre, [0, 0, 0.021])); corps.addChild(o); yeux.append(o)
@@ -195,7 +210,7 @@ extension UIColor { convenience init(hexa: String) { let v = Int(hexa.dropFirst(
     private static let vide = Formes.matiere(UIColor(red: 0.12, green: 0.13, blue: 0.26, alpha: 1)); private static let pleins = Peuple.clans.map { Formes.matiere($0, lueur: 2.4) }
     func tourner() { choc = 1 }
     init() {
-        let c = Formes.matiere(UIColor(red: 1, green: 0.965, blue: 0.85, alpha: 1), rugueux: 0.4, lueur: 1.3); corps.addChild(Formes.objet(Peuple.croissant(0.17, 0.04), c)); corps.addChild(Formes.objet(.generateSphere(radius: 0.24), Formes.voile(Peuple.lune, 0.1)))
+        let c = Formes.matiere(UIColor(red: 1, green: 0.965, blue: 0.85, alpha: 1), rugueux: 0.4, lueur: 1.3); corps.addChild(Formes.objet(Peuple.croissant(0.17, 0.04), c)); let h = Peuple.halo(0.55, Peuple.lune, 0.7); h.position.z = -0.06; corps.addChild(h)
         anneaux = Peuple.clans.map { Peuple.anneau(0.48, 0.02, Formes.matiere($0, lueur: 1.8)) }; for a in anneaux { a.isEnabled = false; racine.addChild(a) }; racine.addChild(Peuple.anneau(0.45, 0.01, Formes.voile(Peuple.lune, 0.6))); racine.addChild(corps); racine.addChild(Formes.ombre(0.16))
         for k in 0..<2 { for i in 0..<3 { let e = Formes.objet(.generateSphere(radius: 0.022), LuneTombee.vide, [(k == 0 ? -1 : 1) * (0.22 + Float(i) * 0.06), 0, 0]); corps.addChild(e); crans[k].append(e) } }
     }
