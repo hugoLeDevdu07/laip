@@ -15,14 +15,14 @@ var WagonDessin = (function () {
     var el = document.createElement('canvas'), attente = h('p.wa-charge', {}, 'Le train entre en gare…'), textes = h('div.wa-textes', { 'aria-hidden': 'true' }), boite = h('div.wa-scene', {}, el, textes, attente);
     var S = null, F = null, vivante = true, pret = false, R = null, sc = null, cam = null, q = o.tele ? 2 : 1, finesse = 1, larg = 0, haut = 0, avant = 0, tt = 0, post = null, plan = null, essais = window.LAIP_essais, prev = null, prevA = 0;
     var lieu = -1, L = null, lum = null, hemi = null, chaude = null, sol = null, troncons = [], horizons = [], volants = null, voie = null, baleine = null, D = 0, V = VITE, Vc = VITE;
-    var train = null, graineVue = '', W = [], A = {}, liste = '', nuit = null, loco = null, ballon = null, flic = null, rayon = null, tunnel = null, vague = null, gare = null, amorce = false;
+    var train = null, graineVue = '', W = [], A = {}, liste = '', nuit = null, loco = null, ballon = null, flic = null, rayon = null, tunnel = null, vague = null, gare = null, amorce = false, chauffe = null;
     var tas = null, vus = {}, chute = null, pieces = [], bouchons = [], meches = [], halos = null, part = null, fumee = null, air = null, etiq = {}, secoue = 0, cadre = { x: 20, y: 4, l: 40 }, camV = 9, phaseVue = '', phaseA = 0, feux = 0, feuA = -9, ombres = null, anneau = null, HP = { value: 600 }, V1, V2, OB, KC;
 
     charger3d().then(function () { if (!vivante) return; ouvrir(); if (S) charger(S); }, function () { if (vivante) sans3d(); });
     function sans3d() { plan = el.getContext('2d'); attente.style.display = 'none'; }
     function ouvrir() {
       try { R = new T.WebGLRenderer({ canvas: el, antialias: q < 2, powerPreference: 'high-performance', preserveDrawingBuffer: !!essais }); } catch (e) { return sans3d(); }
-      R.shadowMap.enabled = q > 1; R.shadowMap.type = T.PCFSoftShadowMap; R.toneMapping = T.ACESFilmicToneMapping; R.toneMappingExposure = q > 1 ? 1.15 : 0.98; rondT = null; M.charger(T, q < 2); DE.charger(T, q); V1 = new T.Vector3(); V2 = new T.Vector3(); OB = new T.Object3D(); KC = new T.Color(); cam = new T.PerspectiveCamera(27, 1, 1, 900); pret = true;
+      R.shadowMap.enabled = q > 1; R.shadowMap.type = T.PCFSoftShadowMap; R.toneMapping = T.ACESFilmicToneMapping; R.toneMappingExposure = q > 1 ? 1.15 : 0.98; R.debug.checkShaderErrors = !!essais; rondT = null; M.charger(T, q < 2); DE.charger(T, q); V1 = new T.Vector3(); V2 = new T.Vector3(); OB = new T.Object3D(); KC = new T.Color(); cam = new T.PerspectiveCamera(27, 1, 1, 900); pret = true;
     }
     var maille = function (g, m, p, x, y, z) { var e = DE.maille(g, m, p, x, y, z); if (q > 1) e.castShadow = e.receiveShadow = true; return e; };
     function joueur(id) { return S.joueurs.filter(function (j) { return j.id === id; })[0] || (S.classement || []).filter(function (j) { return j.id === id; })[0]; }
@@ -55,7 +55,7 @@ var WagonDessin = (function () {
       loco = locomotive(); sc.add(loco); ballon = aerostat(); sc.add(ballon); flic = inspecteur(); sc.add(flic.g); tunnel = DE.tunnel(l); tunnel.visible = false; vague = DE.vague(); vague.visible = false; sc.add(tunnel, vague);
       tas = [0, 1, 2, 3, 4, 5, 8, 9].map(function (n) { var e = new T.InstancedMesh(M.butin(n), M.matiere('butin', { tourne: true, r: 0.32, m: 0.15 }), n < 8 ? 40 : 6); e.q = n; e.count = 0; e.frustumCulled = false; if (q > 1) e.castShadow = true; sc.add(e); return e; }); pieces = []; tas.vol = new T.InstancedMesh(M.butin(0), M.matiere('piece', { r: 0.3 }), 40); tas.vol.count = 0; tas.vol.frustumCulled = false; sc.add(tas.vol);
       bouchons = [0, 1, 2, 3].map(function () { var e = maille(M.bouchon(), M.matiere('perso'), sc); e.visible = false; return e; }); meches = [0, 1, 2, 3].map(function () { var e = maille(M.dynamite(), M.matiere('perso'), sc); e.visible = false; return e; });
-      halos = nuee(70, true, 4); part = nuee(q > 1 ? 900 : 420, true, 6); fumee = nuee(q > 1 ? 84 : 44, false, 3); halos.v = null; airMonter(); if (q < 2) { ombres = new T.InstancedMesh(new T.PlaneGeometry(1.5, 0.8).rotateX(-Math.PI / 2), new T.MeshBasicMaterial({ map: rond(), color: '#05030f', transparent: true, opacity: 0.62, depthWrite: false }), 12); ombres.frustumCulled = false; ombres.renderOrder = 2; sc.add(ombres); } else ombres = null; anneau = o.tele ? null : DE.maille(new T.TorusGeometry(0.72, 0.045, 6, 36).rotateX(Math.PI / 2), new T.MeshBasicMaterial({ color: new T.Color('#fff6d8').multiplyScalar(1.4), transparent: true, opacity: 0.85 }), sc); if (anneau) anneau.scale.z = 0.55; A = {}; liste = ''; graineVue = ''; W = []; train = null; gare = null; vus = {}; larg = 0; if (q > 1 && !post) post = Post(); amorce = true; attente.style.display = 'none';
+      halos = nuee(70, true, 4); part = nuee(q > 1 ? 900 : 420, true, 6); fumee = nuee(q > 1 ? 84 : 44, false, 3); halos.v = null; airMonter(); if (q < 2) { ombres = new T.InstancedMesh(new T.PlaneGeometry(1.5, 0.8).rotateX(-Math.PI / 2), new T.MeshBasicMaterial({ map: rond(), color: '#05030f', transparent: true, opacity: 0.62, depthWrite: false }), 12); ombres.frustumCulled = false; ombres.renderOrder = 2; sc.add(ombres); } else ombres = null; anneau = o.tele ? null : DE.maille(new T.TorusGeometry(0.72, 0.045, 6, 36).rotateX(Math.PI / 2), new T.MeshBasicMaterial({ color: new T.Color('#fff6d8').multiplyScalar(1.4), transparent: true, opacity: 0.85 }), sc); if (anneau) anneau.scale.z = 0.55; A = {}; liste = ''; graineVue = ''; W = []; train = null; gare = null; vus = {}; larg = 0; if (q > 1 && !post) post = Post(); amorce = true; attente.style.display = '';
     }
     function airMonter() { // la neige, les braises ou les embruns, couchés par la vitesse
       var n = (q > 1 ? 1300 : 480) * (L.air === 'neige' ? 1 : 0.55), g = new T.BufferGeometry(), a = new Float32Array(Math.floor(n) * 3), i; for (i = 0; i < a.length; i++) a[i] = Math.random(); g.setAttribute('position', new T.BufferAttribute(a, 3)); var C = { neige: [0.9, 0.96, 1, 0], braise: [2.4, 0.8, 0.2, 1], ecume: [0.5, 1.3, 1.5, 0] }[L.air];
@@ -239,17 +239,30 @@ var WagonDessin = (function () {
       var l = boite.clientWidth, y = boite.clientHeight; if (!l || !y) return false; var r = Math.min(window.devicePixelRatio || 1, q > 1 ? 1.5 : 1.75) * finesse, w = Math.round(l * r), k = Math.round(y * r); if (q > 1 && w > 1920 * finesse) { k = Math.round(k * 1920 * finesse / w); w = Math.round(1920 * finesse); } if (w === larg && k === haut) return true;
       larg = w; haut = k; R.setPixelRatio(1); R.setSize(w, k, false); cam.aspect = w / k; if (post) post.taille(w, k); return true;
     }
+    // Les matériaux se préparent d'abord en arrière-plan : la page reste vivante pendant ce temps, au lieu de geler deux secondes d'un bloc.
+    function chaud() {
+      if (!amorce) return true;
+      if (!essais) {
+        if (!chauffe || chauffe.sc !== sc) { chauffe = { sc: sc, t: performance.now() }; dansPost(function () { chauffe.l = Array.from(R.compile(sc, cam)); }); return false; }
+        if (performance.now() - chauffe.t < 8000 && chauffe.l.some(function (m) { var p = R.properties.get(m).currentProgram; return p && !p.isReady(); })) return false;
+      }
+      chauffe = null; amorce = false; amorcer(); attente.style.display = 'none'; return true;
+    }
+    // La même sortie que la vraie image : un matériau préparé pour une autre sortie ne servirait à rien.
+    function dansPost(f) {
+      if (!post || q < 2) return f(); var ton = R.toneMapping, mini = new T.WebGLRenderTarget(8, 8, { type: T.HalfFloatType, samples: 4 }); R.toneMapping = T.NoToneMapping; R.setRenderTarget(mini); f(); R.setRenderTarget(null); R.toneMapping = ton; mini.dispose();
+    }
     // Tout ce qui surgira dans la nuit (parachutes, lumière du dirigeable, tunnel, objets) est dessiné une fois avant la première image : la carte graphique
     // prépare un matériau à son premier dessin, et cela coûtait un arrêt de 0,15 s en pleine partie. La vraie image recouvre aussitôt celle-ci.
     function amorcer() {
-      var l = [], ton = R.toneMapping, mini = post && q > 1 ? new T.WebGLRenderTarget(8, 8, { type: T.HalfFloatType, samples: 4 }) : null;
+      var l = [];
       sc.traverse(function (x) { if (x.isLight) return; l.push([x, x.visible, x.frustumCulled, x.count]); x.visible = true; x.frustumCulled = false; if (x.isInstancedMesh && !x.count) x.count = 1; });
-      if (mini) { R.toneMapping = T.NoToneMapping; R.setRenderTarget(mini); } R.render(sc, cam); if (mini) { R.setRenderTarget(null); R.toneMapping = ton; mini.dispose(); }
+      dansPost(function () { R.render(sc, cam); });
       l.forEach(function (e) { e[0].visible = e[1]; e[0].frustumCulled = e[2]; if (e[0].isInstancedMesh) e[0].count = e[3]; });
     }
     function image(dt, muette) {
       tt += dt; U.uT.value = tt; if (!taille()) return; var demo = S.phase === 'annonce'; if (S.phase !== 'fin' && gare) { sc.remove(gare); jeter(gare); gare = null; larg = 0; lieu = -1; charger(S); if (!sc) return; } rouler(dt); if (gare) { animerGare(dt); } else if (F && nuit) { F.ratons.forEach(function (id) { if (A[id]) animer(A[id], id, dt, demo); }); animerFlic(dt); animerBallon(dt, demo); animerDangers(dt); animerButin(dt); ombrer(); }
-      vivrePoints(dt); cadrer(dt, demo); if (muette) return; etiqueter(); if (amorce) { amorce = false; amorcer(); } if (post && q > 1) post.rendre(); else R.render(sc, cam);
+      vivrePoints(dt); cadrer(dt, demo); if (muette) return; etiqueter(); if (!chaud()) return; if (post && q > 1) post.rendre(); else R.render(sc, cam);
     }
     var rythme = Rythme(); function surveiller(dt) {
       var v = rythme(dt); if (!v || window.LAIP_fixe) return; if (v > 0) { finesse = Math.min(1, finesse / 0.86); return; }
