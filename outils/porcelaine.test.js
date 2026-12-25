@@ -41,6 +41,18 @@ test('règles : trois bris au même endroit et l’on passe, secouer plus fort n
   const voile = seule('voile', 0, (m, g) => m.geste(g, { b: 1 }), 7, 12); assert.ok(voile.ev.essouffle >= 1, 'souffler sans fin vide les poumons');
   const court = (c) => moy(Array.from({ length: 40 }, (_, i) => { let a = 0, z = 0; course([0.75], [['fil', i % 3]], { options: { hasard: suite(i * 7 + 3), graine: i + 1 }, pas: (m) => { m.g[0].bot.ose = c; }, ev: (e, m) => { if (e[0] === 'go') a = m.t; if (e[0] === 'passe') z = m.t; } }); return z - a; })); const marche = court(false), course2 = court(true); assert.ok(course2 < marche, 'courir sur le fil paie quand on tient bien'); assert.ok(course2 > marche * 0.6, 'sans être un ticket gagnant');
 });
+test('rouleaux : aucun ne surgit, ce que l’on voit est ce qui frappe', () => {
+  for (let k = 1; k < 30; k++) for (const o of P.parcours(k, [['pendules', k % 3]]).E[0].O.filter((x) => x.q === 'rouleau')) {
+    let avant = P.roulis(o, 0); for (let t = 0.02; t < 12; t += 0.02) {
+      const l = P.roulis(o, t), pend = l[0]; assert.equal(pend[0], o.f, 'le suivant attend au bout de la zone'); assert.ok(pend[1] >= 0 && l.reste > 0); if (l.reste < 1.5 && l.reste > P.ROULEAU.chute) assert.equal(pend[1], P.ROULEAU.haut, 'il pend bien en vue avant de tomber');
+      for (const p of P.rouleaux(o, t)) assert.ok(l.slice(1).some((q) => Math.abs(q[0] - p) < 1e-6 && q[1] >= 0), 'un rouleau qui frappe est dessiné au sol'); for (const q of l.slice(1)) assert.ok([...avant.slice(1), [o.f, 0]].some((a) => Math.abs(a[0] - q[0]) < 0.12), 'il roule sans sauter d’un endroit à l’autre'); avant = l;
+    }
+  }
+});
+test('micro : le téléphone le garde ouvert tant que la course en a besoin, et le coupe après', () => {
+  const code = readFileSync(new URL('../public/outils.js', import.meta.url), 'utf8'), de = code.indexOf('  suivre: function (s) {', code.indexOf('var Essai = ')), ligne = code.slice(de, code.indexOf('  } };', de) + 3); let ferme = 0; const Micro = { flux: 1, fermer: () => ferme++ }, Camera = { flux: null, fermer() {} };
+  const suivre = new Function('Micro', 'Camera', 'return ({' + ligne + '}).suivre')(Micro, Camera); for (const phase of ['annonce', 'decompte', 'jeu', 'arret', 'bilan']) suivre({ phase, micro: true }); assert.equal(ferme, 0); suivre({ phase: 'fin', micro: false }); assert.equal(ferme, 1); suivre(null); assert.equal(ferme, 2);
+});
 test('moteur : des gestes au hasard ne cassent jamais rien, et la course s’arrête toujours', () => {
   for (let k = 1; k < 25; k++) {
     const h = suite(k * 7919), n = 1 + (k % 8), m = new Monde({ graine: k, epreuves: [0, 1, 2, 3].map(() => [TOUTES[Math.floor(h() * 8)], Math.floor(h() * 3)]), hasard: h, reste: 40, joueurs: Array.from({ length: n }, (_, id) => ({ id: id + 1, ia: () => id % 2 === 1 })) }); let avant = 0;
