@@ -1,7 +1,7 @@
 // Le Dernier Wagon : ce que le PC et les écrans partagent. Le train, ses wagons, ses échelles et l'horaire de la nuit sortent d'une graine : tout le monde fabrique les mêmes.
 // Les distances sont en mètres. x va de la queue (0) vers la locomotive. Deux étages : 0 dans les wagons, 1 sur les toits.
 var WagonTrain = (function () {
-  var LONG = 8, TOIT = 3.3, ECHELLE = 4, PLACES = [0.9, 1.9, 2.9, 5.1, 6.1, 7.1], SAC = 10, CYCLE = 20, CYCLES = 5;
+  var LONG = 8, TOIT = 3.3, ECHELLE = 4, PLACES = [0.9, 1.9, 2.9, 5.1, 6.1, 7.1], SAC = 10, COUPS = 16, CYCLE = 20, CYCLES = 5;
   // Trois lignes, un danger de plus à chaque fois.
   var LIEUX = [
     { cle: 'aurores', nom: 'Le col des Aurores', dangers: ['tunnel'] },
@@ -32,6 +32,6 @@ var WagonTrain = (function () {
   }
   function echelle(k) { return k * LONG + ECHELLE; }
   function wagonDe(x) { return Math.floor(x / LONG); }
-  return { LONG: LONG, TOIT: TOIT, ECHELLE: ECHELLE, PLACES: PLACES, SAC: SAC, CYCLE: CYCLE, LIEUX: LIEUX, DANGERS: DANGERS, SALONS: SALONS, suite: suite, melanger: melanger, nuit: nuit, echelle: echelle, wagonDe: wagonDe };
+  return { LONG: LONG, TOIT: TOIT, ECHELLE: ECHELLE, PLACES: PLACES, SAC: SAC, COUPS: COUPS, CYCLE: CYCLE, LIEUX: LIEUX, DANGERS: DANGERS, SALONS: SALONS, suite: suite, melanger: melanger, nuit: nuit, echelle: echelle, wagonDe: wagonDe };
 })();
 if (typeof globalThis !== 'undefined') globalThis.WagonTrain = WagonTrain;
