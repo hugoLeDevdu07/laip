@@ -9,6 +9,11 @@ var CarnavalModeles = (function () {
   function alea(n) { var x = Math.sin(n * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); }
   function charger(t, l) { T = t; if (l !== undefined) leger = l; B = {}; mats = {}; U.uLisere.value = new T.Color('#ffb070'); }
 
+  // Un quartier se fabrique pendant que l'autre se joue : chacun a son cahier de briques et de matières. Rend celui d'avant.
+  function cahier(c) { var v = [B, mats]; if (c) { B = c[0]; mats = c[1]; } return v; }
+  // Va au bout d'un travail découpé (voir « function* ») : tout de suite, sans pause.
+  function aBout(g) { var r; do r = g.next(); while (!r.done); return r.value; }
+
   // F().a(géométrie, couleur, x, y, z, { r: rotation, s: échelle, l: lumière, plat: facettes, d: [saut, phase] }).fin()
   function F() {
     var l = [], o3 = new T.Object3D(), danse = false, o = {
@@ -16,9 +21,11 @@ var CarnavalModeles = (function () {
         p = p || {}; g = g.index ? g.toNonIndexed() : g.clone(); var r = p.r || [0, 0, 0], s = p.s === undefined ? [1, 1, 1] : p.s.length ? p.s : [p.s, p.s, p.s]; o3.position.set(x || 0, y || 0, z || 0); o3.rotation.set(r[0], r[1], r[2]); o3.scale.set(s[0], s[1], s[2]); o3.updateMatrix(); g.applyMatrix4(o3.matrix); if (p.plat) g.computeVertexNormals(); if (p.d) danse = true; l.push([g, new T.Color(c), p.l || 0, p.d]); return o;
       },
       avec: function (geo, x, y, z, p) { p = p || {}; geo = geo.clone(); var r = p.r || [0, 0, 0]; o3.position.set(x || 0, y || 0, z || 0); o3.rotation.set(r[0], r[1], r[2]); if (p.s && p.s.length) o3.scale.set(p.s[0], p.s[1], p.s[2]); else o3.scale.setScalar(p.s || 1); o3.updateMatrix(); geo.applyMatrix4(o3.matrix); if (geo.attributes.danse) danse = true; l.push([geo]); return o; },
-      fin: function () {
-        var n = 0, i, k = 0; l.forEach(function (q) { n += q[0].attributes.position.count; }); var A = new Float32Array(n * 3), N = new Float32Array(n * 3), C = new Float32Array(n * 3), J = new Float32Array(n), W = danse ? new Float32Array(n * 2) : null;
-        l.forEach(function (q) { var a = q[0].attributes, m = a.position.count; A.set(a.position.array, k * 3); N.set(a.normal.array, k * 3); if (q[1]) for (i = 0; i < m; i++) { C[(k + i) * 3] = q[1].r; C[(k + i) * 3 + 1] = q[1].g; C[(k + i) * 3 + 2] = q[1].b; J[k + i] = q[2]; if (q[3]) { W[(k + i) * 2] = q[3][0]; W[(k + i) * 2 + 1] = q[3][1]; } } else { C.set(a.color.array, k * 3); J.set(a.lum.array, k); if (a.danse) W.set(a.danse.array, k * 2); } k += m; q[0].dispose(); });
+      fin: function () { return aBout(o.finir()); },
+      // La même chose en petits morceaux : une ville entière ne doit pas arrêter l'image.
+      finir: function* () {
+        var n = 0, i, k = 0, u; l.forEach(function (q) { n += q[0].attributes.position.count; }); var A = new Float32Array(n * 3), N = new Float32Array(n * 3), C = new Float32Array(n * 3), J = new Float32Array(n), W = danse ? new Float32Array(n * 2) : null;
+        for (u = 0; u < l.length; u++) { if (u % 250 === 249) yield; var q = l[u], a = q[0].attributes, m = a.position.count; A.set(a.position.array, k * 3); N.set(a.normal.array, k * 3); if (q[1]) for (i = 0; i < m; i++) { C[(k + i) * 3] = q[1].r; C[(k + i) * 3 + 1] = q[1].g; C[(k + i) * 3 + 2] = q[1].b; J[k + i] = q[2]; if (q[3]) { W[(k + i) * 2] = q[3][0]; W[(k + i) * 2 + 1] = q[3][1]; } } else { C.set(a.color.array, k * 3); J.set(a.lum.array, k); if (a.danse) W.set(a.danse.array, k * 2); } k += m; q[0].dispose(); }
         var g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(A, 3)); g.setAttribute('normal', new T.BufferAttribute(N, 3)); g.setAttribute('color', new T.BufferAttribute(C, 3)); g.setAttribute('lum', new T.BufferAttribute(J, 1)); if (W) g.setAttribute('danse', new T.BufferAttribute(W, 2)); return g;
       }
     }; return o;
@@ -106,6 +113,6 @@ var CarnavalModeles = (function () {
   function ampoule() { return F().a(sp(0.1, 6, 5), '#ffffff', 0, 0, 0, { l: 1 }).fin(); }
   function plume() { return F().a(co(0.3, 0.9, 6), '#ffe27a', 0, 0, 0, { r: [Math.PI, 0, 0], l: 1.4, plat: 1 }).fin(); }
 
-  return { U: U, PLI: PLI, BRUIT: BRUIT, F: F, charger: charger, matiere: matiere, alea: alea, leger: function () { return leger; }, b: b, bd: bd, cy: cy, co: co, sp: sp, to: to, tour: tour, tube: tube, forme: forme, etoile: etoile, vive: vive, ombre: ombre, OR: OR, CREME: CREME, ENCRE: ENCRE, ROUGE: ROUGE, FETE: FETE, TETES: TETES,
+  return { U: U, PLI: PLI, BRUIT: BRUIT, F: F, charger: charger, cahier: cahier, aBout: aBout, matiere: matiere, alea: alea, leger: function () { return leger; }, b: b, bd: bd, cy: cy, co: co, sp: sp, to: to, tour: tour, tube: tube, forme: forme, etoile: etoile, vive: vive, ombre: ombre, OR: OR, CREME: CREME, ENCRE: ENCRE, ROUGE: ROUGE, FETE: FETE, TETES: TETES,
     caisse: caisse, essieu: essieu, tete: tete, arlequin: arlequin, roue1: roue1, batte: batte, tambour: tambour, etal: etal, lampion: lampion, obus: obus, noeud: noeud, flamme: flamme, ampoule: ampoule, plume: plume };
 })();

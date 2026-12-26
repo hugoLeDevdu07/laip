@@ -41,16 +41,43 @@ var CarnavalDessin = (function () {
     function fumee(x, y, z, n, c, f, p) { p = p || {}; p.lourd = p.lourd === undefined ? -1.5 : p.lourd; p.enfle = p.enfle || 2.2; p.lum = p.lum || 1; p.o = p.o || 0.5; p.taille = p.taille || 1.3; gerbe(fumeA, x, y, z, n, c, f, p); }
 
     // ---------- monter un quartier ----------
-    function monter(l) {
-      vider(); lieu = l; L = DE.LIEUX[l]; sc = new T.Scene(); sc.fog = new T.Fog(L.brume, L.proche, L.loin); U.uLisere.value.set(L.lisere); hemi = new T.HemisphereLight(L.ciel2, L.sol2, L.ambiant * (q > 1 ? 1 : 1.15)); lum = new T.DirectionalLight(L.cle, L.force); lum.position.set(L.soleil[0], L.soleil[1], L.soleil[2] + 14); lum.target.position.set(0, 0, 12); sc.add(hemi, lum, lum.target);
+    // En petits morceaux : la télé prépare le quartier suivant pendant qu'on fête la chute du Roi, et l'image ne s'arrête pas quand on y entre.
+    function* batir(l) {
+      L = DE.LIEUX[l]; sc = new T.Scene(); IN = {}; arl = []; sc.fog = new T.Fog(L.brume, L.proche, L.loin); hemi = new T.HemisphereLight(L.ciel2, L.sol2, L.ambiant * (q > 1 ? 1 : 1.15)); lum = new T.DirectionalLight(L.cle, L.force); lum.position.set(L.soleil[0], L.soleil[1], L.soleil[2] + 14); lum.target.position.set(0, 0, 12); sc.add(hemi, lum, lum.target);
       if (q > 1) { lum.castShadow = true; lum.shadow.mapSize.set(2048, 2048); var k = lum.shadow.camera; k.left = -21; k.right = 21; k.top = 26; k.bottom = -24; k.near = 2; k.far = 85; lum.shadow.bias = -0.0006; lum.shadow.normalBias = 0.06; }
-      decor = DE.monter(l, sc); roi = CarnavalRoi.Roi(l, sc); conf = DE.confettis(q > 1 ? 620 : 240, HP); conf.material.uniforms.lum.value = l === 2 ? 0.85 : 1; sc.add(conf); part = nuee(q > 1 ? 1100 : 480, true); fumeA = nuee(q > 1 ? 160 : 70, false);
-      var mo = M.matiere('objet', { r: 0.6 }), mi = new T.MeshBasicMaterial({ color: '#ffffff', fog: false }); serie('tonneau', M.tambour(), mo, 16, 1); serie('etal', M.etal(), mo, 24, 1); serie('lampion', M.lampion(), mo, 30); serie('obus', M.obus(), mo, 24, 1); serie('ampoule', M.ampoule(), mi, 90); IN.ampoule.setColorAt(0, new T.Color('#ffffff'));
+      decor = yield* DE.monter(l, sc); yield; yield* CarnavalRoi.tailler(l); roi = CarnavalRoi.Roi(l, sc); yield; conf = DE.confettis(q > 1 ? 620 : 240, HP); conf.material.uniforms.lum.value = l === 2 ? 0.85 : 1; sc.add(conf); part = nuee(q > 1 ? 1100 : 480, true); fumeA = nuee(q > 1 ? 160 : 70, false); yield;
+      var mo = M.matiere('objet', { r: 0.6 }), mi = new T.MeshBasicMaterial({ color: '#ffffff', fog: false }); serie('tonneau', M.tambour(), mo, 16, 1); serie('etal', M.etal(), mo, 24, 1); serie('lampion', M.lampion(), mo, 30); serie('obus', M.obus(), mo, 24, 1); serie('ampoule', M.ampoule(), mi, 90); IN.ampoule.setColorAt(0, new T.Color('#ffffff')); yield;
       zones = Zones(); bandes = [0, 1, 2, 3].map(function () { var e = bande(); sc.add(e); return e; }); feuG = brasier(); sc.add(feuG); arl = [0, 1, 2, 3, 4, 5, 6, 7].map(function () { var m2 = M.matiere('objet'), g = new T.Group(), a = { g: g }; a.i = new T.Group(); g.add(a.i); a.corps = maille(arl.gc || (arl.gc = M.arlequin()), m2, a.i); a.roue = maille(arl.gr || (arl.gr = M.roue1()), m2, a.i, 0, 0.4, 0); a.batte = maille(arl.gb || (arl.gb = M.batte()), m2, a.i, 0.36, 1.55, 0.05); g.visible = false; sc.add(g); return a; });
-      A = {}; liste = ''; suivis = {}; larg = 0; fini = null; etatRoi = { p: [], levees: {}, reste: 1 }; if (q > 1 && !post) post = Post(); amorce = true; attente.style.display = '';
+    }
+    function prendre() { return { sc: sc, L: L, lum: lum, hemi: hemi, decor: decor, roi: roi, conf: conf, part: part, fumeA: fumeA, IN: IN, zones: zones, bandes: bandes, feuG: feuG, arl: arl }; }
+    function mettre(w) { sc = w.sc; L = w.L; lum = w.lum; hemi = w.hemi; decor = w.decor; roi = w.roi; conf = w.conf; part = w.part; fumeA = w.fumeA; IN = w.IN; zones = w.zones; bandes = w.bandes; feuG = w.feuG; arl = w.arl; }
+    // Le quartier d'après, en chantier : son monde, son cahier de briques et de matières, ce qui reste à faire.
+    var chantier = null, passe = [], mini = null;
+    function preparer(l) { if (!pret || q < 1 || chantier && chantier.l === l && chantier.q === q) return; abandonner(); chantier = { l: l, q: q, w: {}, c: [{}, {}], g: batir(l), fait: false, vus: null }; }
+    function abandonner() { var c = chantier; chantier = null; if (c && c.w.sc) detruire(c.w); }
+    function ouvrier(f) { var w = prendre(), c = M.cahier(chantier.c); mettre(chantier.w); try { return f(); } finally { chantier.w = prendre(); mettre(w); M.cahier(c); } }
+    // Avance le chantier de quelques millisecondes : d'abord les formes, puis un premier dessin de chaque objet, hors de l'écran, pour que la carte graphique les ait déjà.
+    function avancer(ms) {
+      if (!chantier || amorce) return; if (chantier.q !== q) return abandonner(); if (chantier.fait) return; var t = performance.now();
+      ouvrier(function () { do { if (chantier.g) { if (chantier.g.next().done) chantier.g = null; } else if (!montrerUn()) { chantier.fait = true; return; } } while (performance.now() - t < ms); });
+    }
+    function montrerUn() {
+      var c = chantier, x, y, l = []; if (!c.vus) { c.vus = { f: [], g: new Set() }; sc.traverse(function (e) { if ((e.isMesh || e.isPoints) && !(c.vus.g.has(e.geometry) && !e.isInstancedMesh)) { c.vus.g.add(e.geometry); c.vus.f.push(e); } }); }
+      if (!(x = c.vus.f.pop())) return false; sc.traverse(function (e) { if (e === sc || e.isLight || e === lum.target) return; l.push([e, e.visible, e.frustumCulled, e.count]); e.visible = false; }); for (y = x; y && y !== sc; y = y.parent) y.visible = true; x.frustumCulled = false; if (x.isInstancedMesh && !x.count) x.count = 1;
+      dansPost(function () { if (q < 2) R.setViewport(0, 0, 8, 8); R.render(sc, cam); if (q < 2) R.setViewport(0, 0, larg, haut); }); l.forEach(function (e) { e[0].visible = e[1]; e[0].frustumCulled = e[2]; if (e[0].isInstancedMesh) e[0].count = e[3]; }); return true;
+    }
+    function monter(l) {
+      var pr = chantier && chantier.l === l && chantier.q === q ? chantier : null, vieux = sc ? prendre() : null, id;
+      if (vieux) for (id in A) sc.remove(A[id].g); // les caisses changent de rue, on ne les refait pas
+      if (pr && pr.g) ouvrier(function () { M.aBout(pr.g); pr.g = null; }); if (pr) { mettre(pr.w); M.cahier(pr.c); chantier = null; amorce = !pr.fait; } else { abandonner(); M.cahier([{}, {}]); M.aBout(batir(l)); amorce = true; }
+      lieu = l; U.uLisere.value.set(L.lisere); if (vieux) passe.push(vieux); for (id in A) { var a = A[id]; a.x = (a.n - 1.5) * 2; a.z = 20; a.vx = a.vz = a.choc = a.saut = a.coup = a.elanV = 0; sc.add(a.g); } textes.querySelectorAll('.cv-mot').forEach(function (e) { e.remove(); });
+      suivis = {}; larg = 0; fini = null; etatRoi = { p: [], levees: {}, reste: 1 }; if (q > 1 && !post) post = Post(); if (amorce) attente.style.display = '';
     }
     function jeter(e) { e.traverse(function (x) { if (x.isInstancedMesh) x.dispose(); if (x.geometry) x.geometry.dispose(); }); }
-    function vider() { if (!sc) return; jeter(sc); sc.traverse(function (x) { if (x.material) x.material.dispose(); }); sc = null; M.charger(T); remplir(textes); etiq = {}; arl = []; IN = {}; }
+    function detruire(w) { jeter(w.sc); w.sc.traverse(function (x) { if (x.material) x.material.dispose(); }); if (w.lum) w.lum.dispose(); }
+    // L'ancienne rue s'efface après la première image de la nouvelle : les programmes de la carte graphique servent encore.
+    function balayer() { while (passe.length) detruire(passe.pop()); }
+    function vider() { balayer(); abandonner(); if (mini) mini.dispose(); mini = null; if (!sc) return; detruire(prendre()); sc = null; M.charger(T); remplir(textes); etiq = {}; arl = []; IN = {}; A = {}; }
 
     // Les marques au sol. Rouge : ça tombe là. Le disque se remplit jusqu'au moment de l'impact. x, z, rayon, avancée, couleur.
     function Zones() {
@@ -74,14 +101,15 @@ var CarnavalDessin = (function () {
       a.flammes = [-0.34, 0.34].map(function (x) { var e = new T.Mesh(M.flamme(), new T.MeshBasicMaterial({ color: '#ffffff', transparent: true, blending: T.AdditiveBlending, depthWrite: false })); e.position.set(x, 0.5, 1.35); i.add(e); return e; }); return a;
     }
     function equipe(ids) {
-      var k = ids.join() + '|' + S.phase.replace(/^(?!fin).*/, ''); if (k === liste) return; liste = k; Object.keys(A).forEach(function (id) { sc.remove(A[id].g); jeter(A[id].g); }); A = {}; ids.forEach(function (id, n) { var j = joueur(id) || { id: id, nom: '?', emoji: '🎭', couleur: '#8fa39b' }; A[id] = voiture(j, n); sc.add(A[id].g); }); amorce = true;
+      var k = ids.join() + '|' + S.phase.replace(/^(?!fin).*/, ''); if (k === liste) return; liste = k; var A0 = A, pris = {}; A = {}; ids.forEach(function (id) { var j = joueur(id), a = A0[id]; if (a && j && a.j.couleur === j.couleur && !pris[a.n]) { pris[a.n] = 1; a.j = j; a.i.scale.set(1, 1, 1); a.m.eclat.value = 0; A[id] = a; } });
+      Object.keys(A0).forEach(function (id) { if (A[id]) return; sc.remove(A0[id].g); jeter(A0[id].g); }); var A1 = A; A = {}; ids.forEach(function (id) { var n = 0; if (!A1[id]) { while (pris[n]) n++; pris[n] = 1; A1[id] = voiture(joueur(id) || { id: id, nom: '?', emoji: '🎭', couleur: '#8fa39b' }, n); sc.add(A1[id].g); amorce = true; } A[id] = A1[id]; });
       remplir(textes); etiq = {}; ids.forEach(function (id) { var j = joueur(id); if (!j) return; var e = h('b.cv-nom' + (id === o.moi && !o.tele ? '.cv-moi' : ''), { style: '--c:' + j.couleur }, id === o.moi && !o.tele ? 'Toi' : j.nom); e.long = e.textContent; e.court = o.tele ? j.emoji : e.long; textes.appendChild(e); etiq[id] = e; }); etiq.roi = null;
     }
 
     // ---------- ce que dit le PC ----------
     function charger(s) {
       S = s; F = s.monde || F; var k = s.phase + s.cle; if (k !== phaseVue) { phaseVue = k; phaseA = tt; } if (!pret) return; var l = s.monde ? s.monde.quartier : s.phase === 'fin' ? 2 : lieu >= 0 ? lieu : s.dernier || 0; if (lieu !== l || !sc || (fini && s.phase !== 'fin')) monter(l);
-      if (s.monde) { equipe(s.monde.caisses); recevoir(s.monde.trame, true); } if (s.phase === 'fin' && !fini) { fini = { gagne: s.vaincu }; equipe((s.classement || []).map(function (c) { return c.id; })); Object.keys(A).forEach(function (id, i, t) { }); }
+      if (s.monde) { equipe(s.monde.caisses); recevoir(s.monde.trame, true); if (l < 2 && s.total > 1 && (s.phase === 'bilan' ? s.resultat && s.resultat.gagne : s.phase === 'arret' && s.monde.trame.p.every(function (v, i) { return i % 2 || v <= 0; }))) preparer(l + 1); } if (s.phase === 'fin' && !fini) { fini = { gagne: s.vaincu }; equipe((s.classement || []).map(function (c) { return c.id; })); Object.keys(A).forEach(function (id, i, t) { }); }
     }
     function recevoir(t, muet) {
       if (t.raz) { prev = null; moiG = null; return; } if (!S || !F || t.m !== S.essai) return; if (t.feu !== undefined) { braise = t.feu; if (!muet) (t.ev || []).forEach(evenement); return; }
@@ -177,11 +205,11 @@ var CarnavalDessin = (function () {
       if (!essais) { if (!chauffe || chauffe.sc !== sc) { chauffe = { sc: sc, t: performance.now() }; dansPost(function () { chauffe.l = Array.from(R.compile(sc, cam)); }); return false; } if (performance.now() - chauffe.t < 8000 && chauffe.l.some(function (m) { var p = R.properties.get(m).currentProgram; return p && !p.isReady(); })) return false; }
       chauffe = null; amorce = false; amorcer(); attente.style.display = 'none'; pret1 = true; return true;
     }
-    function dansPost(f) { if (!post || q < 2) return f(); var ton = R.toneMapping, mini = new T.WebGLRenderTarget(8, 8, { type: T.HalfFloatType, samples: 4 }); R.toneMapping = T.NoToneMapping; R.setRenderTarget(mini); f(); R.setRenderTarget(null); R.toneMapping = ton; mini.dispose(); }
-    function amorcer() { var l = []; sc.traverse(function (x) { if (x.isLight) return; l.push([x, x.visible, x.frustumCulled, x.count]); x.visible = true; x.frustumCulled = false; if (x.isInstancedMesh && !x.count) x.count = 1; }); dansPost(function () { R.render(sc, cam); }); l.forEach(function (e) { e[0].visible = e[1]; e[0].frustumCulled = e[2]; if (e[0].isInstancedMesh) e[0].count = e[3]; }); }
+    function dansPost(f) { if (!post || q < 2) return f(); var ton = R.toneMapping; mini = mini || new T.WebGLRenderTarget(8, 8, { type: T.HalfFloatType, samples: 4 }); R.toneMapping = T.NoToneMapping; R.setRenderTarget(mini); f(); R.setRenderTarget(null); R.toneMapping = ton; }
+    function amorcer() { var l = []; sc.traverse(function (x) { if (x.isLight) return; l.push([x, x.visible, x.frustumCulled, x.count]); x.visible = true; x.frustumCulled = false; if (x.isInstancedMesh && !x.count) x.count = 1; }); dansPost(function () { R.render(sc, cam); if (q > 1) R.render(sc, cam); /* les ombres ont un second programme dès la deuxième image */ }); l.forEach(function (e) { e[0].visible = e[1]; e[0].frustumCulled = e[2]; if (e[0].isInstancedMesh) e[0].count = e[3]; }); }
     function image(dt, muette) {
       tt += dt; U.uT.value = tt; if (!taille()) return; var age = Math.min(0.12, (performance.now() - prevA) / 1000); if (essais || S.phase !== 'jeu') age = 0; rouler(dt); if (S.phase === 'fin') laFin(dt); else if (F) { F.caisses.forEach(function (id) { if (A[id]) animerCaisse(id, A[id], dt, age); }); animerChoses(dt, age); leRoi(dt, age); }
-      part.vivre(dt); fumeA.vivre(dt); cadrer(dt); if (muette) return; etiqueter(); if (!chaud()) return; if (post && q > 1) post.rendre(); else R.render(sc, cam);
+      part.vivre(dt); fumeA.vivre(dt); cadrer(dt); if (muette) return; etiqueter(); if (!chaud()) return; avancer(o.tele ? 5 : 4); if (post && q > 1) post.rendre(); else R.render(sc, cam); if (passe.length) balayer();
     }
     var rythme = NoelDessin.Rythme(); function surveiller(dt) {
       var v = rythme(dt); if (!v || window.LAIP_fixe) return; if (v > 0) { finesse = Math.min(1, finesse / 0.86); return; }

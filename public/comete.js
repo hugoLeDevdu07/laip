@@ -70,7 +70,7 @@ Modules.comete = (function () {
     };
     o.trame = function (T, X) {
       (T.ev || []).forEach(function (e) {
-        var E = o.l[e[1]]; if (e[0] === 'pari') return quand(e); if (!E) return; if (e[0] === 'etape' && e[2] === 'entree') { E.id = e[3]; E.poser(e[4], e[5]); E.gronde = 0; E.res = null; } if (e[0] === 'film') { if (!E.film || E.film.n !== e[2].n) E.gronde = 0; E.jouer(e[2]); } /* d'abord le trajet de la boule, puis le même film avec la chute des quilles */ if (e[0] === 'resultat') { E.res = e[2]; E.strike = e[2].strike; if (e[3]) X.feuilles[e[2].id] = e[3]; if (e[2].passe) E.film = null; }
+        var E = o.l[e[1]]; if (e[0] === 'pari') return quand(e); if (!E) return; if (e[0] === 'etape' && e[2] === 'entree') { E.id = e[3]; if (e[6]) X.feuilles[e[3]] = e[6]; E.poser(e[4], e[5]); E.gronde = 0; E.res = null; } if (e[0] === 'film') { if (!E.film || E.film.n !== e[2].n) E.gronde = 0; E.jouer(e[2]); } /* d'abord le trajet de la boule, puis le même film avec la chute des quilles */ if (e[0] === 'resultat') { E.res = e[2]; E.strike = e[2].strike; if (e[3]) X.feuilles[e[2].id] = e[3]; if (e[2].passe) E.film = null; }
         quand(e, E);
       }); T.p.forEach(function (p, i) { if (o.l[i]) caler(o.l[i], p); });
     }; return o;
