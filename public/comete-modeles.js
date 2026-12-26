@@ -98,7 +98,12 @@ var CometeModeles = (function () {
     void long; return f.fin();
   }
   // Les anneaux qui portent les quilles : deux joues de verre cerclées, un arc, et la sphère armillaire qui tourne autour.
-  function portique(mur, bout, haut) { var f = F(), z0 = -17.68, L = bout + 0.95 + z0; [-1, 1].forEach(function (c) { f.a(new T.CylinderGeometry(0.022, 0.022, haut, 10), OR, c * (mur + 0.02), haut / 2, z0, { o: 1, l: 0.2 }); f.a(new T.CylinderGeometry(0.022, 0.022, haut, 10), OR, c * (mur + 0.02), haut / 2, -bout - 0.95, { o: 1, l: 0.2 }); f.a(new T.CylinderGeometry(0.018, 0.018, L, 8), OR, c * (mur + 0.02), haut, z0 - L / 2, { r: [PI / 2, 0, 0], o: 1, l: 0.2 }); f.a(new T.SphereGeometry(0.05, 14, 10), IVOIRE, c * (mur + 0.02), haut + 0.05, z0, { l: 1.6 }); }); return f.fin(); }
+  function portique(mur, bout, haut) { var f = F(), z0 = -17.68, L = bout + 0.95 + z0; [-1, 1].forEach(function (c) { f.a(new T.CylinderGeometry(0.022, 0.022, haut, 10), OR, c * (mur + 0.02), haut / 2, z0, { o: 1, l: 0.2 }); f.a(new T.CylinderGeometry(0.022, 0.022, haut, 10), OR, c * (mur + 0.02), haut / 2, -bout - 0.95, { o: 1, l: 0.2 }); f.a(new T.CylinderGeometry(0.018, 0.018, L, 8), OR, c * (mur + 0.02), haut, z0 - L / 2, { r: [PI / 2, 0, 0], o: 1, l: 0.2 }); f.a(new T.SphereGeometry(0.05, 14, 10), IVOIRE, c * (mur + 0.02), haut + 0.05, z0, { l: 1.6 }); });
+    // La fosse, derrière la piste : un fond sombre et deux parois, pour que les quilles y tombent vraiment.
+    f.a(new T.BoxGeometry(mur * 2, 0.02, 0.96), '#0c0f30', 0, -0.62, -bout - 0.47); f.a(new T.BoxGeometry(mur * 2, 0.52, 0.02), '#10143a', 0, -0.35, -bout - 0.01); [-1, 1].forEach(function (c) { f.a(new T.BoxGeometry(0.02, 0.62, 0.96), '#10143a', c * (mur + 0.01), -0.31, -bout - 0.47); }); return f.fin();
+  }
+  // Le balai : la barre qui range les quilles tombées, tenue par deux bras.
+  function balai(mur, haut) { var f = F(), l = mur * 2 - 0.03; f.a(new T.BoxGeometry(l, 0.15, 0.03), '#1b2360', 0, 0.09, 0, { l: 0.08 }); f.a(new T.BoxGeometry(l, 0.018, 0.036), OR, 0, 0.17, 0, { o: 1, l: 0.3 }); f.a(new T.BoxGeometry(l, 0.022, 0.008), IVOIRE, 0, 0.09, 0.018, { l: 2 }); [-1, 1].forEach(function (c) { f.a(new T.CylinderGeometry(0.012, 0.012, haut, 8), OR, c * (mur - 0.03), 0.09 + haut / 2, 0, { o: 1, l: 0.2 }); }); return f.fin(); }
   function anneau(r, e, n) { var f = F(), i; f.a(new T.TorusGeometry(r, e, 10, 96), OR, 0, 0, 0, { o: 1, l: 0.16 }); for (i = 0; i < n; i++) { var a = i / n * 2 * PI; f.a(new T.BoxGeometry(e * 0.7, e * (i % 5 ? 2.6 : 5), e * 0.7), OR, Math.cos(a) * r, Math.sin(a) * r, e * 0.9, { r: [0, 0, a - PI / 2], o: 1, l: i % 5 ? 0.2 : 0.9 }); } return f.fin(); }
 
   // La terrasse de départ : marbre sombre, rose des vents, et la petite planète-mécanique où attendent les autres boules.
@@ -115,5 +120,5 @@ var CometeModeles = (function () {
     if (dome) { f.a(new T.CylinderGeometry(0.3, 0.33, 0.24, 20), IVOIRE, 0, 0.42, 0, { l: 0.05 }); f.a(new T.SphereGeometry(0.3, 20, 10, 0, 7, 0, PI / 2), OR, 0, 0.54, 0, { o: 1, l: 0.1 }); f.a(new T.CylinderGeometry(0.045, 0.06, 0.5, 12), OR, 0.12, 0.8, 0.12, { r: [0.8, 0.6, 0], o: 1, l: 0.15 }); f.a(new T.SphereGeometry(0.05, 10, 8), '#ffe2a0', 0, 0.42, 0.33, { l: 2 }); } return f.fin();
   }
   function charger(t) { T = t; }
-  return { charger: charger, F: F, tour: tour, etoile: etoile, vernis: vernis, quille: quille, planete: planete, halo: halo, astronaute: astronaute, piste: piste, portique: portique, anneau: anneau, terrasse: terrasse, lampe: lampe, rocher: rocher, alea: alea, OR: OR };
+  return { charger: charger, F: F, tour: tour, etoile: etoile, vernis: vernis, quille: quille, planete: planete, halo: halo, astronaute: astronaute, piste: piste, portique: portique, balai: balai, anneau: anneau, terrasse: terrasse, lampe: lampe, rocher: rocher, alea: alea, OR: OR };
 })();

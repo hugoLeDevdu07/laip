@@ -9,7 +9,7 @@ var CometeGeste = (function () {
     fenetre: 480,       // on cherche l'élan dans la demi-seconde qui précède le lâcher
     retard: [170, 300], // lâchée plus de 0,17 s après le plus fort de l'élan, la boule s'envole un peu, puis beaucoup
     auto: 430,          // le doigt oublié sur l'écran : elle part seule
-    effet: [9, 62],     // degrés de poignet : rien en dessous, tout l'effet au bout
+    effet: [10, 42],     // degrés de poignet entre le début de l'élan et le lâcher : téléphone resté droit, aucun effet ; tout l'effet au bout
     devie: [7, 32],     // degrés entre l'élan en arrière et l'élan en avant : le bras croise devant soi ou s'écarte
   };
   function pente(x, l) { var u = borne((Math.abs(x) - l[0]) / (l[1] - l[0]), 0, 1); return x < 0 ? -u : u; }
@@ -46,11 +46,13 @@ var CometeGeste = (function () {
       var s = 0, c = 0; for (i = Math.max(0, ou - 2); i <= Math.min(n.length - 1, ou + 2); i++) { s += v[i]; c++; } var f = Math.max(s / c, fort * 0.8), poignet = 0, travers = 0, long = 0, large = 0, debut = ou; while (debut > 0 && v[debut - 1] > 20) debut--;
       // L'axe de l'élan en arrière dit où est « tout droit » pour ce joueur ; sans élan, on ne lui reproche rien.
       var bx = 0, bz = 0; for (i = 0; i < debut; i++) if (v[i] < -40) { bx -= n[i].w[0] * n[i].d; bz -= n[i].w[2] * n[i].d; } var bl = Math.hypot(bx, bz), ax0 = bl > 12 ? bx / bl : ax * sens, az0 = bl > 12 ? bz / bl : az * sens;
-      // Le poignet compte autour du lâcher ; le bras de travers, sur tout l'élan. La torsion du poignet n'entre pas dans la déviation.
-      for (i = debut; i < n.length; i++) { if (n[i].t > n[ou].t - 230 && n[i].t <= Math.max(t, n[ou].t) + 40) poignet += n[i].w[1] * n[i].d; if (n[i].t <= Math.max(t, n[ou].t) + 20) { long += v[i] * n[i].d; large += (n[i].w[2] * ax0 - n[i].w[0] * az0) * n[i].d; } }
+      // Le poignet se juge du début du geste au lâcher : téléphone revenu droit, la boule suit la ligne ; encore tourné, elle dévie, même s'il a tourné tôt.
+      for (i = 0; i < n.length; i++) if (n[i].t <= Math.max(t, n[ou].t) + 40) poignet += n[i].w[1] * n[i].d;
+      // Le bras de travers, sur tout l'élan. La torsion du poignet n'entre pas dans la déviation.
+      for (i = debut; i < n.length; i++) { if (n[i].t <= Math.max(t, n[ou].t) + 20) { long += v[i] * n[i].d; large += (n[i].w[2] * ax0 - n[i].w[0] * az0) * n[i].d; } }
       travers = Math.atan2(large, Math.max(15, long)) * 180 / Math.PI;
       var u = borne((f - R.vite[0]) / (R.vite[1] - R.vite[0]), 0, 1), e = pente(poignet, R.effet), d = -pente(travers, R.devie);
-      return { ok: true, f: Math.pow(u, 0.85), e: (e < 0 ? -1 : 1) * Math.pow(Math.abs(e), 1.15), d: d, h: borne((t - n[ou].t - R.retard[0]) / R.retard[1], 0, 1), vitesse: Math.round(f), poignet: Math.round(poignet), travers: Math.round(travers), retard: Math.round(t - n[ou].t) };
+      return { ok: true, f: Math.pow(u, 0.85), e: e, d: d, h: borne((t - n[ou].t - R.retard[0]) / R.retard[1], 0, 1), vitesse: Math.round(f), poignet: Math.round(poignet), travers: Math.round(travers), retard: Math.round(t - n[ou].t) };
     };
     return S;
   }
@@ -60,7 +62,7 @@ var CometeGeste = (function () {
     var z = P[P.length - 1], i, D = P.filter(function (p) { return p[0] >= z[0] - 130; }), a = D[0]; if (!a || D.length < 2) return { ok: false, quoi: 'mou' };
     var dt = Math.max(12, z[0] - a[0]), vx = (z[1] - a[1]) / dt, vy = (a[2] - z[2]) / dt, k = 390 / Math.max(280, large), v = vy * k; if (v < 0.25) return { ok: false, quoi: vy * k < -0.6 ? 'derriere' : 'mou' };
     // Le trait qui monte, depuis son point le plus bas.
-    var bas = 0; for (i = 0; i < P.length; i++) if (P[i][2] >= P[bas][2]) bas = i; var T = P.slice(bas), e = 0; if (T.length > 4) { var m = T[Math.floor(T.length / 2)], a1 = Math.atan2(m[1] - T[0][1], Math.max(6, T[0][2] - m[2])), a2 = Math.atan2(z[1] - m[1], Math.max(6, m[2] - z[2])); e = pente((a2 - a1) * 180 / Math.PI, [7, 55]); }
+    var bas = 0; for (i = 0; i < P.length; i++) if (P[i][2] >= P[bas][2]) bas = i; var T = P.slice(bas), e = 0; if (T.length > 4) { var m = T[Math.floor(T.length / 2)], a1 = Math.atan2(m[1] - T[0][1], Math.max(6, T[0][2] - m[2])), a2 = Math.atan2(z[1] - m[1], Math.max(6, m[2] - z[2])); e = pente((a2 - a1) * 180 / Math.PI, [8, 42]); }
     // Un trait courbe part de travers à la fin : on ne compte pas deux fois la même courbe.
     var dir = T.length > 1 ? Math.atan2(z[1] - T[0][1], Math.max(20, T[0][2] - z[2])) * 180 / Math.PI : Math.atan2(vx, vy) * 180 / Math.PI;
     return { ok: true, f: Math.pow(borne((v - 0.25) / 2.1, 0, 1), 0.85), e: e, d: pente(dir, [2, 40]), h: 0 };
