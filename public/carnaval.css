@@ -45,3 +45,7 @@
 .cv-panneau.cv-serre .cv-final li { padding: .05vh 1.2vw; margin-bottom: .45vh; } .cv-panneau.cv-serre .cv-final li b { font-size: 2.05vw; } .cv-panneau.cv-serre h1 { font-size: 3vw; margin: 0; }
 .cv-tv .decompte { z-index: 5; }
 @media (prefers-reduced-motion: reduce) { .cv-alerte.cv-rouge, .cv-bandeau b, .cv-gros b, .cv-foncer.cv-comble, .cv-foncer.cv-part span { animation: none !important; } }
+
+/* La poursuite : le sens du virage, en grand sur le bord où l'on penche. Le bouton brille quand la caisse est sur la bande dorée. */
+.cv-tourne { position: absolute; top: 40%; font-weight: 800; font-size: 3.4vw; color: #fff; text-shadow: 0 .2vw 0 #241426, 0 0 1vw #241426; pointer-events: none; } .cv-tourne.cv-tg { left: 3vw; animation: cv-pousse-g .4s infinite alternate; } .cv-tourne.cv-td { right: 3vw; animation: cv-pousse-d .4s infinite alternate; } @keyframes cv-pousse-g { to { transform: translateX(-1.2vw); } } @keyframes cv-pousse-d { to { transform: translateX(1.2vw); } }
+.cv-foncer.cv-cible { box-shadow: 0 6px 0 #4a1420, 0 0 0 5px #ffc21a; } .cv-foncer.cv-cible > i { background: #ffb020; }

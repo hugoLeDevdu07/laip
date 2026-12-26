@@ -165,7 +165,7 @@ var Voix = { pc: false, n: 0, source: null, stop: null, reglage: { timbre: 1, de
     var t = String(texte).replace(/[\u{1F000}-\u{1FFFF}\u2600-\u27BF\uFE0F«»]/gu, ' ').replace(/×/g, ' fois ').replace(/\s+/g, ' ').replace(/ ([.,])/g, '$1').trim(), n = Voix.n, o = choix || Voix.reglage; if (!t) return;
     if (!Voix.pc) return Voix.navigateur(t, grave, fini);
     var phrases = [], sons = [], stop = Voix.stop = window.AbortController ? new AbortController() : null;
-    t.slice(0, 1400).replace(/([.!?…:]) /g, '$1\n').split('\n').forEach(function (p) { var d = phrases.length - 1; if (d >= 0 && (phrases[d].length < 28 || p.length < 14) && phrases[d].length + p.length < 220) phrases[d] += ' ' + p; else phrases.push(p); });
+    t.slice(0, 1400).replace(/([.!?…:]) /g, '$1\n').split('\n').forEach(function (p) { var d = phrases.length - 1; if (d >= 0 && (phrases[d].length < 28 || p.length < 14 || /[:…]$/.test(phrases[d]) && phrases[d].length + p.length < 110) && phrases[d].length + p.length < 220) phrases[d] += ' ' + p; else phrases.push(p); });
     function charger(i) {
       if (i >= phrases.length || sons[i]) return sons[i]; var u = '/api/voix?g=' + (grave ? 1 : 0) + '&v=' + o.timbre + '&d=' + o.debit + '&t=' + encodeURIComponent(phrases[i]);
       sons[i] = fetch(u, stop ? { signal: stop.signal } : {}).then(function (r) { if (!r.ok) throw new Error('voix'); return r.arrayBuffer(); }).then(function (b) { return new Promise(function (oui, non) { Son.ctx.decodeAudioData(b, oui, non); }); });
@@ -239,7 +239,14 @@ var Ambiance = { cle: null,
 setInterval(function () { Son.veiller(); }, 1500);
 
 // Capteurs de mouvement : seulement en HTTPS, et sur iPhone après un accord explicite.
-var Capteurs = { actif: false, beta: 0, gamma: 0, secousse: null, leve: null, tourne: 0, volant: null, roulis: null, agite: 0,
+var Capteurs = {
+  // L'angle du téléphone en degrés, négatif penché à gauche, qu'il soit tenu droit ou presque à plat. null sans capteur.
+  penche: function () {
+    if (!Capteurs.actif || !Capteurs.incline) return null; var r = Math.PI / 180, b = Capteurs.beta * r, c = (Capteurs.gamma || 0) * r, x = Math.cos(b) * Math.sin(c), droit = Math.sqrt(x * x + Math.sin(b) * Math.sin(b)), a = Math.asin(Math.max(-1, Math.min(1, x))) / r, a2, k;
+    // Entre le téléphone à plat et le téléphone droit, on passe d'une mesure à l'autre en douceur : un saut ici ferait un écart d'un coup.
+    k = Capteurs.roulis === null ? 0 : Math.max(0, Math.min(1, (droit - 0.35) / 0.35)); k = k * k * (3 - 2 * k); if (k) { a2 = ((Capteurs.roulis + 180) % 360 + 360) % 360 - 180; if (Math.abs(a2) > 90) a2 -= a2 > 0 ? 180 : -180; a += (a2 - a) * k; } return a;
+  },
+  actif: false, beta: 0, gamma: 0, secousse: null, leve: null, tourne: 0, volant: null, roulis: null, agite: 0,
   possible: function () { return window.isSecureContext && 'DeviceMotionEvent' in window; },
   demander: function () {
     var D = window.DeviceMotionEvent, O = window.DeviceOrientationEvent;
