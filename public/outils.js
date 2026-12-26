@@ -165,7 +165,7 @@ var Voix = { pc: false, n: 0, source: null, stop: null, reglage: { timbre: 1, de
     var t = String(texte).replace(/[\u{1F000}-\u{1FFFF}\u2600-\u27BF\uFE0F«»]/gu, ' ').replace(/×/g, ' fois ').replace(/\s+/g, ' ').replace(/ ([.,])/g, '$1').trim(), n = Voix.n, o = choix || Voix.reglage; if (!t) return;
     if (!Voix.pc) return Voix.navigateur(t, grave, fini);
     var phrases = [], sons = [], stop = Voix.stop = window.AbortController ? new AbortController() : null;
-    t.slice(0, 1400).replace(/([.!?…:]) /g, '$1\n').split('\n').forEach(function (p) { var d = phrases.length - 1; if (d >= 0 && (phrases[d].length < 28 || p.length < 14) && phrases[d].length + p.length < 220) phrases[d] += ' ' + p; else phrases.push(p); });
+    t.slice(0, 1400).replace(/([.!?…:]) /g, '$1\n').split('\n').forEach(function (p) { var d = phrases.length - 1; if (d >= 0 && (phrases[d].length < 28 || p.length < 14 || /[:…]$/.test(phrases[d]) && phrases[d].length + p.length < 110) && phrases[d].length + p.length < 220) phrases[d] += ' ' + p; else phrases.push(p); });
     function charger(i) {
       if (i >= phrases.length || sons[i]) return sons[i]; var u = '/api/voix?g=' + (grave ? 1 : 0) + '&v=' + o.timbre + '&d=' + o.debit + '&t=' + encodeURIComponent(phrases[i]);
       sons[i] = fetch(u, stop ? { signal: stop.signal } : {}).then(function (r) { if (!r.ok) throw new Error('voix'); return r.arrayBuffer(); }).then(function (b) { return new Promise(function (oui, non) { Son.ctx.decodeAudioData(b, oui, non); }); });
