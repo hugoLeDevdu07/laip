@@ -49,7 +49,11 @@ while IFS=$'\t' read -r id udid modele; do
     grep -E "error:|erreur" construction.log | sort -u | head -8; dire "❌ $modele : la construction a échoué, tout est dans ios/construction.log"; rates=1; continue
   fi
   if xcrun devicectl device install app --device "$id" construction/Build/Products/Release-iphoneos/LaipAR.app </dev/null >> construction.log 2>&1; then
-    dire "✅ $modele : LAIP AR est installée jusqu'au $(date -v+7d '+%d/%m')."
+    # Xcode réutilise une autorisation déjà entamée : la vraie date est dans l'application, pas forcément dans sept jours.
+    fin=$(security cms -D -i construction/Build/Products/Release-iphoneos/LaipAR.app/embedded.mobileprovision 2>/dev/null | plutil -extract ExpirationDate raw -o - - 2>/dev/null) || fin=
+    s=$(date -j -u -f '%Y-%m-%dT%H:%M:%SZ' "$fin" '+%s' 2>/dev/null) || s=
+    [ -z "$s" ] || fin="valable jusqu'au $(date -r "$s" '+%d/%m à %H h %M')"
+    dire "✅ $modele : LAIP AR est installée, ${fin:-pour sept jours au plus}."
   else tail -5 construction.log; dire "❌ $modele : l'installation a échoué. Déverrouille l'iPhone et relance."; rates=1; fi
 done <<<"$iphones"
 dire "Première fois sur un iPhone : Réglages, Général, VPN et gestion de l'appareil, touche le compte Apple, puis « Faire confiance »."
