@@ -38,8 +38,28 @@ test('le vent prévient, puis pousse doucement dans son sens', () => {
   for (let i = 0; i < 40; i++) jeu.tic(e, 50, c); assert.ok(s.x < -5 && s.x > -30, 'dérive de ' + s.x);
 });
 test('une dalle rougit avant de tomber, et on n’y tombe qu’après', () => {
-  const { c, e } = combat(2), s = e.s[0]; let x, y, n = -1; do { e.dal = [[++n, 0]]; [x, y] = jeu.vue(e, '0', c).da[0]; } while (Math.hypot(x, y) > 20); e.s[1].x = -70; e.s[1].y = 0; for (let i = 0; i < 37; i++) { s.x = x; s.y = y; jeu.tic(e, 50, c); assert.equal(s.vivant, true, 'à ' + i * 50); }
+  const { c, e } = lieu(2, 2), s = e.s[0]; let x, y, n = -1; do { e.dal = [[++n, 0]]; [x, y] = jeu.vue(e, '0', c).da[0]; } while (Math.hypot(x, y) > 20); e.s[1].x = -70; e.s[1].y = 0; for (let i = 0; i < 37; i++) { s.x = x; s.y = y; jeu.tic(e, 50, c); assert.equal(s.vivant, true, 'à ' + i * 50); }
   for (let i = 0; i < 4 && s.vivant; i++) { s.x = x; s.y = y; jeu.tic(e, 50, c); } assert.equal(s.vivant, false); assert.match(jeu.vue(e, '0', c).moi.mot, /lave/);
+});
+function lieu(n, l) { const c = ctx(n); c.melanger = (t) => (typeof t[0] === 'number' ? [l, 0, 1] : t.slice()); const e = jeu.creer(c); while (e.phase !== 'combat') jeu.tic(e, 50, c); e.tambours = false; e.prochainB = e.prochainF = 1e9; return { c, e, tic: (ms) => { for (let i = 0; i < ms / 50; i++) jeu.tic(e, 50, c); } }; }
+const loin = (s) => Math.hypot(s.x, s.y);
+test('le manège emporte les sumos, prévient, puis repart dans l’autre sens', () => {
+  const { c, e, tic } = lieu(2, 5), s = e.s[0]; s.x = 50; s.y = 0; e.s[1].x = -50; e.s[1].y = 0; e.mg.s = 1; tic(2000); assert.ok(Math.atan2(s.y, s.x) > 0.3, 'il a tourné'); assert.ok(loin(s) < 60, 'sans le jeter dehors');
+  while (e.mg.t < 4950) tic(50); tic(200); assert.match(e.annonce + e.annAtt, /change de sens/); const k = e.tE; while (e.tE === k) tic(50); assert.ok(Math.hypot(s.vx, s.vy) > 10, 'l’élan le bouscule'); tic(1200); assert.ok(jeu.vue(e, '0', c).mg.w < 0);
+});
+test('le galion penche vers le poids des sumos, et ses tonneaux attendent avant de rouler', () => {
+  const { c, e, tic } = lieu(2, 6), [a, b] = [e.s[0], e.s[1]]; for (let i = 0; i < 40; i++) { a.x = 50; a.y = -12; b.x = 50; b.y = 12; tic(50); } assert.ok(e.pe.x > 0.15 && Math.abs(e.pe.y) < 0.05, 'penche du bon côté');
+  a.x = -60; a.y = 0; b.x = 0; b.y = 60; e.prochainE = 0; tic(50); const g = e.pe.vg, o = g.to[0], d = o.d; assert.ok(g); tic(1400); assert.equal(o.d, d, 'rien ne roule pendant l’alerte'); b.x = b.y = 0; a.vivant = true;
+  for (let i = 0; i < 60 && !a.pt; i++) { b.x = -Math.sin(g.a) * (o.y + 60); b.y = Math.cos(g.a) * (o.y + 60); a.x = -Math.sin(g.a) * o.y; a.y = Math.cos(g.a) * o.y; tic(50); } assert.equal(a.pt, 1, 'le tonneau le touche'); assert.ok(a.vx * Math.cos(g.a) + a.vy * Math.sin(g.a) > 20, 'et l’emporte dans la pente');
+});
+test('le réacteur avale au centre, son onde repousse, et un contre lui résiste', () => {
+  const { c, e, tic } = lieu(3, 7), [a, b, d] = [e.s[0], e.s[1], e.s[2]]; e.prochainE = 0; b.x = 45; b.y = 0; d.x = -45; d.y = 0; a.x = 5; a.y = 0; tic(1550); assert.equal(a.vivant, true, 'on peut encore sortir pendant l’alerte'); a.x = 5; a.y = 0; tic(200); assert.equal(a.vivant, false); assert.match(a.mot, /réacteur/);
+  while (e.re.t < 4700) { b.x = 45; b.y = 0; d.x = -45; d.y = 0; tic(50); } b.vx = d.vx = 0; tic(300); jeu.action(e, '2', { t: 'contre' }, c); tic(250); assert.ok(b.vx > 5, 'soufflé vers le bord'); assert.equal(d.kc, 1); assert.ok(Math.abs(d.vx) < 1, 'ancré, il ne bouge pas');
+});
+test('les baguettes préviennent, emportent un sumo près du bord, et dérapent sur un contre', () => {
+  const { c, e, tic } = lieu(2, 8), [a, b] = [e.s[0], e.s[1]]; e.prochainE = 0; tic(50); const g = e.bg[0]; assert.ok(g); for (let i = 0; i < 31; i++) { a.x = g.x; a.y = g.y; b.x = g.x > 0 ? -60 : 60; b.y = 0; tic(50); assert.equal(a.h, 0, 'rien pendant l’alerte'); }
+  a.x = g.x; a.y = g.y; tic(150); assert.ok(a.h > 0, 'pincé'); jeu.action(e, '0', { t: 'charge' }, c); assert.equal(a.c, -1, 'on ne pousse pas en l’air'); tic(1500); assert.equal(a.h, 0); assert.equal(a.vivant, true, 'reposé vivant'); assert.ok(loin(a) > 0.7 * e.R && loin(a) < e.R); assert.equal(jeu.vue(e, '0', c).s[0].j, 1, 'trempé de sauce');
+  const f = lieu(2, 8), s = f.e.s[0]; f.e.prochainE = 0; f.tic(50); const q = f.e.bg[0]; while (q.t < 1500) { s.x = q.x; s.y = q.y; f.e.s[1].x = q.x > 0 ? -60 : 60; f.e.s[1].y = 0; f.tic(50); } jeu.action(f.e, '0', { t: 'contre' }, f.c); f.tic(300); assert.equal(s.kc, 1); assert.equal(s.h, 0);
 });
 test('le bilan de chaque manche fait le score, et le dernier ne marque rien', () => {
   for (const n of [2, 5, 12]) { const c = { ...ctx(n), maintenant: 0 }, e = jeu.creer(c), somme = {}; let vu = 0, k = 0;
