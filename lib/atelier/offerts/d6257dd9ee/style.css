@@ -71,3 +71,14 @@
 .tele .camp .nombre { align-items: center; } .tele .camp .nombre b { font-size: 80px; line-height: 1; } .tele .camp .nombre b.mot { font-size: 46px; }
 .tele .vote .electeurs { zoom: .62; gap: 8px; min-height: 66px; flex-wrap: wrap; } .tele .vote { gap: 12px; } .tele .vote .question { font-size: 42px; padding: 0; } .tele .vote .camp { padding: 10px; gap: 6px; }
 @media (max-width: 1180px), (max-height: 640px) { .tele .echauf { padding: 18px; gap: 8px; } .tele .echauf .gros { font-size: 13vw; } .tele .echauf .dit { font-size: 3.4vw; } .tele .vote { padding: 12px; gap: 6px; } .tele .vote .question { font-size: 28px; } .tele .vote .note { font-size: 20px; } .tele .vote .camp { font-size: 19px; gap: 2px; padding: 6px; } .tele .camp .nombre b { font-size: 52px; } .tele .camp .nombre b.mot { font-size: 32px; } .tele .camp .nombre span { font-size: 28px; } .tele .vote .electeurs { zoom: .5; } }
+.pause { position: absolute; z-index: 2; left: 9%; right: 9%; top: 22vh; max-height: 70vh; box-sizing: border-box; padding: 2.6vh 2vw; display: flex; flex-direction: column; align-items: center; gap: 1.6vh; text-align: center; font-family: monospace; font-weight: 900; line-height: 1.1; color: #fff; background: rgba(8,20,48,.92); border: 5px solid #ffd23a; border-radius: var(--rond); }
+.pause .sur { font-size: 4.4vh; color: #ffd23a; } .pause .lieu { font-size: 10vh; line-height: 1; } .pause .dit { font-size: 4.2vh; } .pause .appel { font-size: 6vh; color: #7dffa0; }
+.equipe { display: flex; flex-wrap: wrap; justify-content: center; gap: 1vh 1vw; font-size: 3.8vh; }
+.equipe > div { display: flex; align-items: center; gap: .8vh; padding: .6vh 1vw; border-radius: 16px; background: rgba(255,255,255,.14); }
+.equipe > .ok { background: #1d7a4a; } .equipe i { font-style: normal; } .equipe .pion { zoom: .8; }
+.attente { font-family: monospace; text-align: center; }
+.attente .fiche { flex: 1 1 0; min-height: 0; display: flex; flex-direction: column; justify-content: center; gap: 12px; padding: 12px; border-radius: var(--rond); background: #14305c; color: #fff; font-weight: 900; }
+.attente .sur { font-size: 17px; color: #ffd23a; } .attente .lieu { font-size: 38px; line-height: 1.05; } .attente .dit { font-size: 20px; }
+.attente > .bouton.feu { flex: 1.2 1 0; min-height: 90px; width: 100%; font-size: 38px; font-weight: 900; }
+.attente.ok > .bouton.feu { background: #1d7a4a; color: #fff; opacity: 1; }
+.attente .note { font-size: 16px; font-weight: 700; padding: 6px; }
