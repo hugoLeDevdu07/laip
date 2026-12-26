@@ -89,7 +89,7 @@ var CometeDessin = (function () {
         function () { mats.v = M.vernis(env); mats.quille = M.vernis(env, { r: 0.2, reflet: 1.1 }); mats.verre = new T.MeshStandardMaterial({ color: '#ffffff', transparent: true, opacity: 0.16, roughness: 0.03, metalness: 0.2, envMap: env, envMapIntensity: 2.2, depthWrite: false }); poserQuilles(); },
         decorer, function () { decor(4); }, accueillir, function () { pistes.forEach(function (E) { E.po = poudre(); }); },
         function () { l1 = compiler(sc, cam, post ? post.cible() : null); l2 = post ? post.compiler() : []; l3 = null; }, function () { return prets(l1) && prets(l2); },
-        chauffer, function () { if (!essais && !taille()) return false; if (post) post.rendre(); pret = true; attente.style.display = 'none'; }
+        chauffer, function () { if (!essais && !taille()) return false; pret = true; if (!essais) image(0); /* le texte ne s'efface que sur une image déjà dessinée */ attente.style.display = 'none'; }
       ]; if (essais) while (file.length) avancer();
     }
     // Une étape par image. Celle qui rend false n'a pas fini : elle reprend à l'image suivante.
