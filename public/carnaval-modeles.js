@@ -2,7 +2,7 @@
 // Tout est fabriqué ici, sans fichier. Un modèle est une seule géométrie, avec sa couleur et sa lumière propre (« lum ») par sommet.
 var CarnavalModeles = (function () {
   var T = null, leger = false, B = {}, mats = {};
-  // uT : l'heure. uD : la distance parcourue. uVir : le virage, seulement loin devant. uPente : la rue descend vers la mer.
+  // uT : l'heure. uD : la distance parcourue. uVir : le virage, seulement loin devant. uPente : la rue descend un peu.
   var U = { uT: { value: 0 }, uD: { value: 0 }, uVir: { value: 0 }, uPente: { value: 0.00042 }, uLisere: { value: null }, uEclair: { value: 0 }, uRoi: { value: -9 } };
   var PLI = 'uniform float uVir, uPente; vec4 plier(vec4 p){ float d = max(0., -p.z-9.); p.x += uVir*d*d*.0021; p.y -= uPente*d*d; return p; } ';
   var BRUIT = 'float nH(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);} float nB(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(nH(i),nH(i+vec2(1,0)),f.x),mix(nH(i+vec2(0,1)),nH(i+vec2(1,1)),f.x),f.y);} ';
@@ -113,6 +113,10 @@ var CarnavalModeles = (function () {
   function ampoule() { return F().a(sp(0.1, 6, 5), '#ffffff', 0, 0, 0, { l: 1 }).fin(); }
   function plume() { return F().a(co(0.3, 0.9, 6), '#ffe27a', 0, 0, 0, { r: [Math.PI, 0, 0], l: 1.4, plat: 1 }).fin(); }
 
-  return { U: U, PLI: PLI, BRUIT: BRUIT, F: F, charger: charger, cahier: cahier, aBout: aBout, matiere: matiere, alea: alea, leger: function () { return leger; }, b: b, bd: bd, cy: cy, co: co, sp: sp, to: to, tour: tour, tube: tube, forme: forme, etoile: etoile, vive: vive, ombre: ombre, OR: OR, CREME: CREME, ENCRE: ENCRE, ROUGE: ROUGE, FETE: FETE, TETES: TETES,
+  // Le panneau d'un virage : une grosse flèche blanche sur fond rouge, qui montre où tourner. s : 1 à droite, -1 à gauche.
+  function panneau(s) { var f = F(), i; [-1, 1].forEach(function (x) { f.a(cy(0.1, 0.1, 2.2, 6), CREME, x * 0.9, 1.1, -0.1); }); f.a(bd(3, 1.7, 0.2, 0.08), '#e8202c', 0, 2.2, 0, { l: 0.35 }).a(bd(3.25, 1.95, 0.12, 0.05), CREME, 0, 2.2, -0.08, { l: 0.2 }); for (i = 0; i < 2; i++) f.a(forme([[-0.5, 0.62], [0, 0.62], [0.55, 0], [0, -0.62], [-0.5, -0.62], [0.05, 0]].map(function (p) { return [p[0] * s, p[1]]; }), 0.1), '#ffffff', s * (-0.55 + i * 0.95), 2.2, 0.14, { l: 1.1 }); return f.fin(); }
+  // Un morceau de papier mâché déchiré, un peu courbe.
+  function eclatPapier() { return F().a(forme([[-0.6, -0.3], [-0.1, -0.5], [0.55, -0.25], [0.4, 0.2], [0.65, 0.45], [0, 0.35], [-0.45, 0.5]], 0.09), '#ffffff', 0, 0, 0, { r: [0.2, 0, 0] }).a(forme([[-0.4, 0], [0.5, -0.1], [0.3, 0.5], [-0.3, 0.4]], 0.08), '#ffffff', 0.05, 0.3, 0.16, { r: [0.8, 0, 0] }).fin(); }
+  return { panneau: panneau, eclatPapier: eclatPapier, U: U, PLI: PLI, BRUIT: BRUIT, F: F, charger: charger, cahier: cahier, aBout: aBout, matiere: matiere, alea: alea, leger: function () { return leger; }, b: b, bd: bd, cy: cy, co: co, sp: sp, to: to, tour: tour, tube: tube, forme: forme, etoile: etoile, vive: vive, ombre: ombre, OR: OR, CREME: CREME, ENCRE: ENCRE, ROUGE: ROUGE, FETE: FETE, TETES: TETES,
     caisse: caisse, essieu: essieu, tete: tete, arlequin: arlequin, roue1: roue1, batte: batte, tambour: tambour, etal: etal, lampion: lampion, obus: obus, noeud: noeud, flamme: flamme, ampoule: ampoule, plume: plume };
 })();

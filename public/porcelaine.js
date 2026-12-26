@@ -72,11 +72,7 @@ Modules.porcelaine = (function () {
   // ---------- pencher et tourner ----------
   // L'angle du téléphone, de -1 (à gauche) à 1 (à droite), qu'il soit tenu droit ou presque à plat. Le zéro suit la main, réglé pendant qu'on lit la consigne, de 14 degrés au plus.
   var zero = 0; function regler() { var a = angle(); if (a !== null) zero += (borne(a, -14, 14) - zero) * 0.25; }
-  function angle() {
-    if (!Capteurs.actif || !Capteurs.incline) return null; var r = Math.PI / 180, b = Capteurs.beta * r, c = (Capteurs.gamma || 0) * r, x = Math.cos(b) * Math.sin(c), droit = Math.sqrt(x * x + Math.sin(b) * Math.sin(b)), a = Math.asin(borne(x, -1, 1)) / r, a2, k;
-    // Entre le téléphone à plat et le téléphone droit, on passe d'une mesure à l'autre en douceur : un saut ici faisait tomber du fil.
-    k = Capteurs.roulis === null ? 0 : P.doux((droit - 0.35) / 0.35); if (k) { a2 = ((Capteurs.roulis + 180) % 360 + 360) % 360 - 180; if (Math.abs(a2) > 90) a2 -= a2 > 0 ? 180 : -180; a += (a2 - a) * k; } return a;
-  }
+  function angle() { return Capteurs.penche(); }
   function penchant(plein) { var a = angle(); if (a === null) return null; a -= zero; var u = borne((Math.abs(a) - 1.5) / plein, 0, 1); return (a < 0 ? -1 : 1) * u * (0.7 + 0.3 * u); }
   // Les degrés tournés vers la droite. iPhone et Android comptent la pesanteur à l'envers l'un de l'autre : l'inclinaison dit lequel des deux on tient.
   function cap() { var g = Capteurs.pesanteur, s = 1; if (Capteurs.gyro && g && Capteurs.incline) { var r = Math.PI / 180, b = Capteurs.beta * r, c = (Capteurs.gamma || 0) * r; if (-Math.cos(b) * Math.sin(c) * g[0] + Math.sin(b) * g[1] + Math.cos(b) * Math.cos(c) * g[2] < 0) s = -1; } return -s * Capteurs.tourne; }

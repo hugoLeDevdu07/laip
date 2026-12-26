@@ -239,7 +239,14 @@ var Ambiance = { cle: null,
 setInterval(function () { Son.veiller(); }, 1500);
 
 // Capteurs de mouvement : seulement en HTTPS, et sur iPhone après un accord explicite.
-var Capteurs = { actif: false, beta: 0, gamma: 0, secousse: null, leve: null, tourne: 0, volant: null, roulis: null, agite: 0,
+var Capteurs = {
+  // L'angle du téléphone en degrés, négatif penché à gauche, qu'il soit tenu droit ou presque à plat. null sans capteur.
+  penche: function () {
+    if (!Capteurs.actif || !Capteurs.incline) return null; var r = Math.PI / 180, b = Capteurs.beta * r, c = (Capteurs.gamma || 0) * r, x = Math.cos(b) * Math.sin(c), droit = Math.sqrt(x * x + Math.sin(b) * Math.sin(b)), a = Math.asin(Math.max(-1, Math.min(1, x))) / r, a2, k;
+    // Entre le téléphone à plat et le téléphone droit, on passe d'une mesure à l'autre en douceur : un saut ici ferait un écart d'un coup.
+    k = Capteurs.roulis === null ? 0 : Math.max(0, Math.min(1, (droit - 0.35) / 0.35)); k = k * k * (3 - 2 * k); if (k) { a2 = ((Capteurs.roulis + 180) % 360 + 360) % 360 - 180; if (Math.abs(a2) > 90) a2 -= a2 > 0 ? 180 : -180; a += (a2 - a) * k; } return a;
+  },
+  actif: false, beta: 0, gamma: 0, secousse: null, leve: null, tourne: 0, volant: null, roulis: null, agite: 0,
   possible: function () { return window.isSecureContext && 'DeviceMotionEvent' in window; },
   demander: function () {
     var D = window.DeviceMotionEvent, O = window.DeviceOrientationEvent;
