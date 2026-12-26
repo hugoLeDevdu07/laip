@@ -26,6 +26,6 @@ test('la prononciation : rois, siècles, unités, œ, noms propres', () => {
     ['un œuf, des œufs, ton cœur', 'un œuf, des eux, ton cœur'], ['du H₂O, la 4G, Ctrl + Z', 'du ache deux o, la quatre G, contrôle Z'], ['Inès et Agnès', 'Inèsse et Agnèsse'], ['le Groenland d’Athos', 'le Groènlande d’Atosse'], ['Crush, crushs', 'creuche, creuche'], ['1 gorgée et 1,5 litre', 'une gorgée et un virgule cinq litre'],
   ]) assert.equal(prononcer(ecrit), dit);
   // ce qui ressemble à une règle sans en être une
-  for (const t of ['Le football, Les filles, Vie, Vers toi', 'Un CV, la taille XL, IL A GAGNÉ, le CD, un MIX', 'Après, Très bien, Dès ce soir', 'Le client vient', 'Hugo, à toi de lancer le dé !', 'le quizzical et le bachoteur']) assert.equal(prononcer(t), t);
+  for (const t of ['Le football, Les filles, Vie, Vers toi', 'Un CV, la taille XL, IL A GAGNÉ, le CD, un MIX', 'Après, Très bien, Dès ce soir', 'Le client vient', 'Théo, à toi de lancer le dé !', 'le quizzical et le bachoteur']) assert.equal(prononcer(t), t);
   assert.deepEqual([1, 5, 9, 80, 100].map(ordinal), ['premier', 'cinquième', 'neuvième', 'quatre-vingtième', 'centième']);
 });
