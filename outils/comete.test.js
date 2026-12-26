@@ -52,7 +52,7 @@ function bras({ recul = 50, avant = 75, tr = 0.45, ta = 0.33, roulis = 0, poigne
 }
 test('le geste : force, effet, déviation et lâcher se lisent, quelle que soit la main', () => {
   for (const roulis of [0, 40, -60, 90, 180]) {
-    const n = bras({ roulis }); assert.ok(n.ok && n.f > 0.75 && Math.abs(n.e) < 0.02 && Math.abs(n.d) < 0.05 && n.h < 0.05, roulis + ' ' + JSON.stringify(n)); const d = bras({ roulis, poignet: 45 }), g = bras({ roulis, poignet: -45 }); assert.ok(d.e > 0.2 && g.e < -0.2, 'le poignet donne l’effet, tenu à ' + roulis);
+    const n = bras({ roulis }); assert.ok(n.ok && n.f > 0.75 && Math.abs(n.e) < 0.02 && Math.abs(n.d) < 0.05 && n.h < 0.05, roulis + ' ' + JSON.stringify(n)); const d = bras({ roulis, poignet: 45 }), g = bras({ roulis, poignet: -45 }); assert.ok(d.e > 0.5 && g.e < -0.5, 'le poignet donne l’effet, tenu à ' + roulis);
     const a = bras({ roulis, croise: 25 }), b = bras({ roulis, croise: -25 }); assert.ok(a.d > 0.1 && b.d < -0.1 && Math.abs(a.e) < 0.05, 'un bras de travers dévie, tenu à ' + roulis + ' ' + JSON.stringify(a));
   }
   const l = [bras({ recul: 25, avant: 35, ta: 0.4 }), bras({ recul: 35, avant: 55, ta: 0.35 }), bras(), bras({ recul: 80, avant: 110, ta: 0.28 })].map((x) => x.f); assert.ok(l[0] > 0.1 && l[0] < 0.45 && l[1] > l[0] && l[2] > l[1] && l[3] === 1, 'la force suit l’élan et s’arrête à son plus haut : ' + l);
@@ -68,6 +68,15 @@ test('la partie : dix carreaux, chacun son tour, un lancer oublié ne rapporte r
   while (!m.fini && t++ < 9000) { for (const e of m.ev) if (e[0] === 'resultat' && e[2].fin) ordre.push(e[2].id); m.ev = []; if (h() < 0.02) m.geste(0, { x: h() * 2 - 1, a: h() * 2 - 1, l: { f: h(), e: h() * 2 - 1, d: h() * 2 - 1, h: h() * 0.4 } }); m.pas(0.05); } for (const e of m.ev) if (e[0] === 'resultat' && e[2].fin) ordre.push(e[2].id);
   assert.ok(m.fini); assert.deepEqual(ordre, [0, 1, 2, 0, 1, 2, 0, 1, 2]); for (const j of m.j) { assert.equal(j.f.length, 3); assert.ok(j.f.every((c, i) => complet(c, i, 3))); assert.equal(m.score(j), cumul(j.f, 3)[2]); }
   const n = new Monde({ hasard: h, joueurs: [0, 1].map((id) => ({ id, niveau: 0.5, ia: () => false })), carreaux: 3 }); for (let i = 0; i < 20 * 45; i++) n.pas(0.05); assert.deepEqual(n.j[0].f[0].slice(0, 1), [0], 'le temps passe, le lancer est perdu'); n.geste(0, { l: { f: NaN, e: 1e9, d: '3', h: null } }); n.geste(9, { l: {} }); n.geste(1, null); n.retirer(n.pistes[0].j.id); for (let i = 0; i < 20 * 900 && !n.fini; i++) n.pas(0.05); assert.ok(n.fini, 'celui qui reste finit, avec l’ordinateur après deux oublis'); assert.equal(n.j.length, 1);
+});
+test('chacun retrouve sa place et sa visée au carreau suivant, et le balancement naturel du poignet ne dévie pas la boule', () => {
+  const m = new Monde({ hasard: suite(4), joueurs: [0, 1].map((id) => ({ id, niveau: 0.5, ia: () => id > 0 })), carreaux: 3 }), p = m.pistes[0]; let vus = 0, t = 0; const lance = () => m.geste(0, { x: -0.6, a: 0.4, l: { f: 0.7, e: 0, d: 0, h: 0 } }); while (p.etape !== 'viser') m.pas(0.05); assert.ok(Math.abs(p.x - 0.1) < 0.001 && p.a === 0, 'au tout début, près de la poche');
+  while (!m.fini && t++ < 9000) { m.pas(0.05); if (p.etape === 'viser' && p.j.id === 0) { if (m.j[0].f.length > 1 || p.boule) { vus++; assert.ok(Math.abs(p.x + 0.6 * p.large) < 0.001 && Math.abs(p.a - 0.4 * R.angle) < 1e-6, 'la place du dernier lancer'); } lance(); } } assert.ok(m.fini && vus > 1);
+  assert.equal(bras({ poignet: 9 }).e, 0, 'un petit mouvement du poignet ne compte pas'); assert.ok(bras({ poignet: 25 }).e > 0.15, 'un quart de tour léger se voit déjà'); assert.equal(bras({ poignet: 90 }).e, 1);
+});
+test('la fosse : aucune quille ne traverse le rideau du fond, et l’effet courbe autant à toutes les vitesses', () => {
+  const h = suite(7); for (let i = 0; i < 12; i++) { const r = lancer({ x: (h() - 0.5) * 0.2, a: 0, v: 7 + 2.6 * h(), e: 0, quilles: triangle() }); for (const f of Object.values(r.film.q)) for (const p of derouler(f.v)) assert.ok(p[2] > -(PISTE.long + 3 * PISTE.rang + 0.1 + 0.95) - 0.06, 'une quille derrière le rideau : ' + p[2]); }
+  const d = [R.vitesse[0], 7.2, R.vitesse[1]].map((v) => lancer({ x: -0.42, a: 0, v, e: 0.5, quilles: [], seule: true }).passage[0] + 0.42); assert.ok(Math.min(...d) > 0.38 && Math.max(...d) < 0.6, 'une demi-piste à mi-effet : ' + d.map((x) => x.toFixed(2)));
 });
 test('le calcul à part : la boule part aussitôt, la même chute arrive ensuite, un départ ne la mélange pas', async () => {
   const m = new Monde({ calculer, hasard: suite(3), joueurs: [{ id: 0, niveau: 0.5, ia: () => false }] }); while (m.pistes[0].etape !== 'viser') m.pas(0.05); m.ev = []; m.geste(0, { x: 0.1, a: 0, l: { f: 0.7, e: 0, d: 0, h: 0 } }); const a = m.ev.find((e) => e[0] === 'film')[2]; assert.ok(a.b.length > 700 && a.verdict === null, 'le trajet est là tout de suite'); m.ev = [];
