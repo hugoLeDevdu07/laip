@@ -42,7 +42,8 @@ var CometeModeles = (function () {
 
   // ---------- les planètes ----------
   // La couleur du joueur, et cinq natures : géante gazeuse, monde craquelé, marbre de nuages, sphère de cratères, étoile de lave.
-  function bruit2(x, y, per) { var ix = Math.floor(x), iy = Math.floor(y), fx = x - ix, fy = y - iy; fx = fx * fx * (3 - 2 * fx); fy = fy * fy * (3 - 2 * fy); function g(a, b) { return alea(((a % per) + per) % per + b * 57.3 + per); } return (g(ix, iy) * (1 - fx) + g(ix + 1, iy) * fx) * (1 - fy) + (g(ix, iy + 1) * (1 - fx) + g(ix + 1, iy + 1) * fx) * fy; }
+  var grilles = {}; // les mêmes hasards servent des milliers de fois : calculés une fois par taille de grille
+  function bruit2(x, y, per) { var ix = Math.floor(x), iy = Math.floor(y), fx = x - ix, fy = y - iy; fx = fx * fx * (3 - 2 * fx); fy = fy * fy * (3 - 2 * fy); var G = grilles[per]; if (!G) { G = grilles[per] = new Float32Array(per * 96); for (var i = 0; i < G.length; i++) G[i] = alea(i % per + Math.floor(i / per) * 57.3 + per); } function g(a, b) { return G[((a % per) + per) % per + b * per]; } return (g(ix, iy) * (1 - fx) + g(ix + 1, iy) * fx) * (1 - fy) + (g(ix, iy + 1) * (1 - fx) + g(ix + 1, iy + 1) * fx) * fy; }
   function planete(couleur, genre, fin) {
     var W = fin ? 384 : 256, H = W / 2, c = document.createElement('canvas'); c.width = W; c.height = H; var g = c.getContext('2d'), im = g.createImageData(W, H), d = im.data, x, y, k = new T.Color(couleur), hsl = {}; k.getHSL(hsl);
     function ton(h, s, l) { var q = new T.Color().setHSL((h + 1) % 1, borne(s, 0, 1), borne(l, 0, 1)); return [q.r, q.g, q.b].map(function (v) { return Math.pow(v, 1 / 2.2) * 255; }); }
