@@ -78,16 +78,16 @@ Modules.flemme = (function () {
     function paquet(k) { coups += k; battre(); if (!envoi) envoi = setTimeout(function () { envoi = null; var q = coups; coups = 0; if (S.phase === 'mort') plumes += q; geste({ s: Math.min(6, q) }); }, 90); }
     function secouer() {
       var e = epreuve(); if (S.phase === 'annonce') { if (e === 'gant') essayer(1); return; } if (S.phase === 'mort') { if (!S.pause && filmA() > FIN().boum) paquet(1); return; }
-      if (joue() && T && (e === 'gant' && T.x[0] === 1 || e === 'hou' && T.x[0] === 1)) paquet(1);
+      if (joue() && T && (e === 'gant' && T.x[0] === 1 || e === 'hou' && T.x[0] === 1)) { mou.geste(heure()); paquet(1); }
     }
     function frapper(t0, c) {
       var e = epreuve(); if (!joue() || TEMPO.indexOf(e) < 0) return; if (e === 'hou' && T.x[0] === 1) { paquet(1); return; } if (e === 'oreillers' && T.x[0] === 1) { battre(); geste({ c: c }); return; }
-      var t = Math.round(heure(t0)); battre(); geste(e === 'corde' ? { j: t } : c ? { t: t, c: c } : { t: t }); Effets.vibrer('touche');
+      var t = Math.round(heure(t0)); battre(); mou.geste(t); geste(e === 'corde' ? { j: t } : c ? { t: t, c: c } : { t: t }); Effets.vibrer('touche');
     }
     function sauterFin() { if (S.phase !== 'grace' || S.pause || reste() > 2.6 || saute === S.cle) return; saute = S.cle; geste({ j: 1 }); Effets.vibrer('choc'); battre(); }
     var saut = C.Saut(function (t0) { if (!corps()) return; if (S.phase === 'grace') return sauterFin(); if (epreuve() !== 'corde') return; if (S.phase === 'annonce') essayer(1); else frapper(t0); });
     var coup = C.Coup(function (t0) { if (!corps()) return; var e = epreuve(); if (e !== 'rideau' && e !== 'hou') return; if (S.phase === 'annonce') essayer(1); else if (joue() && !(e === 'hou' && T.x[0] === 1)) frapper(t0); });
-    var pompe = C.Pompe(function () { secouer(); });
+    var pompe = C.Pompe(function () { secouer(); }), mou = C.Mou(function () { geste({ m: 1 }); eclat('mal', E[epreuve()].mou); Effets.vibrer('rate'); });
     function mouvement(x) {
       var a = x.accelerationIncludingGravity, q = x.acceleration, t = performance.now(), p = Capteurs.pesanteur || [0, 0, 0], v, b; if (!a || a.x === null || Pause.actif()) return; saut(t, Math.sqrt(a.x * a.x + a.y * a.y + a.z * a.z));
       // Certains téléphones ne donnent pas l'accélération seule : on enlève alors la pesanteur moyenne.
@@ -123,8 +123,12 @@ Modules.flemme = (function () {
       // Le départ et chaque remontée servent à apprendre comment le téléphone est tenu. Serré contre soi, il se touche tout seul : là, le doigt ne commande rien.
       p = pencher(a, q && T.t > 1200 && m[1] < 200, corps() ? (q ? m[1] / 100 + T.x[3] * 0.25 : 0) : null, dt); if (p === null || q && pose && !corps() && Math.abs(glisse) > 0.12) p = glisse; if (cl) p = cl * 0.6; pli = p; if (!q) { pDit = 9; return; } if (Math.abs(p - pDit) > 0.03 && t - pA >= 33 || t - pA > 500) { pDit = p; pA = t; geste({ p: Math.round(p * 100) / 100, n: ++n }); }
     }
+    // Le gant n'a pas de tempo : une secousse par seconde y suffit pour montrer qu'on y est.
+    function encourager() {
+      var e = epreuve(), t; if (!joue() || !corps() || !T || !E[e].mou) return; t = heure(); mou.suivre(t, e !== 'gant' ? T.b : T.x[0] === 1 && T.x[1] > 100 ? [[Math.floor(t / 1000), Math.floor(t / 1000) * 1000]] : [], Capteurs.agite);
+    }
     var tic = setInterval(function () {
-      brancher(); ecouter(); equilibrer(); if (S.pause) return; if (['grace', 'mort', 'annonce'].indexOf(S.phase) >= 0 || (S.phase === 'jeu' || S.phase === 'decompte') && epreuve() === 'cri') peindre();
+      brancher(); ecouter(); equilibrer(); encourager(); if (S.pause) return; if (['grace', 'mort', 'annonce'].indexOf(S.phase) >= 0 || (S.phase === 'jeu' || S.phase === 'decompte') && epreuve() === 'cri') peindre();
       if (sonore()) { if (muet(S)) Musique.silence(); if (S.phase === 'jeu' && T) Z.suivre(epreuve(), T, heure() / 1000, volume(S)); compterFin(reste()); }
     }, 33);
     function FIN() { return FlemmeFin.I; } function filmA() { return FlemmeFin.DUREE - reste(); }
@@ -252,7 +256,7 @@ Modules.flemme = (function () {
       trame: function (t) { garde.vu(); if (t.raz) { if (sc) sc.recevoir(t); T = null; H.raz(); Z.suivre.raz(); return; } if (!S.monde || t.m !== S.essai) return; if (t.j) { T = t; H.vu(t.t, performance.now()); } if (sc && sc.pret()) sc.recevoir(t); else (t.ev || []).forEach(quand); peindre(); },
       fin: function () { vivant = false; if (sc) sc.fin(); garde.fin(); clearInterval(tic); clearTimeout(annoncer); clearTimeout(envoi); Capteurs.secousse = null; if (Micro.flux || Micro.attend) Micro.fermer(); if (compteur) compteur(); outils.fermer(); if (plein) plein.remove(); document.body.removeAttribute('data-etat'); window.removeEventListener('devicemotion', mouvement); window.removeEventListener('keydown', clavier); window.removeEventListener('keyup', clavier); },
       maj: function (s, l) {
-        var neuf = premiere || s.phase + s.cle !== S.phase + S.cle, pause = S.pause; premiere = false; S = s; if (l) live = l; monter(); if (sc) sc.charger(s); if (s.monde) T = s.monde.trame; if (neuf) { arriveeA = performance.now(); tests = 0; tape = 0; essais = {}; silence = 0; faute = -1e9; if (s.phase === 'annonce') entendu = performance.now(); if (s.phase === 'mort') plumes = 0; if (s.phase !== 'jeu') { ecrire(dit, ''); dit.className = 'fl-dit'; eclair.className = 'fl-eclair'; } voixDite = 0; } if (pause !== s.pause) H.raz();
+        var neuf = premiere || s.phase + s.cle !== S.phase + S.cle, pause = S.pause; premiere = false; S = s; if (l) live = l; monter(); if (sc) sc.charger(s); if (s.monde) T = s.monde.trame; if (neuf) { arriveeA = performance.now(); mou.raz(); tests = 0; tape = 0; essais = {}; silence = 0; faute = -1e9; if (s.phase === 'annonce') entendu = performance.now(); if (s.phase === 'mort') plumes = 0; if (s.phase !== 'jeu') { ecrire(dit, ''); dit.className = 'fl-dit'; eclair.className = 'fl-eclair'; } voixDite = 0; } if (pause !== s.pause) H.raz();
         peindre(); peindreCarte(); trinquer(); etat(); brancher();
         if (s.phase === 'decompte' && compteur === null && s.reste > 600) compteur = Effets.decompte(null, { de: 3, pas: Math.max(200, s.reste / 3.2), go: 'GO !', dans: sc ? zone : pad }); if (s.phase !== 'decompte' && s.phase !== 'jeu') { if (compteur) compteur(); compteur = null; } if (s.phase === 'jeu' && neuf) compteur = null;
       } };

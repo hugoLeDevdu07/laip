@@ -45,6 +45,17 @@ var FlemmeCorps = (function () {
     };
   }
 
+  // Trop mou : le téléphone remue, mais aucun geste n'est reconnu. Mieux vaut le dire que laisser croire que le jeu n'écoute pas. Il faut deux temps manqués de suite,
+  // le téléphone remuant à chaque fois : qui ne bouge pas du tout s'endort, et ça se voit déjà. temps : [[numéro, heure]…]. agite : la vivacité du téléphone, en m/s².
+  var MOU = { apres: 350, avant: 700, agite: 1.5, temps: 2 };
+  function Mou(dit) {
+    var vus = {}, dernier = -1e9, remue = 0, rates = 0;
+    return { raz: function () { vus = {}; dernier = -1e9; remue = 0; rates = 0; }, geste: function (t) { dernier = t; rates = 0; }, suivre: function (t, temps, agite) {
+      remue = Math.max(remue, agite || 0); temps.forEach(function (b) { if (vus[b[0]] === undefined) vus[b[0]] = b[1]; });
+      for (var i in vus) if (vus[i] !== null && t - vus[i] > MOU.apres) { rates = dernier < vus[i] - MOU.avant && remue > MOU.agite ? rates + 1 : 0; vus[i] = null; remue = 0; if (rates >= MOU.temps) { rates = 0; dit(); } }
+    } };
+  }
+
   // Le doigt qui pompe : une secousse à chaque changement de sens, si le trajet dépasse 16 pixels.
   function Pompe(dit) {
     var bout = null, sens = 0;
@@ -86,6 +97,6 @@ var FlemmeCorps = (function () {
     var air = 1;
     return function (appuie, dt) { air = borne(air + (appuie ? -dt / SOUFFLE.vide : dt / SOUFFLE.plein), 0, 1); return !appuie ? 0 : air > 0 ? 1 : SOUFFLE.filet; };
   }
-  return { Horloge: Horloge, Saut: Saut, Coup: Coup, Pompe: Pompe, ecart: ecart, Penche: Penche, Voix: Voix, Souffle: Souffle };
+  return { Horloge: Horloge, Saut: Saut, Coup: Coup, Mou: Mou, Pompe: Pompe, ecart: ecart, Penche: Penche, Voix: Voix, Souffle: Souffle };
 })();
 if (typeof globalThis !== 'undefined') globalThis.FlemmeCorps = FlemmeCorps;
