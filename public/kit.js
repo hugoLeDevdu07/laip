@@ -70,6 +70,13 @@ var KIT = (function () {
   }
   function valeur(a) { return typeof a === 'function' ? a() : a; }
   function cadence(ms) { var t = 0, m = null, garde = null; return function (a, force) { if (!a) return; garde = a; if (force) { clearTimeout(m); m = null; t = Date.now(); return agir(a); } if (m) return; m = setTimeout(function () { m = null; t = Date.now(); agir(garde); }, Math.max(0, ms - (Date.now() - t))); }; }
+  // La pluie de fête. Écrire un emoji à 26 tailles différentes figeait la télé au résultat (jusqu'à 160 ms sur un PC) : chaque emoji est peint une fois, et les autres en sont des copies.
+  var JOIE = ['🎉', '✨', '⭐', '🎊'], modeles = Object.create(null);
+  function modele(e) {
+    if (modeles[e]) return modeles[e]; var c = document.createElement('canvas'), g = c.getContext('2d'), p = '56px Bricolage, system-ui, sans-serif'; g.font = p; c.width = Math.min(480, Math.ceil(g.measureText(e).width) + 8); c.height = 72;
+    g.font = p; g.fillStyle = '#fff'; g.textBaseline = 'middle'; g.fillText(e, 4, 38); return modeles[e] = c;
+  }
+  function confetti(e) { var m = modele(String(e)), c = document.createElement('canvas'), k = (18 + Math.random() * 30) / 56; c.width = m.width; c.height = m.height; c.getContext('2d').drawImage(m, 0, 0); c.style.cssText = 'width:' + m.width * k + 'px;height:' + m.height * k + 'px;left:' + Math.random() * 100 + '%;animation-delay:' + Math.random() * 0.4 + 's'; return c; }
   function unefois(cle, f) { if (cle === undefined || vus[cle]) return; vus[cle] = 1; f(); }
   var kit = { h: h, moi: null, tele: false, social: false, joueurs: [], teleVisible: false, capteurs: false, penche: 0, micOuvert: false, camOuverte: false, agir: agir,
     joueur: function (id) { return kit.joueurs.filter(function (j) { return j.id === String(id); })[0] || { id: String(id), nom: 'Parti', emoji: '👻', couleur: '#8fa39b' }; },
@@ -221,7 +228,12 @@ var KIT = (function () {
     // Un effet qui fait sursauter : cri, rugissement, grognement, strident, impact, explosion, rire, murmure, coeur, porte.
     cri: function (nom, cle) { unefois('c' + nom + cle, function () { if (!essai) dire({ type: 'cri', nom: String(nom) }); }); },
     vibrer: function (ms, cle) { unefois('v' + cle, function () { if (!essai && !kit.tele) dire({ type: 'vibrer', ms: Math.min(400, +ms || 60) }); }); },
-    fete: function (cle, emoji) { if (essai) return; unefois('f' + cle, function () { var f = h('div.fete'), i; for (i = 0; i < 26; i++) f.appendChild(h('span', { style: 'left:' + Math.random() * 100 + '%;animation-delay:' + Math.random() * 0.5 + 's;font-size:' + (18 + Math.random() * 30) + 'px' }, emoji || ['🎉', '✨', '⭐', '🎊'][i % 4])); setTimeout(function () { if (document.querySelector('.bilan-kit')) f.className += ' derriere'; document.body.appendChild(f); }, 0); setTimeout(function () { f.remove(); }, 3200); }); },
+    fete: function (cle, emoji) {
+      if (essai) return; unefois('f' + cle, function () {
+        var f = h('div.fete'), n = 0; function lot() { for (var k = 0; k < 5 && n < 26; k++) { f.appendChild(confetti(emoji || JOIE[n % 4])); n++; } if (n < 26) setTimeout(lot, 50); }
+        setTimeout(function () { if (document.querySelector('.bilan-kit')) f.className += ' derriere'; document.body.appendChild(f); lot(); }, 0); setTimeout(function () { f.remove(); }, 3400);
+      });
+    },
     // Inclinaison du téléphone, si le joueur l'a activée (kit.capteurs) : rappelle(x, y) de -1 à 1, et secoue() à chaque secousse.
     incliner: function (rappel, secoue) { kit._incline = rappel; kit._secoue = secoue; },
     // Pencher à gauche ou à droite, pour l'équilibre ou la barre : la main validée sur le funambule de Porcelaine. rappel(p) reçoit de -1 à 1, vingt fois par seconde ; kit.penche garde la valeur du moment, pour kit.devancer.
@@ -390,5 +402,6 @@ var KIT = (function () {
     if (m.type === 'inspecter') dire({ type: 'inspection', n: m.n, r: inspecter() });
   });
   requestAnimationFrame(image);
+  JOIE.forEach(function (e, i) { setTimeout(function () { try { modele(e); } catch (x) { /* peint à la première fête */ } }, 1500 + i * 120); });
   return { brancher: function (f) { if (typeof f !== 'function') return plainte('écran', 'la fonction ecran(vue, kit) est absente'); rendu = f; dire({ type: 'pret' }); }, plainte: plainte };
 })();
