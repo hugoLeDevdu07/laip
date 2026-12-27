@@ -87,10 +87,13 @@ var BastonPiste = (function () {
 
   // ---------- ce qui bouge, à l'instant t ----------
   function mamie(o, t) { return o.x + o.a * Math.sin(o.w * t + o.f); }
+  function gonfle(air) { return 0.42 * (0.35 + 0.65 * air); } // le ballon que l'on gonfle : sa part gagnée par seconde, selon la force du souffle
   function ballon(o, t) { var u = (o.f + t * o.w) % 1; return o.a * (4 * Math.abs(u - 0.5) - 1); }
   function voie(o, x) { return o.voies[x < -LARGE / 3 ? 0 : x > LARGE / 3 ? 2 : 1]; }
   // Le balai part du fond de l'allée et revient vers les joueurs : où il est, et quand il passe à la hauteur s.
   function balai(E, i, T) { return E.f + 2.5 - (T - E.passes[i]) * BARRE; }
+  // « SAUTE ! » se dit PREVIENT secondes avant le balai : il faut l'entendre (0,3 s), plier les jambes et pousser (0,3 s), et traverser deux fois le Wi-Fi.
+  var PREVIENT = 0.75;
   function passage(E, i, s) { return E.passes[i] + (E.f + 2.5 - s) / BARRE; }
   // Le vigile : 0 il a le dos tourné, 1 il se retourne, 2 il regarde.
   function regard(E, T) { for (var i = 0; i < E.yeux.length; i++) { var y = E.yeux[i]; if (T < y[0]) return 0; if (T < y[1]) return 1; if (T < y[2]) return 2; } return 0; }
@@ -113,6 +116,6 @@ var BastonPiste = (function () {
   // Le passage à la nouvelle année, s'il tombe pendant une partie : les secondes qui restent, de 10 à 1, puis 0 pendant les vingt premières secondes de l'année. Sinon, rien.
   function minuit(d) { var m = d.getMonth(), j = d.getDate(), h = d.getHours(), n = d.getMinutes(), s = d.getSeconds(); return m === 11 && j === 31 && h === 23 && n === 59 && s >= 50 ? 60 - s : m === 0 && j === 1 && h === 0 && n === 0 && s < 20 ? 0 : null; }
 
-  return { minuit: minuit, LARGE: LARGE, LIRE: LIRE, BARRE: BARRE, LONGUEURS: LONGUEURS, LIEUX: LIEUX, EPREUVES: EPREUVES, NEZ: NEZ, CAISSE: CAISSE, GUICHET: GUICHET, ouvertes: ouvertes, allee: allee, suite: suite, borne: borne, doux: doux, melange: melange, programme: programme, parcours: parcours, mamie: mamie, ballon: ballon, voie: voie, balai: balai, passage: passage, regard: regard, articles: articles, sensGuirlande: sensGuirlande, braquer: braquer, couloir: couloir, rangs: rangs };
+  return { minuit: minuit, LARGE: LARGE, LIRE: LIRE, BARRE: BARRE, LONGUEURS: LONGUEURS, LIEUX: LIEUX, EPREUVES: EPREUVES, NEZ: NEZ, CAISSE: CAISSE, GUICHET: GUICHET, ouvertes: ouvertes, allee: allee, suite: suite, borne: borne, doux: doux, melange: melange, programme: programme, parcours: parcours, mamie: mamie, ballon: ballon, gonfle: gonfle, voie: voie, balai: balai, PREVIENT: PREVIENT, passage: passage, regard: regard, articles: articles, sensGuirlande: sensGuirlande, braquer: braquer, couloir: couloir, rangs: rangs };
 })();
 if (typeof globalThis !== 'undefined') globalThis.BastonPiste = BastonPiste;

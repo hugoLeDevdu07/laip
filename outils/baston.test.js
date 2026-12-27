@@ -76,6 +76,17 @@ test('ballons : gros c’est mieux, trop gros il éclate, et un téléphone muet
   const gonfle = (max) => { const m = devant('ballon'); let n = 0; const t = sortie(m, (w, g) => w.geste(g, { b: g.reste > 0 || g.vol >= max ? 0 : 0.9, n: ++n })); return [t, vus(m, 'pan', 0).length, vus(m, 'prout', 0).length]; }; const gros = gonfle(0.88), petit = gonfle(0.35), trop = gonfle(9);
   assert.ok(gros[1] === 0 && gros[0] < petit[0], `${gros[0]} contre ${petit[0]}`); assert.ok(trop[1] > 1 && trop[0] > gros[0] + 3, `${trop[0]}`); const m = devant('ballon'), g = m.g[0]; m.geste(g, { b: 1 }); tourner(m, 2.5); assert.equal(vus(m, 'prout', 0).length, 1, 'le Wi-Fi coupé ne gonfle pas pour l’éternité');
 });
+// Entre le serveur et le joueur, il y a deux fois le Wi-Fi, l'oreille, et le corps à lancer. Un signal qui l'oublie est donné trop tard : obéir ferait perdre.
+test('qui obéit au signal de son téléphone réussit, avec les réflexes d’un humain', () => {
+  const wifi = 0.03, corps = { 'doigt vif': 0.2, 'saut vif': 0.42, 'saut normal': 0.6, 'saut lent': 0.78 };
+  for (const [qui, r] of Object.entries(corps)) { const m = devant('serpillere'); sortie(m, (w, g, T, S) => { if (g.passe < S.passes.length && g.c.p !== g.passe && T >= P.passage(S, g.passe, g.s) - P.PREVIENT + 2 * wifi + r) { g.c.p = g.passe; w.geste(g, { j: 1 }); } }); assert.ok(vus(m, 'ouf', 0).length > 2 && !vus(m, 'tombe', 0).length, `${qui} : ${vus(m, 'tombe', 0).length} chutes`); }
+  for (const force of [1, 0.7, 0.4]) for (const r of [0.25, 0.4]) { // le ballon continue de grossir pendant que l'on s'arrête
+    const m = devant('ballon'), g = m.g[0], stop = B.Stop(), ecran = []; let dit = Infinity, vu = 0; sortie(m, (w, _, T) => { ecran.push([T + wifi, g.vol, g.reste > 0]); let l = null; while (ecran.length && ecran[0][0] <= T) l = ecran.shift(); if (l) vu = l; const souffle = T < dit + r + wifi ? force : 0; if (vu && stop(0.05, vu[1], P.gonfle(souffle), vu[2]) === 2) { if (dit === Infinity) dit = T; } else if (vu && vu[2]) dit = Infinity; w.geste(g, { b: souffle }); });
+    const l = vus(m, 'prout', 0).map((e) => e[2]); assert.equal(vus(m, 'pan', 0).length, 0, `souffle ${force}, réflexes ${r}`); assert.ok(l.length > 1 && l.slice(0, -1).every((v) => v > 78), `gros quand même : ${l}`);
+  }
+  const m = devant('champagne'); sortie(m, (w, g, T, S) => { if (Math.round(T * 20) % 3 === 0) w.geste(g, { k: 1 }); if (T >= S.signal + 2 * wifi + 0.9) w.geste(g, { r: 1 }); }); assert.ok(vus(m, 'pop', 0)[0][2] > 65);
+  for (let graine = 1; graine < 9; graine++) { const v = devant('vigile', 1, { graine }); sortie(v, (w, g, T, S) => { const i = S.yeux.findIndex((y) => T < y[2]), cache = i >= 0 && T >= S.yeux[i][0] + 2 * wifi + 1.05; w.geste(g, cache ? { o: 1 } : { o: 0, k: Math.round(T * 20) % 4 ? 0 : 1 }); }); assert.equal(vus(v, 'pris', 0).length, 0, 'une seconde pour cacher le téléphone'); }
+});
 test('vitrine : un cri aigu casse deux fois plus vite, et une voix grave passe quand même', () => {
   const crie = (a, b = 0.9) => sortie(devant('vitrine'), (m, g) => m.geste(g, { b, a })); const aigu = crie(1), grave = crie(0), muet = sortie(devant('vitrine'), () => {}); assert.ok(aigu < 10 && grave > aigu + 3 && grave <= muet, `${aigu} ${grave} ${muet}`); assert.ok(muet < 26, 'personne ne reste derrière la vitre : ' + muet);
 });
