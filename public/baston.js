@@ -78,7 +78,8 @@ Modules.baston = (function () {
   function titre(s) { return s.total > 1 ? 'Course ' + s.manche + ' sur ' + s.total : 'La course'; }
   function double(f) { return f > 1 ? h('span.bt-double', {}, 'compte double') : null; }
   function verres(s) { return s.verres.length ? h('div.verres', {}, s.verres.map(function (v) { var j = joueurDe(s, v.id); return j ? h('div.verre' + (v.boit ? '' : '.gage'), {}, h('span.icone', {}, v.boit ? '🍺' : '🎭'), jetonJoueur(j), h('div', {}, h('b', {}, v.boit ? j.nom + ' boit ' + v.texte : j.nom), h('span', {}, v.boit ? v.motif : v.texte))) : null; })) : null; }
-  // La photo de groupe, après la dernière caisse : le rideau de l'appareil s'ouvre et se referme.
+  // La photo de groupe, après la dernière caisse : une phrase par course, puis le rideau de l'appareil s'ouvre et se referme.
+  var POSES = ['Ouistiti !', 'Souriez, vous êtes filmés !', 'Dites fromage !', 'On ne bouge plus !', 'Tout le monde dit chariot !']; function pose(s) { return POSES[(s.manche - 1) % POSES.length]; }
   function declic() { if (!Son.actif) return; Son.souffle(0.04, 4200, 0.6); setTimeout(function () { Son.souffle(0.06, 2600, 0.45); }, 110); }
   // Qui bat son propre temps a son coup de tampon, même dernier. Il ne rapporte rien.
   function record(l) { return l.record ? h('i.bt-record', {}, 'RECORD') : null; }
@@ -327,7 +328,7 @@ Modules.baston = (function () {
       plein.n = v.n; document.body.appendChild(plein); Effets.vibrer('peine');
     }
     // En social, la télé montre la course : le téléphone est une manette. Si la télé s'éteint, la scène revient toute seule.
-    function monter() { var veut = !Social.actif(S); if (veut && !sc) { sc = D.Scene({ moi: moi.id, horloge: horloge, vise: function () { return cible; }, clic: declic }); zone.appendChild(sc.el); } else if (!veut && sc) { sc.fin(); sc.el.remove(); sc = null; } el.classList.toggle('social', !sc); }
+    function monter() { var veut = !Social.actif(S); if (veut && !sc) { sc = D.Scene({ moi: moi.id, horloge: horloge, vise: function () { return cible; }, pose: function (la) { if (la) declic(); else proclamer(pose(S), 'or', 1200); } }); zone.appendChild(sc.el); } else if (!veut && sc) { sc.fin(); sc.el.remove(); sc = null; } el.classList.toggle('social', !sc); }
     function etat() { var l = S.resultat && S.resultat.lignes[moi.id]; document.body.setAttribute('data-etat', S.phase === 'jeu' ? rangMoi() >= 0 ? 'joue' : 'regarde' : l ? l.ok ? 'gagne' : l.points ? 'attend' : 'perd' : 'attend'); }
     capt.coup = function () { if (S.phase === 'fin' && S.moi) { geste({ toc: 1 }); Effets.vibrer('touche'); } };
     el.addEventListener('touchmove', function (e) { if (vif(S) && e.cancelable && !(e.target.closest && e.target.closest('.bt-voile, .voile'))) e.preventDefault(); }, { passive: false });
@@ -349,7 +350,7 @@ Modules.baston = (function () {
   var LEGENDES = { cri: ['{n} s’excuse poliment', '{n}, urgence apéro', 'Avez-vous vu {n} ?', '{n} demande pardon'], aigu: ['{n}, soprano', '{n} casse la vaisselle'], nez: ['{n} emballe un cadeau', '{n}, le nez dans les affaires'] };
   function tele(s0) {
     var S = s0, T = null, C = null, cle = null, crie = null, compte = null, rangs = Ordre(), lignes = {}, listeR = '', horloge = PorcelaineDessin.Horloge(), rayonVu = '', articlesVus = '', photos = {}, file = [], montre = null, mur = null, tchins = 0, vieilleTete = -1e9, rangsVus = null, rangsA = 0;
-    var gros = h('div.bt-gros', { 'aria-live': 'polite' }), voile = h('div.bt-voile-tv'), ruban = Ruban(), heureM = h('b.bt-heure', {}, '23:45'), dep = h('b', {}, '0'), depM = h('small', {}, 'dépassement'), rgs = h('ol.bt-rangs'), ordreE = h('div.bt-ordre'), codes = h('div.bt-codes'), fermeN = h('b'), ferme = h('div.bt-fermeture', {}, h('span', {}, 'Fermeture dans'), fermeN), surv = h('div.bt-surveillance'), mursE = h('div.bt-mur'), minuitE = h('div.bt-minuit'), zone = h('div.bt-scene-tv'), sc = D.Scene({ tele: true, horloge: horloge, allume: allume, clic: declic }); zone.appendChild(sc.el);
+    var gros = h('div.bt-gros', { 'aria-live': 'polite' }), voile = h('div.bt-voile-tv'), ruban = Ruban(), heureM = h('b.bt-heure', {}, '23:45'), dep = h('b', {}, '0'), depM = h('small', {}, 'dépassement'), rgs = h('ol.bt-rangs'), ordreE = h('div.bt-ordre'), codes = h('div.bt-codes'), fermeN = h('b'), ferme = h('div.bt-fermeture', {}, h('span', {}, 'Fermeture dans'), fermeN), surv = h('div.bt-surveillance'), mursE = h('div.bt-mur'), minuitE = h('div.bt-minuit'), zone = h('div.bt-scene-tv'), sc = D.Scene({ tele: true, horloge: horloge, allume: allume, pose: function (la) { if (la) return declic(); hurler(pose(S), 'or', 1200); if (S.options.voix) Voix.dire(pose(S)); } }); zone.appendChild(sc.el);
     function nom(i) { var j = joueurDe(S, S.monde.chariots[i]); return j ? j.nom : 'Quelqu’un'; }
     function hurler(t, ton, ms) { clearTimeout(crie); remplir(gros, h('b' + (ton ? '.' + ton : ''), {}, t)); crie = setTimeout(function () { remplir(gros); }, ms || 1700); }
     function quand(v) {
