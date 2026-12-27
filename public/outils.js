@@ -286,7 +286,7 @@ var Capteurs = {
       if (r !== 'granted') throw new Error('Accès refusé. Sur iPhone, recharge la page et accepte la demande.');
       return O && O.requestPermission ? O.requestPermission().catch(function () { return 'granted'; }) : 'granted';
     }).then(function () {
-      if (Capteurs.branche) return; Capteurs.branche = true;
+      Reprise.noter('mouvement', true); if (Capteurs.branche) return; Capteurs.branche = true;
       window.addEventListener('input', function () { Saisie.faite = true; }, true);
       // Un téléphone serré dans la main pendant qu'on saute touche son écran tout seul : le son, la pause et le menu attendent qu'il se calme, comme tout ce qui porte la classe « calme ».
       window.addEventListener('click', function (e) { if (Date.now() - Capteurs.remueA < 1200 && e.target.closest && e.target.closest('.commandes, .croix, .calme')) { e.preventDefault(); e.stopPropagation(); } }, true);
@@ -369,7 +369,7 @@ var Micro = { flux: null, analyse: null, pleine: null, nette: null, attend: null
   regler: function (type) { if (navigator.audioSession) try { navigator.audioSession.type = type || 'play-and-record'; } catch (e) { /* ancien iOS */ } },
   ouvrir: function () { return navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } }); },
   demander: function () {
-    if (Micro.analyse && !Micro.perdu) return Promise.resolve(); if (Micro.attend) return Micro.attend;
+    if (Micro.analyse && !Micro.perdu) { Reprise.noter('micro', true); return Promise.resolve(); } if (Micro.attend) return Micro.attend;
     if (Micro.flux) Micro.fermer();
     var fini = function () { Micro.attend = null; }, rate = function () { fini(); Micro.lacher(); };
     Micro.regler(); // avant la demande, jamais après
@@ -377,7 +377,7 @@ var Micro = { flux: null, analyse: null, pleine: null, nette: null, attend: null
       if (!navigator.audioSession || e && e.name === 'NotAllowedError') throw e; // un vrai refus : on n'insiste pas
       Micro.regler('auto'); return Micro.ouvrir(); // dernier recours : laisser l'iPhone choisir son mode
     }).then(function (f) {
-      Micro.flux = f; Micro.perdu = false; Micro.gain = 1; Micro.regler(); Son.ouvrir(true); // le flux d'abord : Son.ouvrir ne touche plus au mode de l'iPhone
+      Micro.flux = f; Micro.perdu = false; Micro.gain = 1; Reprise.noter('micro', true); Micro.regler(); Son.ouvrir(true); // le flux d'abord : Son.ouvrir ne touche plus au mode de l'iPhone
       var c = Son.ctx, muet = c.createGain(); muet.gain.value = 0;
       Micro.source = c.createMediaStreamSource(f); Micro.analyse = c.createAnalyser(); Micro.analyse.fftSize = 2048; Micro.tampon = new Uint8Array(2048);
       Micro.source.connect(Micro.analyse); Micro.analyse.connect(muet); muet.connect(c.destination); // relié à la sortie, à volume nul : sinon certains Safari n'analysent rien
@@ -412,27 +412,27 @@ var Micro = { flux: null, analyse: null, pleine: null, nette: null, attend: null
 var Camera = { flux: null,
   possible: Micro.possible,
   avant: false, // vrai : la caméra de devant, pour un jeu de l'atelier qui veut un visage
-  demander: function () { if (Camera.flux && Camera.flux.active && Camera.cote === Camera.avant) return Promise.resolve(Camera.flux); Camera.fermer(); Camera.cote = Camera.avant; return navigator.mediaDevices.getUserMedia({ video: { facingMode: Camera.avant ? 'user' : 'environment', width: { ideal: 640 } }, audio: false }).then(function (f) { Camera.flux = f; return f; }); },
+  demander: function () { if (Camera.flux && Camera.flux.active && Camera.cote === Camera.avant) { Reprise.noter('camera', true); return Promise.resolve(Camera.flux); } Camera.fermer(); Camera.cote = Camera.avant; return navigator.mediaDevices.getUserMedia({ video: { facingMode: Camera.avant ? 'user' : 'environment', width: { ideal: 640 } }, audio: false }).then(function (f) { Camera.flux = f; Reprise.noter('camera', true); return f; }); },
   fermer: function () { if (Camera.flux) Camera.flux.getTracks().forEach(function (t) { t.stop(); }); Camera.flux = null; } };
 // Sur l'écran des explications : autoriser le micro, la caméra ou le mouvement, et vérifier que ça marche. Le jeu démarre ensuite en même temps pour tous.
 // L'accord sert pour toutes les manches ; micro et caméra se coupent dès que le mini-jeu est fini (voir suivre).
 var Essai = {
-  monter: function (type) {
-    var el = h('div.essai'), dit = h('p', {}, ''), vivant = true, boutons = h('div');
+  monter: function (type, suite) { // suite : le nom du bouton qui lance le jeu
+    var touche = '«\u00a0' + (suite || 'Prêt') + '\u00a0»', el = h('div.essai'), dit = h('p', {}, ''), vivant = true, boutons = h('div');
     function pas(f) { var pose = false; (function un() { var la = document.documentElement.contains(el); pose = pose || la; if (!vivant || pose && !la) return; f(); setTimeout(un, 50); })(); }
     function bouton(texte, faire) { remplir(boutons, h('button.principal', { type: 'button', onclick: function (e) { e.currentTarget.disabled = true; faire(); } }, texte)); }
-    function refus(quoi) { return function (e) { if (e && e.name !== 'NotAllowedError' && window.LAIP_erreur) LAIP_erreur(quoi + ' : ' + e.name + ' ' + e.message + ', mode ' + ((navigator.audioSession || {}).type || 'inconnu')); dit.textContent = quoi + ' refusé' + (e && e.message && e.name !== 'NotAllowedError' ? ' (' + e.message + ')' : '') + '. Tu joueras au doigt.'; bouton('Réessayer', lancer); }; }
+    function refus(quoi) { return function (e) { if (type === 'mouvement' || e && e.name === 'NotAllowedError') Reprise.noter(type, false); if (e && e.name !== 'NotAllowedError' && window.LAIP_erreur) LAIP_erreur(quoi + ' : ' + e.name + ' ' + e.message + ', mode ' + ((navigator.audioSession || {}).type || 'inconnu')); dit.textContent = quoi + ' refusé' + (e && e.message && e.name !== 'NotAllowedError' ? ' (' + e.message + ')' : '') + '. Tu joueras au doigt.'; bouton('Réessayer', lancer); }; }
     function micro() {
       var n = h('i.niveau'), sommet = 0, entendu = 0, debut = Date.now(); remplir(boutons); remplir(el, h('div.tube.petit', {}, n), dit); dit.textContent = 'Fais « aaah » : la jauge doit monter.';
       pas(function () {
         var v = Micro.niveau(); n.style.height = v * 100 + '%'; sommet = Math.max(sommet * 0.998, v / Micro.gain);
         if (Micro.perdu) { vivant = false; return refus('Micro')(); }
         if (v > 0.3) entendu++;
-        if (entendu > 8) { Micro.gain = Math.max(1, Math.min(2, 0.9 / sommet)); dit.textContent = '✓ Ton micro marche. Touche « Prêt ».'; el.classList.add('ok'); } // une voix douce ou un micro faible atteint aussi le haut de la jauge
+        if (entendu > 8) { Micro.gain = Math.max(1, Math.min(2, 0.9 / sommet)); dit.textContent = '✓ Ton micro marche. Touche ' + touche + '.'; el.classList.add('ok'); } // une voix douce ou un micro faible atteint aussi le haut de la jauge
         else if (Date.now() - debut > 5000) dit.textContent = 'Je n’entends presque rien. Parle plus fort, ou découvre le micro. Au pire, tu joueras au doigt.';
       });
     }
-    function camera(flux) { var v = h('video', { playsinline: true, muted: true, autoplay: true }); v.muted = true; v.srcObject = flux; v.play(); remplir(el, h('div.viseur.petit', {}, v), dit); dit.textContent = '✓ Ta caméra marche. Touche « Prêt ».'; el.classList.add('ok'); }
+    function camera(flux) { var v = h('video', { playsinline: true, muted: true, autoplay: true }); v.muted = true; v.srcObject = flux; v.play(); remplir(el, h('div.viseur.petit', {}, v), dit); dit.textContent = '✓ Ta caméra marche. Touche ' + touche + '.'; el.classList.add('ok'); }
     function mouvement() {
       var b = h('i.bille'); remplir(el, h('div.niveau-bulle', {}, b), dit); var vu = false; dit.textContent = 'Bouge un peu ton téléphone.';
       pas(function () { if (Capteurs.actif && !vu) { vu = true; dit.textContent = '✓ Le mouvement marche.'; el.classList.add('ok'); } b.style.left = 50 + Math.max(-45, Math.min(45, Capteurs.gamma)) + '%'; b.style.top = 50 + Math.max(-45, Math.min(45, Capteurs.beta - 40)) + '%'; });
@@ -442,13 +442,14 @@ var Essai = {
       if (type === 'micro') Micro.demander().then(micro, refus('Micro')); else if (type === 'camera') Camera.demander().then(camera, refus('Appareil photo')); else Capteurs.demander().then(mouvement, refus('Mouvement'));
     }
     remplir(el, dit, boutons);
-    if (type === 'mouvement') { if (Capteurs.branche) mouvement(); else if (Capteurs.possible() && 'ontouchstart' in window) { dit.textContent = 'Ce mini-jeu se joue mieux en bougeant le téléphone.'; bouton('📳 Activer et essayer', lancer); } else return null; return el; }
+    if (type === 'mouvement') { if (Capteurs.branche && Reprise.dit.mouvement !== false) mouvement(); else if (Capteurs.possible() && 'ontouchstart' in window) { dit.textContent = 'Ce mini-jeu se joue mieux en bougeant le téléphone.'; bouton('📳 Activer et essayer', lancer); } else return null; return el; }
     var ok = Micro.possible();
     if (!ok) {
       dit.textContent = window.isSecureContext ? (type === 'micro' ? 'Ce téléphone ne donne pas son micro. Tu joueras au doigt.' : 'Ce téléphone ne donne pas sa caméra. Tu joueras de mémoire.') : (type === 'micro' ? 'Le micro ne marche que sur la page sécurisée. Ici, tu joueras au doigt.' : 'La caméra ne marche que sur la page sécurisée. Ici, tu joueras de mémoire.');
       if (!window.isSecureContext && Essai.securisee) remplir(boutons, h('a.principal', { href: Essai.securisee() }, 'Ouvrir la page sécurisée'));
     }
     else if (type === 'micro' && Micro.analyse) micro(); else if (type === 'camera' && Camera.flux) camera(Camera.flux);
+    else if (Reprise.dit[type]) { dit.textContent = 'Déjà accordé : ' + (type === 'micro' ? 'il' : 'elle') + ' s’allumera quand tu toucheras ' + touche + '.'; bouton(type === 'micro' ? '🎙️ Essayer le micro' : '📷 Essayer la caméra', lancer); }
     else { dit.textContent = 'Autorise-' + (type === 'micro' ? 'le' : 'la') + ' maintenant : le jeu partira en même temps pour tout le monde.'; bouton(type === 'micro' ? '🎙️ Autoriser et essayer le micro' : '📷 Autoriser et essayer la caméra', lancer); }
     return el;
   },
@@ -457,6 +458,59 @@ var Essai = {
     var d = s && s.defi, sert = d && d.joue && ['intro', 'depart', 'defi', 'manche'].indexOf(s.phase) >= 0 ? d.essai : s && s.cree && ['regles', 'cree'].indexOf(s.phase) >= 0 ? 'cree' : null, cree = sert === 'cree' ? s.cree.besoins || [] : null;
     if (!(cree ? cree.indexOf('micro') >= 0 : sert === 'micro' || !!s && s.micro) && Micro.flux) Micro.fermer(); if (!(cree ? cree.indexOf('camera') >= 0 : sert === 'camera' || !!s && s.camera) && Camera.flux) Camera.fermer(); if (!cree && !(s && s.camera)) Camera.avant = false;
   } };
+// Une page rechargée en pleine partie (un message lu, un appel, la mémoire pleine) a perdu ce que le joueur avait accordé, gestes, micro ou caméra, et le jeu continue sans.
+// Le téléphone qui se souvient de l'accord les rend tout seul ; sinon il faut un doigt, sur un seul bouton. Les besoins d'un jeu : une liste parmi 'mouvement', 'micro' et 'camera'.
+var Reprise = {
+  // Ce que le joueur a répondu dans cet onglet, même si la page se recharge. Vrai : accordé (chaque capteur le note en s'ouvrant). Faux : refusé, pour jouer au doigt. gain : le réglage du micro à sa voix.
+  dit: {},
+  noter: function (cle, v) { Reprise.dit[cle] = v; try { sessionStorage.setItem('laip-accords', JSON.stringify(Reprise.dit)); } catch (e) { /* navigation privée */ } },
+  QUOI: {
+    mouvement: { nom: 'les gestes', signe: '📳', la: function () { return Capteurs.branche; }, possible: Capteurs.possible, demander: Capteurs.demander },
+    micro: { nom: 'le micro', signe: '🎙️', droit: 'microphone', la: function () { return Micro.attend || Micro.analyse && !Micro.perdu; }, possible: Micro.possible, demander: function () { return Micro.demander().then(function () { Micro.gain = Reprise.dit.gain || 1; }); } },
+    camera: { nom: 'la caméra', signe: '📷', droit: 'camera', la: function () { return Camera.flux && Camera.flux.active; }, possible: Camera.possible, demander: Camera.demander } },
+  // Ce qui manque, les gestes d'abord : l'iPhone n'en montre la demande que dans le clic lui-même. tout : même ce que le joueur a refusé.
+  manque: function (besoins, tout) { return ['mouvement', 'micro', 'camera'].filter(function (q) { var x = Reprise.QUOI[q]; return besoins.indexOf(q) >= 0 && x.possible() && (Reprise.dit[q] === false ? !!tout : !x.la()); }); },
+  // Le joueur préfère le doigt : un jeu ne se sert plus de ce qu'il ne veut pas, même déjà ouvert.
+  laisser: function (besoins) { besoins.forEach(function (q) { if (Reprise.QUOI[q]) Reprise.noter(q, false); }); if (Reprise.dit.micro === false && Micro.flux) Micro.fermer(); if (Reprise.dit.camera === false && Camera.flux) Camera.fermer(); },
+  nom: function (l) { return Reprise.QUOI[l[0]].signe + ' Activer ' + l.map(function (q) { return Reprise.QUOI[q].nom; }).join(', ').replace(/, ([^,]*)$/, ' et $1'); },
+  // Le jeu en cours dit ce dont il a besoin par une fonction (null à la fin). Ce qui manque revient sans doigt si le téléphone le permet : tout de suite, puis à chaque retour sur la page.
+  besoins: function () { return []; },
+  suivre: function (besoins) { Reprise.besoins = besoins || function () { return []; }; Reprise.seule(); },
+  seule: function () {
+    function rien() { /* il faudra un doigt */ }
+    Reprise.manque(Reprise.besoins()).forEach(function (q) {
+      var x = Reprise.QUOI[q]; if (!x.droit) return x.demander().catch(rien); if (!navigator.permissions) return;
+      navigator.permissions.query({ name: x.droit }).then(function (r) {
+        if (r.state === 'denied') Reprise.noter(q, false); // bloqué dans le navigateur : un bouton n'y pourrait rien
+        if (r.state === 'granted' && Reprise.manque(Reprise.besoins()).indexOf(q) >= 0) return x.demander();
+      }).catch(rien);
+    });
+  },
+  // Dans le clic. Ce qui était accordé à la partie d'avant revient sans question. Un refus se retient ; un micro pris par un appel n'en est pas un.
+  demander: function (besoins, tout) {
+    if (Micro.flux) Son.debloquer(true); if (Micro.analyse) Reprise.noter('gain', Micro.gain); var suite = null;
+    Reprise.manque(besoins, tout).forEach(function (q) {
+      var x = Reprise.QUOI[q]; function un() {
+        return x.demander().catch(function (e) { if (q === 'mouvement' || e && /NotAllowed|NotFound/.test(e.name)) Reprise.noter(q, false); else dire('Impossible d’ouvrir ' + x.nom + '. Une autre application s’en sert peut-être : réessaie dans un instant.', 5000); });
+      }
+      suite = suite ? suite.then(un) : un();
+    });
+    return suite || Promise.resolve();
+  },
+  // Le bouton ne se montre que s'il manque quelque chose au jeu en cours : appeler voir() quelques fois par seconde. fini() vient après la réponse du joueur.
+  bouton: function (classe, fini) {
+    var dit = '', depuis = Date.now(), b = h('button' + classe, { type: 'button', style: 'display:none', onclick: function () {
+      b.disabled = true; b.textContent = 'Réponds «\u00a0Autoriser\u00a0»'; Reprise.demander(Reprise.besoins()).then(function () { b.disabled = false; dit = null; b.voir(); if (fini) fini(); });
+    } });
+    b.voir = function (cache) {
+      if (b.disabled) return; var besoins = cache ? [] : Reprise.besoins(), l = Reprise.manque(besoins), t = Date.now(), k;
+      if (besoins.indexOf('micro') >= 0 && Micro.analyse && !Micro.perdu && Son.ctx.state !== 'running') l.push('micro'); // ouvert, mais le navigateur le laisse endormi tant que personne n'a touché la page
+      k = l.length ? Reprise.nom(l) : ''; if (!k) depuis = t; else if (t - depuis < 1200) return; // le temps de revenir tout seul
+      if (k !== dit) { dit = k; b.textContent = k; b.style.display = k ? '' : 'none'; }
+    }; return b;
+  } };
+try { Reprise.dit = JSON.parse(sessionStorage.getItem('laip-accords')) || {}; } catch (e) { /* navigation privée */ }
+if (document.addEventListener) document.addEventListener('visibilitychange', function () { if (!document.hidden) Reprise.seule(); });
 function teinteDe(r, g, b) { // [teinte 0-360, saturation 0-1, clarté 0-1]
   var M = Math.max(r, g, b), m = Math.min(r, g, b), d = M - m, t = !d ? 0 : M === r ? ((g - b) / d + 6) % 6 : M === g ? (b - r) / d + 2 : (r - g) / d + 4;
   return [t * 60, M ? d / M : 0, M / 255];

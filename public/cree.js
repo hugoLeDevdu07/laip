@@ -49,7 +49,7 @@ var Cree = (function () {
 
 // ---------- une partie d'un jeu créé, dans LAIP ----------
 var ModuleCree = (function () {
-  function regles(c) { return h('div', {}, h('p.format', {}, 'Imaginé par ' + c.createur.emoji + ' ' + c.createur.pseudo), h('ol.regles-cree', {}, c.regles.map(function (r) { return h('li', {}, r); }))); }
+  function regles(c) { return h('div', {}, h('p.format', {}, 'Imaginé par ' + c.createur.emoji + ' ' + c.createur.pseudo), h('ol.regles-cree', {}, c.regles.map(function (r) { return h('li', {}, r.replace(/ ([:;!?»])/g, '\u00a0$1').replace(/« /g, '«\u00a0')); }))); }
   // De combien de degrés le téléphone penche sur le côté, qu'il soit tenu droit ou presque à plat ; entre les deux, on passe d'une mesure à l'autre en douceur.
   function cote() {
     var r = Math.PI / 180, b = Capteurs.beta * r, x = Math.cos(b) * Math.sin((Capteurs.gamma || 0) * r), droit = Math.sqrt(x * x + Math.sin(b) * Math.sin(b)), a = Math.asin(Math.max(-1, Math.min(1, x))) / r, k = Capteurs.roulis === null ? 0 : Math.max(0, Math.min(1, (droit - 0.35) / 0.35)), d;
@@ -59,23 +59,42 @@ var ModuleCree = (function () {
     var plaint = false, annonce = '', sonore = function () { return tele || live.salon && live.salon.hote === (live.salon.moi || {}).id && !Direct.tele; };
     var c = Cree.cadre(s.cree, { sonore: function () { return Son.actif && sonore(); }, crier: function () { return !tele || Son.actif; }, surAction: function (a) { api('/api/action', { type: 'jeu', v: a }).catch(function (e) { if (e.code) dire(e.message); }); },
       surErreur: function (t) { if (!plaint) { plaint = true; console.log(t); if (!tele) { api('/api/atelier/plainte', { id: s.cree.id, texte: t }).catch(function () {}); dire('Ce jeu a un défaut d’affichage. Son créateur pourra le réparer dans l’atelier.', 5000); } } } });
-    var pente = setInterval(function () { if (!tele && Capteurs.incline) c.envoyer({ type: 'capteurs', x: Math.max(-1, Math.min(1, Capteurs.gamma / 35)), y: Math.max(-1, Math.min(1, (Capteurs.beta - 35) / 35)), roulis: Capteurs.roulis === null ? null : penche(Capteurs.roulis), tourne: Capteurs.tourne, cote: cote() }); }, 33);
+    function sent() { return !tele && !!Capteurs.incline && Reprise.dit.mouvement !== false; } // faux aussi pour qui préfère jouer au doigt
+    var pente = setInterval(function () { if (sent()) c.envoyer({ type: 'capteurs', x: Math.max(-1, Math.min(1, Capteurs.gamma / 35)), y: Math.max(-1, Math.min(1, (Capteurs.beta - 35) / 35)), roulis: Capteurs.roulis === null ? null : penche(Capteurs.roulis), tourne: Capteurs.tourne, cote: cote() }); }, 33);
     var voix = !tele && /micro/.test((s.cree.besoins || []).join()) ? setInterval(function () { if (Micro.analyse) { var fort = Micro.perdu ? 0 : Micro.niveau(); c.envoyer({ type: 'micro', v: fort, h: fort > 0.12 ? Micro.hauteur() : 0 }); } }, 50) : 0;
     // L'image de la caméra passe en petit du téléphone au cadre du jeu, sans sortir du téléphone. Seule une photo prise au bouton part vers le PC, et elle y reste.
-    var oeil = null; if (!tele && /camera/.test((s.cree.besoins || []).join()) && Camera.flux) { var film = h('video', { playsinline: true, muted: true, autoplay: true }), petit = h('canvas', { width: 160, height: 120 }); film.muted = true; film.srcObject = Camera.flux; film.play().catch(function () {}); oeil = setInterval(function () { if (!film.videoWidth) return; var g = petit.getContext('2d', { willReadFrequently: true }), k = Math.max(160 / film.videoWidth, 120 / film.videoHeight), l = film.videoWidth * k, t = film.videoHeight * k; g.drawImage(film, (160 - l) / 2, (120 - t) / 2, l, t); c.envoyer({ type: 'camera', l: 160, h: 120, px: g.getImageData(0, 0, 160, 120).data.buffer }); }, 110); }
-    if (!tele) Capteurs.secousse = function () { c.envoyer({ type: 'capteurs', secousse: true }); };
+    var oeil = 0; function regarder() {
+      if (oeil || tele || !/camera/.test((s.cree.besoins || []).join()) || !Camera.flux) return; var film = h('video', { playsinline: true, muted: true, autoplay: true }), petit = h('canvas', { width: 160, height: 120 }); film.muted = true; film.srcObject = Camera.flux; film.play().catch(function () {});
+      oeil = setInterval(function () { if (film.srcObject !== Camera.flux && Camera.flux) { film.srcObject = Camera.flux; film.play().catch(function () {}); } if (!film.videoWidth) return; var g = petit.getContext('2d', { willReadFrequently: true }), k = Math.max(160 / film.videoWidth, 120 / film.videoHeight), l = film.videoWidth * k, t = film.videoHeight * k; g.drawImage(film, (160 - l) / 2, (120 - t) / 2, l, t); c.envoyer({ type: 'camera', l: 160, h: 120, px: g.getImageData(0, 0, 160, 120).data.buffer }); }, 110);
+    }
+    if (!tele) Capteurs.secousse = function () { if (sent()) c.envoyer({ type: 'capteurs', secousse: true }); };
     return { el: c.el, fin: function () { clearInterval(pente); clearInterval(voix); clearInterval(oeil); Capteurs.secousse = null; c.fin(); }, voir: function (t, S) {
-      if (!t || !t.vue) return; var vue; try { vue = JSON.parse(t.vue); } catch (e) { return; } if (!vue) return;
-      c.voir({ vue: vue, moi: tele ? null : t.moi, joueurs: S.joueurs.map(function (j) { return { id: String(j.id), nom: j.nom, emoji: j.emoji, couleur: j.couleur }; }), teleVisible: Direct.tele, social: Social.actif(S), capteurs: !!Capteurs.incline, micro: !tele && !!Micro.analyse, camera: !!oeil, muet: S.pause });
+      if (!t || !t.vue) return; var vue; try { vue = JSON.parse(t.vue); } catch (e) { return; } if (!vue) return; regarder();
+      c.voir({ vue: vue, moi: tele ? null : t.moi, joueurs: S.joueurs.map(function (j) { return { id: String(j.id), nom: j.nom, emoji: j.emoji, couleur: j.couleur }; }), teleVisible: Direct.tele, social: Social.actif(S), capteurs: sent(), micro: !tele && !!Micro.analyse, camera: !!oeil, muet: S.pause });
       if (typeof vue.annonce === 'string' && vue.annonce !== annonce) { annonce = vue.annonce; if (S.options.voix && sonore()) Voix.dire(annonce.slice(0, 300)); }
     } };
   }
   function podium(s) { var g = s.classement.filter(function (c) { return c.place === 1; }).map(function (c) { return c.nom; }), seul = s.classement.length < 2; return h('div.podium', {}, h('h1', {}, s.sansScore ? 'Partie arrêtée' : seul ? 'Partie finie' : g.length === s.classement.length ? 'Égalité parfaite' : g.join(' et ') + (g.length > 1 ? ' l’emportent' : ' l’emporte')), s.erreurJeu ? h('p', {}, s.erreurJeu) : null, s.sansScore ? null : h('ol', {}, s.classement.map(function (c) { return h('li.place' + c.place, {}, h('b.rang-n', {}, c.place), h('span.gros', {}, c.emoji), h('div', {}, h('b', {}, c.nom), h('small', {}, c.bot ? 'joueur IA' : '')), h('span.gain', {}, c.pos + (Math.abs(c.pos) > 1 ? ' points' : ' point'))); }))); }
   function telephone(s, live, outils) { // outils.moi : le joueur de ce téléphone
-    var moi = outils.moi, S = s, L = live, cle = null, sc = null, vues = {}, plein = null, titre = h('b', {}), corps = h('div.corps-cree');
+    var moi = outils.moi, S = s, L = live, cle = null, sc = null, vues = {}, plein = null, titre = h('b', {}), corps = h('div.corps-cree'), image = null, garde = 0, sens = '';
+    // Ce dont le jeu a besoin en pleine partie. Rien pour qui regarde.
+    function besoins() { return garde && S.moi && S.phase === 'cree' ? S.cree.besoins || [] : []; }
+    function doigt() { if (Reprise.manque(besoins(), true).length) dire('Tu joues au doigt. Si tu changes d’avis, touche ≡ en haut.', 5000); }
+    // Un téléphone sans micro ou sans gestes (page rechargée, règles laissées passer) les retrouve d'un bouton, à la place du titre : le jeu ne bouge pas. Qui a refusé, ou préféré le doigt, ne le trouve que dans le menu.
+    var rappel = Reprise.bouton('.rappel', doigt);
+    function guetter() {
+      var q = [!!Micro.analyse, !!Capteurs.incline, Reprise.dit.mouvement, !!Camera.flux].join(); if (q !== sens) { sens = q; if (sc) sc.voir(image, S); } // le jeu apprend aussitôt ce qui vient de revenir
+      rappel.voir(S.pause); titre.style.display = rappel.style.display === 'none' ? '' : 'none';
+    }
+    // L'écran des règles. « J'ai compris » demande aussi ce que le jeu attend du téléphone : un invité pressé passait à côté des boutons d'essai, puis criait pour rien. Qui préfère le doigt le dit.
+    function accueil(s) {
+      var demande = s.cree.besoins || [], oui = h('button.principal', { type: 'button', onclick: function () { partir(Reprise.demander(demande)); } }, 'J’ai compris'), non = h('button.lien', { type: 'button', onclick: function () { Reprise.laisser(demande); partir(Promise.resolve()); } }, 'Je préfère jouer au doigt');
+      function partir(reponses) { oui.disabled = non.disabled = true; oui.textContent = 'Réponds «\u00a0Autoriser\u00a0»'; reponses.then(function () { oui.textContent = 'On attend les autres'; if (S.phase === 'regles') agir({ type: 'pret' }); }); }
+      return h('div.accueil-cree', {}, h('span.enorme-icone', {}, s.cree.icone), h('h1', {}, s.nomJeu), regles(s.cree), s.moi ? demande.filter(function (b) { return b !== 'selfie'; }).map(function (b) { return Essai.monter(b, 'J’ai compris'); }) : null, sablier(), s.moi ? [oui, demande.some(function (q) { return Reprise.QUOI[q] && Reprise.QUOI[q].possible(); }) ? non : null] : null);
+    }
     function menu() {
-      var hote = S.hote === moi.id;
-      outils.feuille(S.nomJeu, h('div', {}, regles(S.cree), hote ? outils.ambiance(S.options, function (k) { return function (v) { var a = { type: 'regler' }; a[k] = v; agir(a); }; }) : null,
+      var hote = S.hote === moi.id, l = Reprise.manque(besoins(), true);
+      outils.feuille(S.nomJeu, h('div', {}, l.length ? h('button.principal', { type: 'button', onclick: function () { outils.fermer(); Reprise.demander(l, true).then(doigt); } }, Reprise.nom(l)) : null, regles(S.cree), hote ? outils.ambiance(S.options, function (k) { return function (v) { var a = { type: 'regler' }; a[k] = v; agir(a); }; }) : null,
         h('div.rang', {}, hote ? h('button.secondaire', { type: 'button', onclick: function () { outils.fermer(); agir({ type: 'terminer' }); } }, 'Finir maintenant') : null, h('button.lien', { type: 'button', onclick: function () { outils.fermer(); agir({ type: 'quitter' }); } }, 'Quitter la partie')), Atelier.bouton(S.cree, moi, outils)));
     }
     // En temps réel, la pénalité attend en haut de l'écran la fin de la partie ; sinon elle prend toute la place.
@@ -87,18 +106,18 @@ var ModuleCree = (function () {
         h('button.principal', { type: 'button', onclick: fini }, 'C’est fait'), v.boit ? h('button.lien', { type: 'button', onclick: function () { agir({ type: 'echanger', n: v.n }); fini(); } }, 'Plutôt un gage') : null);
       plein.n = v.n; plein.p = S.phase; document.body.appendChild(plein); Effets.vibrer([200, 80, 200]);
     }
-    return { el: h('main.jeu-cree', {}, h('header.barre', {}, titre, Pause.bouton(), h('button.croix', { type: 'button', 'aria-label': 'Menu de la partie', onclick: menu }, '≡')), corps),
-      fin: function () { if (sc) sc.fin(); if (plein) plein.remove(); outils.fermer(); },
-      trame: function (m) { if (sc) sc.voir(m, S); },
+    return { el: h('main.jeu-cree', {}, h('header.barre', {}, titre, rappel, Pause.bouton(), h('button.croix', { type: 'button', 'aria-label': 'Menu de la partie', onclick: menu }, '≡')), corps),
+      fin: function () { clearInterval(garde); garde = 0; Reprise.suivre(null); if (sc) sc.fin(); if (plein) plein.remove(); outils.fermer(); },
+      trame: function (m) { image = m; if (sc) sc.voir(m, S); },
       maj: function (s, live) {
-        S = s; L = live; titre.textContent = s.cree.icone + ' ' + s.nomJeu + (s.pause ? ' · pause' : '');
+        S = s; L = live; image = s.trame; titre.textContent = s.cree.icone + ' ' + s.nomJeu + (s.pause ? ' · pause' : '');
         if (cle !== s.phase + s.cle) {
-          cle = s.phase + s.cle; if (sc) { sc.fin(); sc = null; }
-          if (s.phase === 'regles') remplir(corps, h('div.accueil-cree', {}, h('span.enorme-icone', {}, s.cree.icone), h('h1', {}, s.nomJeu), regles(s.cree), s.moi ? (Camera.avant = (s.cree.besoins || []).indexOf('selfie') >= 0, (s.cree.besoins || []).filter(function (b) { return b !== 'selfie'; }).map(function (b) { return Essai.monter(b); })) : null, sablier(), s.moi ? h('button.principal', { type: 'button', onclick: function (e) { e.currentTarget.disabled = true; e.currentTarget.textContent = 'On attend les autres'; agir({ type: 'pret' }); } }, 'J’ai compris') : null));
-          if (s.phase === 'cree') { sc = scene(s, live, false); remplir(corps, sc.el); }
+          cle = s.phase + s.cle; if (sc) { sc.fin(); sc = null; } Camera.avant = (s.cree.besoins || []).indexOf('selfie') >= 0;
+          if (s.phase === 'regles') remplir(corps, accueil(s));
+          if (s.phase === 'cree') { sc = scene(s, live, false); remplir(corps, sc.el); garde = garde || setInterval(guetter, 400); Reprise.suivre(besoins); }
           if (s.phase === 'fin') remplir(corps, h('div.accueil-cree', {}, podium(s), s.hote === (moi || {}).id ? h('button.principal', { type: 'button', onclick: function () { agir({ type: 'rejouer' }); } }, 'Rejouer') : h('p.attente', {}, 'L’hôte peut relancer une partie.'), Atelier.bouton(s.cree, moi, outils), h('button.lien', { type: 'button', onclick: function () { agir({ type: 'quitter' }); } }, 'Retour au hall')));
         }
-        if (sc) sc.voir(s.trame, s); trinquer();
+        if (sc) sc.voir(s.trame, s); guetter(); trinquer();
       } };
   }
   function tele(s, live) {
