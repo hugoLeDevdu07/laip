@@ -22,7 +22,7 @@ De 2 à 12 joueurs. Le téléphone écoute ta voix : plus tu cries, plus tu cour
 
 ![Sumo Néon : deux sumos se poussent sur un toit au-dessus de la ville, un taureau arrive derrière eux](docs/images/sumo-neon.jpg)
 
-De 2 à 12 joueurs. Garde le doigt appuyé pour charger, lâche au bon moment, et pousse les autres hors d'un ring qui rétrécit. Cinq lieux en 3D, avec un taureau, un mammouth, un crabe géant, du vent et un sol qui s'effondre.
+De 2 à 12 joueurs. Garde le doigt appuyé pour charger, lâche au bon moment, et pousse les autres hors d'un ring qui rétrécit. Neuf lieux en 3D, trois par partie, avec chacun son piège : un taureau, un sol qui s'effondre, un manège qui change de sens, un galion qui penche, un trou noir, des baguettes géantes.
 
 ## Les jeux
 
@@ -41,7 +41,7 @@ De 2 à 12 joueurs. Garde le doigt appuyé pour charger, lâche au bon moment, e
 - **La Traque**, **Le Trésor** et **Sol en lave** : ton vrai salon devient le terrain, en réalité augmentée. Il faut au moins un iPhone avec l'application [LAIP AR](ios/) ; les autres joueurs ont un vrai rôle sur leur téléphone habituel. Sans iPhone, on peut les essayer dans un salon imaginaire.
 - **La Nuit des Minuscules** : deux petits peuples se disputent la lumière dans ton vrai salon. Avec l'iPhone, tu es le géant qui décroche les étoiles ; sans, tu es le Minuscule qui les rapporte au village. Deux clans, ou tous ensemble contre l'ordinateur, et les téléphones changent de mains entre deux nuits.
 - **Labyrinthe**, **Évasion** et **L'ascenseur** : sortir avant de se faire attraper.
-- **Sumo Néon** : pousser les autres hors du ring, dans cinq lieux en 3D.
+- **Sumo Néon** : pousser les autres hors du ring, dans neuf lieux en 3D, chacun avec son piège.
 - **Sprint Hurlant** : de 2 à 12, crier dans le micro pour courir, secouer pour grimper, se taire sous l'Œil rouge. Douze lieux en 3D, et des parties de 3, 5 ou 8 courses.
 - **Tortues Turbo** : de 2 à 12, une course de tortues en 3D sur dix circuits à voter, du récif au volcan et à l’espace, chacun avec son piège et son prédateur, et dix objets à ramasser et à lancer.
 - **Plume contre Gomme** : de 2 à 12, deux équipes en classe, six épreuves de culture générale, des voleurs et une finale qui compte double.
