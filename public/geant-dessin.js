@@ -111,7 +111,7 @@ var GeantDessin = (function () {
       if (['decompte', 'jeu', 'arret', 'bilan', 'maison', 'pierre'].indexOf(s.phase) >= 0) for (id in m.parti) if (!st[id]) st[id] = { p: m.parti[id], t: 9, dx: 0 }; for (id in m.passe) if (!st[id]) st[id] = { p: m.passe[id], t: 9 };
       if (m.trame && (!t0 || s.phase !== 'jeu')) recevoir(m.trame, true); if ((phase === 'maison' || phase === 'pierre') && !film && window.GeantFilm) { film = GeantFilm(ici(), phase); }
     }
-    function joueur(id) { return (S.joueurs || []).filter(function (j) { return j.id === id; })[0]; }
+    function joueur(id) { return (S.joueurs || []).filter(function (j) { return String(j.id) === String(id); })[0]; }
     function recevoir(t, muet) { if (t.raz) { t0 = null; return; } if (t0 && t.t < t0.t - 0.5) t0 = null; tPrec = t0; t0 = t; t0A = performance.now(); if (!tPrec) hS = t.t; if (!muet && t.ev && geant) t.ev.forEach(evenement); }
 
     // ---------- ce qui arrive ----------
@@ -139,7 +139,8 @@ var GeantDessin = (function () {
     }
     // Un cliché, pour le journal. Le plus gros accident de la partie l'emporte.
     function prendre(poids) { if (!o.photo || vue !== 'face') return; if (!photo || poids >= photo.n || tt - photo.t > 60) photo = { n: poids, t: tt, a: tt + 0.28 }; }
-    function tirer() { if (!photo || !photo.a || tt < photo.a) return; photo.a = 0; try { cliche = cliche || document.createElement('canvas'); cliche.width = 640; cliche.height = 400; var w = larg, k = haut, r = Math.min(w / 640, k / 400), cw = 640 * r, ch = 400 * r; cliche.getContext('2d').drawImage(el, (w - cw) / 2, Math.min(k - ch, (k - ch) * 0.75), cw, ch, 0, 0, 640, 400); clicheA = tt; } catch (e) { cliche = null; } }
+    // En longueur sur la télé, en hauteur sur un téléphone tenu debout : le géant doit tenir dans le cadre du journal.
+    function tirer() { if (!photo || !photo.a || tt < photo.a) return; photo.a = 0; try { cliche = cliche || document.createElement('canvas'); var w = larg, k = haut, debout = k > w, L = debout ? 420 : 640, H = debout ? 540 : 400, r = Math.min(w / L, k / H), cw = L * r, ch = H * r; cliche.width = L; cliche.height = H; cliche.getContext('2d').drawImage(el, (w - cw) / 2, Math.min(k - ch, (k - ch) * 0.75), cw, ch, 0, 0, L, H); clicheA = tt; } catch (e) { cliche = null; } }
 
     // ---------- une image : où en est le géant ----------
     function suivre(dt) {

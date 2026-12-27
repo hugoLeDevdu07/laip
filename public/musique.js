@@ -387,6 +387,23 @@ var Musique = (function () {
         if (k === 0) T.note(C, t, d * 15, 0.02, { onde: 'sawtooth', desaccord: 12, coupe: 1100, attaque: 0.08, tenue: 0.2, salle: 0.4, pompe: true });
         if (n && !calme && (vite || refrain)) { var l = d * n[1] * 0.9; T.note(n[0], t, l, 0.072, { onde: 'sawtooth', desaccord: 7, coupe: 2700, vers: 1500, attaque: 0.012, tenue: 0.03, vibre: n[1] > 3 ? 14 : 0, salle: 0.3, echo: 0.18 }); if (h === 'fin') T.note(n[0] - 12, t, l, 0.045, { largeur: 0.5, coupe: 1700, attaque: 0.012, tenue: 0.03, pan: -0.2 }); }
       } },
+    // L'air à boire d'Un Seul Corps : une valse de taverne qui tangue. Le tuba tient le premier temps, l'accordéon les deux autres, et la chopine tinte sur la table.
+    taverne: { nom: 'Taverne', icone: '🪗', texte: 'Valse à boire, accordéon et tuba', niveau: 0.55, salle: 0.35, duree: 0.9, tempo: { attente: 118, plateau: 132, defi: 168, bete: 78, fin: 186 },
+      grille: 'CCGGGGCCFFCaDGCC', accords: { C: [-2, 3, 7], G: [-2, 2, 5], F: [0, 3, 8], a: [0, 3, 7], D: [0, 5, 9] }, basses: { C: [-9, -14], G: [-14, -7], F: [-16, -9], a: [-12, -17], D: [-19, -12] },
+      // Seize mesures à trois temps, douze pas chacune : durées en pas, un point pour un silence.
+      air: '10:4 15:4 19:4|19:6 17:2 15:4|14:4 12:4 10:4|17:8 .:4|10:4 14:4 17:4|20:6 19:2 17:4|19:4 15:4 10:4|15:8 .:2 10:2|12:4 15:4 20:4|20:6 19:2 17:4|19:4 15:2 17:2 19:4|15:4 12:8|21:4 19:4 17:4|14:4 17:4 14:4|15:4 10:4 7:4|3:4 .:4 7:4',
+      lire: function () { if (this.lu) return this.lu; return (this.lu = this.air.split('|').map(function (l) { var r = {}, t = 0; l.split(' ').forEach(function (x) { var y = x.split(':'); if (y[0] !== '.') r[t] = [+y[0], +y[1]]; t += +y[1]; }); return r; })); },
+      pas: function (M) {
+        var T = M.T, d = M.d, h = M.h, s = M.m * 16 + M.k, m = Math.floor(s / 12) % 16, tour = Math.floor(s / 192), k = s % 12, L = this.grille.charAt(m), C = this.accords[L], B = this.basses[L], n = this.lire()[m][k], calme = h === 'attente', pierre = h === 'bete', vite = h === 'defi' || h === 'fin', to = h === 'fin' ? 2 : pierre ? -3 : 0;
+        var t = M.t + (k === 4 && !pierre ? d * 0.5 : 0); function haut(c) { return c + to; } // le deuxième temps traîne : il a bu
+        if (pierre) { // le soleil s'est levé : la même valse, en mineur, à la boîte à musique
+          if (n) { var g = { 7: 6, 12: 11, 14: 13, 19: 18 }[n[0]] || n[0]; T.cloche(haut(g), t, 1.3, 0.075, { rapport: 4, brillance: 0.5, claquant: 0.12, salle: 0.6 }); } if (k === 0) T.note(haut(B[0]), t, d * 11, 0.13, { onde: 'sine', attaque: 0.05, tenue: 0.2 }); return;
+        }
+        if (k === 0) { T.note(haut(B[m % 2]), t, d * 3, calme ? 0.15 : 0.22, { onde: 'triangle', attaque: 0.015 }); T.note(haut(B[m % 2]), t, d * 2.4, 0.07, { onde: 'sawtooth', coupe: 520, vers: 240, attaque: 0.02 }); if (!calme) T.grosse(t, vite ? 0.32 : 0.22, { duree: 0.16, mat: true }); } // le tuba
+        if (k === 4 || k === 8) { T.note(C.map(haut), t, d * 1.7, calme ? 0.026 : 0.034, { onde: 'sawtooth', desaccord: 14, coupe: 1900, vers: 1100, attaque: 0.01, salle: 0.2, pan: -0.25 }); if (!calme) { T.mains(t, vite ? 0.05 : 0.03, { salle: 0.3 }); T.cymbale(t, 0.02); } } // l'accordéon, et les paumes sur la table
+        if (n && !(calme && tour % 2)) { var l = d * n[1] * 0.92; T.note(haut(n[0]), t, l, calme ? 0.05 : 0.07, { onde: 'sawtooth', desaccord: 16, coupe: 2300, vers: 1500, attaque: 0.02, tenue: 0.03, vibre: n[1] > 4 ? 18 : 6, salle: 0.25, pan: 0.15 }); if (vite) T.note(haut(n[0]) - 12, t, l, 0.045, { largeur: 0.5, coupe: 1300, attaque: 0.02, tenue: 0.03, pan: -0.15 }); if (tour % 2 && !calme) { var q = C.map(haut).concat(C.map(function (c) { return haut(c) + 12; })).filter(function (c) { return c < haut(n[0]) - 2; }).pop(); if (q !== undefined) T.note(q, t, l, 0.04, { onde: 'sawtooth', desaccord: 12, coupe: 1700, attaque: 0.02, tenue: 0.03, pan: 0.35 }); } } // au deuxième tour, un copain chante la tierce
+        if (vite && k % 2 === 0 && m % 4 === 3) T.note(haut(C[(k / 2) % 3]) + 12, t, d * 1.5, 0.026, { largeur: 0.25, coupe: 2400, vers: 900, pan: 0.4 }); if (m % 8 === 7 && k === 4) T.cloche(27 + to, t, 0.7, 0.035, { rapport: 2.8, brillance: 0.9, claquant: 0.3, salle: 0.4, pan: 0.35 }); // à la vôtre
+      } },
   };
 
   // ---------- la lecture ----------

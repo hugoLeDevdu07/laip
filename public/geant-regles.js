@@ -15,9 +15,9 @@ var GeantRegles = (function () {
   // Où tombera ce pied si on crie maintenant. z, h : le pied qui vole. autre : l'autre pied, dont on ne peut pas trop s'éloigner.
   function chute(z, h, autre, avance) { return Math.min(Math.max(z, autre + PIED.ecart), z + vitesse(h) * avance); }
 
-  // Chaque chose cassée réveille un coq, et le soleil se lève quatre secondes plus tôt. Les coqs s'appellent : la deuxième bêtise en douze secondes en coûte six, les
-  // suivantes huit. Une maladresse se rattrape ; foncer sans écouter les yeux, qui casse quelque chose tous les sept pas, coûte plus de nuit que marcher avec soin.
-  var COQ = { base: 2, plus: 2, max: 3, echo: 12 };
+  // Chaque chose cassée réveille un coq, et le soleil se lève six secondes plus tôt. Les coqs s'appellent : la deuxième bêtise en douze secondes en coûte huit, les
+  // suivantes dix. Une maladresse se rattrape ; foncer sans écouter les yeux, qui casse quelque chose tous les sept pas, coûte plus de nuit que marcher avec soin.
+  var COQ = { base: 4, plus: 2, max: 3, echo: 12 };
 
   // L'équilibre, la loi du funambule de Porcelaine : la vitesse de la chute suit la pente, le vent et la main. Bras tendus sur les côtés, il tombe moins vite.
   var DEBOUT = { pente: 0.5, bras: 0.24, vent: 0.4, main: 1.4, suit: 11, tombe: 1, jambe: 0.16, traine: 0.22 };

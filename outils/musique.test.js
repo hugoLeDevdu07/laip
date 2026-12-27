@@ -19,11 +19,11 @@ test('chaque style proposé existe côté écran, avec ses cinq humeurs', () => 
 });
 test('aucune mélodie ne crie : toutes les notes restent sous 3600 hertz', () => {
   const c = vm.createContext({ Math, Object }); vm.runInContext(readFileSync(new URL('../public/musique.js', import.meta.url), 'utf8'), c); const haut = {};
-  for (const id of ['porcelaine', 'noel', 'express', 'carnaval', 'hyper', 'cardio']) for (const h of ['attente', 'plateau', 'defi', 'bete', 'fin']) {
+  for (const id of ['porcelaine', 'noel', 'express', 'carnaval', 'hyper', 'cardio', 'taverne']) for (const h of ['attente', 'plateau', 'defi', 'bete', 'fin']) {
     const p = {}, voir = (n) => { for (const x of [].concat(n)) { const f = 220 * 2 ** (x / 12); assert.ok(f < 3600, `${id} ${h} : ${Math.round(f)} Hz`); haut[id] = Math.max(haut[id] || 0, f); } }, T = new Proxy({}, { get: (_, q) => (n) => { if (q === 'note' || q === 'cloche') voir(Array.from(n.length ? n : [n])); } });
     for (let m = 0; m < 48; m++) for (let k = 0; k < 16; k++) c.Musique.STYLES[id].pas({ T, t: 0, d: 0.13, k, m, h, p });
   }
-  assert.ok(haut.porcelaine < 1200, 'le salon de thé reste dans le médium'); assert.ok(haut.carnaval < 1200, 'la fanfare aussi'); assert.ok(haut.hyper < 1200, 'le supermarché aussi'); assert.ok(haut.cardio < 1200, 'et le cours d’aérobic');
+  assert.ok(haut.porcelaine < 1200, 'le salon de thé reste dans le médium'); assert.ok(haut.carnaval < 1200, 'la fanfare aussi'); assert.ok(haut.hyper < 1200, 'le supermarché aussi'); assert.ok(haut.cardio < 1200, 'et le cours d’aérobic'); assert.ok(haut.taverne < 1600, 'et la taverne, sauf la chopine');
 });
 test('la musique tient pendant que l’écran se fige pour préparer un décor en 3D', () => {
   const src = readFileSync(new URL('../public/musique.js', import.meta.url), 'utf8'), rien = () => {}, reglage = { value: 0, setValueAtTime: rien, linearRampToValueAtTime: rien, exponentialRampToValueAtTime: rien, setTargetAtTime: rien };
