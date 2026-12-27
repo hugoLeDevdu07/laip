@@ -301,6 +301,14 @@ test('vrai téléphone : tourner, taper et trinquer se lisent dans les mesures d
     assert.equal(tchin, 0); mesure([0, 0, 0], [9, 14, 5]); assert.equal(tchin, 1); mesure([0, 0, 0]); mesure([0, 0, 0], [9, 14, 5]); assert.equal(tchin, 1, 'un choc ne sonne qu’une fois'); mesure(null, [null, null, null]); o.fin(); assert.equal(f, null);
   } finally { [globalThis.window, globalThis.Capteurs] = avant; }
 });
+test('photo de groupe : de 2 à 10, aucun visage derrière un ballon, une tête ou un corps', () => {
+  const { PHOTO, CLASSE } = new Function(/var PILE = [^;]+;/.exec(readFileSync(new URL('../public/baston-dessin.js', import.meta.url), 'utf8'))[0] + ' return { PHOTO, CLASSE };')(), p = Math.atan2(2.1, 6.4);
+  // Un disque vu par la caméra de la photo, à 4,4 m de haut et 2,2 m avant les caisses : [de côté, de haut, rayon, distance].
+  const disque = (x, y, d, r) => { const v = y - 4.4, s = d + 2.2, z = s * Math.cos(p) - v * Math.sin(p); return [x / z, (v * Math.cos(p) + s * Math.sin(p)) / z, r / z, z]; };
+  const visage = ([x, d, h = 0]) => disque(x, h + 1.38, d - 0.42, 0.34), devant = ([x, d, h = 0]) => [disque(x, h * 1.42 + 3.17, d - 0.5, 0.44), visage([x, d, h]), disque(x, h + 0.75, d - 0.42, 0.42)];
+  assert.equal(PHOTO.length, 7); assert.equal(CLASSE.length, 10);
+  for (let n = 2; n <= 10; n++) { const l = (n > 7 ? CLASSE : PHOTO).slice(0, n); l.forEach((b, k) => { const v = visage(b); l.forEach((a, i) => { if (i !== k) for (const o of devant(a)) if (o[3] < v[3]) assert.ok(Math.hypot(o[0] - v[0], o[1] - v[1]) > o[2] + v[2], `à ${n}, le n° ${i + 1} cache le n° ${k + 1}`); }); }); }
+});
 test('feuille de style : chaque règle part d’une classe préfixée, rien ne déborde sur la plateforme', () => { const css = readFileSync(new URL('../public/baston.css', import.meta.url), 'utf8').replace(/\/\*[^]*?\*\//g, ''); for (const [, s] of css.matchAll(/(?:^|[{};])\s*([^{};]+)\{/g)) for (const x of s.split(/,(?![^(]*\))/)) assert.ok(/^\s*(@|from|to|[\d.]+%)/.test(x) || /\.bt-/.test(x) || /^\s*\.n\d+ fig/.test(x), x); });
 
 // ---------- des parties entières, par le réseau ----------

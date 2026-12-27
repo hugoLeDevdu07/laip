@@ -17,7 +17,7 @@
   "Chaque place gagnée vaut 1 point, chaque éjection 2, le dernier 0. Une fois sorti, souffle sur les autres."
  ],
  "reponses": [],
- "version": 6,
+ "version": 7,
  "cree": 1797980653371,
  "etat": "essai",
  "quoi": "fabriquer",
@@ -112,6 +112,19 @@
     "Chaque place gagnée vaut 1 point, chaque éjection 2, le dernier 0. Une fois sorti, souffle sur les autres."
    ],
    "equilibre": "Mesuré avec des robots, de 2 à 12 joueurs, sur les neuf lieux. Lâcher au blanc rapporte 54 % de plus qu'une petite poussée en duel, 6 à 8 % à quatre ou huit joueurs, 1 % à douze, et de 23 à 51 % de plus que trop charger. Contrer change peu le score moyen (de −3 à +4 %). Chaque piège tire sa direction ou sa cible au hasard, avec la même probabilité pour tous, et prévient d'abord. Le dernier d'une manche ne marque rien. Environ 9 sorties sur 10 viennent d'un autre joueur dans les nouveaux lieux. Une manche dure 23 s en duel, 28 à 34 s au-delà. Les bonus ne donnent aucun point : même reçus toute la partie, ils changent le score de 1 point au plus jusqu'à huit joueurs, 2,5 à douze. La 3e manche, doublée, vaut autant que les deux premières réunies."
+  },
+  {
+   "v": 7,
+   "t": 1798355211945,
+   "quoi": "Arrivée dans un lieu plus fluide, montée par étapes, et plus d'arrêt d'image au premier combat.",
+   "regles": [
+    "Éjecte les autres sumos du ring, en 3 manches dans 3 lieux différents. La dernière compte double.",
+    "Marche avec le pouce gauche. Garde POUSSE appuyé et lâche quand l'anneau devient blanc : trop tôt, c'est mou, trop tard, tu dérapes.",
+    "Une poussée arrive ? Touche CONTRE juste avant : elle repart dans l'autre sens.",
+    "Le ring rétrécit, et chaque lieu a son piège. Il prévient toujours : ce qui devient rouge va frapper.",
+    "Chaque place gagnée vaut 1 point, chaque éjection 2, le dernier 0. Une fois sorti, souffle sur les autres."
+   ],
+   "equilibre": "Mesuré avec des robots, de 2 à 12 joueurs, sur les neuf lieux. Lâcher au blanc rapporte 54 % de plus qu'une petite poussée en duel, 6 à 8 % à quatre ou huit joueurs, 1 % à douze, et de 23 à 51 % de plus que trop charger. Contrer change peu le score moyen (de −3 à +4 %). Chaque piège tire sa direction ou sa cible au hasard, avec la même probabilité pour tous, et prévient d'abord. Le dernier d'une manche ne marque rien. Environ 9 sorties sur 10 viennent d'un autre joueur dans les nouveaux lieux. Une manche dure 23 s en duel, 28 à 34 s au-delà. Les bonus ne donnent aucun point : même reçus toute la partie, ils changent le score de 1 point au plus jusqu'à huit joueurs, 2,5 à douze. La 3e manche, doublée, vaut autant que les deux premières réunies."
   }
  ],
  "verifie": {
@@ -122,6 +135,6 @@
  },
  "publie": 1797989000000,
  "officiel": 1798236000000,
- "versionPublique": 6,
+ "versionPublique": 7,
  "plaintes": []
 }
