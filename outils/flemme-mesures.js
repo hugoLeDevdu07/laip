@@ -8,12 +8,12 @@ export function epreuve(e, mains, o = {}) {
   const m = new Monde({ epreuve: e, niveau: o.niveau, hasard: o.hasard, reste: o.reste, tour: o.tour, cales: o.cales, joueurs: mains.map((v, i) => ({ id: i + 1, niveau: v, ia: o.ia ? () => o.ia(i) : undefined })) }); if (o.avant) o.avant(m);
   while (!m.fini && m.t < 200) { if (o.pas) o.pas(m); m.pas(0.05); if (o.ev) for (const x of m.ev) o.ev(x, m); m.ev = []; } return m;
 }
-// Une table ordinaire en soirée : des mains entre 0,1 et 0,7. Pour l'équilibre, entre 0 et 0,4 : debout sur un pied, on tombe plus que dans un calcul.
-export const table = (n, h = Math.random, e = '') => Array.from({ length: n }, () => (e === 'tour' ? h() * 0.4 : 0.1 + h() * 0.6));
+// Une table ordinaire en soirée : des mains entre 0,1 et 0,7. Pour l'équilibre, entre 0 et 0,5 : debout sur un pied, on tombe plus que dans un calcul.
+export const table = (n, h = Math.random, e = '') => Array.from({ length: n }, () => (e === 'tour' ? h() * 0.5 : 0.1 + h() * 0.6));
 // Un combat entier : trois cafés, et la Flemme garde tous les coups déjà reçus quand on y retourne.
 export function combat(n, o = {}) {
   const h = o.hasard || Math.random, v = o.mains || table(n, h), P = R.programme(o.taille || 'normal', h); let cafes = 3, i = 0, reste = 1, t = 0, essais = 0, cales = null; const rates = {};
-  while (i < P.length && cafes > 0) { const m = epreuve(P[i][0], P[i][0] === 'tour' ? v.map((x) => (x - 0.1) * 0.67) : v, { niveau: o.niveau, hasard: h, reste, tour: P[i][1], cales, ia: o.ia }); essais++; t += m.t; cales = m.cales; if (m.fini === 'gagne') { i++; reste = 1; } else { cafes--; reste = m.pv; rates[P[i][0]] = (rates[P[i][0]] || 0) + 1; } }
+  while (i < P.length && cafes > 0) { const m = epreuve(P[i][0], P[i][0] === 'tour' ? v.map((x) => (x - 0.1) * 0.83) : v, { niveau: o.niveau, hasard: h, reste, tour: P[i][1], cales, ia: o.ia }); essais++; t += m.t; cales = m.cales; if (m.fini === 'gagne') { i++; reste = 1; } else { cafes--; reste = m.pv; rates[P[i][0]] = (rates[P[i][0]] || 0) + 1; } }
   return { gagne: i === P.length, t, essais, cafes, rates, epreuves: i };
 }
 // Une table qui crie au doigt : on le pose 0,25 à 0,65 s après le début du bâillement, et on en oublie un sur vingt. toujours : on ne le lève jamais.

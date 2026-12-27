@@ -42,8 +42,9 @@ var FlemmeRegles = (function () {
   function suite(g) { g = (g >>> 0) || 1; return function () { g = (g + 0x6D2B79F5) >>> 0; var t = Math.imul(g ^ (g >>> 15), 1 | g); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
 
   // L'équilibre en haut de la pile : la loi du fil d'or de Porcelaine, déjà essayée sur de vrais téléphones. Pencher commande une vitesse, pas une accélération.
+  // En plus douce : ici, tout le corps répond à la télé, avec une demi-seconde à trois quarts de seconde de retard. Aux réglages de Porcelaine, on tombait sans rien y pouvoir.
   // e : { a, va }, p : la main de -1 à 1, f : le souffle, haut : la hauteur de 0 à 1 (plus on monte, plus ça balance).
-  function balancer(e, p, f, haut, dt) { var vise = e.a * (0.55 + 0.45 * haut) + f + p * 1.5; e.va += (vise - e.va) * Math.min(1, dt * 11); e.a += e.va * dt; }
+  function balancer(e, p, f, haut, dt) { var vise = e.a * (0.4 + 0.35 * haut) + f + p * 1.1; e.va += (vise - e.va) * Math.min(1, dt * 11); e.a += e.va * dt; }
 
   // Où est le câble : 0 quand il passe sous les pieds, 0,5 quand il est au plus haut. temps : [[numéro, heure, côté, écart depuis le précédent]…], t : l'heure.
   function tourDe(temps, t) { for (var i = 0; i < temps.length; i++) if (t <= temps[i][1]) return borne(1 - (temps[i][1] - t) / temps[i][3], 0, 1); return 0; }
