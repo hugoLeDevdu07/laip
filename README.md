@@ -28,6 +28,7 @@ De 2 à 12 joueurs. Garde le doigt appuyé pour charger, lâche au bon moment, e
 
 - **La Bête** : un plateau, des dés, des cartes et plus de vingt mini-jeux, avec une créature qui retient ta façon de jouer et invente ses règles. **Blitz** et **Masques** en sont deux modes, choisis avant de lancer.
 - **Marathon** : les mini-jeux à la suite, de cinq épreuves à deux heures.
+- **Agents dormants** : de 3 à 12, un jeu caché sous toute la soirée. Ton téléphone te confie des missions secrètes à réussir dans la vraie vie, comme faire dire un mot précis à quelqu'un, pendant que vous jouez à autre chose. Un témoin confirme, un soupçon se paie cher, et tous les dossiers s'ouvrent sur la télé à la fin.
 - **Undercover**, **Grillé !** et **Spiritueux** : mots secrets, questions et séance de spiritisme.
 - **La Guerre des comptoirs** : deux bars s'affrontent à travers les époques.
 - **Minuit moins cinq** : de 2 à 8, le jeu de Noël en 3D. Le Père Noël ronfle, volez ses traîneaux et livrez les cheminées. On penche, on secoue, on tape, on souffle, et on ne réveille pas le chat.

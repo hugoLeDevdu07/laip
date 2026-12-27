@@ -53,6 +53,7 @@
       if (m.type === 'trame') { Reactions.montrer(page === '/' && m.reagir); if (ecran && ecran.trame) ecran.trame(m); return; }
       if (m.type === 'reaction') return flotter(m.emoji);
       if (m.type === 'annonce') return dire(m.texte);
+      if (m.type === 'agents') return Agents.recevoir(m);
       if (m.type === 'effet') return Effets.recevoir(m, moi && moi.id, sonore());
       if (m.type === 'carte') { Son.jouer([[880, 0], [1175, 0.08]]); return dire(m.icone + ' ' + m.nom + ' joue ' + m.carte + (m.cible ? ' sur ' + m.cible : '') + (m.detail ? ' : ' + m.detail : ''), 4200); }
       if (m.type !== 'etat') return; Reactions.regler(m.reactions); Etoiles.suivre(m.notes, m.miennes, m.jouees, m.mesJouees);
@@ -79,7 +80,8 @@
   // La télé vient de s'éteindre : chaque téléphone redevient complet, sans rien perdre de la partie.
   Social.change = function () { var s = live && live.salon; if (s && page === '/' && s.options.ecran === 'social' && ['attente', 'fin'].indexOf(s.phase) < 0 && Social.permis(s)) dire('La télé ne répond plus : tout est maintenant sur ton téléphone.', 5000); rafraichir(); };
   // Les parties ouvertes restent sous le pouce sur tous les écrans hors partie, et la barre du bas dans le hall.
-  function rafraichir() { if (!live || !accueil) return; dessiner(); if (page === '/') Accueil.suivre(live, moi, !!moi && !live.salon, !local); }
+  function rafraichir() { if (!live || !accueil) return; dessiner(); if (page === '/') Accueil.suivre(live, moi, !!moi && !live.salon, !local); if (page !== '/hote') Agents.suivre(live, moi, page === '/tv'); }
+  Agents.brancher({ feuille: feuille, fermer: fermerFeuille });
   Accueil.brancher({ aller: aller, agir: tenter, affiche: function (s) { return Affiches.de(accueil.jeux.concat(accueil.crees).filter(function (j) { return j.id === s.jeu; })[0] || { id: s.jeu, nom: s.nomJeu, icone: s.icone, ambiance: s.ambianceJeu }, live.bete); } });
   function tenter(a) { return agir(a).then(function (r) { if (r === undefined) Accueil.refuser(); return r; }); }
   function dessiner() {
@@ -172,7 +174,7 @@
     if (!liste.length) return h('p.vide', {}, 'Aucune partie jouée ici. La première restera dans l’histoire.');
     return h('section', {}, h('h2', {}, 'Dernières parties'), h('ul.historique', {}, liste.map(function (p) {
       var g = p.joueurs.filter(function (j) { return j.place === 1; });
-      return h('li', {}, h('div', {}, h('b', {}, g.map(function (x) { return x.emoji + ' ' + x.nom; }).join(' et ')), g.length > 1 ? ' gagnent à ' : ' gagne à ', nomJeu(p.jeu)), h('small', {}, quand(p.fin) + ', ' + (/^cree:/.test(p.jeu) ? '' : pluriel(p.manches, 'tour') + ', ') + 'avec ' + (p.joueurs.filter(function (j) { return j.place !== 1; }).map(function (j) { return j.nom; }).join(', ') || 'personne d’autre')));
+      return h('li', {}, h('div', {}, h('b', {}, g.map(function (x) { return x.emoji + ' ' + x.nom; }).join(' et ')), g.length > 1 ? ' gagnent à ' : ' gagne à ', nomJeu(p.jeu)), h('small', {}, quand(p.fin) + ', ' + (/^cree:/.test(p.jeu) ? '' : pluriel(p.manches, p.jeu === 'agents' ? 'mission' : 'tour') + ', ') + 'avec ' + (p.joueurs.filter(function (j) { return j.place !== 1; }).map(function (j) { return j.nom; }).join(', ') || 'personne d’autre')));
     })));
   }
   // Le jeu dont celui-ci est un mode, ou lui-même.
@@ -276,7 +278,7 @@
   // ---------- salle d'attente ----------
   // De haut en bas : le jeu, qui joue, ce qui se règle pour ce jeu-là, puis les pénalités et le son.
   function ecranAttente() {
-    var retouche = h('div'), joueurs = h('div.grille'), sansMouvement = h('p.note'), combien = h('h2'), haut = h('div'), chef = h('div'), pied = h('div'), dernier = '', dernierJeu = '', capteurs = boutonCapteurs();
+    var retouche = h('div'), joueurs = h('div.grille'), sansMouvement = h('p.note'), combien = h('h2'), haut = h('div'), secret = h('div'), chef = h('div'), pied = h('div'), dernier = '', dernierJeu = '', capteurs = boutonCapteurs();
     function regler(k) { return function (v) { var a = { type: 'regler' }; a[k] = v; agir(a).then(function () { dernier = ''; }); }; }
     function changer() {
       var actuel = (entree(live.salon.jeu) || { id: live.salon.jeu }).id, r = Rayons.creer({ jeux: function () { return Rayons.entrees(accueil); }, sections: function () { return accueil.sections; }, rang: rang, classe: '.petite', carte: function (j) {
@@ -289,16 +291,17 @@
     }
     function tuile(icone, texte, faire) { return h('button.profil.ajout', { type: 'button', onclick: faire }, h('span.pion', {}, icone), h('b', {}, texte)); }
     function ligne(titre, valeur, faire) { return h('button.ligne-reglage', { type: 'button', onclick: faire }, h('b', {}, titre), h('span', {}, valeur), h('i', {}, '›')); }
-    return { el: h('main.simple.attente-jeu', {}, h('header.barre', {}, h('b.logo', {}, 'LAIP'), Son.bouton(), h('button.lien', { type: 'button', onclick: function () { agir({ type: 'quitter' }); } }, 'Quitter')), haut, combien, joueurs, capteurs, sansMouvement, chef, retouche, pied),
+    return { el: h('main.simple.attente-jeu', {}, h('header.barre', {}, h('b.logo', {}, 'LAIP'), Son.bouton(), h('button.lien', { type: 'button', onclick: function () { agir({ type: 'quitter' }); } }, 'Quitter')), haut, secret, combien, joueurs, capteurs, sansMouvement, chef, retouche, pied),
       maj: function (s) {
         var hote = s.hote === moi.id, M = moduleDe(s), O = s.options, J = accueil.jeux.concat(accueil.crees).filter(function (j) { return j.id === s.jeu; })[0] || s.cree || { id: s.jeu, nom: s.nomJeu, accroche: '' }, min = (s.cree || J).min || 2, max = (s.cree || J).max || 12, graduees = !s.cree && s.jeu !== 'ascenseur'; // une seule pénalité par partie : rien à multiplier
         if (dernierJeu !== s.jeu + hote) { dernierJeu = s.jeu + hote; remplir(retouche, s.cree ? Atelier.bouton(s.cree, moi, { feuille: feuille, fermer: fermerFeuille }) : null); remplir(haut, h('div.affiche-jeu.grande', { svg: Affiches.de(J, live.bete) }), h('div.barre.titre-jeu', {}, h('h1', {}, s.nomJeu), hote ? h('button.secondaire', { type: 'button', onclick: changer }, 'Changer de jeu') : null), h('p', {}, J.accroche), Etoiles.ligne(entree(J.id) || J)); }
+        var agent = live.agents && !live.agents.revelation ? live.agents.moi ? 2 : 1 : 0; if (secret.la !== agent) { secret.la = agent; remplir(secret, Agents.ligne()); }
         var absents = accueil.joueurs.filter(function (j) { return j.parties > 0 && !s.joueurs.some(function (x) { return x.id === j.id || x.nom === 'Double de ' + j.pseudo; }); }), place = s.joueurs.length < max;
         combien.textContent = pluriel(s.joueurs.length, 'joueur');
         var fixes = ['bete', 'blitz', 'marathon'].indexOf(s.jeu) >= 0 ? s.joueurs.filter(function (j) { return j.mouvement === false && j.connecte; }) : [];
         sansMouvement.textContent = fixes.length ? '📳 Le Séisme, La liane, Le bal des momies et Midi pile se jouent seulement si tous les téléphones ont activé le mouvement. Il manque : ' + fixes.map(function (j) { return j.nom; }).join(', ') + '.' : ''; sansMouvement.style.display = fixes.length ? '' : 'none';
         remplir(joueurs, s.joueurs.map(function (j) { return h('div.profil', {}, jetonJoueur(j), h('b', {}, j.nom), h('small', {}, M ? M.etiquette(j, s) : j.bot ? 'joueur IA' : j.id === s.hote ? 'hôte' : j.portrait), hote && j.id !== moi.id ? h('button.croix', { type: 'button', 'aria-label': 'Retirer ' + j.nom, onclick: function () { agir({ type: 'virer', id: j.id }); } }, '×') : null); }),
-          hote && place ? tuile('🤖', 'Ajouter un joueur IA', function () { agir({ type: 'bot' }); }) : null, hote && place && absents.length ? tuile('👻', 'Double d’un absent', function () { doubles(absents); }) : null, tuile('📱', 'Inviter quelqu’un', function () { feuille('Inviter quelqu’un', h('div.invitation', {}, h('p', {}, 'Sur le même Wi-Fi, scanne ce code puis touche « Rejoindre ».'), Tele.qr(live))); }));
+          hote && place && !(M && M.sansRobots) ? tuile('🤖', 'Ajouter un joueur IA', function () { agir({ type: 'bot' }); }) : null, hote && place && absents.length && !(M && M.sansRobots) ? tuile('👻', 'Double d’un absent', function () { doubles(absents); }) : null, tuile('📱', 'Inviter quelqu’un', function () { feuille('Inviter quelqu’un', h('div.invitation', {}, h('p', {}, 'Sur le même Wi-Fi, scanne ce code puis touche « Rejoindre ».'), Tele.qr(live))); }));
         var sig = JSON.stringify([O, s.jeu, hote, M && M.signature(s), s.joueurs.length, live.timbres, accueil.crees.length, Social.ici]); if (sig === dernier) return; dernier = sig;
         if (!hote) { remplir(chef, M ? M.attente(s, moi, rang, regler) : null, h('p.vide', {}, Social.resume(s) + resume(s, M) + ' L’hôte lance la partie.')); remplir(pied); return; }
         var modes = J.mode ? accueil.jeux.filter(function (j) { return j.mode && j.mode.de === J.mode.de; }) : [];
@@ -357,7 +360,9 @@
   function resume(s, M) { return M && M.sobre ? 'Sans pénalité, pour tout le monde.' : (M && M.sansDuree ? 'Ton ' : 'Partie ' + { court: 'courte', normal: 'normale', long: 'longue' }[s.options.duree] + ', ton ') + ['tranquille', 'soirée', '+18'][s.options.ambiance] + (s.options.alcool ? ', avec gorgées' : ', sans alcool') + (s.options.corse ? ', pénalités corsées.' : '.'); }
 
   var ouverte = null;
-  function feuille(titre, contenu) { fermerFeuille(); ouverte = h('div.voile', { onclick: function (e) { if (e.target === ouverte) fermerFeuille(); } }, h('div.feuille', { role: 'dialog', 'aria-label': titre }, h('div.barre', {}, h('h2', {}, titre), h('button.croix', { type: 'button', 'aria-label': 'Fermer', onclick: fermerFeuille }, '×')), contenu)); document.body.appendChild(ouverte); }
+  // Le dossier secret d'Agents dormants se trouve en tête du menu de chaque jeu, sans que les jeux aient à le savoir.
+  function dossierDuMenu(titre) { var s = live && live.salon; return s && moi && ['La partie', 'Le combat', s.nomJeu].indexOf(titre) >= 0 ? Agents.ligne() : null; }
+  function feuille(titre, contenu) { fermerFeuille(); ouverte = h('div.voile', { onclick: function (e) { if (e.target === ouverte) fermerFeuille(); } }, h('div.feuille', { role: 'dialog', 'aria-label': titre }, h('div.barre', {}, h('h2', {}, titre), h('button.croix', { type: 'button', 'aria-label': 'Fermer', onclick: fermerFeuille }, '×')), dossierDuMenu(titre), contenu)); document.body.appendChild(ouverte); }
   function fermerFeuille() { if (ouverte) { ouverte.remove(); ouverte = null; } }
 
   // ---------- partie, côté téléphone ----------
