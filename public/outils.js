@@ -417,8 +417,8 @@ var Camera = { flux: null,
 // Sur l'écran des explications : autoriser le micro, la caméra ou le mouvement, et vérifier que ça marche. Le jeu démarre ensuite en même temps pour tous.
 // L'accord sert pour toutes les manches ; micro et caméra se coupent dès que le mini-jeu est fini (voir suivre).
 var Essai = {
-  monter: function (type) {
-    var el = h('div.essai'), dit = h('p', {}, ''), vivant = true, boutons = h('div');
+  monter: function (type, suite) { // suite : le nom du bouton qui lance le jeu
+    var touche = '«\u00a0' + (suite || 'Prêt') + '\u00a0»', el = h('div.essai'), dit = h('p', {}, ''), vivant = true, boutons = h('div');
     function pas(f) { var pose = false; (function un() { var la = document.documentElement.contains(el); pose = pose || la; if (!vivant || pose && !la) return; f(); setTimeout(un, 50); })(); }
     function bouton(texte, faire) { remplir(boutons, h('button.principal', { type: 'button', onclick: function (e) { e.currentTarget.disabled = true; faire(); } }, texte)); }
     function refus(quoi) { return function (e) { if (type === 'mouvement' || e && e.name === 'NotAllowedError') Reprise.noter(type, false); if (e && e.name !== 'NotAllowedError' && window.LAIP_erreur) LAIP_erreur(quoi + ' : ' + e.name + ' ' + e.message + ', mode ' + ((navigator.audioSession || {}).type || 'inconnu')); dit.textContent = quoi + ' refusé' + (e && e.message && e.name !== 'NotAllowedError' ? ' (' + e.message + ')' : '') + '. Tu joueras au doigt.'; bouton('Réessayer', lancer); }; }
@@ -428,11 +428,11 @@ var Essai = {
         var v = Micro.niveau(); n.style.height = v * 100 + '%'; sommet = Math.max(sommet * 0.998, v / Micro.gain);
         if (Micro.perdu) { vivant = false; return refus('Micro')(); }
         if (v > 0.3) entendu++;
-        if (entendu > 8) { Micro.gain = Math.max(1, Math.min(2, 0.9 / sommet)); dit.textContent = '✓ Ton micro marche. Touche « Prêt ».'; el.classList.add('ok'); } // une voix douce ou un micro faible atteint aussi le haut de la jauge
+        if (entendu > 8) { Micro.gain = Math.max(1, Math.min(2, 0.9 / sommet)); dit.textContent = '✓ Ton micro marche. Touche ' + touche + '.'; el.classList.add('ok'); } // une voix douce ou un micro faible atteint aussi le haut de la jauge
         else if (Date.now() - debut > 5000) dit.textContent = 'Je n’entends presque rien. Parle plus fort, ou découvre le micro. Au pire, tu joueras au doigt.';
       });
     }
-    function camera(flux) { var v = h('video', { playsinline: true, muted: true, autoplay: true }); v.muted = true; v.srcObject = flux; v.play(); remplir(el, h('div.viseur.petit', {}, v), dit); dit.textContent = '✓ Ta caméra marche. Touche « Prêt ».'; el.classList.add('ok'); }
+    function camera(flux) { var v = h('video', { playsinline: true, muted: true, autoplay: true }); v.muted = true; v.srcObject = flux; v.play(); remplir(el, h('div.viseur.petit', {}, v), dit); dit.textContent = '✓ Ta caméra marche. Touche ' + touche + '.'; el.classList.add('ok'); }
     function mouvement() {
       var b = h('i.bille'); remplir(el, h('div.niveau-bulle', {}, b), dit); var vu = false; dit.textContent = 'Bouge un peu ton téléphone.';
       pas(function () { if (Capteurs.actif && !vu) { vu = true; dit.textContent = '✓ Le mouvement marche.'; el.classList.add('ok'); } b.style.left = 50 + Math.max(-45, Math.min(45, Capteurs.gamma)) + '%'; b.style.top = 50 + Math.max(-45, Math.min(45, Capteurs.beta - 40)) + '%'; });
@@ -449,7 +449,7 @@ var Essai = {
       if (!window.isSecureContext && Essai.securisee) remplir(boutons, h('a.principal', { href: Essai.securisee() }, 'Ouvrir la page sécurisée'));
     }
     else if (type === 'micro' && Micro.analyse) micro(); else if (type === 'camera' && Camera.flux) camera(Camera.flux);
-    else if (Reprise.dit[type]) { dit.textContent = 'Déjà accordé : ' + (type === 'micro' ? 'il' : 'elle') + ' s’allumera au départ. Tu peux l’essayer.'; bouton(type === 'micro' ? '🎙️ Essayer le micro' : '📷 Essayer la caméra', lancer); }
+    else if (Reprise.dit[type]) { dit.textContent = 'Déjà accordé : ' + (type === 'micro' ? 'il' : 'elle') + ' s’allumera quand tu toucheras ' + touche + '.'; bouton(type === 'micro' ? '🎙️ Essayer le micro' : '📷 Essayer la caméra', lancer); }
     else { dit.textContent = 'Autorise-' + (type === 'micro' ? 'le' : 'la') + ' maintenant : le jeu partira en même temps pour tout le monde.'; bouton(type === 'micro' ? '🎙️ Autoriser et essayer le micro' : '📷 Autoriser et essayer la caméra', lancer); }
     return el;
   },
