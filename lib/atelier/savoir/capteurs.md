@@ -3,6 +3,8 @@ Le téléphone est la meilleure manette de la soirée : il entend, voit, penche 
 - Un capteur peut être refusé ou absent. kit.micro et kit.camera ont déjà leur remplacement au doigt. Pour l'inclinaison, le volant et la rotation, ajoute une manche ou des boutons, montrés quand kit.capteurs est faux ; la secousse a toujours un bouton.
 - Un seul geste pour une action : si l'on saute en levant le téléphone, le doigt ne fait pas sauter aussi quand kit.capteurs est vrai. Sinon chacun touche l'écran, et le geste ne sert plus.
 - Secouer convient quand on regarde la télé (kit.social). Quand le jeu est sur le téléphone, on ne voit plus rien en secouant : fais glisser le doigt de haut en bas ou taper.
+- Secouer et pencher en même temps, oui : kit.pencher reste juste pendant qu'on secoue. Dis « secoue de haut en bas » : à plat, devant soi, il faut deux fois plus de force pour que la secousse compte.
+- Essaie un geste avec une main proche d'une vraie, et compare ce que lit le téléphone à ce que fait la main : elle secoue à 20 ou 40 m/s², bien plus fort que la pesanteur, tient le téléphone de travers ou couché à deux mains, et le poignet tremble.
 - Pencher pour doser ou garder l'équilibre, oui ; pencher fort pour se déplacer partout sur un terrain, non : une manche à balai y est plus précise.
 - Le micro reste ouvert du début à la fin de la partie, LAIP s'en charge. Garde le même kit.micro, avec la même clé, dans toutes les phases où l'on écoute, et ne redemande rien au joueur.
 - Un dessin ou un tracé au mouvement : l'inclinaison commande la vitesse du crayon, avec une zone morte au centre, et le joueur voit la pointe même quand elle ne trace pas.

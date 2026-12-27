@@ -8,13 +8,50 @@ var BastonCapteurs = (function () {
   // Où est le haut, vu du téléphone : x vers la droite de l'écran, y vers le haut de l'écran, z vers le visage. Tiré de l'inclinaison, la même sur iPhone et sur Android,
   // alors que la pesanteur se compte à l'envers de l'un à l'autre.
   function haut(beta, gamma) { var b = beta * R, c = (gamma || 0) * R; return [-Math.cos(b) * Math.sin(c), Math.sin(b), Math.cos(b) * Math.cos(c)]; }
-  // Tête en bas (la bouteille qu'on retourne), écran contre la table (une façon de se cacher).
-  function renverse(H) { return H[1] < -0.35; }
+  // Écran contre la table : une façon de se cacher.
   function pose(H) { return H[2] < -0.72; }
+  // La bouteille qu'on retourne : le haut du téléphone passe en bas. On retient dans quel sens il est secoué, droit, couché ou déjà tête en bas : c'est ce sens-là qui doit s'inverser.
+  function Bouteille() {
+    var r = null, n = 0; return function (H, dt) {
+      var p = Math.sqrt(H[0] * H[0] + H[1] * H[1]), x = H[0] / p, y = H[1] / p, k; if (p < 0.35) return false; if (!r) r = [x, y];
+      if (x * r[0] + y * r[1] > -0.5) { n = 0; k = 1 - Math.exp(-dt / 0.6); r = [r[0] + (x - r[0]) * k, r[1] + (y - r[1]) * k]; p = Math.sqrt(r[0] * r[0] + r[1] * r[1]) || 1; r[0] /= p; r[1] /= p; return false; }
+      if (++n < 2) return false; r = [x, y]; n = 0; return true;
+    };
+  }
+
+  // ---------- pencher pour tourner ----------
+  // L'angle en degrés, positif penché à droite, d'un téléphone tenu droit (quart 0), couché la tête à droite (1), tête en bas (2) ou couché la tête à gauche (3). Presque à plat, on mesure de combien un bord descend.
+  // Il vient de l'inclinaison que calcule le téléphone, jamais de l'accélération : secouer plus fort que la pesanteur la retourne à chaque coup, et la main paraît penchée de 60 degrés.
+  function cotes(H, q) { return [[-H[0], H[1]], [-H[1], -H[0]], [H[0], -H[1]], [H[1], H[0]]][q]; }
+  function penche(H, q) { var c = cotes(H, q), k = borne((Math.sqrt(c[0] * c[0] + c[1] * c[1]) - 0.35) / 0.35, 0, 1), a = Math.asin(borne(c[0], -1, 1)); k = k * k * (3 - 2 * k); return (a + (Math.atan2(c[0], c[1]) - a) * k) / R; }
+  // On tourne de ce que l'on penche à partir du repos, travers naturel de la main compris (14 degrés au plus). Le repos s'apprend avant le départ et devant chaque rayon.
+  // Le téléphone se tient droit, ou couché à deux mains comme la barre d'un chariot. Repris autrement en pleine course, il est compris en deux secondes et demie : pencher trop fort ne dure pas si longtemps.
+  function Volant() {
+    var quart = 0, reste = 0, loin = 0; function ecart(H, q) { var c = cotes(H, q); return Math.abs(Math.atan2(c[0], c[1])) / R; }
+    function lire(H, dt, seuil, patience) {
+      if (H[0] * H[0] + H[1] * H[1] > 0.16) loin = ecart(H, quart) > seuil ? loin + dt : 0; // presque à plat, on ne peut pas savoir
+      if (loin > patience) { loin = reste = 0; for (var q = 0; q < 4; q++) if (ecart(H, q) < ecart(H, quart)) quart = q; } return penche(H, quart);
+    }
+    return {
+      repos: function (H, dt) { reste += (borne(lire(H, dt, 50, 0.4), -14, 14) - reste) * (1 - Math.exp(-dt / 0.25)); },
+      tourner: function (H, dt, plein) { var d = lire(H, dt, 70, 2.5) - reste, u = borne((Math.abs(d) - 1.5) / plein, 0, 1); return (d < 0 ? -1 : 1) * u * (0.7 + 0.3 * u); }
+    };
+  }
   // Les vitesses de rotation, en degrés par seconde, positives vers la droite. v : autour de x, de y et de z.
   // tour : le corps qui tourne, autour de la verticale. balaye : un coup de baguette, du bras (autour de la verticale) ou du poignet (dans le plan de l'écran).
   function tour(v, H) { return -(v[0] * H[0] + v[1] * H[1] + v[2] * H[2]); }
   function balaye(v, H) { var k = 1 - Math.abs(H[2]); return tour(v, H) - v[2] * k; }
+
+  // ---------- secouer pour pousser ----------
+  // Toute la vivacité du téléphone compte, dans n'importe quelle direction : pousser devant soi, comme un vrai chariot, vaut autant que secouer de haut en bas (le compteur commun de LAIP demande deux fois plus de force à plat).
+  // On retire la pesanteur, puis 4 m/s² : un poignet qui tremblote ne mène nulle part. Le plein élan, cinq poussées par seconde, demande une main qui secoue à 20 m/s² ; huit par seconde au plus.
+  function Secousse(coup) {
+    var b = null, vu = 0, d = 0, fin = -1e9;
+    return function (t, a) {
+      if (!b) { b = a.slice(); vu = t; return; } var dt = borne((t - vu) / 1000, 0, 0.1), k = 1 - Math.exp(-dt / 0.25), h = 0, i, e; vu = t; for (i = 0; i < 3; i++) { e = a[i] - b[i]; b[i] += e * k; h += e * e; }
+      d = Math.min(1.6, d + Math.max(0, Math.sqrt(h) - 4) * 0.55 * dt); if (d >= 1 && t - fin >= 122) { d -= 1; fin = t; coup(); }
+    };
+  }
 
   // Un coup de baguette : un mouvement de côté, vif et ample. Le bras qui revient ne compte pas.
   function Baguette(frappe) {
@@ -119,12 +156,12 @@ var BastonCapteurs = (function () {
   }
 
   // ---------- brancher tout cela sur le vrai téléphone ----------
-  // Un seul écouteur, le temps de la partie. cible : { baguette(côté) }. tourne : les degrés tournés vers la droite depuis le début.
+  // Un seul écouteur, le temps de la partie. Il appelle secoue(), baguette(côté) et coup() (deux téléphones qui trinquent). tourne : les degrés tournés vers la droite depuis le début.
   function brancher() {
-    var o = { tourne: 0, vif: false, haut: [0, 1, 0], baguette: null, coup: null, fin: null }, vu = 0, B = Baguette(function (s) { if (o.baguette) o.baguette(s); }), a0 = null, coupA = -1e9;
+    var o = { tourne: 0, vif: false, haut: [0, 1, 0], baguette: null, secoue: null, coup: null, fin: null }, vu = 0, B = Baguette(function (s) { if (o.baguette) o.baguette(s); }), S = Secousse(function () { if (o.secoue) o.secoue(); }), a0 = null, coupA = -1e9;
     function mesure(e) {
       // Deux téléphones qui trinquent : le choc change l'accélération d'un coup, entre deux mesures.
-      var a = e.accelerationIncludingGravity; if (a && a.x !== null) { if (o.coup && a0 && Math.abs(a.x - a0[0]) + Math.abs(a.y - a0[1]) + Math.abs(a.z - a0[2]) > 11 && e.timeStamp - coupA > 400) { coupA = e.timeStamp; o.coup(); } a0 = [a.x, a.y, a.z]; }
+      var a = e.accelerationIncludingGravity; if (a && a.x !== null) { if (o.coup && a0 && Math.abs(a.x - a0[0]) + Math.abs(a.y - a0[1]) + Math.abs(a.z - a0[2]) > 11 && e.timeStamp - coupA > 400) { coupA = e.timeStamp; o.coup(); } a0 = [a.x, a.y, a.z]; S(e.timeStamp || performance.now(), a0); }
       var v = e.rotationRate, t = e.timeStamp || performance.now(), dt = borne((t - (vu || t)) / 1000, 0, 0.1); vu = t; if (Capteurs.incline) o.haut = haut(Capteurs.beta, Capteurs.gamma);
       if (!v || v.alpha === null || v.alpha === undefined) return; o.vif = true; var w = [v.alpha, v.beta, v.gamma]; o.tourne += tour(w, o.haut) * dt; B(t, balaye(w, o.haut));
     }
@@ -146,6 +183,6 @@ var BastonCapteurs = (function () {
     var g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(v, (l - cote) / 2, (k - cote) / 2, cote, cote, 0, 0, W, H); var d = g.getImageData(0, 0, W, H).data, o = new Uint8Array(W * H), i, j; for (i = j = 0; i < o.length; i++, j += 4) o[i] = (d[j] * 77 + d[j + 1] * 151 + d[j + 2] * 28) >> 8; return { g: o, W: W, H: H };
   }
 
-  return { haut: haut, renverse: renverse, pose: pose, tour: tour, balaye: balaye, Baguette: Baguette, Cri: Cri, Souffle: Souffle, Aigu: Aigu, Lumiere: Lumiere, bits: bits, barres: barres, numero: numero, lireLigne: lireLigne, lireImage: lireImage, Lecteur: Lecteur, Obturateur: Obturateur, brancher: brancher, clarte: clarte, cliche: cliche, gris: gris };
+  return { haut: haut, pose: pose, Bouteille: Bouteille, penche: penche, Volant: Volant, tour: tour, balaye: balaye, Baguette: Baguette, Secousse: Secousse, Cri: Cri, Souffle: Souffle, Aigu: Aigu, Lumiere: Lumiere, bits: bits, barres: barres, numero: numero, lireLigne: lireLigne, lireImage: lireImage, Lecteur: Lecteur, Obturateur: Obturateur, brancher: brancher, clarte: clarte, cliche: cliche, gris: gris };
 })();
 if (typeof globalThis !== 'undefined') globalThis.BastonCapteurs = BastonCapteurs;

@@ -28,6 +28,17 @@ test('le volant suit la main, à droite comme à gauche, sur iPhone et Android',
     assert.ok(e < (!gyro ? 7 : pente < 45 ? 5 : 3), `${ios ? 'iPhone' : 'Android'} ${gyro ? 'gyroscope' : 'sans gyroscope'} pente ${pente} : ${(fin - zero).toFixed(1)}° pour ${vise}°`);
   }
 });
+test('secoué bien plus fort que la pesanteur, l’angle reste celui de la main, tenu droit ou de travers', async () => {
+  for (const ios of [true, false]) for (const repos of [0, 25, -25]) for (const force of [15, 25, 40]) {
+    const T = await telephone(), s = ios ? -1 : 1, pente = 50, p = Math.sin(pente * rad), ecarts = []; let a0 = null;
+    for (let t = 0; t < 8; t += 1 / 60) {
+      const coup = Math.sin(t * 2 * Math.PI * 4.5), r = repos + (t < 3 ? 0 : [20, 0, -20][Math.floor((t - 3) / 1.7)] || 0) + 4 * coup, bx = p * Math.sin(r * rad), by = p * Math.cos(r * rad), bz = Math.cos(pente * rad); // on secoue dans la longueur du téléphone
+      T.e.deviceorientation({ alpha: 0, beta: Math.asin(by) / rad, gamma: Math.atan2(bx, bz) / rad }); T.bouger({ accelerationIncludingGravity: { x: s * -bx * 9.81 + cloche(), y: s * (by * 9.81 + force * coup) + cloche(), z: s * bz * 9.81 + cloche() }, rotationRate: { alpha: 0, beta: 0, gamma: a0 === null ? 0 : -(r - a0) * 60 }, timeStamp: 1000 + t * 1000 }); a0 = r;
+      if (t > 1.5) ecarts.push(T.C.penche() - r);
+    }
+    const moyen = ecarts.reduce((x, y) => x + y, 0) / ecarts.length, pire = Math.max(...ecarts.map(Math.abs)); assert.ok(Math.abs(moyen) < 3 && pire < 14, `${ios ? 'iPhone' : 'Android'}, repos ${repos}, force ${force} : ${moyen.toFixed(1)}° en moyenne, ${pire.toFixed(1)}° au pire`);
+  }
+});
 test('tenu immobile, le volant tremble moins que la tolérance du coffre', async () => {
   for (const pente of [30, 60]) {
     const T = await telephone(), brut = [], net = []; jouer(T, () => 10, pente, { ios: false, duree: 1 });
