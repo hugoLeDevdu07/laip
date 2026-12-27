@@ -122,8 +122,17 @@ test('ticket : chacun sa mention, et la dernière course compte double pour tous
   const T = { mamies: (n) => `${n} mamies`, cris: (n) => `${n} cris`, depasse: (n) => `${n} doubles`, calme: () => 'calme' }, l = distinguer([{ mamies: 4, cris: 5, depasse: 20 }, { mamies: 3, cris: 9, depasse: 22, pousses: 2 }, { depasse: 25, pousses: 1 }, {}], T); assert.equal(new Set(l).size, 4, l.join(' / ')); assert.equal(l[0], '4 mamies'); assert.equal(l[3], 'calme'); assert.equal(distinguer([{ coups: 1 }], { mamies: String })[0], 'rien à signaler');
   assert.deepEqual([fois(1, 3), fois(2, 3), fois(3, 3), fois(1, 1)], [1, 1, 2, 1]);
 });
+test('des téléphones posés sur la table : dans chaque lieu, même arrêtés sur un tapis rouge, la course finit', () => {
+  for (let lieu = 0; lieu < 5; lieu++) for (let i = 0; i < 8; i++) { const r = course([0.5, 0.5, 0.5], { graine: i * 31 + 5, lieu, epreuves: tirage(i)[i % 3].epreuves, avant: (m) => { for (const g of m.g) g.ia = () => false; } }); assert.ok(r.m.fini && r.duree < 200, `${P.LIEUX[lieu].cle}, ${r.duree.toFixed(0)} s, ${r.m.g.map((g) => g.s.toFixed(0))} m`); }
+});
 // Une partie sans réseau : une fausse plateforme qui ne fait rien.
 function salon(n = 2) { const mem = {}, db = { reglage(c, v) { if (v === undefined) return mem[c] || null; mem[c] = v; }, enregistrerPartie: () => 1 }, pf = new Proxy({ bete: beteVierge(), db, ia: {}, evenements: [], evenement(s, e) { pf.evenements.push(e); }, teles: () => 1 }, { get: (o, k) => (k in o ? o[k] : () => null) }), c = (i) => ({ id: i, pseudo: 'J' + i, emoji: '🦊', couleur: '#ff6a4d', memoire: profilVierge(), majeur: true, boit: true, limite: 5 }), s = new Baston('a', pf, c(1)); s.jeu = 'baston'; s.sauver = () => {}; for (let i = 2; i <= n; i++) s.entrer(c(i)); for (const j of s.joueurs) j.connecte = true; return s; }
+test('fin de soirée : à points égaux, le temps départage au centième ; à égalité parfaite, deux vainqueurs et deux mentions', () => {
+  for (const [ecart, places] of [[0.03, [1, 2]], [0, [1, 1]]]) {
+    const s = salon(); s.demarrer(); clearTimeout(s.minuteur); s.joueurs.forEach((j, i) => Object.assign(j, { pos: 7, bilan: { note: 200 + i * ecart, gagnees: 1, st: i ? { cris: 9 } : { mamies: 4, cris: 5 } } })); s.finir(); clearTimeout(s.minuteur);
+    assert.deepEqual(s.classement.map((c) => c.place), places); assert.equal(new Set(s.classement.map((c) => c.lecon)).size, 2, s.classement.map((c) => c.lecon).join(' / ')); s.fermer();
+  }
+});
 test('le vrai minuit fige la course, puis la rend', async () => {
   const s = salon(); s.demarrer(); clearTimeout(s.minuteur); s.jouer(); try {
     s.guetterMinuit(new Date(2026, 11, 31, 23, 59, 40)); assert.equal(s.pause, null); s.guetterMinuit(new Date(2026, 11, 31, 23, 59, 51)); assert.ok(s.pause); const t = s.monde.t; await dors(120); assert.equal(s.monde.t, t); s.guetterMinuit(new Date(2027, 0, 1, 0, 0, 5)); assert.ok(s.pause); s.guetterMinuit(new Date(2027, 0, 1, 0, 0, 21)); assert.ok(s.repriseA, 'un 3, 2, 1, puis on repart'); s.oublierReprise(); s.finirPause(); assert.equal(s.pause, null);
@@ -132,7 +141,8 @@ test('le vrai minuit fige la course, puis la rend', async () => {
 });
 test('photos : un petit JPEG, trois par course au plus, pour la télé seulement, et le chef peut les couper', () => {
   const s = salon(), jpeg = 'data:image/jpeg;base64,' + 'A'.repeat(400), vues = () => s.pf.evenements.filter((e) => e.photo).length; s.demarrer(); clearTimeout(s.minuteur); s.jouer(); try {
-    for (const x of ['data:image/svg+xml;base64,' + 'A'.repeat(400), jpeg.slice(0, 60), 'data:image/jpeg;base64,' + 'A'.repeat(30000), jpeg + '"><script>', 5, null]) s.action(1, { photo: x }); assert.equal(vues(), 0); for (let i = 0; i < 5; i++) s.action(1, { photo: jpeg, q: 'nez' }); assert.equal(vues(), 3); assert.ok(!JSON.stringify(s.vue(2)).includes('AAAA'), 'elle ne traîne pas dans l’état de la partie'); s.regler({ photos: false }); s.action(2, { photo: jpeg }); assert.equal(vues(), 3);
+    for (const x of ['data:image/svg+xml;base64,' + 'A'.repeat(400), jpeg.slice(0, 60), 'data:image/jpeg;base64,' + 'A'.repeat(30000), jpeg + '"><script>', 5, null]) s.action(1, { photo: x }); assert.equal(vues(), 0); for (let i = 0; i < 5; i++) s.action(1, { photo: jpeg, q: 'nez' }); assert.equal(vues(), 3); assert.ok(!JSON.stringify(s.vue(2)).includes('AAAA'), 'elle ne traîne pas dans l’état de la partie'); s.finir(); clearTimeout(s.minuteur); s.rejouer(); s.demarrer(); clearTimeout(s.minuteur); s.jouer(); s.action(1, { photo: jpeg }); assert.equal(vues(), 4, 'une nouvelle partie remet le compte à zéro');
+    s.regler({ photos: false }); s.action(2, { photo: jpeg }); assert.equal(vues(), 4);
   } finally { s.fermer(); }
 });
 test('un cri de canapé : le voisin qui hurle ne fait pas crier mon chariot', () => {
@@ -158,6 +168,14 @@ test('se cacher : le noir sous le pull se voit, une ombre non, et dans une pièc
 });
 // Un code imprimé sur une ligne de clartés : m pixels par barre, un flou, du bruit, et une page blanche autour.
 function ligne(n, m, { flou = 0, bruit = 0, large = 480, x0 = 90, envers = false } = {}) { const h = suite(n * 13 + 1), l = [0, 0, 0, 0, ...(envers ? B.barres(n).reverse() : B.barres(n)), 0, 0, 0, 0], p = Array.from({ length: large }, (_, i) => { const k = Math.floor((i - x0) / m); return k >= 0 && k < l.length ? (l[k] ? 25 : 235) : 120; }), q = p.map((_, i) => { let s = 0, w = 0; for (let d = -flou; d <= flou; d++) if (p[i + d] !== undefined) { s += p[i + d]; w++; } return s / w + (h() - 0.5) * bruit; }); return Float32Array.from(q); }
+test('caméra : lente à s’ouvrir comme sur un vrai téléphone, on ne la redemande pas ; refusée ou trop tard, rien ne reste allumé', async () => {
+  let t = 0, veut = 'avant', montre = null; const l = [], tours = async (ms) => { for (let k = 0; k < ms; k += 60) { t += 60; o.vouloir(veut); } await dors(0); }, allumes = () => l.filter((x) => x.f && x.f.active).map((x) => x.q), repond = async (x) => { x.f = { active: true, getTracks: () => [{ stop() { x.f.active = false; } }] }; x.ok(x.f); await dors(0); };
+  const o = B.Obturateur({ heure: () => t, voulue: () => veut, ouvrir: (q) => new Promise((ok, non) => l.push({ q, ok, non })), poser: (f) => { montre = f; } });
+  await tours(900); assert.equal(l.length, 1, 'une seule demande en neuf dixièmes de seconde'); await repond(l[0]); assert.equal(montre, l[0].f); await tours(5000); assert.equal(l.length, 1);
+  veut = 'arriere'; await tours(700); assert.deepEqual([l.length, allumes()], [2, []], 'la première s’éteint avant que l’autre ne s’allume'); veut = null; await tours(60); await repond(l[1]); assert.deepEqual([montre, allumes(), o.la()], [null, [], null], 'arrivée quand on n’en veut plus : elle s’éteint toute seule');
+  veut = 'avant'; await tours(60); l[2].non(new Error('occupée')); await dors(0); await tours(900); assert.equal(l.length, 3); await tours(400); assert.equal(l.length, 4, 'refusée : on retente une seconde plus tard'); await repond(l[3]); l[3].f.active = false; await tours(3000); assert.equal(l.length, 5, 'perdue : on la rouvre');
+  o.fin(); await repond(l[4]); await tours(3000); assert.deepEqual([l.length, allumes(), montre], [5, [], null], 'la partie est finie');
+});
 test('codes-barres : trente-deux numéros, lus à l’endroit comme à l’envers, de loin comme de près, et jamais un faux', () => {
   const tous = Array.from({ length: 32 }, (_, n) => n); assert.equal(new Set(tous.map((n) => B.barres(n).join(''))).size, 32); for (const n of tous) { const b = B.barres(n); assert.equal(b.length, 20); assert.equal(b.filter(Boolean).length, 11); assert.equal(B.numero(b), n); assert.equal(B.numero([...b].reverse()), n); for (const [m, o] of [[2.6, { bruit: 14 }], [4, { flou: 1, bruit: 20 }], [9, { flou: 2, bruit: 20, envers: true }], [15, { flou: 4, x0: 20 }]]) assert.equal(B.lireLigne(ligne(n, m, o)), n, `${n} à ${m} pixels par barre`); }
   const h = suite(77); let faux = 0; for (let k = 0; k < 1500; k++) { const p = new Float32Array(480); let i = 0; while (i < 480) { const w = 2 + h() * 14, v = h() * 255; for (let j = 0; j < w && i < 480; j++) p[i++] = v; } if (B.lireLigne(p) >= 0) faux++; } assert.ok(faux <= 3, 'rayures au hasard prises pour un code : ' + faux); const s = B.Lecteur(); assert.equal(s({ 5: 1 }), -1, 'une seule ligne ne suffit pas'); assert.equal(s({ 5: 1 }), 5, 'deux images à la suite, oui'); assert.equal(s({ 7: 2 }), 7);
@@ -176,7 +194,7 @@ const PORT = 38200 + Math.floor(Math.random() * 180) * 10, base = `http://127.0.
 test.before(async () => {
   serveur = spawn(process.execPath, ['--disable-warning=ExperimentalWarning', 'serveur.js'], { cwd: new URL('..', import.meta.url), env: { ...process.env, PARTY_DONNEES: join(mkdtempSync(join(tmpdir(), 'laip-bt-')), 'd'), PARTY_PORT: PORT, PARTY_TEMPO: '0.05', PARTY_CLAUDE: '/bin/false' } });
   serveur.stdout.on('data', (d) => (journal += d)); serveur.stderr.on('data', (d) => (journal += d));
-  for (let i = 0; i < 80; i++) { try { await fetch(base); break; } catch { await dors(100); } }
+  for (let i = 0; i < 300; i++) { try { await fetch(base); break; } catch { await dors(100); } } // une machine chargée met parfois plus de huit secondes à démarrer
 });
 test.after(() => serveur.kill());
 async function poster(chemin, corps, jeton, code = 200) { const r = await fetch(base + chemin, { method: 'POST', headers: { 'content-type': 'application/json', 'x-jeton': jeton || '' }, body: JSON.stringify(corps) }), j = await r.json(); assert.equal(r.status, code, JSON.stringify(corps).slice(0, 200) + ' → ' + JSON.stringify(j)); return j; }

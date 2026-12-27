@@ -101,6 +101,23 @@ var BastonCapteurs = (function () {
   // Un code n'est sûr que lu deux fois : sur deux lignes, ou sur deux images à la suite.
   function Lecteur() { var avant = {}; return function (vus) { var r = -1, m = 0; Object.keys(vus).forEach(function (q) { var n = vus[q] + (avant[q] ? 1 : 0); if (n >= 2 && n > m) { m = n; r = +q; } }); avant = vus; return r; }; }
 
+  // ---------- une seule caméra à la fois ----------
+  // Un vrai téléphone met près d'une seconde à ouvrir sa caméra. Tant qu'il n'a pas répondu, on ne lui redemande rien : chaque nouvelle demande annulerait la précédente, et rien ne s'ouvrirait jamais.
+  // o : ouvrir(q) rend la promesse d'un flux, poser(flux ou rien, q) le montre ou l'oublie, voulue() dit quelle caméra il faut maintenant, heure() les millisecondes. vouloir(q) peut se répéter vingt fois par seconde.
+  function Obturateur(o) {
+    var la = null, flux = null, n = 0, attend = false, vu = -1e9, rate = -1e9;
+    function eteindre(f) { if (f) f.getTracks().forEach(function (t) { t.stop(); }); }
+    function ouvrir(q) {
+      var k = ++n; eteindre(flux); flux = null; la = q; o.poser(null, q); if (!q) return Promise.resolve(); attend = true; vu = o.heure();
+      return o.ouvrir(q).then(function (f) { attend = false; if (k !== n) return eteindre(f); flux = f; o.poser(f, q); }, function (e) { attend = false; if (k === n) la = null; rate = o.heure(); throw e; });
+    }
+    function vouloir(q) {
+      if (attend || n < 0) return; var t = o.heure(); if (q === la && (!q || flux && flux.active)) return; if (q && (t - rate < 1200 || q === la && t - vu < 3000)) return; // refusée ou perdue : on lui laisse le temps de souffler
+      ouvrir(q).then(function () { if (q) vouloir(o.voulue()); }, function () { /* on réessaiera */ });
+    }
+    return { ouvrir: ouvrir, vouloir: vouloir, la: function () { return la; }, fin: function () { n = -1e9; eteindre(flux); flux = null; la = null; o.poser(null, null); } };
+  }
+
   // ---------- brancher tout cela sur le vrai téléphone ----------
   // Un seul écouteur, le temps de la partie. cible : { baguette(côté) }. tourne : les degrés tournés vers la droite depuis le début.
   function brancher() {
@@ -129,6 +146,6 @@ var BastonCapteurs = (function () {
     var g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(v, (l - cote) / 2, (k - cote) / 2, cote, cote, 0, 0, W, H); var d = g.getImageData(0, 0, W, H).data, o = new Uint8Array(W * H), i, j; for (i = j = 0; i < o.length; i++, j += 4) o[i] = (d[j] * 77 + d[j + 1] * 151 + d[j + 2] * 28) >> 8; return { g: o, W: W, H: H };
   }
 
-  return { haut: haut, renverse: renverse, pose: pose, tour: tour, balaye: balaye, Baguette: Baguette, Cri: Cri, Souffle: Souffle, Aigu: Aigu, Lumiere: Lumiere, bits: bits, barres: barres, numero: numero, lireLigne: lireLigne, lireImage: lireImage, Lecteur: Lecteur, brancher: brancher, clarte: clarte, cliche: cliche, gris: gris };
+  return { haut: haut, renverse: renverse, pose: pose, tour: tour, balaye: balaye, Baguette: Baguette, Cri: Cri, Souffle: Souffle, Aigu: Aigu, Lumiere: Lumiere, bits: bits, barres: barres, numero: numero, lireLigne: lireLigne, lireImage: lireImage, Lecteur: Lecteur, Obturateur: Obturateur, brancher: brancher, clarte: clarte, cliche: cliche, gris: gris };
 })();
 if (typeof globalThis !== 'undefined') globalThis.BastonCapteurs = BastonCapteurs;
