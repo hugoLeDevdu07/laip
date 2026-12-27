@@ -152,6 +152,17 @@ test('le vrai minuit fige la course, puis la rend', async () => {
     s.demanderPause(1, true); s.minuit = false; s.guetterMinuit(new Date(2026, 11, 31, 23, 59, 55)); s.guetterMinuit(new Date(2027, 0, 1, 0, 0, 30)); assert.ok(s.pause && !s.repriseA, 'la pause d’un joueur reste la sienne');
   } finally { s.fermer(); }
 });
+// Le PC retarde de sept secondes, les téléphones non : la télé, les téléphones et la course doivent compter le même minuit.
+test('minuit : tous les écrans comptent à l’heure des téléphones, même si celle du PC est fausse', () => {
+  const s = salon(4); try {
+    assert.equal(s.ecart, 0, 'sans téléphone, l’heure du PC'); const h = (id, d, retard = 0) => s.action(id, { h: Date.now() + d - retard });
+    h(1, 7000, 300); h(1, 7000, 20); h(1, 7000, 900); assert.ok(Math.abs(s.ecart - 6980) < 15, `la moins retardée des trois : ${s.ecart}`); h(2, 45000); assert.ok(Math.abs(s.ecart - 6980) < 15, 'à deux, la plus proche du PC'); h(3, 7100); assert.ok(Math.abs(s.ecart - 7100) < 15, 'à trois, celle du milieu');
+    assert.ok(Math.abs(s.heure() - Date.now() - 7100) < 30); s.action(4, { h: 'midi' }); s.action(4, { h: NaN }); assert.ok(Math.abs(s.ecart - 7100) < 15, 'une heure absurde ne compte pas'); s.montres = new Map(); h(1, 3600000); assert.equal(s.ecart, 0, 'un seul téléphone déréglé d’une heure ne décide pas');
+    const an = P.reveillon(new Date(2026, 11, 31, 23, 59, 53)); assert.deepEqual(an, [7000, 2027]); assert.deepEqual(P.reveillon(new Date(2027, 0, 1, 0, 0, 4)), [-4000, 2027]); assert.equal(P.compte(7000), 7); assert.equal(P.compte(-4000), 0); assert.equal(P.compte(10001), null);
+    const v = s.vue(1).minuit, vrai = P.reveillon(new Date()); if (Math.abs(vrai[0]) < 432e5) assert.ok(Math.abs(v[0] - vrai[0]) < 50 && v[1] === vrai[1]); else assert.equal(v, null, 'rien les autres jours');
+    s.heure = () => new Date(2026, 11, 31, 23, 59, 53); assert.ok(Math.abs(s.vue(null).minuit[0] - 7000) < 5, 'la télé reçoit le temps qui reste'); s.demarrer(); clearTimeout(s.minuteur); s.jouer(); s.guetterMinuit(); assert.ok(s.pause, 'et la course se fige à cette heure-là');
+  } finally { s.fermer(); }
+});
 test('photos : un petit JPEG, trois par course au plus, pour la télé seulement, et le chef peut les couper', () => {
   const s = salon(), jpeg = 'data:image/jpeg;base64,' + 'A'.repeat(400), vues = () => s.pf.evenements.filter((e) => e.photo).length; s.demarrer(); clearTimeout(s.minuteur); s.jouer(); try {
     for (const x of ['data:image/svg+xml;base64,' + 'A'.repeat(400), jpeg.slice(0, 60), 'data:image/jpeg;base64,' + 'A'.repeat(30000), jpeg + '"><script>', 5, null]) s.action(1, { photo: x }); assert.equal(vues(), 0); for (let i = 0; i < 5; i++) s.action(1, { photo: jpeg, q: 'nez' }); assert.equal(vues(), 3); assert.ok(!JSON.stringify(s.vue(2)).includes('AAAA'), 'elle ne traîne pas dans l’état de la partie'); s.finir(); clearTimeout(s.minuteur); s.rejouer(); s.demarrer(); clearTimeout(s.minuteur); s.jouer(); s.action(1, { photo: jpeg }); assert.equal(vues(), 4, 'une nouvelle partie remet le compte à zéro');
