@@ -341,6 +341,30 @@ var Musique = (function () {
         if (vite && [0, 3, 6, 10, 12].indexOf(k) >= 0) T.souffle(t, 0.045, 0.07, { filtre: 'bandpass', coupe: 2300, q: 3, pan: -0.4 }); T.souffle(t, 0.05, k % 4 === 2 ? 0.045 : 0.018, { filtre: 'bandpass', coupe: 6400, q: 1.2, pan: 0.4 }); // le tamborim et les chocalhos
         if (k === 0 && m % 8 === 0 && !calme) T.cymbale(t, 0.05, 1); if (noir && k % 8 === 0) T.note(C[0] - 24, t, d * 7, 0.12, { onde: 'sine', attaque: 0.03, tenue: 0.1 });
       } },
+
+    // Le supermarché : d'abord la bossa tiède des haut-parleurs, qui commence par le ding dong des annonces. Puis le magasin ferme, et le même air part en ska.
+    hyper: { nom: 'Rayon musique', icone: '🛒', texte: 'La musique du magasin, puis la panique', niveau: 0.44, salle: 0.35, duree: 1.1, tempo: { attente: 98, plateau: 112, defi: 162, bete: 100, fin: 154 },
+      grille: 'CCdGeAdGFfeAdGCG', accords: { C: [0, 4, 7, 11], d: [2, 5, 9, 12], G: [-5, -1, 2, 5], e: [4, 7, 11, 14], A: [-3, 1, 4, 7], F: [5, 9, 12, 16], f: [5, 8, 12, 14] },
+      // Un seul air, en seize mesures : durées en doubles croches, un point pour un silence.
+      air: '7:3 4:3 .:2 4:2 5:2 7:4|11:3 9:3 .:2 7:6 .:2|9:3 5:3 .:2 5:2 7:2 9:4|12:3 11:3 .:2 7:6 .:2|11:3 7:3 .:2 7:2 9:2 11:4|13:3 9:3 .:2 4:2 7:2 9:4|14:3 12:3 .:2 9:2 5:2 9:4|11:2 9:2 7:2 5:2 2:4 .:4|9:6 .:2 12:2 9:2 5:4|8:6 .:2 12:2 8:2 5:4|7:6 .:2 11:2 7:2 4:4|13:4 11:2 9:2 7:4 .:4|5:2 7:2 9:2 12:2 14:4 12:4|11:3 14:3 .:2 11:2 9:2 7:4|7:3 4:3 .:2 7:3 4:3 .:2|0:2 .:2 7:2 .:2 12:4 .:4',
+      lire: function () { if (this.lu) return this.lu; return (this.lu = this.air.split('|').map(function (l) { var r = {}, t = 0; l.split(' ').forEach(function (x) { var y = x.split(':'); if (y[0] !== '.') r[t] = [+y[0], +y[1]]; t += +y[1]; }); return r; })); },
+      pas: function (M) {
+        var T = M.T, t = M.t, d = M.d, k = M.k, h = M.h, m = M.m % 16, ruse = h === 'bete', vite = h === 'defi' || h === 'fin', C = this.accords[this.grille.charAt(m)], n = this.lire()[m][k], to = 3 + (vite && Math.floor(M.m / 16) % 2 ? 2 : 0) - (ruse ? 5 : 0);
+        function plie(x) { return ruse ? ({ 4: 3, 9: 8, 11: 10, 13: 12, 16: 15 }[x] || x) : x; } // le même air, en mineur, sur la pointe des pieds
+        if (ruse) C = C.map(plie); if (n) { var x = plie(n[0]) + to, l = d * n[1];
+          if (vite) { T.note(x, t, l * 0.84, 0.075, { onde: 'sawtooth', desaccord: 7, coupe: 2300, vers: 1100, attaque: 0.012, tenue: 0.03, vibre: 10, salle: 0.22, pan: -0.15 }); var y = C.map(function (c) { return c + to; }).filter(function (c) { return c < x; }).pop(); if (y !== undefined) T.note(y, t, l * 0.8, 0.042, { onde: 'square', coupe: 1400, vers: 800, attaque: 0.014, salle: 0.22, pan: 0.22 }); if (h === 'fin' && x < 18) T.cloche(x + 12, t, 0.3, 0.035, { rapport: 4, brillance: 0.5, claquant: 0.12, salle: 0.3 }); }
+          else { T.cloche(x, t, l + 0.5, ruse ? 0.05 : 0.09, { rapport: 4, brillance: 0.32, claquant: 0.1, salle: 0.5, pan: -0.1 }); if (!ruse && n[1] > 2) T.note(x, t, l * 0.95, 0.03, { onde: 'triangle', attaque: 0.05, tenue: 0.06, vibre: 14, salle: 0.5, pan: 0.2 }); } }
+        if (vite) { // la guitare à contretemps, la basse qui marche, la batterie qui court
+          if (k % 4 === 2) T.note(C.map(function (c) { return c + to + (c + to < 6 ? 12 : 0); }), t, 0.055, 0.03, { onde: 'sawtooth', coupe: 2100, vers: 900, pan: 0.34 }); if (k % 4 === 0) T.note([C[0], C[1], C[2], C[1] + (m % 2 ? 1 : -2)][k / 4] + to - 24, t, d * 3.4, 0.15, { onde: 'triangle', coupe: 900, vers: 320, tenue: 0.02 });
+          if (k === 0 || k === 8 || k === 10 && m % 2) T.grosse(t, 0.4, { mat: true, duree: 0.17, pompe: 0.18, retour: 0.12 }); if (k === 4 || k === 12) { T.claire(t, 0.13, { ton: 1900, duree: 0.12 }); if (h === 'fin') T.mains(t, 0.09); } if (m % 8 === 7 && k > 9) T.claire(t, 0.05 + (k - 9) * 0.012, { sec: true, duree: 0.06, ton: 1500 + k * 60 });
+          T.souffle(t, 0.035, k % 4 === 2 ? 0.05 : k % 2 ? 0.012 : 0.022, { filtre: 'bandpass', coupe: 6800, q: 1, pan: 0.3 }); if (k === 0 && m % 8 === 0) T.cymbale(t, 0.05, 0.9);
+        } else { // la bossa des haut-parleurs : accords au clavier, basse, bois et maracas
+          if ((m % 2 ? [2, 6, 10, 13] : [0, 3, 6, 10]).indexOf(k) >= 0 && (!ruse || k < 8)) T.note(C.map(function (c) { return c + to; }), t, d * 2.4, 0.028, { onde: 'triangle', coupe: 1500, vers: 700, attaque: 0.012, salle: 0.35, pan: 0.3 });
+          var b = ruse ? { 0: C[0], 4: C[2], 8: C[0] + 3, 12: C[2] - 1 } : { 0: C[0], 6: C[0], 8: C[2], 14: C[2] }; if (b[k] !== undefined) T.note(b[k] + to - 24, t, ruse ? 0.16 : d * (k % 8 ? 1.8 : 5), 0.12, { onde: 'triangle', coupe: 620, vers: 240, tenue: 0.03 });
+          if ((m % 2 ? [2, 5, 10] : [0, 3, 6, 10, 12]).indexOf(k) >= 0 && !ruse) T.souffle(t, 0.028, 0.06, { filtre: 'bandpass', coupe: 1750, q: 5, pan: -0.35 }); T.souffle(t, 0.05, (k % 4 === 2 ? 0.03 : 0.013) * (ruse ? 0.6 : 1), { filtre: 'bandpass', coupe: 5600, q: 1.2, pan: 0.4 });
+        }
+        if (m % 8 === 7 && k === 12) { T.souffle(t, 0.05, 0.06, { filtre: 'bandpass', coupe: 2600, q: 2 }); T.cloche([24, 26][Math.floor(m / 8)], t + d, 0.6, 0.05, { rapport: 2.8, brillance: 0.9, claquant: 0.3, salle: 0.4, pan: 0.25 }); } // le tiroir-caisse
+      } },
   };
 
   // ---------- la lecture ----------
