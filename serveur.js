@@ -24,6 +24,7 @@ import './lib/ascenseur.js';
 import './lib/spiritueux.js';
 import './lib/toz.js';
 import './lib/undercover.js';
+import './lib/faussenote.js';
 import './lib/comptoirs.js';
 import './lib/colosse.js';
 import './lib/noel.js';
@@ -35,9 +36,14 @@ import './lib/comete.js';
 import './lib/coquille.js';
 import './lib/baston.js';
 import './lib/flemme.js';
+import './lib/vivante.js';
+import './lib/bebe.js';
+import './lib/criaturas.js';
+import './lib/geant.js';
 import './lib/marathon.js';
 import './lib/ar.js';
 import './lib/ar-nuit.js';
+import { creerAgents } from './lib/agents.js';
 import { creerAtelier } from './lib/atelier/index.js';
 
 const ICI = dirname(fileURLToPath(import.meta.url)), PUBLIC = join(ICI, 'public');
@@ -88,13 +94,15 @@ pf.ar = (id) => [...pf.flux].some((x) => x.vue === 'ar' && x.joueur === id) || D
 pf.arRecente = (id) => pf.ar(id) || Date.now() - (finAR.get(id) || 0) < 45 * 60000;
 // Combien de télés montrent cette partie : le mode social en a besoin d'une.
 pf.teles = (s) => [...pf.flux].filter((x) => x.vue === 'tv' && salonDe(x) === s).length;
+// Agents dormants vit à côté des parties : il a besoin de savoir qui est là, et ce que montre chaque écran.
+pf.connectes = connectes; pf.salonDe = salonDe; pf.agents = creerAgents(pf);
 // Les parties d'un mode comptent pour son jeu, celles d'un jeu fondu dans un autre pour celui qui reste.
 function parEntree(n) { const r = {}; for (const id in n) { const e = racine(JEUX, pf.atelier.heritier(id)); r[e] = (r[e] || 0) + n[id]; } return r; }
 function envoyer(f) {
   const s = salonDe(f);
   const m = { type: 'etat', version: VERSION, profils: db.nombreJoueurs(), voix: voix.prete, timbres: voix.naturelle, poseVoix: voix.pose, maj: miseAJour, atelier: f.vue === 'tv' ? null : pf.atelier.resume(f.joueur), bete: vueBete(pf.bete),
     connectes: connectes().map((id) => { const j = db.joueur(id); return j && { id, pseudo: j.pseudo, emoji: j.emoji, couleur: j.couleur }; }).filter(Boolean),
-    notes: db.notes(), miennes: db.notesDe(f.joueur), jouees: parEntree(db.jouees()), mesJouees: f.joueur ? parEntree(db.jouees(f.joueur)) : {}, reactions: lireReactions(db), pc: f.ici, proposes: f.ici ? pf.atelier.proposes() : 0, teles: [...pf.flux].filter((x) => x.vue === 'tv').length, ici: s ? pf.teles(s) : 0, salons: [...pf.salons.values()].map((x) => sans(() => x.resume())).filter(Boolean), salon: s ? sans(() => ({ ...s.vue(f.joueur), ...s.etatPause(), reagir: s.peutReagir(f.joueur) })) : null };
+    notes: db.notes(), miennes: db.notesDe(f.joueur), jouees: parEntree(db.jouees()), mesJouees: f.joueur ? parEntree(db.jouees(f.joueur)) : {}, reactions: lireReactions(db), pc: f.ici, proposes: f.ici ? pf.atelier.proposes() : 0, teles: [...pf.flux].filter((x) => x.vue === 'tv').length, ici: s ? pf.teles(s) : 0, salons: [...pf.salons.values()].map((x) => sans(() => x.resume())).filter(Boolean), salon: s ? sans(() => ({ ...s.vue(f.joueur), ...s.etatPause(), reagir: s.peutReagir(f.joueur) })) : null, agents: sans(() => pf.agents.vue(f)) };
   f.rep.write(`data: ${JSON.stringify(m)}\n\n`);
 }
 pf.evenement = (s, m, teleSeule) => { for (const f of pf.flux) if ((!teleSeule || f.vue === 'tv') && salonDe(f) === s) f.rep.write(`data: ${JSON.stringify(m)}\n\n`); };
@@ -192,6 +200,7 @@ const API = {
       const n = { pseudo, emoji: emojiValide(b.emoji) ? b.emoji : avant.emoji, couleur: couleurValide(b.couleur) ? b.couleur : avant.couleur };
       db.identite(id, n); pf.atelier.renommer(id, n); Object.assign(l, { nom: n.pseudo, emoji: n.emoji, couleur: n.couleur });
     }
+    pf.agents.renommer(id, l);
     for (const s of pf.salons.values()) { const j = s.joueur(id); if (j) Object.assign(j, l); for (const c of s.classement || []) if (c.id === id && l.nom) Object.assign(c, { nom: l.nom, emoji: l.emoji }); }
     pf.diffuser();
     return prive(db.joueur(id));
@@ -205,7 +214,10 @@ const API = {
   'POST /api/ar/code': async (req, url) => { const id = moi(req, url); await corps(req); for (const [k, x] of codes) if (x.fin < Date.now() || x.id === id) codes.delete(k); const code = randomBytes(12).toString('hex'); codes.set(code, { id, fin: Date.now() + 120000 }); return { code, serveur: urls().http }; },
   'POST /api/ar/entrer': async (req) => { const b = await corps(req), x = codes.get(String(b.code)); codes.delete(String(b.code)); if (!x || x.fin < Date.now() || !db.joueur(x.id)) throw new Refus('Ce lien a expiré. Touche encore « Ouvrir LAIP AR » sur la page.', 403); return { jeton: db.ouvrirSession(x.id), moi: prive(db.joueur(x.id)) }; },
   'POST /api/erreur': async (req) => { const b = await corps(req); noter(req, 'ERREUR ' + String(b.texte).replace(/\s+/g, ' ').slice(0, 500)); return {}; },
+  'GET /api/heure': () => ({ t: performance.now() }), // l'heure du PC, pour que plusieurs écrans jouent un son ensemble (Fausse Note)
   'POST /api/action': async (req, url) => { const id = moi(req, url); agir(id, await corps(req)); return {}; },
+  // Le dossier secret d'Agents dormants : ouvert de partout, même en pleine partie d'un autre jeu.
+  'POST /api/agents': async (req, url) => { const id = moi(req, url); return pf.agents.agir(id, await corps(req)); },
   'POST /api/reactions': async (req, url) => { moi(req, url); const b = await corps(req); try { changerReactions(db, b.liste); } catch (e) { throw new Refus(e.message); } pf.diffuser(); return {}; },
   'POST /api/note': async (req, url) => { // de 1 à 5 étoiles, 0 pour retirer sa note
     const id = moi(req, url), b = await corps(req);
@@ -262,7 +274,7 @@ function supprimerJoueur(id) {
   const j = Number.isInteger(id) && db.joueur(id); if (!j) throw new Refus('Joueur introuvable.', 404);
   const salons = [...pf.salons.values()].filter((s) => s.joueur(id));
   if (salons.some((s) => !['attente', 'fin'].includes(s.phase))) throw new Refus(`${j.pseudo} joue en ce moment. Attends la fin de la partie.`);
-  for (const s of salons) s.sortir(id);
+  for (const s of salons) s.sortir(id); pf.agents.oublier(id);
   db.supprimerJoueur(id); essais.delete(id);
   for (const f of pf.flux) if (f.joueur === id) { f.joueur = null; f.rep.write('data: {"type":"dehors"}\n\n'); } // ses écrans reviennent à l'entrée
 }
@@ -289,7 +301,7 @@ function agir(id, a) {
     case 'regler': chef(); return s.regler(a);
     case 'bot': chef(); s.ajouterBot(a.fantome ? db.joueur(+a.fantome) || (() => { throw new Refus('Joueur introuvable.'); })() : null); return s.change();
     case 'virer': chef(); if (a.id !== id) s.sortir(a.id); return;
-    case 'demarrer': chef(); return s.demarrer();
+    case 'demarrer': chef(); s.demarrer(); pf.agents.partieLancee(s); return;
     case 'pause': return s.demanderPause(id, a.v);
     case 'terminer': chef(); if (!['attente', 'fin'].includes(s.phase)) s.finir(); return;
     case 'rejouer': chef(); return s.rejouer();

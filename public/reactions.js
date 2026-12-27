@@ -10,11 +10,12 @@ var Reactions = (function () {
   function plus() {
     o.feuille('Réagir', h('div', {}, palette(bouton), h('button.lien', { type: 'button', onclick: R.choisir }, 'Changer les cinq de la barre'))); ouverte = true;
   }
-  function peindre() { if (barre) remplir(barre, liste.map(bouton), h('button.plus', { type: 'button', 'aria-label': 'Tous les smileys', onclick: plus }, '+')); }
+  function peindre() { if (barre) remplir(barre, typeof Agents === 'undefined' ? null : Agents.boutonReaction(), liste.map(bouton), h('button.plus', { type: 'button', 'aria-label': 'Tous les smileys', onclick: plus }, '+')); }
   var R = {
     brancher: function (x) { o = x; }, // envoyer(emoji), feuille(titre, contenu), fermer(), enregistrer(liste) → promesse
     boutons: function () { return liste.map(bouton); },
     liste: function () { return liste; },
+    repeindre: peindre,
     regler: function (l) { if (!l || l.join() === liste.join()) return; liste = l; peindre(); if (relire) relire(); },
     // Le choix commun : on touche une place, puis le smiley à y mettre.
     choisir: function () {
