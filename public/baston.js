@@ -119,7 +119,7 @@ Modules.baston = (function () {
 
   // ---------- téléphone ----------
   function telephone(s0, live, outils) {
-    var moi = outils.moi, S = s0, T = null, C = null, sc = null, cle = null, vues = {}, plein = null, compte = null, annoncer = null, n = Date.now() % 1e9, ep = null, epCle = '', horloge = PorcelaineDessin.Horloge(), vivant = true, touches = {}, cible = 0, rangs = Ordre(), sansMicro = false, vox = 0, net = 0, cri = B.Cri(), souffler = B.Souffle(), hululer = B.Souffle(), souffle = 0, hulule = 0, aigu = B.Aigu(), capt = B.brancher(), place = 0;
+    var moi = outils.moi, S = s0, T = null, C = null, sc = null, cle = null, vues = {}, plein = null, compte = null, annoncer = null, n = Date.now() % 1e9, ep = null, epCle = '', horloge = PorcelaineDessin.Horloge(), vivant = true, touches = {}, cible = 0, rangs = Ordre(), sansMicro = false, sansGestes = false, bouton = null, vox = 0, net = 0, cri = B.Cri(), souffler = B.Souffle(), hululer = B.Souffle(), souffle = 0, hulule = 0, aigu = B.Aigu(), capt = B.brancher(), place = 0;
     var bandeau = h('div.bt-bandeau', { role: 'status' }), zone = h('div.bt-zone'), rang = h('b.bt-rang'), detail = h('small'), ruban = Ruban(), alerte = h('div.bt-alerte'), pupitre = h('div.bt-pupitre'), voile = h('div.bt-voile'), reste = h('div.bt-reste'), minuitE = h('div.bt-minuit'), oeil = h('video.bt-oeil', { playsinline: true, muted: true, autoplay: true, 'aria-hidden': 'true' }), miroir = h('div.bt-miroir', {}, oeil, h('span', {}, 'EN DIRECT')); oeil.muted = true;
     var terrain = h('div.bt-terrain', {}, zone, alerte, reste), el = h('main.bt-tel', { style: '--c:' + moi.couleur }, h('div.bt-tete', {}, h('div.bt-moi', {}, rang, detail), ruban.el, Pause.bouton(), h('button.croix', { type: 'button', 'aria-label': 'Menu de la partie', onclick: menu }, '≡')), sablier(), terrain, pupitre, bandeau, miroir, voile, minuitE), veille = Minuit(minuitE, false, s0);
     function toucher(e, f) { if (window.PointerEvent) e.addEventListener('pointerdown', function (x) { x.preventDefault(); x.stopPropagation(); f(x); }); else e.addEventListener('click', f); e.addEventListener('keydown', function (x) { if ((x.key === 'Enter' || x.key === ' ') && !x.repeat) { x.preventDefault(); x.stopPropagation(); f(x); } }); return e; }
@@ -149,7 +149,17 @@ Modules.baston = (function () {
 
     // ----- la voix -----
     function auDoigt() { return sansMicro || !Micro.possible(); } function sourd() { return !Micro.analyse || Micro.perdu; }
-    function boutonMicro() { if (!sourd() || auDoigt()) return null; var b = toucherClic(h('button.bt-micro', { type: 'button' }, '🎙️ Autoriser le micro'), function () { b.disabled = true; ecrire(b, 'Réponds « Autoriser »'); Micro.demander().then(function () { b.remove(); }, function () { sansMicro = true; epCle = ''; proclamer('Pas de micro : joue au doigt', 'rouge', 1800); }); }); return b; }
+    // Une page rechargée en pleine course (un message lu, un appel) a perdu ses gestes et son micro. Le téléphone qui se souvient de l'accord les rend tout seul ; sinon, ce bouton les redemande.
+    function immobile() { return !Capteurs.branche && Capteurs.possible() && !sansGestes; }
+    function reprendre() {
+      if (immobile()) Capteurs.demander().catch(function () { /* cet iPhone veut un doigt : le bouton l'attend */ }); if (sourd() && !auDoigt() && navigator.permissions) navigator.permissions.query({ name: 'microphone' }).then(function (x) { if (vivant && sourd() && x.state === 'granted') return Micro.demander(); }).catch(function () { /* pareil */ });
+    }
+    function boutonMicro() {
+      var dit = null, sourdA = 0, b = bouton = toucherClic(h('button.bt-micro', { type: 'button' }), function () { b.disabled = true; ecrire(b, 'Réponds « Autoriser »'); autoriser(true).then(function () { b.disabled = false; dit = null; if (auDoigt()) { epCle = ''; proclamer('Pas de micro : joue au doigt', 'rouge', 1800); } }); });
+      b.voir = function () { // sans un premier doigt sur la page, un navigateur peut aussi laisser le micro ouvert mais endormi
+        if (b.disabled) return; var t = performance.now(), dort = !sourd() && Son.ctx.state !== 'running'; if (!dort) sourdA = t; var g = immobile(), v = !auDoigt() && (sourd() ? '🎙️ Autoriser le micro' : t - sourdA > 1200 ? '🎙️ Réveiller le micro' : ''), k = g ? v ? 'Activer les gestes et le micro' : 'Activer les gestes' : v || ''; if (k === dit) return; dit = k; ecrire(b, k); b.style.display = k ? '' : 'none';
+      }; b.voir(); return b;
+    }
     // Au bout de dix secondes sans rien entendre, on propose le doigt : personne ne reste bloqué.
     function secours() { return auDoigt() ? null : toucherClic(h('button.bt-secours', { type: 'button', style: 'display:none' }, 'Le micro n’entend rien ? Jouer au doigt'), function () { sansMicro = true; epCle = ''; }); }
     // Le téléphone dit chaque bruit fort qu'il entend, prêt ou non : dans un salon, tous entendent le même cri, et c'est le PC qui trouve de qui il vient (lib/baston-oreille.js). Un souffle dans un ballon n'est pas un cri : on l'écoute sans le dire, sinon celui qui souffle encore quand l'épreuve finit partirait en criant.
@@ -254,7 +264,7 @@ Modules.baston = (function () {
     function monterManette() {
       var m = mien(), k = !m || !vif(S) ? '' : S.phase === 'decompte' ? 'pret' : m[3] === 3 ? 'fini' : m[3] === 0 ? 'rouler' : m[3] === 1 ? 'lire' + m[4] : 'ep' + m[4]; if (S.phase === 'arret' && k !== 'fini') k = k ? 'ferme' : ''; k = k && S.manche + k + (sc ? 'i' : '') + (auDoigt() ? 'd' : '') + (Capteurs.actif ? 'c' : ''); filmer(voulue());
       if (k === epCle) { if (m && m[3] === 1) { var c = pupitre.querySelector('.bt-compte'), g = T.go[(m[4] - 1) / 2]; if (c && g[0] !== null) c.style.transform = 'scaleX(' + borne((heure() - g[0] / 1000) / P.LIRE, 0, 1).toFixed(3) + ')'; } return; }
-      epCle = k; if (ep && ep.fin) ep.fin(); ep = null; Capteurs.leve = null; capt.secoue = null; capt.baguette = null; alerte.className = 'bt-alerte'; touches = {}; pupitre.className = 'bt-pupitre'; if (!k) { remplir(pupitre); return; } var E = C.segs[m[4]] || C.segs[6], Q = E.type === 'epreuve' ? P.EPREUVES[E.q] : null;
+      epCle = k; if (ep && ep.fin) ep.fin(); ep = bouton = null; Capteurs.leve = null; capt.secoue = null; capt.baguette = null; alerte.className = 'bt-alerte'; touches = {}; pupitre.className = 'bt-pupitre'; if (!k) { remplir(pupitre); return; } var E = C.segs[m[4]] || C.segs[6], Q = E.type === 'epreuve' ? P.EPREUVES[E.q] : null;
       if (k.indexOf('pret') > 0) { ma = { photo: null, cris: 0, aigu: 0, nez: 0 }; remplir(pupitre, h('div.bt-avant.bt-pret', {}, picto('rouler'), h('h2', {}, Capteurs.actif && !sc ? 'SECOUE ET PENCHE' : Capteurs.actif ? 'FROTTE ET PENCHE' : 'FROTTE DU DOIGT'), h('p', {}, auDoigt() ? 'PARDON dégage le passage.' : 'Crie PARDON de tout près : ceux de devant volent.'))); }
       else if (Q && m[3] === 1) { var sans = JEU[E.q][1] && !(possible(E.q, !!sc) && (E.q === 'ballon' || E.q === 'vitrine' ? !auDoigt() : E.q === 'scan' ? camOk === true : Capteurs.actif)); if (E.q === 'vigile' && !sans && camOk !== true) sans = 'Secoue pour avancer. Il se retourne ? Tourne l’écran vers le sol.'; pupitre.className += ' bt-lire'; remplir(pupitre, h('div.bt-avant', {}, picto(E.q), h('h2', {}, Q.ordre), h('p', {}, sans ? sans === true || sans === JEU[E.q][1] ? JEU[E.q][1] : sans : JEU[E.q][0]), E.q === 'ballon' || E.q === 'vitrine' ? boutonMicro() : null, h('div.bt-compte0', {}, h('i.bt-compte')))); Effets.vibrer('touche'); }
       else if (k.indexOf('ep') > 0 && Q) { ep = MANETTES[E.q](E); remplir(pupitre, ep.el); } else if (k.indexOf('rouler') > 0) { ep = MANETTES.rouler(E); remplir(pupitre, ep.el); }
@@ -269,7 +279,7 @@ Modules.baston = (function () {
     }
     window.addEventListener('keydown', clavier); window.addEventListener('keyup', clavier);
     [400, 2000, 5000].forEach(function (ms) { setTimeout(function () { if (vivant && S.moi) geste({ h: Date.now() }); }, ms); }); // l'heure de ce téléphone, pour compter ensemble jusqu'à minuit : la moins retardée des trois sert (Baston.montre)
-    var tic = setInterval(function () { var m = mien(); if (S.phase === 'decompte' || m && m[3] === 1) regler(); if (S.phase === 'jeu') monterManette(); if (enJeu() && ep && ep.tic) ep.tic((touches.ArrowRight ? 1 : 0) - (touches.ArrowLeft ? 1 : 0)); }, 60), vieux = 0;
+    var tic = setInterval(function () { var m = mien(); if (S.phase === 'decompte' || m && m[3] === 1) regler(); if (S.phase === 'jeu') monterManette(); if (bouton) bouton.voir(); if (enJeu() && ep && ep.tic) ep.tic((touches.ArrowRight ? 1 : 0) - (touches.ArrowLeft ? 1 : 0)); }, 60), vieux = 0;
     function boucle(t) { if (!vivant) return; requestAnimationFrame(boucle); var dt = Math.min(0.1, (t - (vieux || t)) / 1000); vieux = t; if (document.hidden) return; vox = sourd() ? 0 : Micro.voix(); net = sourd() ? 0 : Micro.voix(true); /* sans les bips et la musique de ce téléphone : à plein volume, ils le faisaient crier tout seul. net : sans les graves, pour les cris. Le ballon et la vitre écoutent la pièce toute la course, pour ne pas la prendre pour un souffle */ var joue = !!ep && ep.voix && enJeu(2); souffle = souffler(t, vox, joue); hulule = hululer(t, net, joue); guetter(t); if (ep && ep.dessiner && T) ep.dessiner(dt, t); if (echauffe) echauffe(t); } requestAnimationFrame(boucle);
 
     function caisse(m) { return 1 + T.j.filter(function (b) { return b[11] && b[11] < m[11]; }).length; } // la place à l'arrivée : la même pour deux chariots arrivés au même centième
@@ -294,9 +304,9 @@ Modules.baston = (function () {
       var choix = ['Oui', 'Non'].map(function (t, i) { return h('button.bt-photo' + (photoOk === !i ? '.la' : ''), { type: 'button', 'aria-pressed': String(photoOk === !i), onclick: function () { photoOk = !i; choix.forEach(function (b, k) { b.classList.toggle('la', k === i); b.setAttribute('aria-pressed', String(k === i)); }); filmer(voulue()); } }, t); });
       var e = h('div.bt-accords', {}, h('ul', {}, h('li', {}, '📳 bouger', l.m), h('li', {}, '🎙️ crier', l.v), h('li', {}, '📷 scanner', l.c)), S.baston.photos && live.teles > 0 ? h('div.bt-question', { role: 'group', 'aria-label': 'Tes grimaces sur la télé' }, h('b', {}, 'Tes grimaces sur la télé ?'), choix, h('small', {}, 'Trois photos par course, effacées à la fin. Le son et la vidéo restent dans ton téléphone.')) : h('small', {}, 'Le son et l’image ne sortent pas de ton téléphone.')); e.voir = voir; voir(); return e;
     }
-    function autoriser() { // dans le clic : l'iPhone ne montre la demande qu'à ce moment
-      sansMicro = false; if (!Son.actif && !live.teles && S.hote === moi.id) Son.ouvrir(true); var p = Promise.resolve(); if (!Capteurs.actif && Capteurs.possible()) p = Capteurs.demander().catch(function () { /* refusé : le doigt marche aussi */ });
-      if (Micro.possible() && sourd()) p = p.then(function () { return Micro.demander(); }).catch(function () { sansMicro = true; }); if (Camera.possible() && camOk !== true) p = p.then(function () { return cam.ouvrir('avant'); }).then(function () { camOk = true; }).catch(function () { camOk = false; }); return p;
+    function autoriser(vite) { // dans le clic : l'iPhone ne montre la demande qu'à ce moment. vite : en pleine course, la caméra attendra la prochaine
+      sansMicro = false; if (Micro.flux) Son.debloquer(true); if (!Son.actif && !live.teles && S.hote === moi.id) Son.ouvrir(true); var p = Promise.resolve(); if (!Capteurs.actif && Capteurs.possible()) p = Capteurs.demander().catch(function () { sansGestes = true; /* refusé : le doigt marche aussi */ });
+      if (Micro.possible() && sourd()) p = p.then(function () { return Micro.demander(); }).catch(function () { sansMicro = true; }); if (!vite && Camera.possible() && camOk !== true) p = p.then(function () { return cam.ouvrir('avant'); }).then(function () { camOk = true; }).catch(function () { camOk = false; }); return p;
     }
     function pret(t, accord) {
       var j = joueurDe(S, moi.id); if (!S.moi) return null; if (j && j.pret) return attendre2(); var fait = false;
@@ -332,7 +342,7 @@ Modules.baston = (function () {
     function etat() { var l = S.resultat && S.resultat.lignes[moi.id]; document.body.setAttribute('data-etat', S.phase === 'jeu' ? rangMoi() >= 0 ? 'joue' : 'regarde' : l ? l.ok ? 'gagne' : l.points ? 'attend' : 'perd' : 'attend'); }
     capt.coup = function () { if (S.phase === 'fin' && S.moi) { geste({ toc: 1 }); Effets.vibrer('touche'); } };
     el.addEventListener('touchmove', function (e) { if (vif(S) && e.cancelable && !(e.target.closest && e.target.closest('.bt-voile, .voile'))) e.preventDefault(); }, { passive: false });
-    var garde = veilleur(function () { return S; });
+    var garde = veilleur(function () { return S; }); if (vif(S) && S.moi) reprendre();
     return { el: el, scene: function () { return sc; }, horloge: horloge,
       trame: function (t) {
         garde.vu(); if (t.raz) { T = null; rangs = Ordre(); place = 0; horloge.raz(); if (sc) sc.recevoir(t); return; } if (t.toast) { if (sc) sc.trinquer(t.toast); if (t.toast.indexOf(moi.id) >= 0) { Effets.vibrer('fin'); proclamer('Tchin !', 'or', 1200); if (Son.actif) Son.jouer([[2093, 0, 0.5], [2637, 0.03, 0.7]]); } return; }
