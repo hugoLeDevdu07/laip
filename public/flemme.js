@@ -112,7 +112,7 @@ Modules.flemme = (function () {
     // ----- trente fois par seconde : l'inclinaison, la voix, et ce qui doit sonner -----
     function ecouter() {
       var e = epreuve(), utile = E[e].micro && ['annonce', 'decompte', 'jeu'].indexOf(S.phase) >= 0, t = performance.now(), v = 0, f; if (!utile) { voixV = 0; return; }
-      if (auMicro()) v = entendre(Micro.niveau(), S.phase !== 'jeu' || e === 'cri' && T && T.x[0] === 0); else if (e === 'cri') { f = poumons(!!(pose || touches[' ']), Math.min(0.1, (t - souffleA) / 1000)); souffleA = t; v = DOIGT * f; aBout = f > 0 && f < 1; } voixV = v;
+      if (auMicro()) v = entendre(Micro.voix(), S.phase !== 'jeu' || e === 'cri' && T && T.x[0] === 0); else if (e === 'cri') { f = poumons(!!(pose || touches[' ']), Math.min(0.1, (t - souffleA) / 1000)); souffleA = t; v = DOIGT * f; aBout = f > 0 && f < 1; } voixV = v;
       if (S.phase === 'annonce') { if (e === 'cri' && auMicro()) { silence = v > 0.45 ? silence + 1 : 0; if (v > 0.2) entendu = t; if (silence > 7) { silence = 0; essayer(1); } } return; }
       if (!joue()) return; if (Math.abs(v - voixDite) > 0.04 && t - voixA > 45 || (v > 0.02 || voixDite > 0) && t - voixA > 300) { voixDite = v; voixA = t; geste({ c: Math.round(v * 100) / 100, n: ++n }); }
     }
@@ -129,7 +129,7 @@ Modules.flemme = (function () {
     }
     var tic = setInterval(function () {
       brancher(); ecouter(); equilibrer(); encourager(); if (S.pause) return; if (['grace', 'mort', 'annonce'].indexOf(S.phase) >= 0 || (S.phase === 'jeu' || S.phase === 'decompte') && epreuve() === 'cri') peindre();
-      if (sonore()) { if (muet(S)) Musique.silence(); if (S.phase === 'jeu' && T) Z.suivre(epreuve(), T, heure() / 1000, volume(S)); compterFin(reste()); }
+      if (sonore()) { Z.baisser(S.phase === 'jeu' && auMicro() && E[epreuve()].micro); if (muet(S)) Musique.silence(); if (S.phase === 'jeu' && T) Z.suivre(epreuve(), T, heure() / 1000, volume(S)); compterFin(reste()); }
     }, 33);
     function FIN() { return FlemmeFin.I; } function filmA() { return FlemmeFin.DUREE - reste(); }
     function compterFin(r) { if (S.phase !== 'grace') { secondes = 0; return; } var k = r > 5.6 ? 4 : r > 2.6 ? Math.ceil(r - 2.6) : 0; if (k !== secondes) { if (secondes) Z.compter(k); else Z.grave(); secondes = k; if (!k) secondes = 0.5; } }

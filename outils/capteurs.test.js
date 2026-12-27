@@ -1,7 +1,7 @@
 // Le volant du coffre-fort : de faux téléphones (iPhone et Android) que l'on penche, avec le bruit d'une vraie main.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import vm from 'node:vm';
 import { combinaison } from '../lib/defis.js';
 
@@ -103,11 +103,20 @@ test('l’écran reste allumé dès le premier toucher, et de nouveau au retour 
 test('le téléphone retire ses propres sons de ce que son micro entend, et garde la voix', async () => {
   const { Retour } = await telephone(), DT = 1024 / 48000, P = (d) => 10 ** (d / 10), dB = (p) => 10 * Math.log10(p + 1e-12);
   // Un bip de 120 ms toutes les deux secondes, sur une musique qui joue sans arrêt, ou pas.
-  const ecouter = (revient, retard, musique, voix) => { const R = Retour(), sons = Array(16).fill(0), l = []; for (let i = 0; i < 1400; i++) { const k = i % 94; sons.push((k < 6 ? P(-19 - 7 * k) : 0) + (musique ? P(-27 + 4 * Math.sin(i)) : 0)); const v = voix(i * DT) + P(-55); l.push([i * DT, dB(R(DT, v + sons[sons.length - 1 - retard] * P(revient), sons.slice(-16))), dB(v)]); } return l; };
+  const ecouter = (revient, retard, musique, voix) => { const R = Retour(), sons = Array(16).fill(0), micro = Array(16).fill(0), l = []; for (let i = 0; i < 1400; i++) { const k = i % 94; sons.push((k < 6 ? P(-19 - 7 * k) : 0) + (musique ? P(-27 + 4 * Math.sin(i)) : 0)); const v = voix(i * DT) + P(-55); micro.push(v + sons[sons.length - 1 - retard] * P(revient)); l.push([i * DT, dB(R(DT, micro.slice(-16), sons.slice(-16))), dB(v)]); } return l; };
   for (const revient of [2, -8, -30]) for (const retard of [1, 5, 12]) for (const musique of [false, true]) {
     const nom = `retour ${revient} dB, ${Math.round(retard * DT * 1000)} ms${musique ? ', musique' : ''}`;
     assert.ok(Math.max(...ecouter(revient, retard, musique, () => 0).map((x) => x[1])) < -34, nom + ' : personne ne parle, il n’entend personne');
     const cris = ecouter(revient, retard, musique, (t) => (t > 5 && t % 3 < 0.6 ? P(-9) : 0)).filter(([t]) => t > 5 && t % 3 < 0.6); assert.ok(cris.every(([, e, v]) => e > v - 6), nom + ' : un vrai cri passe toujours, même par-dessus un bip');
   }
-  const R = Retour(); for (const p of [1e-6, 0.02, 0.3]) assert.equal(R(DT, p, Array(16).fill(0)), p, 'un téléphone muet n’enlève rien');
+  // Un son qui dure, plus ou moins fort, sur un téléphone au volume haut ou bas. D'abord un joueur muet, puis le même qui crie trois secondes toutes les sept.
+  for (const [son, revient] of [[-12, -30], [-12, -10], [-18, -20], [-26, 0]]) for (const retard of [1, 7]) for (const muet of [true, false]) {
+    const R = Retour(), sons = Array(16).fill(0), micro = Array(16).fill(0), nom = `son de ${son} dB, retour ${revient} dB, ${muet ? 'muet' : 'cri de trois secondes'}`;
+    for (let i = 0; i < 2400; i++) { const t = i * DT, crie = !muet && t > 5 && t % 7 > 3 && t % 7 < 6; sons.push(P(son + 3 * Math.sin(t * 9))); micro.push(sons[sons.length - 1 - retard] * P(revient) + (crie ? P(-14) : 0) + P(-55)); const e = dB(R(DT, micro.slice(-16), sons.slice(-16))); assert.ok(crie ? e > -20 : e < -34, `${nom} : ${e.toFixed(0)} dB à ${t.toFixed(1)} s`); }
+  }
+  const R = Retour(); for (const p of [1e-6, 0.02, 0.3]) assert.equal(R(DT, Array(16).fill(p), Array(16).fill(0)), p, 'un téléphone muet n’enlève rien');
+});
+test('tout son part par Son.emettre, sinon le micro du téléphone le prend pour une voix', () => {
+  const dossier = new URL('../public/', import.meta.url), directs = []; for (const f of readdirSync(dossier)) if (/\.js$/.test(f) && f !== 'trois.js') for (const l of readFileSync(new URL(f, dossier), 'utf8').split('\n')) if (/\.connect\([^)]*\.destination/.test(l) && !/^\s*(emettre:|Micro\.source\.connect)/.test(l)) directs.push(`${f} : ${l.trim().slice(0, 90)}`);
+  assert.deepEqual(directs, []);
 });
