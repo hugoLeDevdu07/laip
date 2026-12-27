@@ -90,7 +90,7 @@ var ModuleCree = (function () {
     function accueil(s) {
       var demande = s.cree.besoins || [], oui = h('button.principal', { type: 'button', onclick: function () { partir(Reprise.demander(demande)); } }, 'J’ai compris'), non = h('button.lien', { type: 'button', onclick: function () { Reprise.laisser(demande); partir(Promise.resolve()); } }, 'Je préfère jouer au doigt');
       function partir(reponses) { oui.disabled = non.disabled = true; oui.textContent = 'Réponds «\u00a0Autoriser\u00a0»'; reponses.then(function () { oui.textContent = 'On attend les autres'; if (S.phase === 'regles') agir({ type: 'pret' }); }); }
-      return h('div.accueil-cree', {}, h('span.enorme-icone', {}, s.cree.icone), h('h1', {}, s.nomJeu), regles(s.cree), s.moi ? demande.filter(function (b) { return b !== 'selfie'; }).map(function (b) { return Essai.monter(b); }) : null, sablier(), s.moi ? [oui, demande.some(function (q) { return Reprise.QUOI[q] && Reprise.QUOI[q].possible(); }) ? non : null] : null);
+      return h('div.accueil-cree', {}, h('span.enorme-icone', {}, s.cree.icone), h('h1', {}, s.nomJeu), regles(s.cree), s.moi ? demande.filter(function (b) { return b !== 'selfie'; }).map(function (b) { return Essai.monter(b, 'J’ai compris'); }) : null, sablier(), s.moi ? [oui, demande.some(function (q) { return Reprise.QUOI[q] && Reprise.QUOI[q].possible(); }) ? non : null] : null);
     }
     function menu() {
       var hote = S.hote === moi.id, l = Reprise.manque(besoins(), true);
