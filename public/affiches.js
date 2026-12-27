@@ -70,7 +70,7 @@ var Affiches = (function () {
   }
   // Les jeux de l'atelier devenus officiels, et À bas la Flemme !, ont une vraie image (public/affiches/), prise dans leur décor 3D. Le rectangle attend dessous et donne sa couleur à la page (Accueil.teintes). La télé dit « sumo-neon », le hall « cree:sumo-neon ».
   function photo(titre, fichier, couleur) { return function () { return svg(titre, '<rect width="320" height="150" fill="' + couleur + '"/><image href="/affiches/' + fichier + '.webp?v=' + encodeURIComponent(window.LAIP_version || '') + '" width="320" height="150" preserveAspectRatio="xMidYMid slice"/>'); }; }
-  var FIXES = { bete: bete, blitz: blitz, masques: masques, flemme: photo('À bas la Flemme !', 'a-bas-la-flemme', '#e8a02e'), 'sumo-neon': photo('Sumo Néon', 'sumo-neon', '#e83ab8'), d6257dd9ee: photo('Sprint Hurlant', 'sprint-hurlant', '#ff7a2e'), fc9cc01a07: photo('Tortues Turbo', 'tortues-turbo', '#1f9fe8') };
+  var FIXES = { bete: bete, blitz: blitz, masques: masques, flemme: photo('À bas la Flemme !', 'a-bas-la-flemme', '#e8a02e'), criaturas: photo('Criaturas', 'criaturas', '#8b4dff'), 'sumo-neon': photo('Sumo Néon', 'sumo-neon', '#e83ab8'), d6257dd9ee: photo('Sprint Hurlant', 'sprint-hurlant', '#ff7a2e'), fc9cc01a07: photo('Tortues Turbo', 'tortues-turbo', '#1f9fe8') };
   return { de: function (j, genes) {
     try { var fixe = FIXES[String(j.id).replace(/^cree:/, '')]; if (fixe) return fixe(genes); var M = typeof Modules !== "undefined" && Modules[j.id]; if (M && M.affiche) return M.affiche(); if (M) return composee({ nom: j.nom, icone: M.icone, ambiance: 'nuit' }); } catch (e) { /* une affiche ratée n'empêche pas de jouer */ }
     return composee(j);
