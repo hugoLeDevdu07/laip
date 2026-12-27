@@ -253,7 +253,7 @@ Modules.baston = (function () {
     }
     window.addEventListener('keydown', clavier); window.addEventListener('keyup', clavier);
     var tic = setInterval(function () { var m = mien(); if (S.phase === 'decompte' || m && m[3] === 1) regler(); if (S.phase === 'jeu') monterManette(); if (enJeu() && ep && ep.tic) ep.tic((touches.ArrowRight ? 1 : 0) - (touches.ArrowLeft ? 1 : 0)); }, 60), vieux = 0;
-    function boucle(t) { if (!vivant) return; requestAnimationFrame(boucle); var dt = Math.min(0.1, (t - (vieux || t)) / 1000); vieux = t; if (document.hidden) return; vox = sourd() ? 0 : Micro.niveau(); if (ep && ep.dessiner && T) ep.dessiner(dt, t); if (echauffe) echauffe(t); } requestAnimationFrame(boucle);
+    function boucle(t) { if (!vivant) return; requestAnimationFrame(boucle); var dt = Math.min(0.1, (t - (vieux || t)) / 1000); vieux = t; if (document.hidden) return; vox = sourd() ? 0 : Micro.voix(); /* sans les bips et la musique de ce téléphone : à plein volume, ils le faisaient crier tout seul */ if (ep && ep.dessiner && T) ep.dessiner(dt, t); if (echauffe) echauffe(t); } requestAnimationFrame(boucle);
 
     function peindre() {
       var m = mien(), i = rangMoi(); monterManette(); ruban.maj(S, T, moi.id); if (!m || !vif(S)) { ecrire(rang, ''); ecrire(detail, S.phase === 'fin' || S.phase === 'annonce' || S.phase === 'bilan' ? '' : S.moi ? 'Tu pars à la prochaine course' : 'Tu regardes'); ecrire(reste, ''); return; }

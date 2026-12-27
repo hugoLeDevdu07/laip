@@ -181,6 +181,20 @@ test('voix : un cri tenu part une fois, une porte qui claque non, et la musique 
   const cris = (f, s = 3) => { const c = B.Cri(), l = []; for (let t = 0; t < s * 1000; t += 16) { const k = c.mesurer(t, f(t / 1000), true); if (k !== null) l.push(k); } return l; }; const un = cris((t) => (t > 1 && t < 1.6 ? 0.85 : 0.1)); assert.equal(un.length, 1); assert.ok(un[0] > 0.6); assert.equal(cris((t) => (t > 1 && t < 1.05 ? 0.95 : 0.1)).length, 0); assert.equal(cris(() => 0.4).length, 0); assert.ok(cris((t) => (t > 1 && t < 1.6 ? 0.55 : 0.1))[0] < 0.4, 'la force suit la voix');
   const s = B.Souffle(); for (let i = 0; i < 100; i++) assert.equal(s(0.22), 0); assert.ok(s(0.7) > 0.9); const a = B.Aigu(); let v = 0; for (let i = 0; i < 20; i++) v = a(i * 60, 900); assert.ok(v > 0.95); const b = B.Aigu(); for (let i = 0; i < 20; i++) v = b(i * 60, 150); assert.equal(v, 0);
 });
+// Quand la voix revient, le téléphone fait un bip, et il en joue bien d'autres. Son micro les entend aussi fort qu'un cri si le volume est à fond.
+test('à plein volume, le téléphone ne crie pas tout seul, et un vrai cri passe toujours', () => {
+  const code = readFileSync(new URL('../public/outils.js', import.meta.url), 'utf8'), de = code.indexOf('function Retour()'), Retour = new Function(code.slice(de, code.indexOf('\n}', de) + 2) + '\nreturn Retour;')();
+  const DT = 1024 / 48000, W = (d) => 10 ** (d / 10), niveau = (p) => Math.max(0, Math.min(1, (10 * Math.log10(p + 1e-10) + 48) / 40));
+  const partie = (retirer, crier) => {
+    const C = B.Cri(), R = Retour(), sons = Array(20).fill(0), n = { seuls: 0, vrais: 0 }; let lance = 0, bip = 99;
+    for (let i = 0; i < 90 / DT; i++) {
+      const t = i * DT, pret = t - lance >= REGLES.cri.recharge, voix = crier && pret && t - lance > REGLES.cri.recharge + 0.6; bip = pret ? bip + 1 : -1;
+      sons.push((bip < 6 ? W(-19 - 7 * bip) : 0) + (i % 170 < 22 ? W(-20 - (i % 170)) : 0)); // le bip, et le bruit d'un choc
+      const p = W(-50) + sons[sons.length - 4] + (voix ? W(-10) : 0), c = C.mesurer(t * 1000, niveau(retirer ? R(DT, p, sons.slice(-16)) : p), pret); if (c !== null) { n[voix ? 'vrais' : 'seuls']++; lance = t; }
+    } return n;
+  };
+  assert.ok(partie(false, false).seuls > 10, 'sans rien retirer, il crie tout seul'); assert.equal(partie(true, false).seuls, 0); const n = partie(true, true); assert.equal(n.seuls, 0); assert.ok(n.vrais >= 14, `${n.vrais} vrais cris entendus`);
+});
 test('se cacher : le noir sous le pull se voit, une ombre non, et dans une pièce trop sombre la caméra passe la main', () => {
   const l = B.Lumiere(); let c; for (let i = 0; i < 8; i++) c = l.mesurer(110); assert.equal(c, false); l.mesurer(60); assert.equal(l.mesurer(60), false); l.mesurer(4); assert.equal(l.mesurer(3), true); l.mesurer(8); assert.equal(l.mesurer(8), true); l.mesurer(90); assert.equal(l.mesurer(95), false); assert.equal(l.aveugle(), false);
   const nuit = B.Lumiere(); for (let i = 0; i < 14; i++) c = nuit.mesurer(6); assert.equal(nuit.aveugle(), true); assert.equal(c, false, 'une pièce noire ne cache personne'); for (let i = 0; i < 14; i++) nuit.mesurer(70); assert.equal(nuit.aveugle(), false, 'on rallume, elle revoit'); const soir = B.Lumiere(); for (let i = 0; i < 6; i++) soir.mesurer(38); soir.mesurer(5); assert.equal(soir.mesurer(5), true, 'une lumière de fête suffit');
