@@ -68,7 +68,8 @@ test('les points : 3 pour une accusation juste, le flair selon le temps, et la f
 });
 
 test('l’équilibre : la moitié de la table trouve, et les deux rôles rapportent autant, de 3 à 12 joueurs', () => {
-  for (const n of [3, 4, 5, 6, 8, 10, 12]) { const m = mesurer(n, {}, 300); assert.ok(m.trouvent > 0.37 && m.trouvent < 0.64, `${n} joueurs : ${m.trouvent}`); assert.ok(Math.abs(m.chasseur - m.faux) < 1.15, `${n} joueurs : ${m.chasseur} et ${m.faux}`); }
+  // À 300 bals, le hasard fait bouger l'écart de 0,3 point aux grandes tables : elles en demandent plus.
+  for (const n of [3, 4, 5, 6, 8, 10, 12]) { const m = mesurer(n, {}, n > 6 ? 1200 : 600); assert.ok(m.trouvent > 0.37 && m.trouvent < 0.64, `${n} joueurs : ${m.trouvent}`); assert.ok(Math.abs(m.chasseur - m.faux) < 1.15, `${n} joueurs : ${m.chasseur} et ${m.faux}`); }
   for (const n of [MIN_DUO, 10]) { const m = mesurer(n, { sp: 'duo' }, 250); assert.ok(m.trouvent > 0.4 && m.trouvent < 0.7 && Math.abs(m.chasseur - m.faux) < 1.15, `duo à ${n} : ${JSON.stringify(m)}`); }
   // La difficulté change vraiment quelque chose, dans le bon sens.
   assert.ok(mesurer(6, { force: 1, finesse: 0.8 }, 250).trouvent > mesurer(6, { force: 0, finesse: 0.2 }, 250).trouvent + 0.1);
