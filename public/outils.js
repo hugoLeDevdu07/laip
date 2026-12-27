@@ -244,6 +244,12 @@ var Saisie = { faite: true, oublier: function () {
   if (/^(INPUT|TEXTAREA)$/.test((document.activeElement || {}).tagName)) return; Saisie.faite = false;
   var f = document.createElement('iframe'); f.hidden = true; document.body.appendChild(f); f.remove();
 } };
+// L'écran reste allumé : on joue souvent sans toucher son téléphone. Sur iPhone, une page n'y a droit qu'après un vrai toucher, et garde ce droit ensuite :
+// au chargement, Safari refuse sans rien dire. On demande donc de nouveau à chaque toucher, tant que l'écran n'est pas retenu.
+var Eveil = { verrou: null, attend: false, garder: function () {
+  if (!navigator.wakeLock || document.hidden || Eveil.attend || Eveil.verrou && !Eveil.verrou.released) return;
+  Eveil.attend = true; navigator.wakeLock.request('screen').then(function (v) { Eveil.verrou = v; Eveil.attend = false; }, function () { Eveil.attend = false; });
+} };
 // Capteurs de mouvement : seulement en HTTPS, et sur iPhone après un accord explicite.
 var Capteurs = {
   // L'angle du téléphone en degrés, négatif penché à gauche, qu'il soit tenu droit ou presque à plat. null sans capteur.

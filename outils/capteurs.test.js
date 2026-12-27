@@ -9,8 +9,8 @@ const source = readFileSync(new URL('../public/outils.js', import.meta.url), 'ut
 async function telephone() {
   const e = {}, cadres = [], w = { isSecureContext: true, DeviceMotionEvent: function () {}, addEventListener: (n, f) => (e[n] = f) }, body = { appendChild: (f) => cadres.push(f.nom + ' posé') };
   const page = { querySelectorAll: () => [], createElement: (nom) => ({ nom, remove: () => cadres.push(nom + ' retiré') }), body, activeElement: null };
-  const c = vm.createContext({ window: w, location: { search: '', pathname: '/', hash: '' }, navigator: {}, document: page, setInterval() {}, setTimeout() {}, console, Math, Date, Promise, performance, Pause: { actif: () => false }, Effets: { vibrer() {}, cri() {} } });
-  vm.runInContext(source, c); await vm.runInContext('Capteurs.demander()', c); return { C: vm.runInContext('Capteurs', c), bouger: e.devicemotion, e, page, cadres };
+  const nav = {}, c = vm.createContext({ window: w, location: { search: '', pathname: '/', hash: '' }, navigator: nav, document: page, setInterval() {}, setTimeout() {}, console, Math, Date, Promise, performance, Pause: { actif: () => false }, Effets: { vibrer() {}, cri() {} } });
+  vm.runInContext(source, c); await vm.runInContext('Capteurs.demander()', c); return { C: vm.runInContext('Capteurs', c), E: vm.runInContext('Eveil', c), bouger: e.devicemotion, e, page, cadres, nav };
 }
 const cloche = () => (Math.random() + Math.random() + Math.random() - 1.5) * 1.15;
 // roulis(t) : angle voulu, positif à droite. `pente` : 90 = téléphone vertical, 0 = à plat.
@@ -79,4 +79,12 @@ test('la pause et le menu n’écoutent pas un téléphone qu’on secoue', asyn
   const toucher = (sorte) => { let garde = true; T.e.click({ target: { closest: (q) => q.includes(sorte) }, preventDefault() {}, stopPropagation() { garde = false; } }); return garde; };
   agiter(0.6, 1); assert.ok(toucher('.croix'), 'main ordinaire'); agiter(16, 0.6); for (const q of ['.croix', '.commandes', '.calme']) assert.ok(!toucher(q), q); assert.ok(toucher('.principal'), 'les boutons du jeu répondent toujours');
   T.C.remueA = Date.now() - 1300; assert.ok(toucher('.croix'), 'le calme est revenu');
+});
+// Safari ne retient l'écran qu'après un toucher, puis garde l'accord pour toute la page (essayé dans WebKit). Le verrou tombe chaque fois que la page se cache.
+test('l’écran reste allumé dès le premier toucher, et de nouveau au retour sur la page', async () => {
+  const T = await telephone(); let touche = false, demandes = 0; const V = [], essai = async () => { T.E.garder(); await null; await null; };
+  T.nav.wakeLock = { request: async () => { demandes++; if (!touche) throw new Error('NotAllowedError'); V.push({ released: false }); return V.at(-1); } };
+  await essai(); assert.deepEqual([demandes, V.length], [1, 0], 'refusé au chargement'); touche = true; await essai(); assert.deepEqual([demandes, V.length], [2, 1], 'accordé au toucher');
+  await essai(); T.E.garder(); T.E.garder(); assert.equal(demandes, 2, 'une seule demande tant qu’il tient'); V[0].released = true; T.page.hidden = true; await essai(); assert.equal(demandes, 2, 'rien quand la page est cachée');
+  T.page.hidden = false; T.E.garder(); T.E.garder(); await null; await null; assert.deepEqual([demandes, V.length], [3, 2], 'repris au retour'); delete T.nav.wakeLock; T.E.garder();
 });
