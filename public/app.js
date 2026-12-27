@@ -413,7 +413,7 @@
       return h('div', {}, h('p.cote', {}, 'Ton pari ? Deux cases si tu vois juste.'), rang(d.format === 'solo' ? [{ v: 'oui', t: 'Réussite' }, { v: 'non', t: 'Échec' }] : d.participants.map(function (i) { return { v: i, t: Tele.nom(s, i) }; }), d.pari, function (v) { agir({ type: 'pari', v: v }); }, '.paris'));
     }
     function ecouter(texte) { return Voix.possible() ? h('button.lien', { type: 'button', onclick: function () { if (Son.refuse()) return; if (!Son.actif) Son.ouvrir(true); Voix.dire(texte); } }, '🔊 Écouter la consigne') : null; }
-    function pret(texte) { return h('button.secondaire.suite', { type: 'button', onclick: function (e) { e.currentTarget.disabled = true; agir({ type: 'pret' }); } }, texte || 'Continuer'); }
+    function pret(texte, essai) { return h('button.secondaire.suite', { type: 'button', onclick: function (e) { e.currentTarget.disabled = true; if (essai && Reprise.dit[essai]) Reprise.demander([essai]); agir({ type: 'pret' }); } }, texte || 'Continuer'); } // essai : ce que le mini-jeu demande au téléphone, rendu sans question s'il a déjà été accordé
 
     // Mode social : la télé porte le texte, les règles et les résultats. Ici, il ne reste que ce qu'on touche et ce qui ne regarde que moi.
     function manetteSeule(s) {
@@ -425,7 +425,7 @@
       if (s.phase === 'intro') {
         var equipe = d.equipes ? d.equipes[0].indexOf(moi.id) >= 0 ? 0 : 1 : -1, c = joueurDe(s).cote;
         return h('div.annonce-defi.sc-annonce', { style: '--f:' + FAM[d.fam][1] }, h('span.icone', {}, d.icone), h('h1', {}, d.nom), h('p', {}, '📺 La règle est sur la télé.'), equipe >= 0 ? h('p.cote', {}, 'Tu joues pour l’équipe ' + EQUIPES[equipe][0] + '.') : null,
-          d.joue && c === 3 && COTES.indexOf(d.fam) >= 0 && d.format === 'tous' ? h('p.cote', {}, 'La Bête ne croit pas en toi : bats ton objectif et tu gagnes une carte.') : null, d.joue ? d.essai ? Essai.monter(d.essai) : null : paris(s, d), pret(d.joue ? 'Prêt' : 'Je regarde'));
+          d.joue && c === 3 && COTES.indexOf(d.fam) >= 0 && d.format === 'tous' ? h('p.cote', {}, 'La Bête ne croit pas en toi : bats ton objectif et tu gagnes une carte.') : null, d.joue ? d.essai ? Essai.monter(d.essai) : null : paris(s, d), pret(d.joue ? 'Prêt' : 'Je regarde', d.joue && d.essai));
       }
       if (s.phase === 'defi' && !d.joue) return Social.leve(d.participants.map(function (i) { return Tele.nom(s, i); }).join(' et ') + (d.participants.length > 1 ? ' jouent' : ' joue'), 'Regarde et déconcentre.');
       if (s.phase === 'manche' || s.phase === 'resultat') return [l ? h('div.sc-moi', {}, l.place ? h('b.badge' + (l.place < 4 ? '.or' + l.place : ''), {}, l.place === 1 ? '1er' : l.place + 'e') : null, h('p', {}, l.texte)) : null, offrir(s), s.phase === 'manche' ? pret('Manche suivante') : pret()];
@@ -450,7 +450,7 @@
       if (s.phase === 'intro') {
         var c = s.joueurs.filter(function (j) { return j.id === moi.id; })[0].cote, equipe = d.equipes ? d.equipes[0].indexOf(moi.id) >= 0 ? 0 : 1 : -1;
         return h('div.annonce-defi' + (d.piege ? '.piege' : ''), { style: '--f:' + FAM[d.fam][1] }, Tele.etiquetteType(d), h('span.icone', {}, d.icone), h('h1', {}, d.nom), d.participants.length < s.joueurs.length || d.equipes || d.fam === 'bluff' ? Tele.affiche(s) : null, EpreuvesJeu.demo(d.fam), h('p', {}, d.consigne), d.enjeu ? h('p.enjeu', {}, d.enjeu) : null, equipe >= 0 ? h('p.cote', {}, 'Tu joues pour l’équipe ' + EQUIPES[equipe][0] + '.') : null,
-          d.joue && COTES.indexOf(d.fam) >= 0 && d.format === 'tous' ? h('p.cote', {}, c === 3 ? 'La Bête ne croit pas en toi : bats ton objectif et tu gagnes une carte.' : c === 1 ? 'La Bête te voit gagner.' : 'La Bête hésite sur ton cas.') : null, d.total > 1 ? h('p', {}, 'En ' + d.total + ' manches') : null, d.joue ? d.essai ? Essai.monter(d.essai) : null : paris(s, d), pret(d.joue ? 'Prêt' : 'Je regarde'), ecouter(d.nom + '. ' + d.consigne + ' ' + (d.enjeu || '')));
+          d.joue && COTES.indexOf(d.fam) >= 0 && d.format === 'tous' ? h('p.cote', {}, c === 3 ? 'La Bête ne croit pas en toi : bats ton objectif et tu gagnes une carte.' : c === 1 ? 'La Bête te voit gagner.' : 'La Bête hésite sur ton cas.') : null, d.total > 1 ? h('p', {}, 'En ' + d.total + ' manches') : null, d.joue ? d.essai ? Essai.monter(d.essai) : null : paris(s, d), pret(d.joue ? 'Prêt' : 'Je regarde', d.joue && d.essai), ecouter(d.nom + '. ' + d.consigne + ' ' + (d.enjeu || '')));
       }
       if (s.phase === 'depart') return Tele.decompte(s);
       if (s.phase === 'retour') return [h('h2.question', {}, 'Retour au plateau'), h('ul.trajets', {}, s.joueurs.slice().sort(function (a, b) { return b.pos - a.pos; }).map(function (j) { var t = (s.resultat.lignes[j.id] || {}).total || 0; return h('li' + (j.id === moi.id ? '.toi' : ''), {}, jetonJoueur(j), h('b', {}, j.nom), h('span', {}, 'case ' + j.pos), h('span.puce' + (t > 0 ? '.plus' : t < 0 ? '.moins' : ''), {}, t > 0 ? '+' + t : t < 0 ? '−' + -t : '=')); }))];
@@ -560,6 +560,8 @@
   // Chaque téléphone peut crier, même s'il ne joue pas la musique : le premier toucher ouvre le son, dès le hall si une partie attend, donc aussi quand on touche « Rejoindre ».
   function ouvrirCris() { if (moi && live && (live.salon || live.salons.length) && (Effets.prefs.cris || sonore())) Son.debloquer(); }
   if (page === '/') ['touchend', 'click'].forEach(function (t) { document.addEventListener(t, ouvrirCris, true); });
+  // Une page rechargée en pleine soirée retrouve, dans tous les jeux, les gestes que le joueur avait accordés. Si l'iPhone veut un doigt, le jeu les redemandera.
+  if (page === '/' && Reprise.dit.mouvement) Capteurs.demander().catch(function () { /* il veut un doigt */ });
   if (page !== '/tv') document.addEventListener('click', function () {
     if (Son.actif || Son.coupe || !live || !live.salon || !moi || live.salon.hote !== moi.id || live.teles) return;
     Son.ouvrir(true); if (Voix.possible()) speechSynthesis.speak(new SpeechSynthesisUtterance(' ')); Ambiance.suivre(live.salon);
