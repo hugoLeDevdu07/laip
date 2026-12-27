@@ -51,6 +51,9 @@ test('marche : le pied avance tant qu’il est levé, moins vite s’il est haut
   const f = monde(4, { vide: true }); tourner(f, 1, () => { lever(f, 0, 0.6); lever(f, 1, 0.6); }); assert.equal(f.chute.genre, 'fesses', 'les deux jambes en l’air');
   const j = monde(2, { vide: true }), g = de(j, 'jambeG'); assert.equal(g.role, 'jambes'); const d = []; for (let k = 0; k < 6; k++) { const de = j.pieds.map((p) => p.z), ev = tourner(j, 0.8 + 0.3 * k, () => j.geste(g, { u: 0.5 })); tourner(j, 0.4, () => j.geste(g, { u: 0 })); const i = ev.find((e) => e[0] === 'leve')[1]; d.push(i); assert.ok(de[i] <= de[1 - i] + 0.02, 'à deux, c’est toujours le pied de derrière qui part'); assert.equal(j.pieds[1 - i].z, de[1 - i]); } assert.equal(new Set(d).size, 2);
 });
+test('au doigt : chaque pouce tient sa jambe, un message sur l’une ne fait pas tomber l’autre', () => {
+  const m = monde(1, { vide: true }), g = m.g[0]; assert.equal(g.role, 'tout'); let k = 0; const ev = tourner(m, 1.8, () => m.geste(g, k++ % 3 ? { g: 0.5 } : { d: 0 })); assert.equal(vu(ev, 'leve'), 1); assert.equal(vu(ev, 'pose'), 0); assert.ok(m.pieds[0].z > 1); assert.equal(m.pieds[1].z, 0);
+});
 test('obstacles : on passe par-dessus assez haut, on tape dedans trop bas, on écrase en se posant, une crevasse retient le pied', () => {
   const obs = [{ t: 'maison', c: 0, a: 0.5, b: 0.95, h: 0.6 }], va = (u, s) => { const m = monde(4, { obs }), ev = tourner(m, s, () => lever(m, 0, u)); ev.push(...tourner(m, 0.5, () => lever(m, 0, 0))); return [m, ev]; };
   let [m, ev] = va(0.8, 2.6); assert.equal(vu(ev, 'choc') + vu(ev, 'ecrase'), 0); assert.ok(m.pieds[0].z > 1.1); assert.equal(m.mange, 0);
@@ -103,6 +106,10 @@ test('absents : après huit secondes, l’ordinateur tient le membre, le géant 
 });
 test('yeux : l’ordinateur ne souffle les ordres que s’il tient vraiment les yeux', () => {
   for (const [ia, dit] of [[[2, 3, 4], false], [[1, 2, 3, 4], true]]) { const m = monde(4, { ia, graine: 9 }), ev = []; assert.equal(de(m, 'yeux').id, 1); for (let i = 0; i < 400; i++) { m.geste(m.g[0], { o: 1 }); m.pas(pas); ev.push(...m.ev); m.ev = []; } assert.equal(vu(ev, 'ordre') > 0, dit); assert.ok(m.pieds[0].z + m.pieds[1].z > 1, 'et le géant avance dans les deux cas'); }
+});
+test('yeux : la jambe de l’ordinateur attend les pouces du joueur qui voit la route, et ne part toute seule que s’il les oublie', () => {
+  const m = monde(4, { ia: [2], vide: true }), y = de(m, 'yeux'), g = de(m, 'jambeG'); assert.equal(g.id, 2); const joue = (s, d) => tourner(m, s, () => { g.bouge = -99; m.geste(y, { o: 1 }); if (d !== undefined) m.geste(y, { g: d, d: 0 }); });
+  assert.equal(vu(joue(ABSENT - 0.5), 'leve'), 0, 'il ne lève rien tant qu’on ne lui demande pas'); joue(1, 0.5); assert.ok(m.pieds[0].z > 0.4); joue(0.4, 0); assert.equal(m.pieds[0].h, 0); m.pieds[1].z = m.pieds[0].z + 0.1; assert.equal(vu(joue(ABSENT - 1), 'leve'), 0); assert.ok(vu(joue(4), 'leve') >= 1, 'oublié huit secondes, il repart tout seul');
 });
 test('à l’essai : rien ne casse, rien ne tombe, et chacun voit bouger son membre', () => {
   const m = monde(6, { essai: true }); for (let i = 0; i < 600; i++) { for (const g of m.g) { g.bouge = m.t; m.geste(g, { u: (i % 40 < 20) === (g.role === 'jambeG') ? 1 : 0, p: 1, b: i % 60 < 30 ? 1 : 0, c: i % 50 === 0 ? 1 : 0 }); } m.pas(pas); } assert.equal(m.betises.length, 0); assert.equal(m.mange, 0); assert.equal(m.fini, null); assert.equal(m.z, 0); assert.ok(vu(m.ev, 'pose') > 10 && vu(m.ev, 'cri') > 5); assert.ok(Math.abs(m.a) <= 0.8);
