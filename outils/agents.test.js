@@ -55,6 +55,7 @@ test('le ton suit la limite de l’agent et de la cible, l’alcool seulement ce
     const m = par[c.ref]; if (!m) continue; const lim = (id) => ({ 2: 0, 4: 1 }[id] ?? 2);
     assert.ok(m.ton <= Math.min(c.cible ? Math.min(lim(a.id), lim(c.cible)) : 0), `${a.nom} : ${c.texte}`); if (m.alcool && c.cible) assert.ok(![3, 4].includes(c.cible) || c.cible === 4 && false, c.texte);
   }
+  for (let g = 1; g < 120; g++) for (const a of nuit(6, { ambiance: 1, alcool: true, qui: { 4: { majeur: false, limite: 1 } } }, g).agents()) for (const c of a.cartes) { const m = par[c.ref]; if (!m) continue; assert.equal(m.ton, 0, 'un mineur à la table : ' + c.texte); if (a.id === 4 || c.cible === 4 || !c.cible) assert.ok(!m.alcool, c.texte); }
   assert.throws(() => nuit(3, { ambiance: 2 }).entrer({ id: 9, nom: 'Petit', majeur: false }, T0), /majeurs/);
 });
 
