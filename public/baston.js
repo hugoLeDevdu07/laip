@@ -119,7 +119,7 @@ Modules.baston = (function () {
 
   // ---------- téléphone ----------
   function telephone(s0, live, outils) {
-    var moi = outils.moi, S = s0, T = null, C = null, sc = null, cle = null, vues = {}, plein = null, compte = null, annoncer = null, n = Date.now() % 1e9, ep = null, epCle = '', horloge = PorcelaineDessin.Horloge(), vivant = true, touches = {}, cible = 0, rangs = Ordre(), sansMicro = false, sansGestes = false, bouton = null, vox = 0, net = 0, cri = B.Cri(), souffler = B.Souffle(), hululer = B.Souffle(), souffle = 0, hulule = 0, aigu = B.Aigu(), capt = B.brancher(), place = 0;
+    var moi = outils.moi, S = s0, T = null, C = null, sc = null, cle = null, vues = {}, plein = null, compte = null, annoncer = null, n = Date.now() % 1e9, ep = null, epCle = '', horloge = PorcelaineDessin.Horloge(), vivant = true, touches = {}, cible = 0, rangs = Ordre(), bouton = null, vox = 0, net = 0, cri = B.Cri(), souffler = B.Souffle(), hululer = B.Souffle(), souffle = 0, hulule = 0, aigu = B.Aigu(), capt = B.brancher(), place = 0;
     var bandeau = h('div.bt-bandeau', { role: 'status' }), zone = h('div.bt-zone'), rang = h('b.bt-rang'), detail = h('small'), ruban = Ruban(), alerte = h('div.bt-alerte'), pupitre = h('div.bt-pupitre'), voile = h('div.bt-voile'), reste = h('div.bt-reste'), minuitE = h('div.bt-minuit'), oeil = h('video.bt-oeil', { playsinline: true, muted: true, autoplay: true, 'aria-hidden': 'true' }), miroir = h('div.bt-miroir', {}, oeil, h('span', {}, 'EN DIRECT')); oeil.muted = true;
     var terrain = h('div.bt-terrain', {}, zone, alerte, reste), el = h('main.bt-tel', { style: '--c:' + moi.couleur }, h('div.bt-tete', {}, h('div.bt-moi', {}, rang, detail), ruban.el, Pause.bouton(), h('button.croix', { type: 'button', 'aria-label': 'Menu de la partie', onclick: menu }, '≡')), sablier(), terrain, pupitre, bandeau, miroir, voile, minuitE), veille = Minuit(minuitE, false, s0);
     function toucher(e, f) { if (window.PointerEvent) e.addEventListener('pointerdown', function (x) { x.preventDefault(); x.stopPropagation(); f(x); }); else e.addEventListener('click', f); e.addEventListener('keydown', function (x) { if ((x.key === 'Enter' || x.key === ' ') && !x.repeat) { x.preventDefault(); x.stopPropagation(); f(x); } }); return e; }
@@ -148,20 +148,13 @@ Modules.baston = (function () {
     function photo(q, apres) { if (!enDirect() || cam.la() !== 'avant' || ma[q] >= (q === 'cris' ? 2 : 1)) return; ma[q]++; setTimeout(function () { if (!vivant || cam.la() !== 'avant') return; var x = B.cliche(oeil); if (!x) { ma[q]--; return; } ma.photo = x; geste({ photo: x, q: q === 'cris' ? 'cri' : q }); relancer(miroir, 'flash'); }, apres); }
 
     // ----- la voix -----
-    function auDoigt() { return sansMicro || !Micro.possible(); } function sourd() { return !Micro.analyse || Micro.perdu; }
-    // Une page rechargée en pleine course (un message lu, un appel) a perdu ses gestes et son micro. Le téléphone qui se souvient de l'accord les rend tout seul ; sinon, ce bouton les redemande.
-    function immobile() { return !Capteurs.branche && Capteurs.possible() && !sansGestes; }
-    function reprendre() {
-      if (immobile()) Capteurs.demander().catch(function () { /* cet iPhone veut un doigt : le bouton l'attend */ }); if (sourd() && !auDoigt() && navigator.permissions) navigator.permissions.query({ name: 'microphone' }).then(function (x) { if (vivant && sourd() && x.state === 'granted') return Micro.demander(); }).catch(function () { /* pareil */ });
-    }
-    function boutonMicro() {
-      var dit = null, sourdA = 0, b = bouton = toucherClic(h('button.bt-micro', { type: 'button' }), function () { b.disabled = true; ecrire(b, 'Réponds « Autoriser »'); autoriser(true).then(function () { b.disabled = false; dit = null; if (auDoigt()) { epCle = ''; proclamer('Pas de micro : joue au doigt', 'rouge', 1800); } }); });
-      b.voir = function () { // sans un premier doigt sur la page, un navigateur peut aussi laisser le micro ouvert mais endormi
-        if (b.disabled) return; var t = performance.now(), dort = !sourd() && Son.ctx.state !== 'running'; if (!dort) sourdA = t; var g = immobile(), v = !auDoigt() && (sourd() ? '🎙️ Autoriser le micro' : t - sourdA > 1200 ? '🎙️ Réveiller le micro' : ''), k = g ? v ? 'Activer les gestes et le micro' : 'Activer les gestes' : v || ''; if (k === dit) return; dit = k; ecrire(b, k); b.style.display = k ? '' : 'none';
-      }; b.voir(); return b;
-    }
+    function auDoigt() { return Reprise.dit.micro === false || !Micro.possible(); } function sourd() { return !Micro.analyse || Micro.perdu; }
+    // Ce qui manque pour jouer debout : gestes ou micro, perdus avec une page rechargée en pleine course, ou jamais accordés (Reprise, dans outils.js).
+    function besoins() { return !vivant || !S.moi || !vif(S) ? [] : auDoigt() ? ['mouvement'] : ['mouvement', 'micro']; }
+    // Micro refusé, ou pris ailleurs : on crie du doigt jusqu'au prochain « prêt », qui redemandera.
+    function boutonMicro() { var avant = auDoigt(); return bouton = toucherClic(Reprise.bouton('.bt-micro', function () { if (avant || !sourd()) return; Reprise.noter('micro', false); proclamer('Pas de micro : joue au doigt', 'rouge', 1800); }), function () { /* le bouton s'occupe de tout */ }); }
     // Au bout de dix secondes sans rien entendre, on propose le doigt : personne ne reste bloqué.
-    function secours() { return auDoigt() ? null : toucherClic(h('button.bt-secours', { type: 'button', style: 'display:none' }, 'Le micro n’entend rien ? Jouer au doigt'), function () { sansMicro = true; epCle = ''; }); }
+    function secours() { return auDoigt() ? null : toucherClic(h('button.bt-secours', { type: 'button', style: 'display:none' }, 'Le micro n’entend rien ? Jouer au doigt'), function () { Reprise.noter('micro', false); }); }
     // Le téléphone dit chaque bruit fort qu'il entend, prêt ou non : dans un salon, tous entendent le même cri, et c'est le PC qui trouve de qui il vient (lib/baston-oreille.js). Un souffle dans un ballon n'est pas un cri : on l'écoute sans le dire, sinon celui qui souffle encore quand l'épreuve finit partirait en criant.
     function guetter(t) { var m = mien(), q = m && m[3] > 0 && m[3] < 3 && C ? C.segs[m[4]].q : '', v = sourd() || auDoigt() || !S.moi || S.pause || ['annonce', 'decompte', 'jeu'].indexOf(S.phase) < 0 ? null : cri.mesurer(t, net); if (v !== null && q !== 'ballon') geste({ v: Math.round(v * 1000) / 1000 }); }
     function hurler(k) { if (enJeu(0) && mien()[7] >= 92) geste({ c: k }); } // au doigt ou au clavier
@@ -304,9 +297,9 @@ Modules.baston = (function () {
       var choix = ['Oui', 'Non'].map(function (t, i) { return h('button.bt-photo' + (photoOk === !i ? '.la' : ''), { type: 'button', 'aria-pressed': String(photoOk === !i), onclick: function () { photoOk = !i; choix.forEach(function (b, k) { b.classList.toggle('la', k === i); b.setAttribute('aria-pressed', String(k === i)); }); filmer(voulue()); } }, t); });
       var e = h('div.bt-accords', {}, h('ul', {}, h('li', {}, '📳 bouger', l.m), h('li', {}, '🎙️ crier', l.v), h('li', {}, '📷 scanner', l.c)), S.baston.photos && live.teles > 0 ? h('div.bt-question', { role: 'group', 'aria-label': 'Tes grimaces sur la télé' }, h('b', {}, 'Tes grimaces sur la télé ?'), choix, h('small', {}, 'Trois photos par course, effacées à la fin. Le son et la vidéo restent dans ton téléphone.')) : h('small', {}, 'Le son et l’image ne sortent pas de ton téléphone.')); e.voir = voir; voir(); return e;
     }
-    function autoriser(vite) { // dans le clic : l'iPhone ne montre la demande qu'à ce moment. vite : en pleine course, la caméra attendra la prochaine
-      sansMicro = false; if (Micro.flux) Son.debloquer(true); if (!Son.actif && !live.teles && S.hote === moi.id) Son.ouvrir(true); var p = Promise.resolve(); if (!Capteurs.actif && Capteurs.possible()) p = Capteurs.demander().catch(function () { sansGestes = true; /* refusé : le doigt marche aussi */ });
-      if (Micro.possible() && sourd()) p = p.then(function () { return Micro.demander(); }).catch(function () { sansMicro = true; }); if (!vite && Camera.possible() && camOk !== true) p = p.then(function () { return cam.ouvrir('avant'); }).then(function () { camOk = true; }).catch(function () { camOk = false; }); return p;
+    function autoriser() { // dans le clic : l'iPhone ne montre la demande qu'à ce moment. Un refus d'hier peut devenir un oui ; le réglage du micro d'un autre jeu ne vaut rien ici
+      Reprise.noter('gain'); if (!Son.actif && !live.teles && S.hote === moi.id) Son.ouvrir(true);
+      return Reprise.demander(['mouvement', 'micro'], true).then(function () { if (sourd()) Reprise.noter('micro', false); if (Camera.possible() && camOk !== true) return cam.ouvrir('avant').then(function () { camOk = true; }).catch(function () { camOk = false; }); });
     }
     function pret(t, accord) {
       var j = joueurDe(S, moi.id); if (!S.moi) return null; if (j && j.pret) return attendre2(); var fait = false;
@@ -342,13 +335,13 @@ Modules.baston = (function () {
     function etat() { var l = S.resultat && S.resultat.lignes[moi.id]; document.body.setAttribute('data-etat', S.phase === 'jeu' ? rangMoi() >= 0 ? 'joue' : 'regarde' : l ? l.ok ? 'gagne' : l.points ? 'attend' : 'perd' : 'attend'); }
     capt.coup = function () { if (S.phase === 'fin' && S.moi) { geste({ toc: 1 }); Effets.vibrer('touche'); } };
     el.addEventListener('touchmove', function (e) { if (vif(S) && e.cancelable && !(e.target.closest && e.target.closest('.bt-voile, .voile'))) e.preventDefault(); }, { passive: false });
-    var garde = veilleur(function () { return S; }); if (vif(S) && S.moi) reprendre();
+    var garde = veilleur(function () { return S; }); if (!vif(S)) Reprise.noter('micro'); /* un refus fait à un autre jeu ne vaut pas ici : « prêt » redemandera */ Reprise.suivre(besoins);
     return { el: el, scene: function () { return sc; }, horloge: horloge,
       trame: function (t) {
         garde.vu(); if (t.raz) { T = null; rangs = Ordre(); place = 0; horloge.raz(); if (sc) sc.recevoir(t); return; } if (t.toast) { if (sc) sc.trinquer(t.toast); if (t.toast.indexOf(moi.id) >= 0) { Effets.vibrer('fin'); proclamer('Tchin !', 'or', 1200); if (Son.actif) Son.jouer([[2093, 0, 0.5], [2637, 0.03, 0.7]]); } return; }
         if (!S.monde || t.m !== S.manche || !t.j) return; horloge.recevoir(t.t); if (sc) sc.recevoir(t); T = t; (t.ev || []).forEach(quand); peindre();
       },
-      fin: function () { vivant = false; if (ep && ep.fin) ep.fin(); if (sc) sc.fin(); garde.fin(); capt.fin(); clearInterval(tic); veille.fin(); clearTimeout(annoncer); Capteurs.leve = null; cam.fin(); Camera.avant = false; if (Micro.flux || Micro.attend) Micro.fermer(); if (compte) compte(); outils.fermer(); if (plein) plein.remove(); document.body.removeAttribute('data-etat'); window.removeEventListener('keydown', clavier); window.removeEventListener('keyup', clavier); },
+      fin: function () { vivant = false; Reprise.suivre(null); if (ep && ep.fin) ep.fin(); if (sc) sc.fin(); garde.fin(); capt.fin(); clearInterval(tic); veille.fin(); clearTimeout(annoncer); Capteurs.leve = null; cam.fin(); Camera.avant = false; if (Micro.flux || Micro.attend) Micro.fermer(); if (compte) compte(); outils.fermer(); if (plein) plein.remove(); document.body.removeAttribute('data-etat'); window.removeEventListener('keydown', clavier); window.removeEventListener('keyup', clavier); },
       maj: function (s, l) {
         S = s; veille.lire(s); if (l) live = l; C = s.monde ? piste(s.monde) : C; el.setAttribute('data-lieu', s.monde ? s.monde.cle : P.LIEUX[s.dernier || 0].cle); monter(); if (s.monde) { T = s.monde.trame; horloge.recevoir(T.t); } if (sc) sc.charger(s); var j = joueurDe(s, moi.id), q = s.phase + s.cle + (j && j.pret) + (s.phase === 'annonce' ? s.baston.photos : '') + (s.phase === 'fin' ? JSON.stringify(s.classement) : s.phase === 'bilan' ? JSON.stringify([s.offre, s.joueurs.map(function (x) { return x.pos; })]) : '');
         if (q !== cle) { var haut = cle && cle.indexOf(s.phase + s.cle) === 0 ? voile.scrollTop : 0; cle = q; var carte = couvrir(); voile.style.display = carte ? '' : 'none'; remplir(voile, carte); voile.scrollTop = haut; if (s.phase !== 'jeu') remplir(bandeau); }
