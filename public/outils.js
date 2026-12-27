@@ -238,6 +238,12 @@ var Ambiance = { cle: null,
 
 setInterval(function () { Son.veiller(); }, 1500);
 
+// Sur iPhone, secouer un téléphone où l'on a écrit son nom ouvre « Annuler la saisie » par-dessus le jeu, même quand le champ n'est plus là.
+// Le moteur de Safari oublie ce qui a été tapé dès qu'un cadre quitte la page : au premier mouvement qui suit la frappe, on en pose un, vide, et on le retire.
+var Saisie = { faite: true, oublier: function () {
+  if (/^(INPUT|TEXTAREA)$/.test((document.activeElement || {}).tagName)) return; Saisie.faite = false;
+  var f = document.createElement('iframe'); f.hidden = true; document.body.appendChild(f); f.remove();
+} };
 // Capteurs de mouvement : seulement en HTTPS, et sur iPhone après un accord explicite.
 var Capteurs = {
   // L'angle du téléphone en degrés, négatif penché à gauche, qu'il soit tenu droit ou presque à plat. null sans capteur.
@@ -246,7 +252,7 @@ var Capteurs = {
     // Entre le téléphone à plat et le téléphone droit, on passe d'une mesure à l'autre en douceur : un saut ici ferait un écart d'un coup.
     k = Capteurs.roulis === null ? 0 : Math.max(0, Math.min(1, (droit - 0.35) / 0.35)); k = k * k * (3 - 2 * k); if (k) { a2 = ((Capteurs.roulis + 180) % 360 + 360) % 360 - 180; if (Math.abs(a2) > 90) a2 -= a2 > 0 ? 180 : -180; a += (a2 - a) * k; } return a;
   },
-  actif: false, beta: 0, gamma: 0, secousse: null, leve: null, tourne: 0, volant: null, roulis: null, agite: 0,
+  actif: false, beta: 0, gamma: 0, secousse: null, leve: null, tourne: 0, volant: null, roulis: null, agite: 0, remueA: 0,
   possible: function () { return window.isSecureContext && 'DeviceMotionEvent' in window; },
   demander: function () {
     var D = window.DeviceMotionEvent, O = window.DeviceOrientationEvent;
@@ -256,9 +262,12 @@ var Capteurs = {
       return O && O.requestPermission ? O.requestPermission().catch(function () { return 'granted'; }) : 'granted';
     }).then(function () {
       if (Capteurs.branche) return; Capteurs.branche = true;
+      window.addEventListener('input', function () { Saisie.faite = true; }, true);
+      // Un téléphone serré dans la main pendant qu'on saute touche son écran tout seul : le son, la pause et le menu attendent qu'il se calme, comme tout ce qui porte la classe « calme ».
+      window.addEventListener('click', function (e) { if (Date.now() - Capteurs.remueA < 1200 && e.target.closest && e.target.closest('.commandes, .croix, .calme')) { e.preventDefault(); e.stopPropagation(); } }, true);
       var lisse = 9.8, dernier = 0;
       window.addEventListener('devicemotion', function (e) {
-        var a = e.accelerationIncludingGravity; if (!a || a.x === null) return;
+        var a = e.accelerationIncludingGravity; if (!a || a.x === null) return; if (Saisie.faite) Saisie.oublier();
         if (!Capteurs.actif) { Capteurs.actif = true; if (Capteurs.suivi) Capteurs.suivi(); } if (Pause.actif()) { Capteurs.vuA = 0; return; }
         var m = Math.sqrt(a.x * a.x + a.y * a.y + a.z * a.z), t = Date.now(), ecart = Math.abs(m - lisse), v = e.rotationRate;
         // Rotation du joueur sur lui-même : la vitesse du gyroscope projetée sur la verticale, donc juste quelle que soit l'inclinaison.
@@ -277,6 +286,7 @@ var Capteurs = {
         }
         // La vivacité du téléphone, en m/s² : ce qui change vite, sans la pesanteur. Une main posée reste sous 0,5 ; elle retombe un quart de seconde après l'arrêt.
         var b = Capteurs.bas = Capteurs.bas || [a.x, a.y, a.z], q = 1 - Math.exp(-dt / 0.15), X = a.x - b[0], Y = a.y - b[1], Z = a.z - b[2]; b[0] += X * q; b[1] += Y * q; b[2] += Z * q; Capteurs.agite += (Math.sqrt(X * X + Y * Y + Z * Z) - Capteurs.agite) * (1 - Math.exp(-dt / 0.12));
+        if (Capteurs.agite > 4) Capteurs.remueA = t; // il bouge pour de bon : on saute, on secoue
         // Un téléphone levé d'un coup : l'accélération vers le haut seule, donc dès le début du geste, et jamais à la retombée.
         var monte = (a.x * g[0] + a.y * g[1] + a.z * g[2]) / (G || 1) - G; if (monte < 2) Capteurs.pret = true; if (monte > 5 && Capteurs.pret && t - (Capteurs.leveA || 0) > 250) { Capteurs.pret = false; Capteurs.leveA = t; if (Capteurs.leve) Capteurs.leve(); }
         lisse += (m - lisse) * 0.08;

@@ -101,6 +101,11 @@ test('ensemble : le même geste, au même instant, vaut bien plus que chacun de 
   const uni = jouer('rideau', [0.1, 0.1, 0.1, 0.1]), epars = jouer('rideau', [-0.22, 0, 0.2, 0.42]); assert.ok(uni.pris > 4); assert.ok(epars.pris < uni.pris * 0.1, `en ordre dispersé, le rideau ne bouge pas : ${epars.pris}`);
   assert.ok(CORDE.ensemble === 2 && PILE.tous === 2 && OREILLERS.ensemble > 1.5 && HOU.ensemble > 1.5 && RIDEAU.colle > 0.5);
 });
+// Un téléphone sur deux n'a pas de micro, ou son joueur n'ose pas crier : la voix aide à tirer et à frapper, elle ne décide pas de l'épreuve.
+test('voix : au rideau et au tambour, une table muette garde plus d’une chance sur deux', () => {
+  const muette = { avant: (m) => m.g.forEach((g) => Object.defineProperty(g, 'c', { get: () => 0, set() {} })) };
+  for (const e of ['rideau', 'hou']) { const T = [2, 4, 8].map((n) => gagnees(e, n, 40, muette)), V = [2, 4, 8].map((n) => gagnees(e, n, 40)); console.log(e.padEnd(10), 'sans voix à 2, 4, 8 :', T.map((x) => Math.round(x * 100)).join(' '), '; avec :', V.map((x) => Math.round(x * 100)).join(' ')); assert.ok(moy(T) > 0.45 && moy(V) > moy(T), e + ' ' + moy(T) + ' ' + moy(V)); }
+});
 test('gant : il se dégonfle, donc on donne tout à la fin, et se retenir pour battre son record coûte plus qu’il ne rapporte', () => {
   const secoue = (quand) => { const m = calme('gant', 2); tourner(m, GANT.attend + GANT.charge + GANT.vole + 0.2, (m) => { if (m.mode === 'charge' && quand(m.mt)) for (const g of m.g) if (Math.round(m.mt * 20) % 4 === 0) m.geste(g, { s: 1 }); }); return m.pris; };
   const tot = secoue((t) => t < 3.5), tard = secoue((t) => t >= 3.5), tout = secoue(() => true); assert.ok(tard > tot * 3 && tout > tard, `${tot}, ${tard}, ${tout}`);
