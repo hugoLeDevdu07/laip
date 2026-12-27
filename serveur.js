@@ -35,6 +35,7 @@ import './lib/comete.js';
 import './lib/coquille.js';
 import './lib/baston.js';
 import './lib/flemme.js';
+import './lib/vivante.js';
 import './lib/marathon.js';
 import './lib/ar.js';
 import './lib/ar-nuit.js';
