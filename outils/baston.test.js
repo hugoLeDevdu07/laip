@@ -146,10 +146,26 @@ test('fin de soirée : à points égaux, le temps départage au centième ; à �
     assert.deepEqual(s.classement.map((c) => c.place), places); assert.equal(new Set(s.classement.map((c) => c.lecon)).size, 2, s.classement.map((c) => c.lecon).join(' / ')); s.fermer();
   }
 });
+test('record : un tampon pour qui bat son propre temps, jamais au premier essai, et les points n’en savent rien', () => {
+  const s = salon(3), courir = (temps) => { clearTimeout(s.minuteur); s.phase = 'jeu'; s.monde.g.forEach((g, i) => { g.temps = temps[i]; }); s.compter(); clearTimeout(s.minuteur); const l = s.joueurs.map((j) => s.resultat.lignes[j.id]); assert.deepEqual(l.map((x) => x.points / s.coef), [4, 2, 0]); return l.map((x) => x.record); }; s.demarrer(); try {
+    assert.deepEqual(courir([70, 72, null]), [false, false, false], 'rien à battre la première fois'); s.prochaine(); assert.deepEqual(courir([71, 71.5, 74]), [false, true, false]); s.prochaine(); assert.deepEqual(courir([69.97, 71.46, 73]), [false, false, true], 'au dixième près, le même temps n’est pas un record');
+  } finally { s.fermer(); }
+});
 test('le vrai minuit fige la course, puis la rend', async () => {
   const s = salon(); s.demarrer(); clearTimeout(s.minuteur); s.jouer(); try {
     s.guetterMinuit(new Date(2026, 11, 31, 23, 59, 40)); assert.equal(s.pause, null); s.guetterMinuit(new Date(2026, 11, 31, 23, 59, 51)); assert.ok(s.pause); const t = s.monde.t; await dors(120); assert.equal(s.monde.t, t); s.guetterMinuit(new Date(2027, 0, 1, 0, 0, 5)); assert.ok(s.pause); s.guetterMinuit(new Date(2027, 0, 1, 0, 0, 21)); assert.ok(s.repriseA, 'un 3, 2, 1, puis on repart'); s.oublierReprise(); s.finirPause(); assert.equal(s.pause, null);
     s.demanderPause(1, true); s.minuit = false; s.guetterMinuit(new Date(2026, 11, 31, 23, 59, 55)); s.guetterMinuit(new Date(2027, 0, 1, 0, 0, 30)); assert.ok(s.pause && !s.repriseA, 'la pause d’un joueur reste la sienne');
+  } finally { s.fermer(); }
+});
+// Le PC retarde de sept secondes, les téléphones non : la télé, les téléphones et la course doivent compter le même minuit.
+test('minuit : tous les écrans comptent à l’heure des téléphones, même si celle du PC est fausse', () => {
+  const s = salon(4); try {
+    assert.equal(s.ecart, 0, 'sans téléphone, l’heure du PC'); const h = (id, d, retard = 0) => s.action(id, { h: Date.now() + d - retard });
+    h(1, 7000, 300); h(1, 7000, 20); h(1, 7000, 900); assert.ok(Math.abs(s.ecart - 6980) < 15, `la moins retardée des trois : ${s.ecart}`); h(2, 45000); assert.ok(Math.abs(s.ecart - 6980) < 15, 'à deux, la plus proche du PC'); h(3, 7100); assert.ok(Math.abs(s.ecart - 7100) < 15, 'à trois, celle du milieu');
+    assert.ok(Math.abs(s.heure() - Date.now() - 7100) < 30); s.action(4, { h: 'midi' }); s.action(4, { h: NaN }); assert.ok(Math.abs(s.ecart - 7100) < 15, 'une heure absurde ne compte pas'); s.montres = new Map(); h(1, 3600000); assert.equal(s.ecart, 0, 'un seul téléphone déréglé d’une heure ne décide pas');
+    const an = P.reveillon(new Date(2026, 11, 31, 23, 59, 53)); assert.deepEqual(an, [7000, 2027]); assert.deepEqual(P.reveillon(new Date(2027, 0, 1, 0, 0, 4)), [-4000, 2027]); assert.equal(P.compte(7000), 7); assert.equal(P.compte(-4000), 0); assert.equal(P.compte(10001), null);
+    const v = s.vue(1).minuit, vrai = P.reveillon(new Date()); if (Math.abs(vrai[0]) < 432e5) assert.ok(Math.abs(v[0] - vrai[0]) < 50 && v[1] === vrai[1]); else assert.equal(v, null, 'rien les autres jours');
+    s.heure = () => new Date(2026, 11, 31, 23, 59, 53); assert.ok(Math.abs(s.vue(null).minuit[0] - 7000) < 5, 'la télé reçoit le temps qui reste'); s.demarrer(); clearTimeout(s.minuteur); s.jouer(); s.guetterMinuit(); assert.ok(s.pause, 'et la course se fige à cette heure-là');
   } finally { s.fermer(); }
 });
 test('photos : un petit JPEG, trois par course au plus, pour la télé seulement, et le chef peut les couper', () => {

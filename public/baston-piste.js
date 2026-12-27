@@ -113,9 +113,11 @@ var BastonPiste = (function () {
   // Le rang en direct. j : une ligne de la trame, [s, x, …, temps]. Les arrivés d'abord, puis le chemin fait.
   function rangs(T) { var k = T.j.map(function (v, i) { return [v[v.length - 1] ? -1e9 + v[v.length - 1] : -v[0], i]; }).sort(function (a, b) { return a[0] - b[0]; }), r = [], p = 1; k.forEach(function (x, i) { if (i && x[0] !== k[i - 1][0]) p = i + 1; r[x[1]] = p; }); return r; }
 
-  // Le passage à la nouvelle année, s'il tombe pendant une partie : les secondes qui restent, de 10 à 1, puis 0 pendant les vingt premières secondes de l'année. Sinon, rien.
-  function minuit(d) { var m = d.getMonth(), j = d.getDate(), h = d.getHours(), n = d.getMinutes(), s = d.getSeconds(); return m === 11 && j === 31 && h === 23 && n === 59 && s >= 50 ? 60 - s : m === 0 && j === 1 && h === 0 && n === 0 && s < 20 ? 0 : null; }
+  // Le passage à la nouvelle année, s'il tombe pendant une partie. reveillon : combien de millisecondes il reste (moins que zéro juste après), et l'année qui commence.
+  // compte : ce qu'on affiche alors, de 10 à 1, puis 0 pendant les vingt premières secondes de l'année. Sinon, rien.
+  function reveillon(d) { var an = d.getFullYear() + (d.getMonth() ? 1 : 0); return [new Date(an, 0, 1) - d, an]; } function compte(ms) { return ms > 10000 || ms <= -20000 ? null : ms > 0 ? Math.ceil(ms / 1000) : 0; }
+  function minuit(d) { return compte(reveillon(d)[0]); }
 
-  return { minuit: minuit, LARGE: LARGE, LIRE: LIRE, BARRE: BARRE, LONGUEURS: LONGUEURS, LIEUX: LIEUX, EPREUVES: EPREUVES, NEZ: NEZ, CAISSE: CAISSE, GUICHET: GUICHET, ouvertes: ouvertes, allee: allee, suite: suite, borne: borne, doux: doux, melange: melange, programme: programme, parcours: parcours, mamie: mamie, ballon: ballon, gonfle: gonfle, voie: voie, balai: balai, PREVIENT: PREVIENT, passage: passage, regard: regard, articles: articles, sensGuirlande: sensGuirlande, braquer: braquer, couloir: couloir, rangs: rangs };
+  return { minuit: minuit, reveillon: reveillon, compte: compte, LARGE: LARGE, LIRE: LIRE, BARRE: BARRE, LONGUEURS: LONGUEURS, LIEUX: LIEUX, EPREUVES: EPREUVES, NEZ: NEZ, CAISSE: CAISSE, GUICHET: GUICHET, ouvertes: ouvertes, allee: allee, suite: suite, borne: borne, doux: doux, melange: melange, programme: programme, parcours: parcours, mamie: mamie, ballon: ballon, gonfle: gonfle, voie: voie, balai: balai, PREVIENT: PREVIENT, passage: passage, regard: regard, articles: articles, sensGuirlande: sensGuirlande, braquer: braquer, couloir: couloir, rangs: rangs };
 })();
 if (typeof globalThis !== 'undefined') globalThis.BastonPiste = BastonPiste;
