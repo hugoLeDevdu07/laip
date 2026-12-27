@@ -7,18 +7,19 @@ var FlemmeDessin = (function () {
   function mix(a, b, u) { return a + (b - a) * u; }
   function rondT() { var c = document.createElement('canvas'), g, d; c.width = c.height = 64; g = c.getContext('2d'); d = g.createRadialGradient(32, 32, 0, 32, 32, 32); d.addColorStop(0, 'rgba(255,255,255,1)'); d.addColorStop(0.3, 'rgba(255,255,255,.6)'); d.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = d; g.fillRect(0, 0, 64, 64); return new T.CanvasTexture(c); }
 
-  // Où se tient le héros i sur n, dans chaque épreuve : [x, z, vers où il regarde]. Au-delà de sept, deux rangs en quinconce.
+  // Où se tient le héros i sur n, dans chaque épreuve : [x, z, vers où il regarde, debout sur un gros livre ?]. Au-delà de sept, deux rangs en quinconce, et celui du fond se hausse : on voit chaque tête.
   function place(e, i, n) {
     var deux = n > 7, r = deux ? i % 2 : 0, m = deux ? Math.ceil(n / 2) : n, k = deux ? i >> 1 : i, u = k - (m - 1) / 2 + (deux ? (r ? 0.25 : -0.25) : 0), s = i % 2 ? 1 : -1, c = i >> 1;
-    if (e === 'gant') return [s * (3.7 + (c % 3) * 1.75), 7.6 - (c % 3) * 0.5 - (c > 2 ? 2 : 0), Math.PI + s * 0.75];
+    if (e === 'gant') return [s * (c > 2 ? 4.55 + (c % 3) * 1.6 : 3.7 + c * 1.75), 7.9 - (c % 3) * 0.5 - (c > 2 ? 2 : 0), Math.PI + s * 0.75, c > 2];
     if (e === 'corde') return [u * Math.min(2.7, 12.6 / m), deux ? (r ? 5.1 : 7) : 6.2, 0];
+    if (e === 'cri' && n > 6) return [-8.5 + (i % 3) * 2 + (Math.floor(i / 3) % 2), 3.4 + Math.floor(i / 3) * 1.9 + (i % 3) * 0.35, 2.1];
     if (e === 'cri') return [-8.2 + (i % 3) * 1.75 + (n < 3 ? 0.8 : 0) + (Math.floor(i / 3) % 2) * 0.85, (n < 4 ? 6 : 4.4) + Math.floor(i / 3) * 1.55 + (i % 3) * 0.4, 2.1];
     if (e === 'tour') return [(i - (n - 1) / 2) * Math.min(1.7, 11.4 / n), 5.4, 0];
     if (e === 'rideau') return [-5.4 + i * Math.min(1.75, 12.4 / n), 7.1 + (i % 2 ? 0.45 : -0.3), -DEMI];
     if (e === 'mort') return [u * Math.min(1.8, 11 / m) + (u > 0 ? 1.4 : -1.4), deux ? (r ? 5.8 : 7.4) : 7, Math.PI];
     if (e === 'oreillers') return [u * Math.min(1.9, 7.4 / m), deux ? (r ? 6.6 : 8.4) : 8, Math.PI];
-    if (e === 'hou') return [u * Math.min(2.7, 13.6 / m), deux ? (r ? 7 : 8.8) : 8.2, Math.PI];
-    return [u * Math.min(2, 13.6 / m), deux ? (r ? 6 : 7.8) : 7.4 - Math.abs(u) * 0.12, 0];
+    if (e === 'hou') return [u * Math.min(2.7, 13.6 / m), deux ? (r ? 7 : 8.8) : 8.2, Math.PI, r];
+    return [u * Math.min(2, 13.6 / m), deux ? (r ? 6 : 7.8) : 7.4 - Math.abs(u) * 0.12, 0, e === 'grace' && r];
   }
 
   // o : { tele, moi, quand(événement) }
@@ -135,9 +136,10 @@ var FlemmeDessin = (function () {
       // Le coup de grâce : chacun s'envole quand son joueur saute, et flotte au ralenti jusqu'à ce que toute la table retombe d'un bloc (flemme-fin.js).
       if (e === 'grace') { if (ph.reste < 2.35 - i * 0.04 && (a.j.bot || a.j.connecte === false) || ph.reste < 0.3) a.envol = 1; if (a.envol) { a.y0 = Math.max(0.02, vers(a.y0, 3.1 + Math.sin(tt * 3 + i) * 0.12, dt, 9)); a.vy = 0; } } else a.envol = 0;
       // Un saut : une vraie parabole, 0,42 s en l'air pour 1,1 de haut.
-      if (a.vy || a.y0 > 0) { a.vy -= (a.g0 || 50) * dt; a.y0 += a.vy * dt; if (a.y0 <= 0) { a.y0 = 0; a.vy = 0; a.ecrase = 0.16; fumee(a.x, 0.15, a.z, 1, '#ffe8d0', 1.4, { taille: 0.7, vie: 0.4 }); } } a.ecrase = Math.max(0, (a.ecrase || 0) - dt);
+      if (a.vy || a.y0 > 0) { a.vy -= (a.g0 || 50) * dt; a.y0 += a.vy * dt; if (a.y0 <= 0) { a.y0 = 0; a.vy = 0; a.ecrase = 0.16; fumee(a.x, (pl[3] ? 0.95 : 0) + 0.15, a.z, 1, '#ffe8d0', 1.4, { taille: 0.7, vie: 0.4 }); } } a.ecrase = Math.max(0, (a.ecrase || 0) - dt);
       for (k = 0; k < 16; k++) V[k] = DEBOUT[k]; var res = Math.sin(t * 5.4); V[12] += res * 0.025; V[1] += res * 0.04; V[4] += res * 0.04; V[15] = 1 + res * 0.012;
       var bouger = ph.bouge, tests = a.essai > 0; a.essai = Math.max(0, (a.essai || 0) - dt);
+      if (pl[3]) { py = a.sol = 0.95; poser('livre', px, 0.475, pz, 0, ry + 0.2 * (i % 3 - 1), 0, 1.9, 0.95, 1.6, ['#3f7fd0', '#e0503f', '#4fae6a', '#d99a2f', '#a45fd0', '#2fa8a0'][i % 6]); }
       if (ph.joie || a.joie > 0) { s = Math.sin(t * 9); u = Math.abs(Math.sin(t * 5.2)); V[0] = -0.62 - s * 0.12; V[1] = 2.35; V[2] = 0.1; V[3] = 0.62 - s * 0.12; V[4] = 2.35; V[5] = 0.1; if (!a.y0) py += u * 0.55; V[7] = V[10] = u > 0.3 ? 0.12 : 0; V[14] = s * 0.1; if (ph.joie) ry = ph.face ? 0 : ry; }
       else if (ph.dodo || a.dort) { v = 5; V[0] = -0.55; V[1] = 1.5; V[2] = 0.2; V[3] = 0.55; V[4] = 1.5; V[5] = 0.2; V[12] = 0.86; V[15] = 1 + Math.sin(t * 1.7) * 0.03; if (e !== 'tour') { V[13] = -1.42; py += 0.36; pz += 1.1 * Math.cos(ry); } else V[13] = 0.5; }
       else if (e === 'gant') { a.pompe = true; u = Math.cos(a.ph) * (a.tg < 0.5 ? 1 : Math.max(0, 1 - (a.tg - 0.5) * 3)); V[0] = -0.17; V[3] = 0.17; V[1] = V[4] = 1.12 + u * 0.32; V[2] = V[5] = 0.52; V[12] = 0.7 + u * 0.1; V[13] = 0.3 - u * 0.2; V[6] = -0.34; V[9] = 0.34; a.main = V[1]; v = 30; }
@@ -289,16 +291,24 @@ var FlemmeDessin = (function () {
     // La caméra de chaque épreuve : [x, y, z, cible x, y, z, angle]. Pendant l'annonce et les bilans, une carte prend la moitié droite de la télé, ou le bas du téléphone :
     // la caméra recule un peu, et toute l'image glisse dans la place qui reste.
     var CAMS = { gant: [0, 7, 26, 0, 4.5, 0, 37], corde: [0, 5.4, 25.5, 0, 4.5, 0, 37], cri: [-4.6, 5.6, 25.5, 0.4, 4.2, 0, 38], tour: [0, 6, 26, 0, 4.2, 0, 38], oreillers: [0, 8.6, 25.5, 0, 4.1, 0, 38], rideau: [-4.4, 6.4, 25.5, -5, 4.3, -1, 40], hou: [0, 5, 25, 0, 4.8, 0, 38], grace: [6.5, 2.6, 21, 0, 4, 0, 40] };
+    // Sur un écran étroit (un téléphone sans télé), la caméra se décale puis recule, juste assez pour que toute la table tienne dans l'image. Chacun doit se voir.
+    function tenir(l, asp, e) {
+      var fx = l[3] - l[0], fz = l[5] - l[2], m = Math.hypot(fx, fz), bord = Math.tan(l[6] * 0.00873) * asp * 0.98, lo = -0.7 * bord, hi = 0.7 * bord, loin = 0, n = ordre.length, demi, cote, recul; fx /= m; fz /= m;
+      for (var i = 0; i < n; i++) { var p = place(e, i, n), x = p[0] - l[0], z = p[1] - l[2], d = x * fx + z * fz, s = z * fx - x * fz; lo = Math.min(lo, (s - 1.35) / d); hi = Math.max(hi, (s + 1.35) / d); loin += d / n; }
+      demi = (hi - lo) / 2; cote = (demi > bord ? (hi + lo) / 2 : Math.max(0, hi - bord) + Math.min(0, lo + bord)) * loin; recul = Math.max(0, demi / bord - 1) * loin;
+      l[0] -= fz * cote + fx * recul; l[2] += fx * cote - fz * recul; l[3] -= fz * cote; l[5] += fx * cote;
+    }
     function cadrer(dt, ph) {
-      var asp = larg / haut, c = camera, p = S.phase, t = tt - phaseA, l = (CAMS[ph.scene] || CAMS.hou).slice(), vite = 3, carte = ['annonce', 'bilan', 'fin'].indexOf(p) >= 0, cote = o.tele && carte, large = asp > 1.25; if (ph.scene === 'mort') l = fin.camera(t, ph); if (ph.scene === 'tour') { l[1] += (w ? w.top : 0) * 0.62; l[4] += (w ? w.top : 0) * 0.52; } if (ph.scene === 'hou' && ph.jeu) { l[2] -= 1.6 * Math.min(1, hS / 24); l[1] -= 0.6 * Math.min(1, hS / 24); }
-      if (cote) { [0, 1, 2].forEach(function (i) { l[i] = l[i + 3] + (l[i] - l[i + 3]) * 1.3; }); l[0] += Math.sin(t * 0.2) * 1.2 - (ph.scene === 'cri' ? 2.4 : 0); if (ph.scene === 'cri') l[3] -= 3; } if (p === 'decompte') { vite = 2.6; } if (p === 'jeu') vite = 4; if (!large) l[6] = Math.min(62, 2 * Math.atan(Math.tan(l[6] * 0.00873) * Math.max(1, 1.28 / asp)) * 57.3);
+      var asp = larg / haut, c = camera, p = S.phase, t = tt - phaseA, l = (CAMS[ph.scene] || CAMS.hou).slice(), vite = 3, carte = ['annonce', 'bilan', 'fin'].indexOf(p) >= 0, cote = o.tele && carte, large = asp > 1.25; if (ph.scene === 'mort') l = fin.camera(t, ph); if (ph.scene === 'tour') { l[1] += (w ? w.top : 0) * 0.62; l[4] += (w ? w.top : 0) * 0.52; } if (ordre.length > 6 && (ph.scene === 'cri' || ph.scene === 'gant')) { var cri = ph.scene === 'cri' ? 1 : 0; l[1] += 3.2 * cri; l[2] += 0.8 + 0.7 * cri; l[4] -= ordre.length > 9 ? 0.5 + 0.7 * cri : 0.4; } if (ph.scene === 'hou' && ph.jeu) { l[2] -= 1.6 * Math.min(1, hS / 24); l[1] -= 0.6 * Math.min(1, hS / 24); }
+      if (cote) { [0, 1, 2].forEach(function (i) { l[i] = l[i + 3] + (l[i] - l[i + 3]) * 1.3; }); l[0] += Math.sin(t * 0.2) * 1.2 - (ph.scene === 'cri' ? 2.4 : 0); if (ph.scene === 'cri') l[3] -= 3; } if (p === 'decompte') { vite = 2.6; } if (p === 'jeu') vite = 4; if (!large) { l[6] = Math.min(62, 2 * Math.atan(Math.tan(l[6] * 0.00873) * Math.max(1, 1.28 / asp)) * 57.3); if (ordre.length && ph.scene !== 'mort') tenir(l, asp, ph.e); }
       if (t < 0.05 && (p === 'annonce' && S.essai <= 1 || c.neuve === undefined)) { vite = 99; c.neuve = 1; } var kk = vite > 90 ? 1 : 1 - Math.exp(-dt * vite); ['x', 'y', 'z', 'tx', 'ty', 'tz', 'f'].forEach(function (n, i) { c[n] += (l[i] - c[n]) * kk; }); c.dx = (c.dx || 0) + ((cote ? 0.24 : 0) - (c.dx || 0)) * kk; c.dy = (c.dy || 0) + ((carte && !cote ? 0.23 : 0) - (c.dy || 0)) * kk; if (fin && ph.scene === 'mort' && fin.coupe) { ['x', 'y', 'z', 'tx', 'ty', 'tz', 'f'].forEach(function (n, i) { c[n] = l[i]; }); fin.coupe = false; }
       secoue = Math.max(0, secoue - dt * 1.9); var b = calme ? 0 : secoue * secoue * 0.5; cam.fov = c.f; cam.position.set(c.x + Math.sin(tt * 61) * b, c.y + Math.sin(tt * 73 + 1) * b, c.z); cam.lookAt(c.tx + Math.sin(tt * 57) * b * 0.6, c.ty + Math.sin(tt * 69) * b * 0.6, c.tz); if (c.dx + c.dy > 0.002) cam.setViewOffset(larg, haut, c.dx * larg, c.dy * haut, larg, haut); else if (cam.view && cam.view.enabled) cam.clearViewOffset(); else cam.updateProjectionMatrix(); cam.updateMatrixWorld(); HP.value = haut / (2 * Math.tan(c.f * Math.PI / 360));
     }
-    // Les prénoms : au début, à la fin, et sur ceux qui dorment. En plein effort, chacun se reconnaît à sa tête et à sa couleur.
+    // Les prénoms : au début, à la fin, et sur ceux qui dorment. En plein effort, chacun se reconnaît à sa tête et à sa couleur. À plus de six, ceux de devant l'ont sous les pieds : il ne cache pas la tête de ceux de derrière.
     function etiqueter(ph) {
-      var l = [], wi = boite.clientWidth, k = boite.clientHeight, p = S.phase; ordre.forEach(function (id) { var e = etiq[id], a = A[id]; if (!e || !a) return; var voir = p === 'decompte' || p === 'arret' || p === 'grace' || p === 'jeu' && (hS < 5 || a.dort) || !o.tele && id === o.moi || (ph.scene === 'mort' && fin && fin.noms()); if (!voir) { e.style.opacity = 0; return; } var tx = a.dort ? '💤 ' + a.j.nom : e.texte; if (e.textContent !== tx) { e.textContent = tx; e.l = 0; } V1.set(a.tx, a.ty + 0.95 * a.P[15], a.tz).project(cam); l.push({ e: e, x: (V1.x + 1) * wi / 2, y: (1 - V1.y) * k / 2, l: e.l || (e.l = e.offsetWidth || 60) }); });
-      l.sort(function (a, b) { return b.y - a.y; }); var hl = o.tele ? k * 0.042 : 19; l.forEach(function (a, i) { for (var n = 0, z = 0; n < i; n++) { var b = l[n]; if (Math.abs(a.x - b.x) < (a.l + b.l) / 2 + 2 && Math.abs(a.y - b.y) < hl - 0.5) { a.y = b.y - hl; if (z++ < 9) n = -1; } } a.e.style.opacity = a.x > 4 && a.x < wi - 4 ? 1 : 0; a.e.style.transform = 'translate(' + Math.round(a.x) + 'px,' + Math.round(a.y) + 'px) translate(-50%,-100%)'; });
+      var l = [], wi = boite.clientWidth, k = boite.clientHeight, p = S.phase, hl = o.tele ? k * 0.042 : 19, devant = ordre.length > 6 && ph.scene !== 'mort', milieu = 0; ordre.forEach(function (id) { milieu += A[id] ? A[id].z / ordre.length : 0; });
+      ordre.forEach(function (id) { var e = etiq[id], a = A[id]; if (!e || !a) return; var voir = p === 'decompte' || p === 'arret' || p === 'grace' || p === 'jeu' && (hS < 5 || a.dort) || !o.tele && id === o.moi || (ph.scene === 'mort' && fin && fin.noms()); if (!voir) { e.style.opacity = 0; return; } var tx = a.dort ? '💤 ' + a.j.nom : e.texte; if (e.textContent !== tx) { e.textContent = tx; e.l = 0; } var bas = devant && a.z > milieu + 0.3; if (bas) V1.set(a.x, 0, a.z); else V1.set(a.tx, a.ty + 0.95 * a.P[15], a.tz); V1.project(cam); l.push({ e: e, x: (V1.x + 1) * wi / 2, y: (1 - V1.y) * k / 2 + (bas ? hl + 2 : 0), s: bas ? 1 : -1, l: e.l || (e.l = e.offsetWidth || 60) }); });
+      l.sort(function (a, b) { return a.s - b.s || (a.y - b.y) * a.s; }); l.forEach(function (a, i) { for (var n = 0, z = 0; n < i; n++) { var b = l[n]; if (Math.abs(a.x - b.x) < (a.l + b.l) / 2 + 2 && Math.abs(a.y - b.y) < hl - 0.5) { a.y = b.y + hl * a.s; if (z++ < 9) n = -1; } } a.e.style.opacity = a.x > 4 && a.x < wi - 4 ? 1 : 0; a.e.style.transform = 'translate(' + Math.round(a.x) + 'px,' + Math.round(Math.min(a.y, k - 3)) + 'px) translate(-50%,-100%)'; });
     }
     function taille() { var l = boite.clientWidth, y = boite.clientHeight; if (!l || !y) return false; var r = Math.min(window.devicePixelRatio || 1, q > 1 ? 1.5 : 1.75) * finesse, wi = Math.round(l * r), k = Math.round(y * r); if (q > 1 && wi > 1920 * finesse) { k = Math.round(k * 1920 * finesse / wi); wi = Math.round(1920 * finesse); } if (wi === larg && k === haut) return true; larg = wi; haut = k; R.setPixelRatio(1); R.setSize(wi, k, false); cam.aspect = wi / k; if (post) post.taille(wi, k); return true; }
     // Les matériaux se préparent d'abord en arrière-plan : la page reste vivante. Puis tout ce qui surgira est dessiné une fois avant la première image.
