@@ -24,6 +24,7 @@ import './lib/ascenseur.js';
 import './lib/spiritueux.js';
 import './lib/toz.js';
 import './lib/undercover.js';
+import './lib/faussenote.js';
 import './lib/comptoirs.js';
 import './lib/colosse.js';
 import './lib/noel.js';
@@ -205,6 +206,7 @@ const API = {
   'POST /api/ar/code': async (req, url) => { const id = moi(req, url); await corps(req); for (const [k, x] of codes) if (x.fin < Date.now() || x.id === id) codes.delete(k); const code = randomBytes(12).toString('hex'); codes.set(code, { id, fin: Date.now() + 120000 }); return { code, serveur: urls().http }; },
   'POST /api/ar/entrer': async (req) => { const b = await corps(req), x = codes.get(String(b.code)); codes.delete(String(b.code)); if (!x || x.fin < Date.now() || !db.joueur(x.id)) throw new Refus('Ce lien a expiré. Touche encore « Ouvrir LAIP AR » sur la page.', 403); return { jeton: db.ouvrirSession(x.id), moi: prive(db.joueur(x.id)) }; },
   'POST /api/erreur': async (req) => { const b = await corps(req); noter(req, 'ERREUR ' + String(b.texte).replace(/\s+/g, ' ').slice(0, 500)); return {}; },
+  'GET /api/heure': () => ({ t: performance.now() }), // l'heure du PC, pour que plusieurs écrans jouent un son ensemble (Fausse Note)
   'POST /api/action': async (req, url) => { const id = moi(req, url); agir(id, await corps(req)); return {}; },
   'POST /api/reactions': async (req, url) => { moi(req, url); const b = await corps(req); try { changerReactions(db, b.liste); } catch (e) { throw new Refus(e.message); } pf.diffuser(); return {}; },
   'POST /api/note': async (req, url) => { // de 1 à 5 étoiles, 0 pour retirer sa note

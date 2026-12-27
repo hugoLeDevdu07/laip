@@ -213,6 +213,7 @@ var Ambiance = { cle: null,
   suivre: function (s) {
     var h = s && s.humeur ? s.humeur : !s || s.phase === 'attente' ? 'attente' : s.phase === 'fin' ? 'fin' : ['mutation', 'regle', 'evenement'].indexOf(s.phase) >= 0 ? 'bete' : ['depart', 'defi', 'manche'].indexOf(s.phase) >= 0 ? 'defi' : 'plateau';
     if (s && s.defi && s.phase === 'defi' && (s.defi.fam === 'voix' || s.defi.fam === 'ballon')) h = null; // le micro n'entendrait que la musique
+    if (h === 'silence') h = null; // le jeu fait lui-même toute la musique (Fausse Note)
     if (s) Musique.volume(s.options.volume);
     Musique.jouer(s && (!s.options.musique || s.pause) ? null : h, s ? s.options.style : null);
     if (!s) return; if (s.options.debit) Voix.reglage = { timbre: s.options.timbre, debit: s.options.debit };
