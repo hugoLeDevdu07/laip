@@ -38,6 +38,7 @@ import './lib/baston.js';
 import './lib/flemme.js';
 import './lib/vivante.js';
 import './lib/bebe.js';
+import './lib/criaturas.js';
 import './lib/marathon.js';
 import './lib/ar.js';
 import './lib/ar-nuit.js';

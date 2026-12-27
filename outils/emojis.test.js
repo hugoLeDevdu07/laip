@@ -20,5 +20,5 @@ test('la police des emojis récents ne vient que si l’appareil ne les a pas, e
   const police = readFileSync(new URL('../public/polices/emojis.woff2', import.meta.url)); assert.equal(police.toString('latin1', 0, 4), 'wOF2'); assert.ok(police.length < 200e3);
 });
 test('un dessin nomme toujours une police après system-ui, sinon ses emojis récents restent des carrés', () => {
-  for (const f of ['baston', 'bebe', 'carnaval', 'colosse', 'coquille', 'flemme', 'noel', 'porcelaine', 'vivante', 'volcan', 'wagon']) assert.ok(!/px system-ui'/.test(lire(`public/${f}-dessin.js`)), f);
+  for (const f of ['baston', 'bebe', 'carnaval', 'colosse', 'coquille', 'criaturas', 'flemme', 'noel', 'porcelaine', 'vivante', 'volcan', 'wagon']) assert.ok(!/px system-ui'/.test(lire(`public/${f}-dessin.js`)), f);
 });
