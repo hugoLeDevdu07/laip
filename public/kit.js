@@ -158,8 +158,8 @@ var KIT = (function () {
       c.fillStyle = 'rgba(0,0,0,.32)'; c.beginPath(); c.ellipse(0, 50, 46, 14, 0, 0, 7); c.fill(); if (moi) { c.strokeStyle = '#fff'; c.lineWidth = 6; c.beginPath(); c.ellipse(0, 50, 58, 20, 0, 0, 7); c.stroke(); }
       c.fillStyle = 'rgba(14,10,30,.9)'; c.beginPath(); c.ellipse(-19, 48 - Math.max(0, pas) * 12, 15, 10, 0, 0, 7); c.fill(); c.beginPath(); c.ellipse(19, 48 - Math.max(0, -pas) * 12, 15, 10, 0, 0, 7); c.fill();
       c.translate(0, -Math.abs(pas) * 6 + Math.sin(t * 2.4 + (+id || 0)) * 1.5); c.rotate(r); c.drawImage(corps, -48, -58, 96, 104);
-      c.font = '56px sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillStyle = '#000'; c.fillText(j.emoji, cote * 9, -6);
-      if (o.etourdi) { c.font = '26px sans-serif'; for (var i = 0; i < 3; i++) c.fillText('💫', Math.cos(t * 5 + i * 2.1) * 40, -66 + Math.sin(t * 5 + i * 2.1) * 9); }
+      c.font = '56px sans-serif, Bricolage'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillStyle = '#000'; c.fillText(j.emoji, cote * 9, -6);
+      if (o.etourdi) { c.font = '26px sans-serif, Bricolage'; for (var i = 0; i < 3; i++) c.fillText('💫', Math.cos(t * 5 + i * 2.1) * 40, -66 + Math.sin(t * 5 + i * 2.1) * 9); }
       c.restore();
     },
     // Une gerbe d'étincelles et un texte qui monte, une fois par clé ; kit.effets(c) les peint à la fin du dessin.

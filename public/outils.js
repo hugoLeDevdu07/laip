@@ -93,6 +93,23 @@ var Decompte = { suivre: function (el) {
 } };
 function sablier() { return h('div.sablier', {}, h('i')); }
 
+// Les emojis de 2020 et après (plume, crochet, théière, ninja…) : Windows 10 ne les connaît pas et dessine un carré. On regarde si l'appareil les a, en couleurs ; sinon, une petite police les ajoute.
+// Elle se glisse dans les familles déjà nommées partout, avec les mêmes réglages que Bricolage (style.css), et ne sert que pour ces signes. Un navigateur qui ne sait pas la lire garde son carré.
+// Fonction autonome : cree.js la recopie telle quelle dans le cadre des jeux créés.
+function ajouterEmojis(base) {
+  if (!window.FontFace || !document.fonts || !document.fonts.add) return;
+  var c = document.createElement('canvas'), g = c.getContext('2d', { willReadFrequently: true }); c.width = c.height = 24; if (!g) return;
+  var connu = ['\ud83e\udeb6', '\ud83e\udee8'].every(function (e) { // la plume (2020) et le visage qui tremble (2022)
+    g.clearRect(0, 0, 24, 24); g.fillStyle = '#000'; g.font = '18px sans-serif'; g.fillText(e, 1, 19); var d = g.getImageData(0, 0, 24, 24).data, i;
+    for (i = 0; i < d.length; i += 4) if (d[i + 3] > 90 && Math.max(d[i], d[i + 1], d[i + 2]) > 60) return true; return false;
+  });
+  if (!connu) ['Bricolage', 'Segoe UI Emoji'].forEach(function (nom) {
+    var f = new FontFace(nom, 'url(' + base + '/polices/emojis.woff2) format("woff2") tech(color-COLRv1)', { weight: '200 800', stretch: '75% 100%', unicodeRange: 'U+1F6D6-1F6DF,U+1F6FB-1F6FF,U+1F7F0,U+1F90C,U+1F972,U+1F977-1F979,U+1F9A3-1F9A4,U+1F9AB-1F9AD,U+1F9CB-1F9CC,U+1FA74-1FA77,U+1FA7B-1FA7F,U+1FA83-1FA8F,U+1FA96-1FAFF' });
+    f.load().then(function () { document.fonts.add(f); }, function () { /* navigateur trop ancien */ });
+  });
+}
+try { ajouterEmojis(''); } catch (e) { /* le carré reste */ }
+
 // Sons fabriqués à la volée, sans fichier.
 var Son = { ctx: null, actif: false, coupe: false,
   // Coupé sur ce téléphone seulement : la page ne prend plus du tout le son, et la musique d'une autre application continue. Le choix est retenu.
