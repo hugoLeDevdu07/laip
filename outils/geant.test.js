@@ -106,6 +106,12 @@ test('absents : après huit secondes, l’ordinateur tient le membre, le géant 
   const m = monde(4, { graine: 5, plafond: 500 }), g = de(m, 'jambeG'); for (let i = 0; i < (ABSENT - 1) / pas; i++) m.pas(pas); assert.ok(m.vivant(g)); assert.equal(m.pieds[0].z, 0, 'on attend le joueur'); for (let i = 0; i < 4000 && !m.fini; i++) m.pas(pas); assert.equal(m.fini, 'arrive', 'quatre téléphones posés sur la table'); assert.ok(!m.vivant(g)); m.geste(g, { u: 0.6 }); assert.ok(m.vivant(g));
   const b = monde(6, { vide: true }), y = de(b, 'bouche'); tourner(b, 30, () => {}); y.bouge = 0; assert.ok(b.vivant(y), 'se taire trente secondes, c’est bien jouer'); y.oublis = 2; assert.ok(!b.vivant(y)); b.geste(y, { c: 1 }); assert.ok(b.vivant(y));
 });
+test('jambe d’un joueur immobile : l’ordinateur finit chaque pas qu’il commence, au lieu de piétiner', () => {
+  for (const n of [2, 3, 6]) {
+    let m; const jambe = () => m && m.qui.jambeD[0].id; m = new Monde({ lieu: 'village', niveau: 'doux', graine: 5, plafond: 300, joueurs: ids(n).map((id) => ({ id, adresse: 0.6, ia: () => id !== jambe() })) }); let k = 0;
+    while (!m.fini && m.t < 400) { m.ev = []; m.pas(pas); k += vu(m.ev, 'leve'); } assert.equal(m.fini, 'arrive'); assert.ok(k < 60, `${n} joueurs : ${k} pas`);
+  }
+});
 test('yeux : l’ordinateur ne souffle les ordres que s’il tient vraiment les yeux', () => {
   for (const [ia, dit] of [[[2, 3, 4], false], [[1, 2, 3, 4], true]]) { const m = monde(4, { ia, graine: 9 }), ev = []; assert.equal(de(m, 'yeux').id, 1); for (let i = 0; i < 400; i++) { m.geste(m.g[0], { o: 1 }); m.pas(pas); ev.push(...m.ev); m.ev = []; } assert.equal(vu(ev, 'ordre') > 0, dit); assert.ok(m.pieds[0].z + m.pieds[1].z > 1, 'et le géant avance dans les deux cas'); }
 });
