@@ -40,7 +40,7 @@ var Effets = (function () {
   // ---------- les cris, fabriqués à la volée ----------
   function contexte() { return Son.reveiller() ? Son.ctx : null; }
   // Un limiteur doux : il ne touche qu'aux crêtes, quand deux cris se superposent. Trop serré, il ferait saturer.
-  function sortie(c) { if (!c.effets) { var g = c.createGain(), k = c.createDynamicsCompressor(); k.threshold.value = -5; k.knee.value = 5; k.ratio.value = 12; k.attack.value = 0.002; k.release.value = 0.12; g.gain.value = 0.8; g.connect(k); k.connect(c.destination); c.effets = g; } return c.effets; }
+  function sortie(c) { if (!c.effets) { var g = c.createGain(), k = c.createDynamicsCompressor(); k.threshold.value = -5; k.knee.value = 5; k.ratio.value = 12; k.attack.value = 0.002; k.release.value = 0.12; g.gain.value = 0.8; g.connect(k); Son.emettre(k); c.effets = g; } return c.effets; }
   function gain(c, v) { var g = c.createGain(); g.gain.value = v; return g; }
   function enveloppe(c, t, points) { var g = c.createGain(); g.gain.setValueAtTime(0.0001, t); points.forEach(function (p) { g.gain.linearRampToValueAtTime(Math.max(0.0001, p[1]), t + p[0]); }); return g; }
   function bruit(c, duree) { var n = Math.ceil(c.sampleRate * duree), b = c.createBuffer(1, n, c.sampleRate), d = b.getChannelData(0); for (var i = 0; i < n; i++) d[i] = Math.random() * 2 - 1; var s = c.createBufferSource(); s.buffer = b; return s; }

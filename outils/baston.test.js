@@ -198,11 +198,11 @@ test('à plein volume, le téléphone ne crie pas tout seul, et un vrai cri pass
   const code = readFileSync(new URL('../public/outils.js', import.meta.url), 'utf8'), de = code.indexOf('function Retour()'), Retour = new Function(code.slice(de, code.indexOf('\n}', de) + 2) + '\nreturn Retour;')();
   const DT = 1024 / 48000, W = (d) => 10 ** (d / 10), niveau = (p) => Math.max(0, Math.min(1, (10 * Math.log10(p + 1e-10) + 48) / 40));
   const partie = (retirer, crier) => {
-    const C = B.Cri(), R = Retour(), sons = Array(20).fill(0), n = { seuls: 0, vrais: 0 }; let lance = 0, bip = 99;
+    const C = B.Cri(), R = Retour(), sons = Array(20).fill(0), micro = Array(16).fill(0), n = { seuls: 0, vrais: 0 }; let lance = 0, bip = 99;
     for (let i = 0; i < 90 / DT; i++) {
       const t = i * DT, pret = t - lance >= REGLES.cri.recharge, voix = crier && pret && t - lance > REGLES.cri.recharge + 0.6; bip = pret ? bip + 1 : -1;
       sons.push((bip < 6 ? W(-19 - 7 * bip) : 0) + (i % 170 < 22 ? W(-20 - (i % 170)) : 0)); // le bip, et le bruit d'un choc
-      const p = W(-50) + sons[sons.length - 4] + (voix ? W(-10) : 0), c = C.mesurer(t * 1000, niveau(retirer ? R(DT, p, sons.slice(-16)) : p), pret); if (c !== null) { n[voix ? 'vrais' : 'seuls']++; lance = t; }
+      const p = W(-50) + sons[sons.length - 4] + (voix ? W(-10) : 0), c = (micro.push(p), C.mesurer(t * 1000, niveau(retirer ? R(DT, micro.slice(-16), sons.slice(-16)) : p), pret)); if (c !== null) { n[voix ? 'vrais' : 'seuls']++; lance = t; }
     } return n;
   };
   assert.ok(partie(false, false).seuls > 10, 'sans rien retirer, il crie tout seul'); assert.equal(partie(true, false).seuls, 0); const n = partie(true, true); assert.equal(n.seuls, 0); assert.ok(n.vrais >= 14, `${n.vrais} vrais cris entendus`);
