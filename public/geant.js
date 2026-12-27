@@ -106,8 +106,8 @@ Modules.geant = (function () {
     function tourner() {
       var t = performance.now(), dt = borne((t - tics) / 1000, 0, 0.1), r = genre(), v; tics = t; if (S.pause || document.hidden) return; ecouter(t, dt);
       if (r && (joue() || essaie())) {
-        if (r === 'jambe') { v = doigts.u || 0; if (!v && sent() && g && t - mouvementA < 600) v = leviers.jambe.lire(g, dt, !joue()); if (T && T.e) v = 0; valeur = v; envoyer('u', v, 0.03); if (v > 0.55) valider('haut', function () { return false; }); if (v === 0 && essais.haut) valider('bas', function () { return true; }); }
-        if (r === 'bras') { v = sent() && g && t - mouvementA < 600 && doigts.b === undefined ? leviers.bras.lire(g, dt, essaie()) : regle; valeur = v; envoyer('b', v, 0.02); if (v > 0.8) valider('haut', function () { return false; }); if (v < 0.3 && essais.haut) valider('bas', function () { return true; }); }
+        if (r === 'jambe') { v = doigts.u || 0; if (!v && sent() && g && t - mouvementA < 600) v = leviers.jambe.lire(g, dt, !joue(), !aplomb.gyro()); if (T && T.e) v = 0; valeur = v; envoyer('u', v, 0.03); if (v > 0.55) valider('haut', function () { return false; }); if (v === 0 && essais.haut) valider('bas', function () { return true; }); }
+        if (r === 'bras') { v = sent() && g && t - mouvementA < 600 && doigts.b === undefined ? leviers.bras.lire(g, dt, essaie(), !aplomb.gyro()) : regle; valeur = v; envoyer('b', v, 0.02); if (v > 0.8) valider('haut', function () { return false; }); if (v < 0.3 && essais.haut) valider('bas', function () { return true; }); }
         if (a('yeux')) { [0, 1].forEach(function (i) { if (pouces(i)) { v = T && T.e ? 0 : doigts[i] || 0; envoyer(i ? 'd' : 'g', v, 0.04); if (v) valider(i ? 'droite' : 'gauche', pretYeux); } }); paupieres = !parler() || !joue() ? 1 : borne(paupieres + (t - parleA < 350 ? dt * 5 : t - parleA > 4500 ? -dt / 4 : 0), 0, 1); if (joue()) envoyer('o', paupieres, 0.08); cils.style.setProperty('--o', (1 - Math.max(0.24, paupieres)).toFixed(3)); cils.classList.toggle('gt-dort', paupieres < 0.5); }
         if (a('bassin')) balancer(t, dt);
         if (r === 'bouche') crier(t);
