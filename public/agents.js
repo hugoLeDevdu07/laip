@@ -249,5 +249,5 @@ Modules.agents = (function () {
         h('label', {}, 'Des missions avec des verres ?'), rang([{ v: false, t: 'Non' }, { v: true, t: '🍺 Quelques-unes' }], O.alcool, regler('alcool')), h('p.note', {}, O.alcool ? 'Elles visent seulement les adultes qui boivent. L’abus d’alcool est dangereux pour la santé.' : 'Aucune mission ne parle d’alcool.')]
         : h('p.note', {}, s.heures ? 'Les missions dureront ' + (s.heures === 1 ? 'une heure' : s.heures + ' heures') + '.' : 'Les missions dureront toute la soirée.'));
   }
-  return { icone: '🕶️', affiche: D.affiche, depart: 'Lancer les missions', sobre: true, sansDuree: true, sansRobots: true, signature: function (s) { return [s.heures, s.dejaEnMission]; }, etiquette: function (j, s) { return j.bot ? 'ne jouera pas : une mission se fait en vrai' : j.id === s.hote ? 'hôte' : 'futur agent'; }, attente: attente, telephone: telephone, tele: tele };
+  return { icone: '🕶️', affiche: D.affiche, depart: 'Lancer les missions', sobre: true, sansDuree: true, sansIA: true, signature: function (s) { return [s.heures, s.dejaEnMission]; }, etiquette: function (j, s) { return j.bot ? 'ne jouera pas : une mission se fait en vrai' : j.id === s.hote ? 'hôte' : 'futur agent'; }, attente: attente, telephone: telephone, tele: tele };
 })();
