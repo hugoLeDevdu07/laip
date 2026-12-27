@@ -365,6 +365,28 @@ var Musique = (function () {
         }
         if (m % 8 === 7 && k === 12) { T.souffle(t, 0.05, 0.06, { filtre: 'bandpass', coupe: 2600, q: 2 }); T.cloche([24, 26][Math.floor(m / 8)], t + d, 0.6, 0.05, { rapport: 2.8, brillance: 0.9, claquant: 0.3, salle: 0.4, pan: 0.25 }); } // le tiroir-caisse
       } },
+
+    // L'aérobic des années 80, pour À bas la Flemme ! : la basse saute d'une octave à l'autre, la caisse claire claque dans une grande salle, les cuivres répondent.
+    cardio: { nom: 'Aérobic', icone: '🎽', texte: 'Années 80, basse qui rebondit', niveau: 0.5, salle: 0.5, duree: 1.1, tempo: { attente: 100, plateau: 112, defi: 132, bete: 76, fin: 126 },
+      grille: 'aFCGaFCGFGaaFGCE', accords: { a: [0, 3, 7], F: [-4, 0, 3], C: [3, 7, 10], G: [-2, 2, 5], E: [-5, -1, 2] }, basses: { a: -12, F: -16, C: -9, G: -14, E: -17 },
+      // Un seul air, en seize mesures : durées en doubles croches, un point pour un silence.
+      air: '12:3 10:1 7:2 3:2 7:6 .:2|8:3 7:1 3:2 0:2 3:6 .:2|10:3 7:1 3:2 7:2 10:4 12:2 10:2|7:2 5:2 2:4 .:4 2:2 5:2|12:3 10:1 7:2 3:2 7:4 12:2 15:2|15:3 14:1 12:2 8:2 12:6 .:2|15:3 17:1 15:2 10:2 7:4 10:2 12:2|14:6 .:2 10:2 14:2 17:2 14:2|15:4 12:2 8:2 15:4 12:4|17:4 14:2 10:2 17:4 14:4|19:3 17:1 15:2 12:2 15:2 17:2 19:4|19:6 .:2 12:2 15:2 17:2 19:2|20:4 19:2 15:2 12:4 15:4|19:4 17:2 14:2 10:4 14:4|15:3 14:1 12:2 10:2 7:4 10:4|11:4 8:2 11:2 14:4 .:4',
+      lire: function () { if (this.lu) return this.lu; return (this.lu = this.air.split('|').map(function (l) { var r = {}, t = 0; l.split(' ').forEach(function (x) { var y = x.split(':'); if (y[0] !== '.') r[t] = [+y[0], +y[1]]; t += +y[1]; }); return r; })); },
+      pas: function (M) {
+        var T = M.T, t = M.t, d = M.d, k = M.k, h = M.h, m = M.m % 16, L = this.grille.charAt(m), C = this.accords[L], b = this.basses[L], n = this.lire()[m][k], calme = h === 'attente', dort = h === 'bete', vite = h === 'defi' || h === 'fin', refrain = m >= 8;
+        if (dort) { // elle a gagné : la cassette ralentit, il ne reste que la berceuse
+          if (k % 8 === 0) T.note(C.map(function (c) { return c; }), t, d * 9, 0.05, { onde: 'triangle', coupe: 900, attaque: 0.12, tenue: 0.3, salle: 0.5 }); if (k === 0) T.note(b, t, d * 14, 0.12, { onde: 'sine', attaque: 0.04, tenue: 0.2 });
+          if (n && k % 4 === 0) T.cloche(n[0], t, 1.1, 0.07, { rapport: 4, brillance: 0.5, claquant: 0.12, salle: 0.6 }); return;
+        }
+        if (k % 2 === 0 || vite && k % 4 === 3) { var o = k % 4 === 0 ? 0 : 12; T.note(b + o, t, d * 1.5, o ? 0.13 : 0.19, { onde: 'sawtooth', coupe: 900, vers: 260, pompe: true }); T.note(b + o, t, d * 1.5, 0.1, { onde: 'triangle' }); } // la basse à ressort
+        if (k % 4 === 0) T.grosse(t, calme ? 0.26 : 0.44, { mat: calme, duree: 0.2, pompe: calme ? 0 : 0.3 });
+        if (k % 8 === 4) { T.claire(t, calme ? 0.07 : 0.15, { duree: 0.2, ton: 1700, salle: 0.6 }); if (!calme) T.mains(t, 0.05, { salle: 0.4 }); }
+        if (k % 2 === 0 || vite) T.cymbale(t, k % 4 === 2 ? 0.05 : k % 2 ? 0.018 : 0.022); if (k === 0 && m % 8 === 0 && !calme) T.cymbale(t, 0.06, 1.2); if (m % 8 === 7 && k > 11 && !calme) T.grosse(t, 0.26, { haut: 330 - (k - 12) * 60, bas: 90, duree: 0.16, mat: true, salle: 0.4 }); // les toms tombent avant la reprise
+        if (!calme && [3, 6, 10].indexOf(k) >= 0 && (refrain || m % 2)) T.note(C.map(function (c) { return c + 12; }), t, d * 1.1, 0.026, { onde: 'sawtooth', desaccord: 9, coupe: 3200, vers: 1100, salle: 0.35, pan: 0.25 }); // les cuivres
+        if (k % 2 === 0 && (vite || calme || !refrain)) T.note(C[[0, 1, 2, 1][k / 2 % 4]] + 12, t, d * 1.6, calme ? 0.035 : 0.024, { largeur: 0.25, coupe: 2600, vers: 900, echo: 0.3, pan: k % 4 ? 0.35 : -0.35 }); // l'arpège
+        if (k === 0) T.note(C, t, d * 15, 0.02, { onde: 'sawtooth', desaccord: 12, coupe: 1100, attaque: 0.08, tenue: 0.2, salle: 0.4, pompe: true });
+        if (n && !calme && (vite || refrain)) { var l = d * n[1] * 0.9; T.note(n[0], t, l, 0.072, { onde: 'sawtooth', desaccord: 7, coupe: 2700, vers: 1500, attaque: 0.012, tenue: 0.03, vibre: n[1] > 3 ? 14 : 0, salle: 0.3, echo: 0.18 }); if (h === 'fin') T.note(n[0] - 12, t, l, 0.045, { largeur: 0.5, coupe: 1700, attaque: 0.012, tenue: 0.03, pan: -0.2 }); }
+      } },
   };
 
   // ---------- la lecture ----------

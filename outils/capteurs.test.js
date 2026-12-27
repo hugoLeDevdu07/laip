@@ -7,9 +7,10 @@ import { combinaison } from '../lib/defis.js';
 
 const source = readFileSync(new URL('../public/outils.js', import.meta.url), 'utf8'), rad = Math.PI / 180;
 async function telephone() {
-  const e = {}, w = { isSecureContext: true, DeviceMotionEvent: function () {}, addEventListener: (n, f) => (e[n] = f) };
-  const c = vm.createContext({ window: w, location: { search: '', pathname: '/', hash: '' }, navigator: {}, document: { querySelectorAll: () => [] }, setInterval() {}, setTimeout() {}, console, Math, Date, Promise, performance, Pause: { actif: () => false }, Effets: { vibrer() {}, cri() {} } });
-  vm.runInContext(source, c); await vm.runInContext('Capteurs.demander()', c); return { C: vm.runInContext('Capteurs', c), bouger: e.devicemotion };
+  const e = {}, cadres = [], w = { isSecureContext: true, DeviceMotionEvent: function () {}, addEventListener: (n, f) => (e[n] = f) }, body = { appendChild: (f) => cadres.push(f.nom + ' posé') };
+  const page = { querySelectorAll: () => [], createElement: (nom) => ({ nom, remove: () => cadres.push(nom + ' retiré') }), body, activeElement: null };
+  const c = vm.createContext({ window: w, location: { search: '', pathname: '/', hash: '' }, navigator: {}, document: page, setInterval() {}, setTimeout() {}, console, Math, Date, Promise, performance, Pause: { actif: () => false }, Effets: { vibrer() {}, cri() {} } });
+  vm.runInContext(source, c); await vm.runInContext('Capteurs.demander()', c); return { C: vm.runInContext('Capteurs', c), bouger: e.devicemotion, e, page, cadres };
 }
 const cloche = () => (Math.random() + Math.random() + Math.random() - 1.5) * 1.15;
 // roulis(t) : angle voulu, positif à droite. `pente` : 90 = téléphone vertical, 0 = à plat.
@@ -65,4 +66,17 @@ test('un tour complet est mesuré jusqu’au bout, à gauche comme à droite', a
     }
     const e = Math.abs(Math.abs(C.tourne - depart) - Math.abs(vise)); assert.ok(e < 8, `${ios ? 'iPhone' : 'Android'} pente ${pente}, ${vise}° : ${(C.tourne - depart).toFixed(1)}°`);
   }
+});
+// iPhone : secouer après avoir tapé son nom ouvre « Annuler la saisie ». Un cadre posé puis retiré efface la frappe (essayé dans WebKit), mais jamais pendant qu'on écrit.
+test('le premier mouvement après une frappe la fait oublier, une seule fois', async () => {
+  const T = await telephone(), bouge = () => jouer(T, () => 0, 60, { ios: true, duree: 0.2 }), un = ['iframe posé', 'iframe retiré'];
+  bouge(); assert.deepEqual(T.cadres, un, 'le nom a pu être tapé avant d’activer les capteurs'); bouge(); assert.deepEqual(T.cadres, un);
+  T.page.activeElement = { tagName: 'INPUT' }; T.e.input(); bouge(); assert.deepEqual(T.cadres, un, 'rien pendant qu’on écrit'); T.page.activeElement = null; bouge(); assert.deepEqual(T.cadres, [...un, ...un]);
+});
+// Un téléphone serré dans la main se touche tout seul pendant qu'on saute : ni pause, ni menu. Une main ordinaire, elle, est toujours écoutée.
+test('la pause et le menu n’écoutent pas un téléphone qu’on secoue', async () => {
+  const T = await telephone(); let t = 0; const agiter = (force, duree) => { for (const fin = t + duree; t < fin; t += 1 / 60) T.bouger({ accelerationIncludingGravity: { x: cloche() * 0.4, y: 9.81 + force * Math.sin(t * 38), z: cloche() * 0.4 }, rotationRate: null, timeStamp: 1000 + t * 1000 }); };
+  const toucher = (sorte) => { let garde = true; T.e.click({ target: { closest: (q) => q.includes(sorte) }, preventDefault() {}, stopPropagation() { garde = false; } }); return garde; };
+  agiter(0.6, 1); assert.ok(toucher('.croix'), 'main ordinaire'); agiter(16, 0.6); for (const q of ['.croix', '.commandes', '.calme']) assert.ok(!toucher(q), q); assert.ok(toucher('.principal'), 'les boutons du jeu répondent toujours');
+  T.C.remueA = Date.now() - 1300; assert.ok(toucher('.croix'), 'le calme est revenu');
 });
