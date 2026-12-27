@@ -7,6 +7,8 @@ Le téléphone est la meilleure manette de la soirée : il entend, voit, penche 
 - Le micro reste ouvert du début à la fin de la partie, LAIP s'en charge. Garde le même kit.micro, avec la même clé, dans toutes les phases où l'on écoute, et ne redemande rien au joueur.
 - Un dessin ou un tracé au mouvement : l'inclinaison commande la vitesse du crayon, avec une zone morte au centre, et le joueur voit la pointe même quand elle ne trace pas.
 - Un geste résiste à la triche la plus simple, et tu l'essaies : agiter le poignet ne vaut ni un tour sur soi-même ni un grand coup de bras, et l'ombre d'une main n'est pas un téléphone caché.
+- Un vrai téléphone met jusqu'à une seconde à ouvrir sa caméra ou son micro, alors qu'un essai simulé répond tout de suite : attends sa réponse avant de redemander, sinon chaque demande annule la précédente et rien ne s'ouvre jamais. Essaie avec un délai de 0,7 seconde. Si un capteur ouvert ne donne rien au bout de cinq secondes, un bouton de secours apparaît.
+- Montrer le visage d'un joueur aux autres demande un vrai « oui » : pose la question, et tant qu'il n'a rien choisi, c'est non.
 - Un téléphone que l'on secoue ou que l'on retourne couche son écran tout seul : la manette reste lisible en largeur, et la partie continue.
 - Le même jeu reste juste pour tous : la commande au doigt n'est ni plus forte ni plus rapide que le capteur. La logique borne chaque valeur reçue.
 - Le micro : la force compte, pas les mots. 0,1 est un murmure, 0,4 une voix posée, 0,8 un cri. Tout le monde s'entend dans la pièce : le téléphone du voisin capte un peu ton cri, donc un seuil au-dessus de 0,25. Le silence peut être un danger ou une règle (« chut, il écoute »). Alterne cris et repos : personne ne crie une minute.
