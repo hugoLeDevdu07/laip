@@ -390,18 +390,20 @@ var Musique = (function () {
   };
 
   // ---------- la lecture ----------
-  var humeur = null, choix = null, style = null, table = null, volume = null, pas = 0, prochain = 0, memoire = {}, debut = 0, FORCES = [0, 0.27, 0.55, 0.9], force = 2, bas = false, muette = 0;
+  var humeur = null, choix = null, style = null, table = null, volume = null, pas = 0, prochain = 0, memoire = {}, debut = 0, lance = 0, FORCES = [0, 0.27, 0.55, 0.9], force = 2, bas = false, muette = 0;
   function autre() { return parmi(Object.keys(STYLES).filter(function (s) { return s !== style; })); }
   function niveau() { return muette ? 0 : FORCES[force] * (bas ? 0.3 : 1); }
   function lancer() {
     var c = Son.ctx, S = STYLES[style]; if (table) table.taire(c.currentTime);
-    table = new Table(S, 30 / S.tempo[humeur]); pas = 0; memoire = {}; prochain = c.currentTime + 0.06;
+    table = new Table(S, 30 / S.tempo[humeur]); pas = 0; memoire = {}; lance = c.currentTime; prochain = lance + 0.06; coup();
   }
   function coup() {
     if (!humeur || !Son.actif || !table) return;
     var c = Son.ctx, S = STYLES[style], d = 15 / S.tempo[humeur];
     if (prochain < c.currentTime) prochain = c.currentTime + 0.05;
-    while (prochain < c.currentTime + 0.25) {
+    // Au début d'un morceau, l'écran prépare souvent un décor en 3D et se fige près d'une seconde : sans deux secondes d'avance, la musique s'arrêtait net. Ensuite, un quart de seconde suffit.
+    var loin = c.currentTime + (c.currentTime - lance < 6 ? 2 : 0.25);
+    while (prochain < loin) {
       // Surprise : on change de morceau au bout d'une minute et demie, à la fin d'une phrase.
       if (choix === 'surprise' && pas && pas % 128 === 0 && c.currentTime - debut > 90) { style = autre(); debut = c.currentTime; return lancer(); }
       S.pas({ T: table, t: prochain, d: d, k: pas % 16, m: Math.floor(pas / 16), h: humeur, p: memoire });

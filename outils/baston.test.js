@@ -146,6 +146,11 @@ test('fin de soirée : à points égaux, le temps départage au centième ; à �
     assert.deepEqual(s.classement.map((c) => c.place), places); assert.equal(new Set(s.classement.map((c) => c.lecon)).size, 2, s.classement.map((c) => c.lecon).join(' / ')); s.fermer();
   }
 });
+test('record : un tampon pour qui bat son propre temps, jamais au premier essai, et les points n’en savent rien', () => {
+  const s = salon(3), courir = (temps) => { clearTimeout(s.minuteur); s.phase = 'jeu'; s.monde.g.forEach((g, i) => { g.temps = temps[i]; }); s.compter(); clearTimeout(s.minuteur); const l = s.joueurs.map((j) => s.resultat.lignes[j.id]); assert.deepEqual(l.map((x) => x.points / s.coef), [4, 2, 0]); return l.map((x) => x.record); }; s.demarrer(); try {
+    assert.deepEqual(courir([70, 72, null]), [false, false, false], 'rien à battre la première fois'); s.prochaine(); assert.deepEqual(courir([71, 71.5, 74]), [false, true, false]); s.prochaine(); assert.deepEqual(courir([69.97, 71.46, 73]), [false, false, true], 'au dixième près, le même temps n’est pas un record');
+  } finally { s.fermer(); }
+});
 test('le vrai minuit fige la course, puis la rend', async () => {
   const s = salon(); s.demarrer(); clearTimeout(s.minuteur); s.jouer(); try {
     s.guetterMinuit(new Date(2026, 11, 31, 23, 59, 40)); assert.equal(s.pause, null); s.guetterMinuit(new Date(2026, 11, 31, 23, 59, 51)); assert.ok(s.pause); const t = s.monde.t; await dors(120); assert.equal(s.monde.t, t); s.guetterMinuit(new Date(2027, 0, 1, 0, 0, 5)); assert.ok(s.pause); s.guetterMinuit(new Date(2027, 0, 1, 0, 0, 21)); assert.ok(s.repriseA, 'un 3, 2, 1, puis on repart'); s.oublierReprise(); s.finirPause(); assert.equal(s.pause, null);

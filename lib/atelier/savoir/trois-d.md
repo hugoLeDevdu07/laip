@@ -16,6 +16,7 @@ Pour que ce soit beau et fluide :
 - Chaque circuit ou lieu a sa palette, son ciel et ses obstacles : écris une fonction par lieu, et change la clé de kit.scene3d avec lui.
 - La télé montre tout le terrain ou suit le groupe de tête. Le téléphone, vertical, suit son joueur de près (900 × 900 à 900 × 1200), assez haut pour voir le danger arriver.
 - La caméra de la télé ne fait jamais face à la course et ne se retourne jamais : elle suit de derrière ou de côté, le haut du monde reste en haut, même dans une boucle. D'un joueur à l'autre, coupe franchement au lieu de traverser le décor, et reste au moins quatre secondes sur le même.
+- Qui a fini ne reste pas planté derrière la ligne : les suivants s'y empilent, dans un coin de l'image. Donne à chaque rang d'arrivée sa place, le premier au fond pour que personne ne le traverse. Quand tout le monde est là, une photo de groupe : tous de face dans la même image, le gagnant devant, au milieu.
 - Sous un pont ou dans un tunnel, la caméra descend avec le joueur. LAIP vérifie qu'on voit bien un personnage : construis-les avec s.perso.
 - Chaque lieu a ses propres bêtes et ses propres dangers : une mouette au port, un requin au fond de l'eau. Même règle partout, autre dessin.
 - Un matériau se prépare à son premier dessin, ce qui arrête l'image : crée dans monter tout ce qui apparaîtra plus tard, et laisse-le visible une image.

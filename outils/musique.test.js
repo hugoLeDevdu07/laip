@@ -25,6 +25,16 @@ test('aucune mélodie ne crie : toutes les notes restent sous 3600 hertz', () =>
   }
   assert.ok(haut.porcelaine < 1200, 'le salon de thé reste dans le médium'); assert.ok(haut.carnaval < 1200, 'la fanfare aussi'); assert.ok(haut.hyper < 1200, 'le supermarché aussi'); assert.ok(haut.cardio < 1200, 'et le cours d’aérobic');
 });
+test('la musique tient pendant que l’écran se fige pour préparer un décor en 3D', () => {
+  const src = readFileSync(new URL('../public/musique.js', import.meta.url), 'utf8'), rien = () => {}, reglage = { value: 0, setValueAtTime: rien, linearRampToValueAtTime: rien, exponentialRampToValueAtTime: rien, setTargetAtTime: rien };
+  for (const style of MUSIQUES.filter((s) => s !== 'surprise')) for (const humeur of ['plateau', 'defi']) {
+    let coup = null, t = 5; const notes = [], noeud = () => new Proxy({ connect: rien, disconnect: rien, stop: rien, setPeriodicWave: rien, start: (q) => notes.push(q) }, { get: (o, q) => o[q] || reglage, set: () => true });
+    const ctx = new Proxy({ sampleRate: 100, createBuffer: (v, n) => ({ getChannelData: () => new Float32Array(n) }), createPeriodicWave: rien }, { get: (o, q) => (q === 'currentTime' ? t : o[q] || noeud) });
+    const c = vm.createContext({ Math, Object, Float32Array, setTimeout: rien, setInterval: (f) => { coup = f; }, Son: { actif: true, ctx, sortie: noeud(), reveiller: rien, note: (f, q) => notes.push(q) } }); vm.runInContext(src, c); c.Musique.jouer(humeur, style);
+    const loin = Math.max(...notes) - t; assert.ok(loin > 1.2, `${style} ${humeur} : ${loin.toFixed(2)} s d'avance au départ`); // la télé se fige 0,8 seconde sur un bon PC
+    for (; t < 15; t += 0.09) coup(); assert.ok(Math.max(...notes) - t < 0.5, `${style} ${humeur} : ensuite, la musique suit la partie de près`);
+  }
+});
 test('un style par défaut pour chaque jeu', () => {
   assert.equal(musiqueDe('bete'), 'maison'); assert.equal(musiqueDe('ascenseur'), 'horreur'); assert.equal(musiqueDe('inconnu'), 'maison');
   assert.equal(musiqueDe('neuf', { musique: 'funk' }), 'funk'); assert.equal(musiqueDe('neuf', { musique: 'nawak' }), 'maison'); assert.equal(musiqueDe('cree:x', { style: 'arcade' }), 'arcade');
