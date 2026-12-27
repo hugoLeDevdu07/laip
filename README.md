@@ -10,7 +10,7 @@ Imaginés dans l'atelier de LAIP, puis joués et retravaillés, ils rejoignent l
 
 ![Tortues Turbo : un requin poursuit six tortues de course au fond du récif](docs/images/tortues-turbo.jpg)
 
-De 2 à 12 joueurs, une course de tortues en 3D. La table vote entre dix circuits, du récif au volcan et à l'espace, chacun avec son piège et son prédateur. Dix objets à ramasser et à lancer, dont la pastèque, qui vise le premier.
+De 2 à 12 joueurs, une course de tortues en 3D. La table vote entre quatorze circuits, du récif au manoir hanté et au flipper géant, chacun avec son piège et son prédateur. Dix objets à ramasser et à lancer, dont la pastèque, qui vise le premier.
 
 ### Sprint Hurlant
 
@@ -43,7 +43,7 @@ De 2 à 12 joueurs. Garde le doigt appuyé pour charger, lâche au bon moment, e
 - **Labyrinthe**, **Évasion** et **L'ascenseur** : sortir avant de se faire attraper.
 - **Sumo Néon** : pousser les autres hors du ring, dans neuf lieux en 3D, chacun avec son piège.
 - **Sprint Hurlant** : de 2 à 12, crier dans le micro pour courir, secouer pour grimper, se taire sous l'Œil rouge. Douze lieux en 3D, et des parties de 3, 5 ou 8 courses.
-- **Tortues Turbo** : de 2 à 12, une course de tortues en 3D sur dix circuits à voter, du récif au volcan et à l’espace, chacun avec son piège et son prédateur, et dix objets à ramasser et à lancer.
+- **Tortues Turbo** : de 2 à 12, une course de tortues en 3D sur quatorze circuits à voter, du récif au manoir hanté et au flipper géant, chacun avec son piège et son prédateur, et dix objets à ramasser et à lancer.
 - **Plume contre Gomme** : de 2 à 12, deux équipes en classe, six épreuves de culture générale, des voleurs et une finale qui compte double.
 - **Pas une goutte** : de 5 à 12, un humain se cache à la table des vampires. Son verre plein le trahit.
 - **L'atelier** : décris un jeu en une phrase, Claude Code le programme sur ton PC, LAIP l'essaie, et tu y joues.
