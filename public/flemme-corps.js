@@ -52,10 +52,25 @@ var FlemmeCorps = (function () {
       if (bout === null) { bout = y; return; } var d = y - bout; if (sens && d * sens > 0) { bout = y; return; } if (Math.abs(d) < 16) return; sens = d > 0 ? 1 : -1; bout = y; dit(sens); } };
   }
 
-  // La main qui penche : rien sous 1,5°, tout à 23°. Le zéro s'apprend quand on ne joue pas. C'est la main du funambule de Porcelaine, déjà essayée sur de vrais téléphones.
+  // L'écart entre deux angles du téléphone, à un demi-tour près : la tête en haut ou en bas, c'est pareil.
+  function ecart(a, b) { a -= b; return a - Math.round(a / 180) * 180; }
+
+  // La main qui penche : rien sous 1,5°, tout à 23°. C'est la main du funambule de Porcelaine, déjà essayée sur de vrais téléphones.
+  // Mais devant la télé, le téléphone est serré contre soi : de travers, couché, l'écran vers soi ou vers les autres. « Droit », c'est donc sa position au repos,
+  // quelle qu'elle soit : on l'apprend tant qu'on ne joue pas, et de nouveau pendant qu'on remonte après une chute.
+  // L'écran vers les autres, la gauche et la droite s'échangent. On le devine aux réactions du joueur : si sa main pousse du côté où il tombe déjà, on la lisait à l'envers.
+  // contre : ce que la main devrait retenir, positif à droite, comparé une demi-seconde plus tard, le temps de la télé et le sien. Sans lui, l'écran est sous les yeux : rien à deviner.
+  var DOS = { retard: 0.5, doute: 0.1, sur: 0.4, retourne: 0.25, oubli: 3 };
   function Penche() {
-    var zero = 0;
-    return function (a, joue) { if (a === null) return null; if (!joue) { zero += (borne(a, -20, 20) - zero) * 0.12; return 0; } a -= zero; var u = borne((Math.abs(a) - 1.5) / 22, 0, 1); return (a < 0 ? -1 : 1) * u * (0.7 + 0.3 * u); };
+    var zero = null, sens = 1, sur = DOS.doute, repos = 0, vus = [], t = 0;
+    return function (a, joue, contre, dt) {
+      var d, u, p; if (a === null) return null; t += dt || 0;
+      if (!joue) { zero = zero === null ? a : zero + ecart(a, zero) * 0.12; vus = []; repos += dt || 0; if (repos > DOS.oubli) sur = DOS.doute; return 0; }
+      if (zero === null) zero = a; repos = 0; d = ecart(a, zero); u = borne((Math.abs(d) - 1.5) / 22, 0, 1); p = (d < 0 ? -1 : 1) * u * (0.7 + 0.3 * u); if (typeof contre !== 'number') { sens = 1; return p; }
+      vus.push([t, borne(contre, -1, 1)]); while (vus.length > 1 && vus[1][0] <= t - DOS.retard) vus.shift();
+      if (vus[0][0] <= t - DOS.retard) sur = Math.min(DOS.sur, sur - p * sens * vus[0][1] * dt); if (sur < 0) { sens = -sens; sur = DOS.retourne; }
+      return p * sens;
+    };
   }
 
   // La voix, de 0 (on parle tout bas) à 1 (on hurle). La pièce a son bruit de fond : on l'apprend quand personne ne doit crier, et il retombe dès que ça se calme.
@@ -71,6 +86,6 @@ var FlemmeCorps = (function () {
     var air = 1;
     return function (appuie, dt) { air = borne(air + (appuie ? -dt / SOUFFLE.vide : dt / SOUFFLE.plein), 0, 1); return !appuie ? 0 : air > 0 ? 1 : SOUFFLE.filet; };
   }
-  return { Horloge: Horloge, Saut: Saut, Coup: Coup, Pompe: Pompe, Penche: Penche, Voix: Voix, Souffle: Souffle };
+  return { Horloge: Horloge, Saut: Saut, Coup: Coup, Pompe: Pompe, ecart: ecart, Penche: Penche, Voix: Voix, Souffle: Souffle };
 })();
 if (typeof globalThis !== 'undefined') globalThis.FlemmeCorps = FlemmeCorps;
