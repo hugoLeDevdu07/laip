@@ -62,6 +62,12 @@ test('corps : un coup sec compte une fois, à son départ, et le retour du bras 
     assert.ok(vus / n > 0.95, `${T} s : ${Math.round((vus / n) * 100)} % vus`); assert.ok(faux / n < 0.06, `${T} s : ${Math.round((faux / n) * 100)} % de faux`);
   }
 });
+test('trop mou : qui bouge sans que rien ne soit reconnu l’apprend au deuxième temps, qui saute bien ou ne bouge pas n’entend rien', () => {
+  const temps = Array.from({ length: 12 }, (_, i) => [i, 2000 + i * 1600]), jouer = (agite, saute) => { let n = 0; const M = C.Mou(() => n++); for (let t = 0; t < 20000; t += 33) { for (const b of temps) if (Math.abs(t - b[1] + 160) < 17 && saute(b[0])) M.geste(t); M.suivre(t, temps.filter((b) => b[1] - t < 3000 && t - b[1] < 400), agite); } return n; };
+  assert.equal(jouer(2.5, () => true), 0, 'il saute bien'); assert.equal(jouer(2.5, () => false), 6, 'un mot tous les deux temps'); assert.equal(jouer(0.4, () => false), 0, 'il ne bouge pas : il dort'); assert.equal(jouer(2.5, (i) => i % 2), 0, 'un raté sur deux, on ne dit rien');
+  const m = calme('corde', 2), g = m.g[0], ev = tourner(m, 18, (m) => { if (Math.round(m.t * 20) % 40 === 0) m.geste(g, { m: 1 }); }); assert.ok(vu(ev, 'mou') >= 6 && !g.dort && m.g[1].dort, 'on ne dort pas quand on essaie'); assert.equal(m.pris, 0, 'et ça ne fait mal à personne');
+  for (const e of ['gant', 'corde', 'rideau', 'hou']) assert.ok(R.EPREUVES[e].mou.length < 14, e);
+});
 test('corps : l’heure ignore un Wi-Fi lent, la main penche comme dans Porcelaine, la voix oublie le bruit de la pièce, et le doigt doit respirer', () => {
   const H = C.Horloge(); let pire = 0; for (let t = 0; t < 20000; t += 50) { H.vu(t, t + 5000 + 15 + grain() * 280); pire = t > 2000 ? Math.max(pire, Math.abs(H.lire(t + 5000) - t)) : 0; } assert.ok(pire < 60, `${pire} ms`);
   const P = C.Penche(); for (let i = 0; i < 80; i++) assert.equal(P(6, false), 0); assert.equal(P(7, true), 0, 'une main qui tremble ne penche pas'); assert.ok(P(18, true) > 0.3 && P(18, true) < 0.55); assert.equal(P(6 + 24, true), 1); assert.equal(P(6 - 24, true), -1); assert.equal(P(null, true), null);

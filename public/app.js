@@ -553,11 +553,9 @@
   }
 
   // ---------- démarrage ----------
-  function veiller() {
-    if (!navigator.wakeLock) return;
-    navigator.wakeLock.request('screen').catch(function () { /* refusé en économie d'énergie */ });
-  }
-  document.addEventListener('visibilitychange', function () { if (!document.hidden) { if (moi || page === '/tv') veiller(); if (!flux || flux.readyState === 2 || Date.now() - nouvelles > 9000) { nouvelles = Date.now(); connecter(); } } });
+  function veiller() { if (moi || page === '/tv') Eveil.garder(); }
+  ['touchend', 'click'].forEach(function (t) { document.addEventListener(t, veiller, true); });
+  document.addEventListener('visibilitychange', function () { if (!document.hidden) { veiller(); if (!flux || flux.readyState === 2 || Date.now() - nouvelles > 9000) { nouvelles = Date.now(); connecter(); } } });
   // Les navigateurs n'autorisent le son qu'après un geste : le premier toucher de l'hôte suffit.
   // Chaque téléphone peut crier, même s'il ne joue pas la musique : le premier toucher ouvre le son, dès le hall si une partie attend, donc aussi quand on touche « Rejoindre ».
   function ouvrirCris() { if (moi && live && (live.salon || live.salons.length) && (Effets.prefs.cris || sonore())) Son.debloquer(); }

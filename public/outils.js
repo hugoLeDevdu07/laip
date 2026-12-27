@@ -244,6 +244,12 @@ var Saisie = { faite: true, oublier: function () {
   if (/^(INPUT|TEXTAREA)$/.test((document.activeElement || {}).tagName)) return; Saisie.faite = false;
   var f = document.createElement('iframe'); f.hidden = true; document.body.appendChild(f); f.remove();
 } };
+// L'écran reste allumé : on joue souvent sans toucher son téléphone. Sur iPhone, une page n'y a droit qu'après un vrai toucher, et garde ce droit ensuite :
+// au chargement, Safari refuse sans rien dire. On demande donc de nouveau à chaque toucher, tant que l'écran n'est pas retenu.
+var Eveil = { verrou: null, attend: false, garder: function () {
+  if (!navigator.wakeLock || document.hidden || Eveil.attend || Eveil.verrou && !Eveil.verrou.released) return;
+  Eveil.attend = true; navigator.wakeLock.request('screen').then(function (v) { Eveil.verrou = v; Eveil.attend = false; }, function () { Eveil.attend = false; });
+} };
 // Capteurs de mouvement : seulement en HTTPS, et sur iPhone après un accord explicite.
 var Capteurs = {
   // L'angle du téléphone en degrés, négatif penché à gauche, qu'il soit tenu droit ou presque à plat. null sans capteur.
@@ -279,7 +285,8 @@ var Capteurs = {
         if (Math.sqrt(a.x * a.x + a.y * a.y) > 3) { Capteurs.volant = (Math.atan2(a.x, a.y) * 180 / Math.PI + 360) % 360; }
         // Le même angle, en continu et sans tremblement : le gyroscope donne le mouvement (gamma tourne dans le plan de l'écran),
         // la pesanteur corrige sa dérive tant que le téléphone n'est pas à plat. Positif quand on penche à droite.
-        var plat = Math.sqrt(a.x * a.x + a.y * a.y), brut = -Math.atan2(a.x, a.y) * 180 / Math.PI, tenu = v && v.gamma !== null && v.gamma !== undefined && Capteurs.gyro;
+        // Secoué plus fort que la pesanteur, le téléphone sent celle-ci à l'envers à chaque coup : l'angle dérivait de 60°. On prend alors la pesanteur moyenne, que les coups ne retournent pas. Au calme, rien ne change.
+        var fort = Math.max(0, Math.min(1, (Capteurs.agite - 3) / 3)), px = a.x + (g[0] - a.x) * fort, py = a.y + (g[1] - a.y) * fort, plat = Math.sqrt(px * px + py * py), brut = -Math.atan2(px, py) * 180 / Math.PI, tenu = v && v.gamma !== null && v.gamma !== undefined && Capteurs.gyro;
         if (Capteurs.roulis === null) { if (plat > 3) { Capteurs.roulis = brut; Capteurs.poses = 1; } } else {
           if (tenu) Capteurs.roulis -= v.gamma * dt;
           if (plat > 3) { var d = (brut - Capteurs.roulis) % 360; if (d > 180) d -= 360; if (d < -180) d += 360; Capteurs.poses++; Capteurs.roulis += d * Math.max(1 / Capteurs.poses, Math.min(1, plat / 9.8) * (tenu ? 0.04 : 0.2)); } // les premières mesures font une moyenne : le départ est juste
