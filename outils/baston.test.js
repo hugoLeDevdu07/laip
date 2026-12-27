@@ -7,6 +7,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { Monde, note, REGLES, RESTE } from '../lib/baston-monde.js';
 import { Baston, distinguer, fois } from '../lib/baston.js';
+import { Oreille } from '../lib/baston-oreille.js';
 import { beteVierge } from '../lib/bete.js';
 import { profilVierge } from '../lib/memoire.js';
 import { course, gagnant, tirage } from './baston-mesures.js';
@@ -157,8 +158,12 @@ test('photos : un petit JPEG, trois par course au plus, pour la télé seulement
     s.regler({ photos: false }); s.action(2, { photo: jpeg }); assert.equal(vues(), 4);
   } finally { s.fermer(); }
 });
-test('un cri de canapé : le voisin qui hurle ne fait pas crier mon chariot', () => {
-  const s = salon(); s.demarrer(); clearTimeout(s.minuteur); s.jouer(); try { clearInterval(s.boucle); s.monde.t = 3; s.action(1, { c: 0.9 }); s.action(2, { c: 0.2 }); assert.deepEqual(s.monde.g.map((g) => g.st.cris), [1, 0]); s.monde.t = 4; s.action(2, { c: 0.2 }); assert.equal(s.monde.g[1].st.cris, 1, 'une seconde après, c’est bien le sien'); s.action(1, { n: 5, p: 0.5 }); s.action(1, { n: 4, p: -0.5 }); assert.equal(s.monde.g[0].p, 0.5, 'une mesure en retard ne compte plus'); } finally { s.fermer(); }
+test('un cri : le PC attend que tous les téléphones aient parlé, et une mesure en retard ne compte plus', async () => {
+  const s = salon(); s.demarrer(); clearTimeout(s.minuteur); s.jouer(); try {
+    clearInterval(s.boucle); const cris = () => s.monde.g.map((g) => g.st.cris); s.action(2, { v: 0.62 }); s.action(1, { v: 0.85 }); s.battre(0.05); assert.deepEqual(cris(), [0, 0], 'trop tôt pour juger'); await dors(75); s.battre(0.05); assert.deepEqual(cris(), [1, 0], 'le voisin n’a rien dit, son téléphone a seulement entendu');
+    s.monde.g[0].gorge = 0.95; s.action(1, { v: 0.85 }); await dors(75); for (let i = 0; i < 6; i++) s.battre(0.05); assert.equal(cris()[0], 2, 'un peu trop tôt : il part dès que la voix revient'); s.monde.g[0].gorge = 0.5; s.action(1, { v: 0.85 }); await dors(75); for (let i = 0; i < 60; i++) s.battre(0.05); assert.equal(cris()[0], 2, 'bien trop tôt : perdu');
+    for (const v of ['0.9', -1, 7, NaN, null, {}]) s.action(2, { v }); await dors(75); s.battre(0.05); assert.equal(cris()[1], 0); s.action(1, { n: 5, p: 0.5 }); s.action(1, { n: 4, p: -0.5 }); assert.equal(s.monde.g[0].p, 0.5);
+  } finally { s.fermer(); }
 });
 
 // ---------- les gestes du téléphone ----------
@@ -190,8 +195,20 @@ test('baguette : un vrai coup compte une fois, le bras qui revient et le poignet
   assert.deepEqual(coups((t) => 480 * bosse(t, 0.1, 0.2) - 300 * bosse(t, 0.34, 0.24)), [1]); assert.deepEqual(coups((t) => -480 * bosse(t, 0.1, 0.2)), [-1]); assert.deepEqual(coups((t) => 480 * bosse(t, 0.1, 0.18) - 480 * bosse(t, 0.75, 0.18)), [1, -1]); assert.deepEqual(coups((t) => 480 * bosse(t, 0.1, 0.18) + 480 * bosse(t, 0.75, 0.18)), [1, 1]); assert.deepEqual(coups((t) => 200 * Math.sin(t * 60)), []); assert.deepEqual(coups((t) => 700 * Math.sin(t * 90)), [], 'secouer n’est pas frapper');
 });
 test('voix : un cri tenu part une fois, une porte qui claque non, et la musique de la télé non plus', () => {
-  const cris = (f, s = 3) => { const c = B.Cri(), l = []; for (let t = 0; t < s * 1000; t += 16) { const k = c.mesurer(t, f(t / 1000), true); if (k !== null) l.push(k); } return l; }; const un = cris((t) => (t > 1 && t < 1.6 ? 0.85 : 0.1)); assert.equal(un.length, 1); assert.ok(un[0] > 0.6); assert.equal(cris((t) => (t > 1 && t < 1.05 ? 0.95 : 0.1)).length, 0); assert.equal(cris(() => 0.4).length, 0); assert.ok(cris((t) => (t > 1 && t < 1.6 ? 0.55 : 0.1))[0] < 0.4, 'la force suit la voix');
+  const cris = (f, s = 3) => { const c = B.Cri(), l = []; for (let t = 0; t < s * 1000; t += 16) { const k = c.mesurer(t, f(t / 1000)); if (k !== null) l.push(k); } return l; }; const un = cris((t) => (t > 1 && t < 1.6 ? 0.85 : 0.1)); assert.equal(un.length, 1); assert.ok(Math.abs(un[0] - 0.85) < 0.01, 'la force suit la voix'); assert.equal(cris((t) => (t > 1 && t < 1.05 ? 0.95 : 0.1)).length, 0); assert.equal(cris(() => 0.38).length, 0); assert.equal(cris((t) => (t > 1 && t < 1.4 ? 0.6 : t > 1.4 && t < 1.8 ? 0.85 : 0.1)).length, 2, 'un voisin crie, puis moi par-dessus');
+  for (const pas of [8, 16, 33]) { const c = B.Cri(); let quand = null; for (let t = 0; t < 2000; t += pas) if (c.mesurer(t, t > 1000 ? 0.7 : 0.15) !== null) quand = t; assert.ok(quand > 1080 && quand < 1140, `à ${Math.round(1000 / pas)} images par seconde, reconnu en ${quand - 1000} ms`); }
   const s = B.Souffle(); for (let i = 0; i < 100; i++) assert.equal(s(0.22), 0); assert.ok(s(0.7) > 0.9); const a = B.Aigu(); let v = 0; for (let i = 0; i < 20; i++) v = a(i * 60, 900); assert.ok(v > 0.95); const b = B.Aigu(); for (let i = 0; i < 20; i++) v = b(i * 60, 150); assert.equal(v, 0);
+});
+// Le soir du nouvel an : la tablée rit et parle fort, la chanson monte et descend. Chaque syllabe dure un à deux dixièmes de seconde, et beaucoup montent aussi haut qu'une petite voix qui crie de loin.
+test('une tablée qui parle fort ne fait pas crier les chariots, et on l’entend crier par-dessus', () => {
+  const soiree = (k, crier) => {
+    const h = suite(k * 13 + 5), C = B.Cri(), r = { seuls: 0, vrais: 0, bas: 0 }; let fin = 0, but = 0.3, v = 0.3, vu = -1, haut = 0;
+    for (let t = 0; t < 62; t += 1 / 60) {
+      if (t > fin) { fin = t + 0.08 + 0.2 * h(); but = h() < 0.25 ? 0.22 : 0.32 + 0.2 * h(); } v += (but - v) * 0.4; haut = v > 0.4 ? haut + 1 : 0; if (haut === 6) r.bas++; // six images au-dessus du seuil de base
+      const n = Math.floor(t / 6), u = t - n * 6 - 3, moi = crier && u > 0 && u < 0.6 ? 0.72 + 0.1 * h() : 0, c = C.mesurer(t * 1000, Math.max(v, moi)); if (c === null || t < 2) continue; if (moi || (crier && u > 0 && u < 0.8)) { if (vu !== n) { vu = n; r.vrais++; } } else r.seuls++;
+    } return r;
+  };
+  let seuls = 0, bas = 0; for (let k = 0; k < 6; k++) { const muet = soiree(k, false), voix = soiree(k, true); seuls += muet.seuls / 6; bas += muet.bas / 6; assert.equal(voix.vrais, 10, 'dix cris, dix entendus'); } console.log(`tablée : ${seuls.toFixed(1)} faux cris par minute, ${bas.toFixed(0)} syllabes au-dessus du seuil`); assert.ok(bas > 40, 'une vraie tablée dépasse sans arrêt le seuil de base'); assert.ok(seuls < 3, seuls.toFixed(1) + ' faux cris par minute');
 });
 // Quand la voix revient, le téléphone fait un bip, et il en joue bien d'autres. Son micro les entend aussi fort qu'un cri si le volume est à fond.
 test('à plein volume, le téléphone ne crie pas tout seul, et un vrai cri passe toujours', () => {
@@ -201,11 +218,30 @@ test('à plein volume, le téléphone ne crie pas tout seul, et un vrai cri pass
     const C = B.Cri(), R = Retour(), sons = Array(20).fill(0), micro = Array(16).fill(0), n = { seuls: 0, vrais: 0 }; let lance = 0, bip = 99;
     for (let i = 0; i < 90 / DT; i++) {
       const t = i * DT, pret = t - lance >= REGLES.cri.recharge, voix = crier && pret && t - lance > REGLES.cri.recharge + 0.6; bip = pret ? bip + 1 : -1;
-      sons.push((bip < 6 ? W(-19 - 7 * bip) : 0) + (i % 170 < 22 ? W(-20 - (i % 170)) : 0)); // le bip, et le bruit d'un choc
-      const p = W(-50) + sons[sons.length - 4] + (voix ? W(-10) : 0), c = (micro.push(p), C.mesurer(t * 1000, niveau(retirer ? R(DT, micro.slice(-16), sons.slice(-16)) : p), pret)); if (c !== null) { n[voix ? 'vrais' : 'seuls']++; lance = t; }
+      sons.push((bip < 6 ? W(-19 - 7 * bip) : 0) + (i % 170 < 14 ? W(-20) : 0)); // le bip, et un iPhone qui bourdonne 0,3 s à la place de vibrer
+      const p = W(-50) + sons[sons.length - 4] + (voix ? W(-10) : 0), c = (micro.push(p), C.mesurer(t * 1000, niveau(retirer ? R(DT, micro.slice(-16), sons.slice(-16)) : p))); if (c !== null && pret) { n[voix ? 'vrais' : 'seuls']++; lance = t; }
     } return n;
   };
-  assert.ok(partie(false, false).seuls > 10, 'sans rien retirer, il crie tout seul'); assert.equal(partie(true, false).seuls, 0); const n = partie(true, true); assert.equal(n.seuls, 0); assert.ok(n.vrais >= 14, `${n.vrais} vrais cris entendus`);
+  const nu = partie(false, false).seuls; assert.ok(nu > 10, 'sans rien retirer, il crie tout seul, ' + nu + ' fois'); assert.equal(partie(true, false).seuls, 0); const n = partie(true, true); assert.equal(n.seuls, 0); assert.ok(n.vrais >= 14, `${n.vrais} vrais cris entendus`);
+});
+// Un salon. Le cri de chacun arrive dans sa main 4 à 9 dB plus fort qu'à un mètre, et à tous les autres par les murs, 1 dB plus fort qu'à un mètre. Voix et micros sont tirés au sort. Tout est en décibels.
+test('dans un salon, tous les téléphones entendent le même cri, et il part du chariot de celui qui crie', () => {
+  const W = (d) => 10 ** (d / 10), soiree = (n, k, juger) => {
+    const h = suite(k * 7 + n), J = Array.from({ length: n }, () => ({ voix: 81 + 8 * h(), main: 4 + 5 * h(), micro: -115 + 8 * h(), C: B.Cri(), mur: 1, cri: null, quand: 1 + 3 * h(), pret: 0 })), O = new Oreille(), file = [], r = { voulus: 0, vrais: 0, seuls: 0 }; let tic = 0;
+    const partir = (j, t) => { if (t < j.pret) return; j.pret = t + REGLES.cri.recharge; j.quand = j.pret + 0.4 + 3 * h(); if (!j.cri || t > j.cri.a + 1.1) r.seuls++; else if (!j.cri.vu) { j.cri.vu = true; r.vrais++; } };
+    for (let t = 0; t < 60; t += 1 / 60) {
+      const sons = J.map((j) => { if (t > j.quand) { j.cri = { a: t, dB: j.voix + 4 * h(), long: 0.45 + 0.4 * h() }; j.quand = 99; r.voulus++; } const u = j.cri && t - j.cri.a; if (j.cri && u > 1.1 && j.quand === 99) j.quand = Math.max(t + 0.5, j.pret + 0.4 + 3 * h()); return j.cri && u < j.cri.long ? W(j.cri.dB + Math.min(0, u * 200 - 14) - (Math.abs(u - 0.3) < 0.04 ? 7 : 0)) : 0; }), tout = sons.reduce((a, b) => a + b, 0) * W(1);
+      J.forEach((j, i) => { j.mur += (tout - j.mur) * 0.4; const v = Math.max(0, Math.min(1, (10 * Math.log10(j.mur + sons[i] * W(j.main) + W(60 + 3 * h())) + j.micro + h() + 48) / 40)), c = j.C.mesurer(t * 1000, v); if (c !== null) { if (juger) file.push([t + 0.015 + 0.05 * h(), i, c]); else partir(j, t); } });
+      while (file.length && Math.min(...file.map((x) => x[0])) <= t) { file.sort((a, b) => a[0] - b[0]); const [, i, c] = file.shift(); O.entendre(i, c, t); } if (t >= tic) { tic += 0.05; for (const b of O.juger(t)) partir(J[b.id], t); }
+    } return r;
+  };
+  for (const n of [2, 4, 8]) { const s = [false, true].map((juger) => { const r = { voulus: 0, vrais: 0, seuls: 0 }; for (let k = 1; k <= 24 / n; k++) { const x = soiree(n, k, juger); for (const q in r) r[q] += x[q]; } return { seuls: r.seuls / (r.seuls + r.vrais), vrais: r.vrais / r.voulus, nombre: r.vrais }; }), dit = `à ${n} : ` + JSON.stringify(s); console.log(dit);
+    assert.ok(s[0].seuls > 0.35, 'au seuil seul, trop de cris partent tout seuls, ' + dit); assert.ok(s[1].seuls < 0.25 && s[1].seuls < s[0].seuls / 2, dit); assert.ok(s[1].vrais > 0.85, dit); assert.ok(s[1].nombre > s[0].nombre, 'moins de cris volés, donc plus de vrais, ' + dit); }
+});
+test('qui a crié : seul, à deux en même temps, avec un micro bien plus sensible chez le voisin', () => {
+  const O = new Oreille(), dire = (t, ...l) => { l.forEach(([id, v]) => O.entendre(id, v, t)); return O.juger(t + 0.07).map((b) => b.id); }; assert.deepEqual(dire(1, ['a', 0.5]), ['a'], 'seul, une petite voix suffit'); assert.deepEqual(dire(5, ['a', 0.8], ['b', 0.62]), ['a']); assert.deepEqual(dire(9, ['a', 0.8], ['b', 0.78]), ['a', 'b'], 'deux cris à la fois comptent tous les deux'); assert.deepEqual(O.juger(9.2), [], 'jamais deux fois');
+  const S = new Oreille(); let t = 0; const jouer = (...l) => { t += 3; l.forEach(([id, v]) => S.entendre(id, v, t)); return S.juger(t + 0.07).map((b) => b.id); }; // le micro de c entend 8 dB de plus que les autres : au début, il croit crier avec a ou b, puis on le connaît
+  for (let i = 0; i < 14; i++) { jouer(['a', 0.7], ['b', 0.53], ['c', 0.73]); jouer(['b', 0.7], ['a', 0.53], ['c', 0.73]); } assert.deepEqual(jouer(['a', 0.7], ['b', 0.53], ['c', 0.73]), ['a']); assert.deepEqual(jouer(['b', 0.7], ['a', 0.53], ['c', 0.73]), ['b']); assert.deepEqual(jouer(['c', 0.92], ['a', 0.53], ['b', 0.53]), ['c'], 'et quand c crie, c’est bien lui');
 });
 test('se cacher : le noir sous le pull se voit, une ombre non, et dans une pièce trop sombre la caméra passe la main', () => {
   const l = B.Lumiere(); let c; for (let i = 0; i < 8; i++) c = l.mesurer(110); assert.equal(c, false); l.mesurer(60); assert.equal(l.mesurer(60), false); l.mesurer(4); assert.equal(l.mesurer(3), true); l.mesurer(8); assert.equal(l.mesurer(8), true); l.mesurer(90); assert.equal(l.mesurer(95), false); assert.equal(l.aveugle(), false);

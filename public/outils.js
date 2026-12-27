@@ -347,7 +347,7 @@ function Retour() {
 // Micro et caméra : tout est analysé sur le téléphone. Aucun son, aucune image ne part vers le PC.
 // Sur iPhone, une page en mode « playback » (celui du son) n'a pas droit au micro : la demande échoue tout de suite, et un micro déjà ouvert se tait.
 // La page passe donc en « play-and-record » avant de demander, et y reste tant que le micro sert.
-var Micro = { flux: null, analyse: null, sorti: null, attend: null, gain: 1, perdu: false,
+var Micro = { flux: null, analyse: null, pleine: null, nette: null, attend: null, gain: 1, perdu: false,
   possible: function () { return !!(window.isSecureContext && navigator.mediaDevices && navigator.mediaDevices.getUserMedia); },
   regler: function (type) { if (navigator.audioSession) try { navigator.audioSession.type = type || 'play-and-record'; } catch (e) { /* ancien iOS */ } },
   ouvrir: function () { return navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } }); },
@@ -364,9 +364,7 @@ var Micro = { flux: null, analyse: null, sorti: null, attend: null, gain: 1, per
       var c = Son.ctx, muet = c.createGain(); muet.gain.value = 0;
       Micro.source = c.createMediaStreamSource(f); Micro.analyse = c.createAnalyser(); Micro.analyse.fftSize = 2048; Micro.tampon = new Uint8Array(2048);
       Micro.source.connect(Micro.analyse); Micro.analyse.connect(muet); muet.connect(c.destination); // relié à la sortie, à volume nul : sinon certains Safari n'analysent rien
-      // Pour voix : les 340 dernières millisecondes, au micro et au haut-parleur.
-      Micro.passe = c.createAnalyser(); Micro.sorti = c.createAnalyser(); try { Micro.passe.fftSize = Micro.sorti.fftSize = 16384; } catch (e) { /* vieux Safari : 2048 au plus */ } Micro.long = new Uint8Array(Micro.sorti.fftSize);
-      Micro.source.connect(Micro.passe); Micro.passe.connect(muet); Son.temoin.connect(Micro.sorti); Micro.sorti.connect(muet); Micro.retirer = Retour(); Micro.vu = 0;
+      Micro.muet = muet; Micro.pleine = Micro.nette = null; // voix les ouvre au premier appel
       f.getTracks().forEach(function (t) { t.onended = function () { if (Micro.flux === f) Micro.perdu = true; }; });
     });
     Micro.attend.then(fini, rate); return Micro.attend;
@@ -378,15 +376,21 @@ var Micro = { flux: null, analyse: null, sorti: null, attend: null, gain: 1, per
     Micro.analyse.getByteTimeDomainData(Micro.tampon); return Micro.carres(Micro.tampon, 1024);
   },
   carres: function (l, de) { var t = 0, i, x; for (i = de; i < de + 1024; i++) { x = (l[i] - 128) / 128; t += x * x; } return t / 1024; },
+  // De quoi réécouter les 340 dernières millisecondes, au micro et au haut-parleur. coupe : sans ce qui est plus grave que cette fréquence.
+  oreille: function (coupe) {
+    function poste(n) { var c = Son.ctx, a = c.createAnalyser(); try { a.fftSize = 16384; } catch (e) { /* vieux Safari : 2048 au plus */ } if (coupe) [-5.3, 2.3].forEach(function (q) { var f = c.createBiquadFilter(); f.type = 'highpass'; f.frequency.value = coupe; f.Q.value = q; n.connect(f); n = f; }); n.connect(a); a.connect(Micro.muet); return a; }
+    return { entendu: poste(Micro.source), sorti: poste(Son.temoin), retirer: Retour(), vu: 0 };
+  },
+  tranches: function (a) { var l = [], i, x = Micro.long && Micro.long.length === a.fftSize ? Micro.long : Micro.long = new Uint8Array(a.fftSize); a.getByteTimeDomainData(x); for (i = 0; i < x.length; i += 1024) l.push(Micro.carres(x, i)); return l; },
   // Comme niveau, sans ce que le téléphone joue lui-même (musique, bips, voix, cris, bruit des vibrations) : pour un jeu où l'on crie ou souffle pendant que le téléphone fait du bruit. À appeler à chaque image.
-  tranches: function (a) { var l = [], i; a.getByteTimeDomainData(Micro.long); for (i = 0; i < Micro.long.length; i += 1024) l.push(Micro.carres(Micro.long, i)); return l; },
-  voix: function () {
-    if (!Micro.analyse) return 0; var t = performance.now(), dt = Math.min(0.2, (t - (Micro.vu || t)) / 1000), l; Micro.vu = t;
-    Micro.puissance(); l = Micro.tranches(Micro.passe); return Micro.echelle(Micro.retirer(dt, l, Micro.tranches(Micro.sorti))); // puissance remplit aussi le tampon de hauteur
+  // nette : sans les graves non plus. Les basses d'une fête et le vent d'un téléphone secoué passent pour un cri ; un vrai cri n'y perd rien. Pas pour un souffle : il n'est fait que de graves.
+  voix: function (nette) {
+    if (!Micro.analyse) return 0; var q = nette ? 'nette' : 'pleine', o = Micro[q] || (Micro[q] = Micro.oreille(nette ? 400 : 0)), t = performance.now(), dt = Math.min(0.2, (t - (o.vu || t)) / 1000), l; o.vu = t;
+    Micro.puissance(); l = Micro.tranches(o.entendu); return Micro.echelle(o.retirer(dt, l, Micro.tranches(o.sorti))); // puissance remplit aussi le tampon de hauteur
   },
   // La hauteur de la voix entendue à l'instant, en hertz (0 sans note claire). À appeler juste après niveau ou voix, qui remplissent le tampon.
   hauteur: function () { if (!Micro.analyse) return 0; var x = new Float32Array(2048), i; for (i = 0; i < 2048; i++) x[i] = (Micro.tampon[i] - 128) / 128; return Math.round(hauteurDe(x, Son.ctx.sampleRate)); },
-  fermer: function () { if (Micro.flux) Micro.flux.getTracks().forEach(function (t) { t.stop(); }); if (Micro.sorti) try { Son.temoin.disconnect(Micro.sorti); } catch (e) { /* déjà débranché */ } Micro.flux = Micro.analyse = Micro.sorti = null; Micro.lacher(); },
+  fermer: function () { if (Micro.flux) Micro.flux.getTracks().forEach(function (t) { t.stop(); }); if (Micro.pleine || Micro.nette) Son.temoin.disconnect(); Micro.flux = Micro.analyse = Micro.pleine = Micro.nette = null; Micro.lacher(); },
   lacher: function () { if (Son.coupe) Son.rendre(); else if (Son.ctx) Son.debloquer(); } }; // rend au son son mode habituel
 var Camera = { flux: null,
   possible: Micro.possible,
