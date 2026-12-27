@@ -151,8 +151,27 @@ test('un cri de canapé : le voisin qui hurle ne fait pas crier mon chariot', ()
 
 // ---------- les gestes du téléphone ----------
 test('position : la tête en bas, l’écran contre soi, et le téléphone que l’on regarde', () => {
-  assert.ok(B.renverse(B.haut(-80, 0)) && B.renverse(B.haut(-60, 20))); for (const [b, c] of [[50, 0], [90, 0], [20, 30], [0, 0], [70, -40]]) assert.ok(!B.renverse(B.haut(b, c)) && !B.pose(B.haut(b, c)), `${b} ${c}`); assert.ok(B.pose(B.haut(180, 0)) && B.pose(B.haut(165, 10))); assert.ok(!B.pose(B.haut(115, 0)), 'allongé sur un canapé, on ne se cache pas');
+  for (const [b, c] of [[50, 0], [90, 0], [20, 30], [0, 0], [70, -40]]) assert.ok(!B.pose(B.haut(b, c)), `${b} ${c}`); assert.ok(B.pose(B.haut(180, 0)) && B.pose(B.haut(165, 10))); assert.ok(!B.pose(B.haut(115, 0)), 'allongé sur un canapé, on ne se cache pas');
   for (const [b, c] of [[60, 0], [10, 5], [85, 0], [45, 30]]) { const H = B.haut(b, c); assert.ok(Math.abs(H[0] ** 2 + H[1] ** 2 + H[2] ** 2 - 1) < 1e-9); assert.ok(B.tour(H.map((x) => -200 * x), H) > 199, 'tourner à droite est positif, téléphone tenu n’importe comment'); }
+});
+// Un téléphone penché de r degrés à droite, couché en arrière de c, dans une main qui secoue : le poignet tremble, et le téléphone annonce son inclinaison comme un vrai.
+const main2 = (r, c, t = 0, secoue = 0) => { const k = Math.PI / 180, o = secoue * Math.sin(t * 28), R = (r + 5 * o) * k, C = (c + 12 * o) * k, H = [-Math.cos(C) * Math.sin(R), Math.cos(C) * Math.cos(R), Math.sin(C)]; let b = Math.asin(H[1]), g = Math.atan2(-H[0], H[2]); if (Math.abs(g) > Math.PI / 2) { b = Math.PI - b; g = Math.atan2(H[0], -H[2]); } const V = B.haut(b / k, g / k); assert.ok(V.every((x, i) => Math.abs(x - H[i]) < 1e-9)); return V; };
+test('pencher : secoué, un peu de travers ou couché à deux mains comme une barre de chariot, on va tout droit, puis du bon côté', () => {
+  for (const r of [0, 11, -13, 90, 80, -90, -101, 180, 170]) for (const c of [10, 40, 58]) {
+    const V = B.Volant(); let t = 0; const passer = (s, d, f) => { const l = []; for (let i = 0; i < s / 0.06; i++) { t += 0.06; const p = f ? V.repos(main2(r + d, c, t, 0.4), 0.06) : V.tourner(main2(r + d, c, t, 1), 0.06, 24); if (!f && i > 8) l.push(p); } return l; };
+    passer(3, 0, true); const droit = passer(4, 0); assert.ok(Math.abs(moy(droit)) < 0.08 && Math.max(...droit.map(Math.abs)) < 0.4, `${r} ${c} : ${moy(droit).toFixed(2)}`);
+    assert.ok(moy(passer(2, 20)) > 0.4, `${r} ${c} à droite`); assert.ok(moy(passer(2, -20)) < -0.4, `${r} ${c} à gauche`); const trop = Math.min(...passer(2.2, 64)); assert.ok(trop > 0.25, `${r} ${c} penché bien trop fort, on tourne toujours du même côté : ${trop.toFixed(2)}`);
+  }
+  const V = B.Volant(); for (let i = 0; i < 50; i++) V.repos(main2(0, 40), 0.06); let p, n = 0; do { p = V.tourner(main2(-90, 40), 0.06, 24); n++; } while (Math.abs(p) > 0.05 && n < 100); assert.ok(n * 0.06 < 2.7, 'tourné en pleine course, le téléphone est compris'); for (let i = 0; i < 9; i++) p = V.tourner(main2(-70, 40), 0.06, 24); assert.ok(p > 0.5);
+});
+test('secouer : la force compte, dans toutes les directions ; trembler, tourner ou poser le téléphone ne pousse pas', () => {
+  const compter = (force, hz, axe, fps = 60, vire = 0) => { let n = 0; const S = B.Secousse(() => n++), h = suite(9), L = Math.hypot(...axe), dt = 1 / fps; for (let t = 0; t < 9; t += dt) { if (t < 1) n = 0; const c = vire * Math.sign(Math.sin(t * 2)) * Math.PI / 180, u = [-0.77 * Math.sin(c), 0.77 * Math.cos(c), 0.64]; S(1000 + t * 1000, u.map((x, i) => x * 9.81 + axe[i] / L * force * Math.sin(2 * Math.PI * hz * t) + (h() - 0.5) * 0.8)); } return n / 8; };
+  const plein = [[1, 0, 0], [0, 1, 0], [0, 0, 1], [1, 1, 1]].flatMap((axe) => [50, 60, 120].map((fps) => compter(20, 4.5, axe, fps))); assert.ok(Math.min(...plein) > 4.5 && Math.max(...plein) < 5.6, 'à 20 m/s², cinq poussées par seconde partout : ' + plein.map((x) => x.toFixed(1)));
+  const forces = [8, 12, 16, 20, 25].map((f) => compter(f, 4, [0, 0, 1])); forces.forEach((x, i) => assert.ok(!i || x > forces[i - 1] + 0.7, 'plus fort, plus vite : ' + forces.map((y) => y.toFixed(1)))); assert.ok(compter(70, 6, [0, 1, 0]) < 8.3, 'pas plus de huit');
+  assert.equal(compter(0, 4, [0, 1, 0]), 0, 'posé sur la table'); assert.ok(compter(0, 4, [0, 1, 0], 60, 25) < 0.3, 'tourner n’est pas pousser'); assert.ok(compter(8, 7, [1, 0, 0]) < 1.4, 'le poignet qui tremblote');
+});
+test('champagne : secouer ne retourne rien, retourner compte une fois, téléphone droit, couché ou déjà tête en bas', () => {
+  for (const r of [0, 15, 90, -90, 180]) for (const c of [15, 45]) { const f = B.Bouteille(); let t = 0; const passer = (s, d) => { let k = 0; for (let i = 0; i < s / 0.06; i++) { t += 0.06; if (f(main2(r + d, c, t, 1), 0.06)) k++; } return k; }; assert.equal(passer(4, 0), 0); assert.equal(passer(0.3, 180), 1, `${r} ${c}`); assert.equal(passer(2, 180), 0); assert.equal(passer(0.3, 0), 1); }
 });
 test('baguette : un vrai coup compte une fois, le bras qui revient et le poignet qui tremble ne comptent pas', () => {
   const coups = (f, s = 1.4) => { const l = [], b = B.Baguette((c) => l.push(c)); for (let t = 0; t < s * 1000; t += 16) b(t, f(t / 1000)); return l; }, bosse = (t, a, d) => (t > a && t < a + d ? Math.sin((t - a) / d * Math.PI) : 0);
