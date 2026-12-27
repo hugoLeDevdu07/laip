@@ -6,8 +6,10 @@ import { mkdtempSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { ABSENT, HOQUET, Monde, TERRE, VENT, VOIX } from '../lib/geant-monde.js';
-import { NUIT, PART } from '../lib/geant.js';
-import { JEUX } from '../lib/salon.js';
+import { Geant, NUIT, PART } from '../lib/geant.js';
+import { beteVierge } from '../lib/bete.js';
+import { profilVierge } from '../lib/memoire.js';
+import { JEUX, Salon } from '../lib/salon.js';
 import { partie, soiree, tirage } from './geant-mesures.js';
 import '../public/geant-gestes.js';
 
@@ -160,6 +162,28 @@ test('page : tout est chargé, le style ne déborde pas sur les autres jeux, et 
   assert.equal(JEUX.geant.min, 1); assert.equal(JEUX.geant.max, 8);
 });
 
+// ---------- la nuit qui passe, sans réseau ----------
+// Une table sans serveur ni horloge : c'est l'essai qui décide de ce que vaut chaque étape.
+function table0(n) {
+  const rien = () => {}, pf = { bete: beteVierge(), diffuser: rien, evenement: rien, trame: rien, fermerSalon: rien, db: { reglage: () => null, memoriser: rien, enregistrerPartie: () => 1 } }, g = new Geant('S1', pf, { id: 1, pseudo: 'J1', emoji: '🦊', couleur: '#ff6a4d', memoire: profilVierge() }); g.jeu = 'geant';
+  for (let i = 2; i <= n; i++) g.entrer({ id: i, pseudo: 'J' + i, emoji: '🦊', couleur: '#ff6a4d', memoire: profilVierge() }); for (const j of g.joueurs) j.connecte = true; return g;
+}
+test('nuit : chaque étape se compte une fois, pénalité ou pas, et il reste toujours de quoi jouer la dernière', (t) => {
+  for (const [duree, faute] of [['court', 0], ['court', 5], ['long', 0], ['long', 5]]) {
+    const g = table0(4); t.after(() => g.fermer()); g.options.duree = duree; g.reglages.niveau = 'normal'; g.demarrer(); const part = g.part, n = g.programme.length;
+    for (let i = 0; i < n - 1; i++) {
+      const avant = g.nuit, m = g.monde; assert.ok(g.limite > 0 && g.limite <= part * PART.plafond + 1e-9); Object.assign(m, { t: 60, mange: 10, fini: 'arrive' }); m.g[1].betises = faute; m.betises.push(...Array.from({ length: faute }, () => ({ t: 'maison', m: m.g[1].membres[0] }))); assert.equal(m.nuit, 70);
+      g.compter(); assert.ok(Math.abs(avant - g.nuit - 70) < 1e-9, `${avant} puis ${g.nuit}`); assert.equal(g.degats.maison || 0, faute * (i + 1)); assert.equal(g.verres.length, faute ? 1 : 0); assert.equal(g.evenements.length, faute ? 1 : 0); g.prochaine();
+    }
+    assert.ok(g.nuit >= PART.reserve * part, `${g.nuit} pour la montagne`);
+  }
+  // Une méthode de Salon refaite ici garde le même usage, sinon le reste de la plateforme l'appelle sans le savoir. compter est le seul que chaque jeu refait à sa façon.
+  for (const k of Object.getOwnPropertyNames(Geant.prototype)) { const f = Object.getOwnPropertyDescriptor(Salon.prototype, k); if (f && typeof f.value === 'function' && !['constructor', 'compter'].includes(k)) assert.equal(Geant.prototype[k].length, f.value.length, k); }
+});
+test('départ : à deux, celui qui reste continue seul et l’ordinateur finit l’étape de l’autre', (t) => {
+  const g = table0(2); t.after(() => g.fermer()); g.options.duree = 'court'; g.demarrer(); const parti = g.monde.de(1); assert.equal(parti.ia(), false); g.sortir(1); assert.equal(g.phase, 'annonce'); assert.equal(g.hote, 2); assert.equal(parti.ia(), true); g.monde.fini = 'arrive'; g.compter(); g.prochaine(); assert.equal(g.monde.de(2).role, 'tout'); assert.equal(g.monde.g.length, 1); g.sortir(2); assert.equal(g.joueurs.length, 0);
+});
+
 // ---------- des parties entières, par le réseau ----------
 const PORT = 26000 + Math.floor(Math.random() * 3000), base = `http://127.0.0.1:${PORT}`, TEMPO = 0.08; let serveur, journal = '';
 test.before(async () => {
@@ -199,7 +223,7 @@ async function table(...t) { await t[0].agir({ type: 'creer', jeu: 'geant' }); c
 const propre = (...t) => { for (const x of t) { assert.equal(x.erreur, null); x.fermer(); } assert.ok(!/Erreur dans la partie|TypeError|ReferenceError/.test(journal), journal); };
 // La nuit ne fait que baisser, une pénalité au plus par étape et pour une faute précise, et toute la table gagne ou perd ensemble.
 function verifier(t, fin, etapes) {
-  const F = t.bilans[99]; assert.ok(F, 'le dernier bilan'); let nuit = Infinity; for (let i = 0; i < etapes - 1; i++) { const s = t.bilans[i], r = s.resultat; assert.ok(r.nuit <= nuit && r.nuit > 0, 'il reste toujours de la nuit pour la montagne'); nuit = r.nuit; assert.ok(s.verres.length <= 1); for (const v of s.verres) assert.match(v.motif, / : | ont tout laissé passer/); assert.equal(r.casses, r.quoi.reduce((a, x) => a + x[1], 0) + (r.quoi.length < 4 ? 0 : r.casses - r.quoi.reduce((a, x) => a + x[1], 0))); assert.ok(s.suivants); }
+  const F = t.bilans[99]; assert.ok(F, 'le dernier bilan'); let nuit = Infinity; for (let i = 0; i < etapes - 1; i++) { const s = t.bilans[i], r = s.resultat; assert.ok(r.nuit <= nuit && r.nuit > 0, `il reste toujours de la nuit pour la montagne : ${nuit} puis ${r.nuit}, ${JSON.stringify(r)}`); nuit = r.nuit; assert.ok(s.verres.length <= 1); for (const v of s.verres) assert.match(v.motif, / : | ont tout laissé passer/); assert.equal(r.casses, r.quoi.reduce((a, x) => a + x[1], 0) + (r.quoi.length < 4 ? 0 : r.casses - r.quoi.reduce((a, x) => a + x[1], 0))); assert.ok(s.suivants); }
   assert.equal(new Set(fin.classement.map((c) => c.place)).size, 1); assert.equal(fin.classement[0].place, fin.gagne ? 1 : 2); assert.equal(F.resultat.gagne, fin.gagne); assert.equal(F.resultat.reste > 0, fin.gagne); assert.ok(t.phases.has(fin.gagne ? 'maison' : 'pierre') && !t.phases.has(fin.gagne ? 'pierre' : 'maison')); return F.resultat;
 }
 
