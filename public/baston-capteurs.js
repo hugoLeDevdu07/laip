@@ -64,15 +64,17 @@ var BastonCapteurs = (function () {
   }
 
   // ---------- la voix ----------
-  // « PARDON ! » : une voix nettement au-dessus de la pièce, tenue un septième de seconde. Un claquement est trop court. Rend la force, de 0 à 1, au moment où le cri part.
+  // « PARDON ! » : un bruit qui vient de monter, nettement au-dessus de tout ce que le téléphone entend depuis quelques secondes, et qui tient un dixième de seconde (un claquement est trop court). Rend sa force, de 0 à 1, sur l'échelle de Micro.
+  // bruit : le haut du bruit autour. Une tablée qui parle fort ou une chanson montent sans arrêt aussi haut qu'une petite voix : on les écoute deux secondes, et il faut crier par-dessus. Il a une limite : les cris des autres comptent aussi, et à huit ils n'arrêtent pas.
+  // Le cri est rendu même quand le chariot n'est pas prêt, et encore s'il remonte : le PC compare ce que tous les téléphones ont entendu au même instant, et trouve qui a crié (lib/baston-oreille.js).
   function Cri() {
-    var fond = 0.2, debut = null, pic = 0, arme = true, lance = 0;
-    return { fond: function () { return fond; }, mesurer: function (t, v, pret) {
-      fond = Math.min(0.55, fond + (v - fond) * (v < fond ? 0.2 : 0.004)); var seuil = Math.max(0.46, fond + 0.16);
-      if (!arme && (v < seuil - 0.1 || t - lance > 1200)) arme = true;
-      if (debut === null) { if (v >= seuil && arme && pret) { debut = t; pic = v; } return null; }
-      pic = Math.max(pic, v); if (v < seuil * 0.75 && t - debut < 70) { debut = null; return null; } if (t - debut < 140) return null;
-      debut = null; arme = false; lance = t; return borne((pic - 0.46) / 0.46, 0, 1);
+    var bruit = 0.2, avant = 0.2, vu = null, debut = null, seuil = 1, bas = 0, somme = 0, n = 0;
+    function suivre(x, v, dt, monte, descend) { return x + (v - x) * (1 - Math.exp(-dt / (v > x ? monte : descend))); }
+    return { mesurer: function (t, v) {
+      var dt = vu === null ? 16 : Math.min(100, t - vu), force; vu = t; bruit = Math.min(0.46, suivre(bruit, v, dt, 400, 2500));
+      if (debut === null) { seuil = Math.max(0.4, bruit + 0.12); if (v >= seuil && v >= avant + 0.1) { debut = t; bas = v; somme = n = 0; } avant = suivre(avant, v, dt, 200, 60); if (debut === null) return null; }
+      if (v < Math.max(seuil, bas) - 0.1) { debut = null; return null; } if (t - debut > 30) { somme += Math.pow(10, 4 * v); n++; } if (t - debut < 90) return null;
+      debut = null; force = Math.log(somme / n) / Math.LN10 / 4; if (force < seuil) return null; avant = Math.max(avant, force); return force;
     } };
   }
   // Le souffle : on retire le bruit de la pièce, puis il faut dépasser un vrai seuil. La musique de la télé ne suffit pas.
