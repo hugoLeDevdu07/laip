@@ -2,6 +2,7 @@
 // et une musique qui bat au rythme des gestes. Elle accélère avec le câble, et s'enrichit quand toute la table tombe juste.
 var FlemmeSons = (function () {
   var G = FlemmeRegles, borne = G.borne, dernier = {}, faits = {}, gestes = {}, ondes = null;
+  var doux = 1; // sans télé, le téléphone joue et écoute à la fois : il baisse d'un ton pendant qu'on crie, pour ne pas couvrir la voix
   // Les bouches : trois résonances par voyelle, en hertz.
   var BOUCHE = { ou: [310, 760, 2300], o: [430, 860, 2450], a: [740, 1250, 2600], i: [290, 2200, 3000], e: [420, 1900, 2600], ai: [560, 1750, 2500] };
   var CHOEUR = [131, 165, 196, 262, 330], ACCORDS = [[-12, -9, -5], [-16, -12, -9], [-9, -5, -2], [-14, -10, -7]]; // la mineur, fa, do, sol
@@ -13,7 +14,7 @@ var FlemmeSons = (function () {
   // ---------- les outils ----------
   // Une enveloppe [[instant, volume]…], reliée à la sortie, placée à gauche ou à droite.
   function voie(t, points, pan) {
-    var c = Son.ctx, g = c.createGain(), s = g; g.gain.setValueAtTime(0.0001, t); points.forEach(function (p) { g.gain.linearRampToValueAtTime(Math.max(0.0001, p[1]), t + p[0]); });
+    var c = Son.ctx, g = c.createGain(), s = g; g.gain.setValueAtTime(0.0001, t); points.forEach(function (p) { g.gain.linearRampToValueAtTime(Math.max(0.0001, p[1] * doux), t + p[0]); });
     if (pan && c.createStereoPanner) { s = c.createStereoPanner(); s.pan.value = pan; g.connect(s); } s.connect(Son.sortie); return g;
   }
   function bruit() { if (ondes) return ondes; var c = Son.ctx, n = c.sampleRate * 2, d, i; ondes = c.createBuffer(1, n, c.sampleRate); d = ondes.getChannelData(0); for (i = 0; i < n; i++) d[i] = Math.random() * 2 - 1; return ondes; }
@@ -110,5 +111,5 @@ var FlemmeSons = (function () {
   function compter(n) { if (!pret()) return; var t = la(); if (n > 0) { tambour(t, 0.6 + (3 - n) * 0.15, 180); ton(t, 392, 392, 0.2, 0.16, 'square'); } else { tambour(t, 0.7, 210); fanfare(t, [[12, 0, 0.7]], 1); souffle(t, [[0.3, 0.2], [0.9, 0.0001]], [[0, 500], [0.9, 3600]], 1); } }
   function grave() { if (!pret()) return; var t = la(); ton(t, 44, 66, 3, 0.4, 'sine', 0, 0.8); souffle(t, [[2.6, 0.12], [3, 0.0001]], [[0, 120], [3, 420]], 1.5, 'lowpass'); }
   function tic(haut) { if (pret()) ton(la(), haut ? 880 : 587, haut ? 880 : 587, 0.09, 0.16, 'square'); }
-  return { evenement: evenement, suivre: suivre, parler: parler, compter: compter, grave: grave, tic: tic, ouais: function () { if (pret()) ouais(la(), 0.8); } };
+  return { baisser: function (b) { doux = b ? 0.45 : 1; }, evenement: evenement, suivre: suivre, parler: parler, compter: compter, grave: grave, tic: tic, ouais: function () { if (pret()) ouais(la(), 0.8); } };
 })();

@@ -77,6 +77,12 @@ var BastonCapteurs = (function () {
   }
   // Le souffle : on retire le bruit de la pièce, puis il faut dépasser un vrai seuil. La musique de la télé ne suffit pas.
   function Souffle() { var fond = 0.2; return function (v) { fond = Math.min(0.5, fond + (v - fond) * (v < fond ? 0.2 : 0.004)); return borne((v - Math.max(0.27, fond + 0.1)) / 0.28, 0, 1); }; }
+  // Quand arrêter de souffler : 0 rien, 1 bientôt, 2 stop. Entre le signal et le silence, il se passe une demi-seconde : le Wi-Fi, l'œil, le souffle, le Wi-Fi. Pendant ce temps, le ballon grossit encore,
+  // donc on prévient en temps, pas en taille : qui souffle fort est prévenu plus tôt. taille : de 0 à 1 ; vite : ce qu'il gagne par seconde (BastonPiste.gonfle) ; parti : lâché ou éclaté.
+  function Stop() {
+    var fort = 0, dit = false;
+    return function (dt, taille, vite, parti) { fort = Math.max(vite, fort * Math.exp(-2 * dt)); if (parti || taille < 0.08) dit = false; else if (taille + 0.7 * fort > 1) dit = true; return dit ? 2 : !parti && taille + 1.3 * fort > 1 ? 1 : 0; };
+  }
   // La hauteur d'un cri, de 0 (une voix d'homme qui parle, 220 Hz) à 1 (très aigu, 660 Hz). Sans note claire, on garde un instant la dernière.
   function Aigu() { var a = 0, vu = -1e9; return function (t, hz) { if (hz > 60) { a += (borne(Math.log(hz / 220) / Math.LN2 / 1.6, 0, 1) - a) * 0.5; vu = t; } else if (t - vu > 350) a *= 0.8; return a; }; }
 
@@ -183,6 +189,6 @@ var BastonCapteurs = (function () {
     var g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(v, (l - cote) / 2, (k - cote) / 2, cote, cote, 0, 0, W, H); var d = g.getImageData(0, 0, W, H).data, o = new Uint8Array(W * H), i, j; for (i = j = 0; i < o.length; i++, j += 4) o[i] = (d[j] * 77 + d[j + 1] * 151 + d[j + 2] * 28) >> 8; return { g: o, W: W, H: H };
   }
 
-  return { haut: haut, pose: pose, Bouteille: Bouteille, penche: penche, Volant: Volant, tour: tour, balaye: balaye, Baguette: Baguette, Secousse: Secousse, Cri: Cri, Souffle: Souffle, Aigu: Aigu, Lumiere: Lumiere, bits: bits, barres: barres, numero: numero, lireLigne: lireLigne, lireImage: lireImage, Lecteur: Lecteur, Obturateur: Obturateur, brancher: brancher, clarte: clarte, cliche: cliche, gris: gris };
+  return { haut: haut, pose: pose, Bouteille: Bouteille, penche: penche, Volant: Volant, tour: tour, balaye: balaye, Baguette: Baguette, Secousse: Secousse, Cri: Cri, Souffle: Souffle, Stop: Stop, Aigu: Aigu, Lumiere: Lumiere, bits: bits, barres: barres, numero: numero, lireLigne: lireLigne, lireImage: lireImage, Lecteur: Lecteur, Obturateur: Obturateur, brancher: brancher, clarte: clarte, cliche: cliche, gris: gris };
 })();
 if (typeof globalThis !== 'undefined') globalThis.BastonCapteurs = BastonCapteurs;

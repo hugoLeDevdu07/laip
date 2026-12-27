@@ -63,10 +63,11 @@ test('guirlande : tourner dans le bon sens, avec tout le corps ; agiter le poign
 test('baguettes : taper un voisin avance et le retient, taper dans le vide fait perdre du temps', () => {
   const cote = (m, g) => Math.sign(m.g[1].couloir - g.couloir), tape = (s) => (m, g, T) => { if (Math.floor(T / 0.45) !== g.c.coup) { g.c.coup = Math.floor(T / 0.45); m.geste(g, { g: s * cote(m, g) }); } }; const m = devant('baguettes'), bien = sortie(m, tape(1)), vide = sortie(devant('baguettes'), tape(-1)), rien = sortie(devant('baguettes'), () => {});
   assert.ok(bien < rien - 1.5, `${bien} contre ${rien}`); assert.ok(vide >= rien - 0.1); assert.ok(m.g[1].st.recus > 1 && m.g[0].st.coups === m.g[1].st.recus, 'tant qu’il est à portée de bras');
+  const w = devant('baguettes'), [a, b] = w.g, s = cote(w, a); w.geste(a, { g: s }); tourner(w, 0.5); w.geste(a, { g: s }); tourner(w, 0.7); w.geste(a, { g: -s }); assert.equal(b.st.recus, 1); assert.deepEqual(vus(w, 'vent', 0).map((e) => e[3]), [1, 0], 'le téléphone sait dire « déjà K.-O. » ou « dans le vide »');
 });
 test('serpillère : sauter juste avant le balai fait gagner, trop tôt ou jamais fait tomber', () => {
-  const saut = (avance) => { const m = devant('serpillere'), t = sortie(m, (w, g, T, S) => { if (g.passe < S.passes.length && avance !== null && g.c.p !== g.passe && T >= P.passage(S, g.passe, g.s) - avance) { g.c.p = g.passe; w.geste(g, { j: 1 }); } }); return [t, vus(m, 'ouf', 0).length, vus(m, 'tombe', 0).length]; };
-  const [bien, ouf, tombe] = saut(0.25), tot = saut(0.75), jamais = saut(null); assert.ok(ouf > 2 && tombe === 0, `${ouf} ${tombe}`); assert.ok(tot[2] > 1 && jamais[2] > 1 && jamais[1] === 0); assert.ok(bien < jamais[0] - 3, `${bien} contre ${jamais[0]}`); assert.equal(saut(-0.1)[2], 0, 'un dixième de retard, le temps du Wi-Fi, est pardonné');
+  const saut = (avance) => { const m = devant('serpillere'), t = sortie(m, (w, g, T, S) => { if (g.passe < S.passes.length && avance !== null && g.c.p !== g.passe && T >= P.passage(S, g.passe, g.s) - avance) { g.c.p = g.passe; w.geste(g, { j: 1 }); } }); return [t, vus(m, 'ouf', 0).length, vus(m, 'tombe', 0).length, vus(m, 'tombe', 0).map((e) => e[2])]; };
+  const [bien, ouf, tombe] = saut(0.25), tot = saut(0.75), jamais = saut(null); assert.ok(ouf > 2 && tombe === 0, `${ouf} ${tombe}`); assert.ok(tot[2] > 1 && jamais[2] > 1 && jamais[1] === 0); assert.ok(tot[3][0] === 1 && jamais[3].every((x) => x === 0), 'on sait si l’on a sauté trop tôt, ou trop tard'); assert.ok(bien < jamais[0] - 3, `${bien} contre ${jamais[0]}`); assert.equal(saut(-0.1)[2], 0, 'un dixième de retard, le temps du Wi-Fi, est pardonné');
 });
 test('champagne : secouer, attendre le signal, retourner ; trop tôt, la moitié s’échappe', () => {
   const secoue = (quand) => { const m = devant('champagne'), t = sortie(m, (w, g, T, S) => { if (Math.round(T * 20) % 3 === 0) w.geste(g, { k: 1 }); if (T >= S.signal + quand && !g.c.fait) { g.c.fait = 1; w.geste(g, { r: 1 }); } if (T >= S.signal + 0.4) w.geste(g, { r: 1 }); }); return [t, vus(m, 'pop', 0)[0][2], vus(m, 'tot', 0).length]; }; const [bien, plein, tot0] = secoue(0.4), [mal, vide, tot1] = secoue(-0.6);
@@ -75,6 +76,17 @@ test('champagne : secouer, attendre le signal, retourner ; trop tôt, la moitié
 test('ballons : gros c’est mieux, trop gros il éclate, et un téléphone muet lâche tout seul', () => {
   const gonfle = (max) => { const m = devant('ballon'); let n = 0; const t = sortie(m, (w, g) => w.geste(g, { b: g.reste > 0 || g.vol >= max ? 0 : 0.9, n: ++n })); return [t, vus(m, 'pan', 0).length, vus(m, 'prout', 0).length]; }; const gros = gonfle(0.88), petit = gonfle(0.35), trop = gonfle(9);
   assert.ok(gros[1] === 0 && gros[0] < petit[0], `${gros[0]} contre ${petit[0]}`); assert.ok(trop[1] > 1 && trop[0] > gros[0] + 3, `${trop[0]}`); const m = devant('ballon'), g = m.g[0]; m.geste(g, { b: 1 }); tourner(m, 2.5); assert.equal(vus(m, 'prout', 0).length, 1, 'le Wi-Fi coupé ne gonfle pas pour l’éternité');
+});
+// Entre le serveur et le joueur, il y a deux fois le Wi-Fi, l'oreille, et le corps à lancer. Un signal qui l'oublie est donné trop tard : obéir ferait perdre.
+test('qui obéit au signal de son téléphone réussit, avec les réflexes d’un humain', () => {
+  const wifi = 0.03, corps = { 'doigt vif': 0.2, 'saut vif': 0.42, 'saut normal': 0.6, 'saut lent': 0.78 };
+  for (const [qui, r] of Object.entries(corps)) { const m = devant('serpillere'); sortie(m, (w, g, T, S) => { if (g.passe < S.passes.length && g.c.p !== g.passe && T >= P.passage(S, g.passe, g.s) - P.PREVIENT + 2 * wifi + r) { g.c.p = g.passe; w.geste(g, { j: 1 }); } }); assert.ok(vus(m, 'ouf', 0).length > 2 && !vus(m, 'tombe', 0).length, `${qui} : ${vus(m, 'tombe', 0).length} chutes`); }
+  for (const force of [1, 0.7, 0.4]) for (const r of [0.25, 0.4]) { // le ballon continue de grossir pendant que l'on s'arrête
+    const m = devant('ballon'), g = m.g[0], stop = B.Stop(), ecran = []; let dit = Infinity, vu = 0; sortie(m, (w, _, T) => { ecran.push([T + wifi, g.vol, g.reste > 0]); let l = null; while (ecran.length && ecran[0][0] <= T) l = ecran.shift(); if (l) vu = l; const souffle = T < dit + r + wifi ? force : 0; if (vu && stop(0.05, vu[1], P.gonfle(souffle), vu[2]) === 2) { if (dit === Infinity) dit = T; } else if (vu && vu[2]) dit = Infinity; w.geste(g, { b: souffle }); });
+    const l = vus(m, 'prout', 0).map((e) => e[2]); assert.equal(vus(m, 'pan', 0).length, 0, `souffle ${force}, réflexes ${r}`); assert.ok(l.length > 1 && l.slice(0, -1).every((v) => v > 78), `gros quand même : ${l}`);
+  }
+  const m = devant('champagne'); sortie(m, (w, g, T, S) => { if (Math.round(T * 20) % 3 === 0) w.geste(g, { k: 1 }); if (T >= S.signal + 2 * wifi + 0.9) w.geste(g, { r: 1 }); }); assert.ok(vus(m, 'pop', 0)[0][2] > 65);
+  for (let graine = 1; graine < 9; graine++) { const v = devant('vigile', 1, { graine }); sortie(v, (w, g, T, S) => { const i = S.yeux.findIndex((y) => T < y[2]), cache = i >= 0 && T >= S.yeux[i][0] + 2 * wifi + 1.05; w.geste(g, cache ? { o: 1 } : { o: 0, k: Math.round(T * 20) % 4 ? 0 : 1 }); }); assert.equal(vus(v, 'pris', 0).length, 0, 'une seconde pour cacher le téléphone'); }
 });
 test('vitrine : un cri aigu casse deux fois plus vite, et une voix grave passe quand même', () => {
   const crie = (a, b = 0.9) => sortie(devant('vitrine'), (m, g) => m.geste(g, { b, a })); const aigu = crie(1), grave = crie(0), muet = sortie(devant('vitrine'), () => {}); assert.ok(aigu < 10 && grave > aigu + 3 && grave <= muet, `${aigu} ${grave} ${muet}`); assert.ok(muet < 26, 'personne ne reste derrière la vitre : ' + muet);
@@ -180,6 +192,20 @@ test('baguette : un vrai coup compte une fois, le bras qui revient et le poignet
 test('voix : un cri tenu part une fois, une porte qui claque non, et la musique de la télé non plus', () => {
   const cris = (f, s = 3) => { const c = B.Cri(), l = []; for (let t = 0; t < s * 1000; t += 16) { const k = c.mesurer(t, f(t / 1000), true); if (k !== null) l.push(k); } return l; }; const un = cris((t) => (t > 1 && t < 1.6 ? 0.85 : 0.1)); assert.equal(un.length, 1); assert.ok(un[0] > 0.6); assert.equal(cris((t) => (t > 1 && t < 1.05 ? 0.95 : 0.1)).length, 0); assert.equal(cris(() => 0.4).length, 0); assert.ok(cris((t) => (t > 1 && t < 1.6 ? 0.55 : 0.1))[0] < 0.4, 'la force suit la voix');
   const s = B.Souffle(); for (let i = 0; i < 100; i++) assert.equal(s(0.22), 0); assert.ok(s(0.7) > 0.9); const a = B.Aigu(); let v = 0; for (let i = 0; i < 20; i++) v = a(i * 60, 900); assert.ok(v > 0.95); const b = B.Aigu(); for (let i = 0; i < 20; i++) v = b(i * 60, 150); assert.equal(v, 0);
+});
+// Quand la voix revient, le téléphone fait un bip, et il en joue bien d'autres. Son micro les entend aussi fort qu'un cri si le volume est à fond.
+test('à plein volume, le téléphone ne crie pas tout seul, et un vrai cri passe toujours', () => {
+  const code = readFileSync(new URL('../public/outils.js', import.meta.url), 'utf8'), de = code.indexOf('function Retour()'), Retour = new Function(code.slice(de, code.indexOf('\n}', de) + 2) + '\nreturn Retour;')();
+  const DT = 1024 / 48000, W = (d) => 10 ** (d / 10), niveau = (p) => Math.max(0, Math.min(1, (10 * Math.log10(p + 1e-10) + 48) / 40));
+  const partie = (retirer, crier) => {
+    const C = B.Cri(), R = Retour(), sons = Array(20).fill(0), micro = Array(16).fill(0), n = { seuls: 0, vrais: 0 }; let lance = 0, bip = 99;
+    for (let i = 0; i < 90 / DT; i++) {
+      const t = i * DT, pret = t - lance >= REGLES.cri.recharge, voix = crier && pret && t - lance > REGLES.cri.recharge + 0.6; bip = pret ? bip + 1 : -1;
+      sons.push((bip < 6 ? W(-19 - 7 * bip) : 0) + (i % 170 < 22 ? W(-20 - (i % 170)) : 0)); // le bip, et le bruit d'un choc
+      const p = W(-50) + sons[sons.length - 4] + (voix ? W(-10) : 0), c = (micro.push(p), C.mesurer(t * 1000, niveau(retirer ? R(DT, micro.slice(-16), sons.slice(-16)) : p), pret)); if (c !== null) { n[voix ? 'vrais' : 'seuls']++; lance = t; }
+    } return n;
+  };
+  assert.ok(partie(false, false).seuls > 10, 'sans rien retirer, il crie tout seul'); assert.equal(partie(true, false).seuls, 0); const n = partie(true, true); assert.equal(n.seuls, 0); assert.ok(n.vrais >= 14, `${n.vrais} vrais cris entendus`);
 });
 test('se cacher : le noir sous le pull se voit, une ombre non, et dans une pièce trop sombre la caméra passe la main', () => {
   const l = B.Lumiere(); let c; for (let i = 0; i < 8; i++) c = l.mesurer(110); assert.equal(c, false); l.mesurer(60); assert.equal(l.mesurer(60), false); l.mesurer(4); assert.equal(l.mesurer(3), true); l.mesurer(8); assert.equal(l.mesurer(8), true); l.mesurer(90); assert.equal(l.mesurer(95), false); assert.equal(l.aveugle(), false);
