@@ -112,7 +112,7 @@ Modules.flemme = (function () {
     // ----- trente fois par seconde : l'inclinaison, la voix, et ce qui doit sonner -----
     function ecouter() {
       var e = epreuve(), utile = E[e].micro && ['annonce', 'decompte', 'jeu'].indexOf(S.phase) >= 0, t = performance.now(), v = 0, f; if (!utile) { voixV = 0; return; }
-      if (auMicro()) v = entendre(Micro.voix(), S.phase !== 'jeu' || e === 'cri' && T && T.x[0] === 0); else if (e === 'cri') { f = poumons(!!(pose || touches[' ']), Math.min(0.1, (t - souffleA) / 1000)); souffleA = t; v = DOIGT * f; aBout = f > 0 && f < 1; } voixV = v;
+      if (auMicro()) v = entendre(Micro.voix(true), S.phase !== 'jeu' || e === 'cri' && T && T.x[0] === 0); else if (e === 'cri') { f = poumons(!!(pose || touches[' ']), Math.min(0.1, (t - souffleA) / 1000)); souffleA = t; v = DOIGT * f; aBout = f > 0 && f < 1; } voixV = v;
       if (S.phase === 'annonce') { if (e === 'cri' && auMicro()) { silence = v > 0.45 ? silence + 1 : 0; if (v > 0.2) entendu = t; if (silence > 7) { silence = 0; essayer(1); } } return; }
       if (!joue()) return; if (Math.abs(v - voixDite) > 0.04 && t - voixA > 45 || (v > 0.02 || voixDite > 0) && t - voixA > 300) { voixDite = v; voixA = t; geste({ c: Math.round(v * 100) / 100, n: ++n }); }
     }

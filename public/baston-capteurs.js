@@ -64,12 +64,13 @@ var BastonCapteurs = (function () {
   }
 
   // ---------- la voix ----------
+  // Une moyenne qui suit v, vite ou lentement selon qu'il monte ou descend : durées en ms.
+  function suivre(x, v, dt, monte, descend) { return x + (v - x) * (1 - Math.exp(-dt / (v > x ? monte : descend))); }
   // « PARDON ! » : un bruit qui vient de monter, nettement au-dessus de tout ce que le téléphone entend depuis quelques secondes, et qui tient un dixième de seconde (un claquement est trop court). Rend sa force, de 0 à 1, sur l'échelle de Micro.
   // bruit : le haut du bruit autour. Une tablée qui parle fort ou une chanson montent sans arrêt aussi haut qu'une petite voix : on les écoute deux secondes, et il faut crier par-dessus. Il a une limite : les cris des autres comptent aussi, et à huit ils n'arrêtent pas.
   // Le cri est rendu même quand le chariot n'est pas prêt, et encore s'il remonte : le PC compare ce que tous les téléphones ont entendu au même instant, et trouve qui a crié (lib/baston-oreille.js).
   function Cri() {
     var bruit = 0.2, avant = 0.2, vu = null, debut = null, seuil = 1, bas = 0, somme = 0, n = 0;
-    function suivre(x, v, dt, monte, descend) { return x + (v - x) * (1 - Math.exp(-dt / (v > x ? monte : descend))); }
     return { mesurer: function (t, v) {
       var dt = vu === null ? 16 : Math.min(100, t - vu), force; vu = t; bruit = Math.min(0.46, suivre(bruit, v, dt, 400, 2500));
       if (debut === null) { seuil = Math.max(0.4, bruit + 0.12); if (v >= seuil && v >= avant + 0.1) { debut = t; bas = v; somme = n = 0; } avant = suivre(avant, v, dt, 200, 60); if (debut === null) return null; }
@@ -77,8 +78,16 @@ var BastonCapteurs = (function () {
       debut = null; force = Math.log(somme / n) / Math.LN10 / 4; if (force < seuil) return null; avant = Math.max(avant, force); return force;
     } };
   }
-  // Le souffle : on retire le bruit de la pièce, puis il faut dépasser un vrai seuil. La musique de la télé ne suffit pas.
-  function Souffle() { var fond = 0.2; return function (v) { fond = Math.min(0.5, fond + (v - fond) * (v < fond ? 0.2 : 0.004)); return borne((v - Math.max(0.27, fond + 0.1)) / 0.28, 0, 1); }; }
+  // Le souffle du ballon, le cri tenu de la vitre : de 0 à 1, au-dessus du bruit de la pièce. Une tablée qui parle fort gonflait le ballon toute seule les deux tiers du temps, et l'empêchait de se dégonfler à « STOP ! ».
+  // À appeler à chaque image, toute la course. bruit : le plafond de ce qu'on entend, appris avant l'épreuve ; pendant (joue), un son qui passe au-dessus est un souffle et ne lui apprend rien. fond, lent, rattrape une pièce devenue bruyante d'un coup.
+  // Plus la pièce est bruyante, plus il reste peu de place entre elle et le micro à fond : le même souffle y compte autant.
+  function Souffle() {
+    var fond = 0.2, bruit = 0.2, vu = null, seuil = 0.27;
+    return function (t, v, joue) {
+      var dt = vu === null ? 16 : Math.min(100, t - vu); vu = t; fond = Math.min(0.5, suivre(fond, v, dt, 4000, 75)); if (!joue || v < seuil) bruit = Math.min(0.6, suivre(bruit, v, dt, 300, joue ? 16000 : 4000));
+      seuil = Math.max(0.27, fond + 0.1, bruit + 0.05); return borne((v - seuil) / (1 - seuil) / 0.384, 0, 1);
+    };
+  }
   // Quand arrêter de souffler : 0 rien, 1 bientôt, 2 stop. Entre le signal et le silence, il se passe une demi-seconde : le Wi-Fi, l'œil, le souffle, le Wi-Fi. Pendant ce temps, le ballon grossit encore,
   // donc on prévient en temps, pas en taille : qui souffle fort est prévenu plus tôt. taille : de 0 à 1 ; vite : ce qu'il gagne par seconde (BastonPiste.gonfle) ; parti : lâché ou éclaté.
   function Stop() {

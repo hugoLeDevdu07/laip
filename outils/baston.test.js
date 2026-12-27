@@ -197,7 +197,22 @@ test('baguette : un vrai coup compte une fois, le bras qui revient et le poignet
 test('voix : un cri tenu part une fois, une porte qui claque non, et la musique de la télé non plus', () => {
   const cris = (f, s = 3) => { const c = B.Cri(), l = []; for (let t = 0; t < s * 1000; t += 16) { const k = c.mesurer(t, f(t / 1000)); if (k !== null) l.push(k); } return l; }; const un = cris((t) => (t > 1 && t < 1.6 ? 0.85 : 0.1)); assert.equal(un.length, 1); assert.ok(Math.abs(un[0] - 0.85) < 0.01, 'la force suit la voix'); assert.equal(cris((t) => (t > 1 && t < 1.05 ? 0.95 : 0.1)).length, 0); assert.equal(cris(() => 0.38).length, 0); assert.equal(cris((t) => (t > 1 && t < 1.4 ? 0.6 : t > 1.4 && t < 1.8 ? 0.85 : 0.1)).length, 2, 'un voisin crie, puis moi par-dessus');
   for (const pas of [8, 16, 33]) { const c = B.Cri(); let quand = null; for (let t = 0; t < 2000; t += pas) if (c.mesurer(t, t > 1000 ? 0.7 : 0.15) !== null) quand = t; assert.ok(quand > 1080 && quand < 1140, `à ${Math.round(1000 / pas)} images par seconde, reconnu en ${quand - 1000} ms`); }
-  const s = B.Souffle(); for (let i = 0; i < 100; i++) assert.equal(s(0.22), 0); assert.ok(s(0.7) > 0.9); const a = B.Aigu(); let v = 0; for (let i = 0; i < 20; i++) v = a(i * 60, 900); assert.ok(v > 0.95); const b = B.Aigu(); for (let i = 0; i < 20; i++) v = b(i * 60, 150); assert.equal(v, 0);
+  { const c = B.Cri(), l = []; for (let t = 0; t < 6000; t += 16) if (c.mesurer(t, t > 1000 && t < 3500 || t > 4300 && t < 4900 ? 0.9 : 0.15) !== null) l.push(t); assert.equal(l.length, 2, 'un souffle écouté depuis son début ne devient pas un cri quand l’épreuve finit'); assert.ok(l[0] < 1200 && l[1] > 4300 && l[1] < 4450, `et le cri suivant passe : ${l}`); }
+  const s = B.Souffle(); for (let i = 0; i < 100; i++) assert.equal(s(i * 16, 0.22), 0); assert.ok(s(1600, 0.7) > 0.9); const a = B.Aigu(); let v = 0; for (let i = 0; i < 20; i++) v = a(i * 60, 900); assert.ok(v > 0.95); const b = B.Aigu(); for (let i = 0; i < 20; i++) v = b(i * 60, 150); assert.equal(v, 0);
+});
+// La tablée parle, la chanson joue, et personne ne souffle : le ballon ne doit pas gonfler tout seul, ni refuser de se dégonfler à « STOP ! ». Un vrai souffle passe par-dessus, tient, et s'arrête net.
+test('le bruit de la pièce ne gonfle pas le ballon, un vrai souffle si', () => {
+  for (const pas of [16, 33]) for (const haut of [0.3, 0.4, 0.5]) { // haut : jusqu'où montent les voix et la musique
+    const r = { seul: 0, n: 0, fort: 1, apres: 0 };
+    for (let k = 1; k <= 8; k++) {
+      const h = suite(k * 77 + 3), s = B.Souffle(); let but = 0.25, v = 0.25, fin = 0;
+      for (let t = 0; t < 27000; t += pas) { // huit secondes de course, puis l'épreuve ; un souffle de trois secondes à la fin
+        if (t > fin) { fin = t + 90 + 130 * h(); but = h() < 0.25 ? 0.18 : 0.2 + (haut - 0.2) * Math.sqrt(h()); } v += (but - v) * (1 - Math.exp(-pas / 25)); const souffle = t > 22000 && t < 25000, b = s(t, souffle ? 0.88 + 0.05 * h() : v, t > 8000);
+        if (t > 8000 && t < 22000 || t > 26000) { r.n++; if (b > 0.1) r.seul++; } if (souffle && t > 22050) r.fort = Math.min(r.fort, b); if (t > 25030 && t < 25400) r.apres = Math.max(r.apres, b);
+      }
+    }
+    assert.ok(r.seul / r.n < 0.03, `des bruits jusqu'à ${haut} : ${(100 * r.seul / r.n).toFixed(1)} % du temps, le ballon gonfle seul`); assert.ok(r.fort > 0.85, `un souffle de trois secondes ne faiblit pas : ${r.fort}`); assert.ok(r.apres < 0.3, `puis le silence est entendu : ${r.apres}`);
+  }
 });
 // Le soir du nouvel an : la tablée rit et parle fort, la chanson monte et descend. Chaque syllabe dure un à deux dixièmes de seconde, et beaucoup montent aussi haut qu'une petite voix qui crie de loin.
 test('une tablée qui parle fort ne fait pas crier les chariots, et on l’entend crier par-dessus', () => {
