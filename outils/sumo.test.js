@@ -26,6 +26,14 @@ test('sur la glace, le taureau ne sort plus un sumo touché au centre', () => {
   for (let i = 0; i < 120 && !s.pt; i++) { if (e.taureau) { const d = Math.max(0, Math.min(e.taureau.L, -(e.taureau.px * e.taureau.dx + e.taureau.py * e.taureau.dy))); s.x = e.taureau.px + e.taureau.dx * d; s.y = e.taureau.py + e.taureau.dy * d; } s.vx = s.vy = 0; e.R = 45; jeu.tic(e, 50, c); }
   assert.equal(s.pt, 1, 'il a bien été touché'); s.x = s.y = 0; for (let i = 0; i < 40; i++) { e.R = 45; jeu.tic(e, 50, c); } assert.equal(s.vivant, true);
 });
+test('quatre poussées à fond : la Bête repère, tend une plaque qui prévient, et une feinte la surprend', () => {
+  const { c, e } = combat(2), s = e.s[0], o = () => jeu.vue(e, '1', c).s[0].o, pousser = (ch) => { s.x = -60; s.y = 0; s.ox = 1; s.oy = 0; s.vx = s.vy = s.cd = s.gl = 0; e.s[1].x = 0; e.s[1].y = 80; jeu.action(e, '0', { t: 'charge' }, c); s.c = ch; jeu.action(e, '0', { t: 'lacher' }, c); };
+  for (let i = 0; i < 3; i++) pousser(1100); pousser(400); assert.equal(o(), 0, 'varier suffit à rester tranquille'); assert.ok(s.vx < 25, 'sans œil, une petite poussée reste petite');
+  for (let i = 0; i < 4; i++) { assert.equal(o(), 0); assert.equal(e.pq.length, 0); pousser(1100); } assert.equal(o(), 1); s.x = -60; s.vx = s.cd = 0; jeu.action(e, '0', { t: 'charge' }, c); assert.equal(e.pq.length, 1); assert.equal(e.pq[0].x, -36);
+  s.x = -36; s.vx = 40; jeu.tic(e, 50, c); const avant = s.vx; s.x = -36; s.vx = 40; e.pq[0].t = 700; jeu.tic(e, 50, c); assert.ok(s.vx > avant + 1, 'elle ne glisse qu’après l’alerte'); s.c = 400; jeu.action(e, '0', { t: 'lacher' }, c); assert.ok(s.vx > 70, 'la feinte frappe comme une parfaite'); assert.equal(o(), 0); assert.equal(s.fe, 1);
+  for (let i = 0; i < 4; i++) pousser(1100); assert.equal(o(), 1); e.glace = true; assert.equal(o(), 0, 'plus rien au dernier acte'); e.pq = [{ id: '0', x: 0, y: 0, t: 0 }]; jeu.tic(e, 50, c);
+  for (let i = 0; i < 100; i++) jeu.tic(e, 50, c); assert.equal(e.pq.length, 0);
+});
 test('un contre bien posé renvoie la poussée, un contre dans le vide déséquilibre', () => {
   const { c, e } = combat(2), [a, b] = [e.s[0], e.s[1]]; a.x = -20; a.y = 0; b.x = 0; b.y = 0; a.ox = 1; a.oy = 0; a.c = 1100;
   jeu.action(e, '1', { t: 'contre' }, c); jeu.action(e, '0', { t: 'lacher' }, c); for (let i = 0; i < 7; i++) jeu.tic(e, 50, c);
