@@ -1,6 +1,6 @@
 {
  "id": "sumo-neon",
- "demande": "Des sumos qui se poussent hors d'un ring qui rétrécit. On charge sa poussée en gardant le doigt appuyé, mais trop charger fait glisser. Neuf lieux en 3D, chacun avec ses pièges : tambours, taureau, vent, dalles qui tombent, mammouth, crabe géant, manège qui change de sens, pont de galion qui penche, réacteur qui aspire puis repousse, baguettes géantes.",
+ "demande": "Des sumos qui se poussent hors d'un ring qui rétrécit. On charge sa poussée en gardant le doigt appuyé, mais trop charger fait glisser. Neuf lieux en 3D, chacun avec ses pièges : tambours, taureau, vent, dalles qui tombent, mammouth, crabe géant, manège qui change de sens, pont de galion qui penche, réacteur qui aspire puis repousse, baguettes géantes. La Bête lit les réflexes : qui charge toujours à fond est repéré, et une plaque glissante l’attend.",
  "style": "arcade",
  "ambiance": "neon",
  "createur": {
@@ -11,13 +11,13 @@
  "nom": "Sumo Néon",
  "regles": [
   "Éjecte les autres sumos du ring, en 3 manches dans 3 lieux différents. La dernière compte double.",
-  "Marche avec le pouce gauche. Garde POUSSE appuyé et lâche quand l'anneau devient blanc : trop tôt, c'est mou, trop tard, tu dérapes.",
+  "Marche avec le pouce gauche. Garde POUSSE appuyé et lâche quand l'anneau devient blanc. Trop tard, tu dérapes.",
   "Une poussée arrive ? Touche CONTRE juste avant : elle repart dans l'autre sens.",
-  "Le ring rétrécit, et chaque lieu a son piège. Il prévient toujours : ce qui devient rouge va frapper.",
-  "Chaque place gagnée vaut 1 point, chaque éjection 2, le dernier 0. Une fois sorti, souffle sur les autres."
+  "Toujours à fond ? La Bête te repère, et une plaque glisse devant toi. Lâche tôt : ta feinte frappe comme une parfaite.",
+  "Une place gagnée vaut 1 point, une éjection 2, le dernier 0. Fuis ce qui devient rouge. Sorti, souffle sur les autres."
  ],
  "reponses": [],
- "version": 7,
+ "version": 8,
  "cree": 1797980653371,
  "etat": "essai",
  "quoi": "fabriquer",
@@ -28,7 +28,7 @@
  "min": 2,
  "max": 12,
  "minutes": 2,
- "equilibre": "Mesuré avec des robots, de 2 à 12 joueurs, sur les neuf lieux. Lâcher au blanc rapporte 54 % de plus qu'une petite poussée en duel, 6 à 8 % à quatre ou huit joueurs, 1 % à douze, et de 23 à 51 % de plus que trop charger. Contrer change peu le score moyen (de −3 à +4 %). Chaque piège tire sa direction ou sa cible au hasard, avec la même probabilité pour tous, et prévient d'abord. Le dernier d'une manche ne marque rien. Environ 9 sorties sur 10 viennent d'un autre joueur dans les nouveaux lieux. Une manche dure 23 s en duel, 28 à 34 s au-delà. Les bonus ne donnent aucun point : même reçus toute la partie, ils changent le score de 1 point au plus jusqu'à huit joueurs, 2,5 à douze. La 3e manche, doublée, vaut autant que les deux premières réunies.",
+ "equilibre": "Mesuré avec des robots, de 2 à 12 joueurs, sur les neuf lieux. La Bête repère un sumo après quatre poussées à fond d'affilée. Sans elle, foncer toujours rapportait 14 % de plus que feinter en duel et 3 % à quatre ; avec elle, les deux se valent, à 1 % près. Lâcher au blanc rapporte encore 34 % de plus qu'une petite poussée en duel, 14 % à quatre, 4 % à huit, rien à douze, et de 24 à 38 % de plus que trop charger. Savoir contrer rapporte de 1 à 10 %. Les autres pièges tirent leur direction ou leur cible au hasard, avec la même probabilité pour tous, et tous préviennent d'abord. Le dernier d'une manche ne marque rien. Une manche dure 23 s en duel, 28 à 34 s au-delà. Les bonus ne donnent aucun point : même reçus toute la partie, ils changent le score de 1,2 point au plus jusqu'à huit joueurs, 2,8 à douze. La 3e manche, doublée, vaut autant que les deux premières réunies.",
  "adultes": false,
  "plan": "",
  "questions": [],
@@ -125,6 +125,19 @@
     "Chaque place gagnée vaut 1 point, chaque éjection 2, le dernier 0. Une fois sorti, souffle sur les autres."
    ],
    "equilibre": "Mesuré avec des robots, de 2 à 12 joueurs, sur les neuf lieux. Lâcher au blanc rapporte 54 % de plus qu'une petite poussée en duel, 6 à 8 % à quatre ou huit joueurs, 1 % à douze, et de 23 à 51 % de plus que trop charger. Contrer change peu le score moyen (de −3 à +4 %). Chaque piège tire sa direction ou sa cible au hasard, avec la même probabilité pour tous, et prévient d'abord. Le dernier d'une manche ne marque rien. Environ 9 sorties sur 10 viennent d'un autre joueur dans les nouveaux lieux. Une manche dure 23 s en duel, 28 à 34 s au-delà. Les bonus ne donnent aucun point : même reçus toute la partie, ils changent le score de 1 point au plus jusqu'à huit joueurs, 2,5 à douze. La 3e manche, doublée, vaut autant que les deux premières réunies."
+  },
+  {
+   "v": 8,
+   "t": 1798478161829,
+   "quoi": "La Bête lit les réflexes : après quatre poussées à fond, un œil repère le sumo et une plaque glissante l'attend. Une feinte la surprend.",
+   "regles": [
+    "Éjecte les autres sumos du ring, en 3 manches dans 3 lieux différents. La dernière compte double.",
+    "Marche avec le pouce gauche. Garde POUSSE appuyé et lâche quand l'anneau devient blanc. Trop tard, tu dérapes.",
+    "Une poussée arrive ? Touche CONTRE juste avant : elle repart dans l'autre sens.",
+    "Toujours à fond ? La Bête te repère, et une plaque glisse devant toi. Lâche tôt : ta feinte frappe comme une parfaite.",
+    "Une place gagnée vaut 1 point, une éjection 2, le dernier 0. Fuis ce qui devient rouge. Sorti, souffle sur les autres."
+   ],
+   "equilibre": "Mesuré avec des robots, de 2 à 12 joueurs, sur les neuf lieux. La Bête repère un sumo après quatre poussées à fond d'affilée. Sans elle, foncer toujours rapportait 14 % de plus que feinter en duel et 3 % à quatre ; avec elle, les deux se valent, à 1 % près. Lâcher au blanc rapporte encore 34 % de plus qu'une petite poussée en duel, 14 % à quatre, 4 % à huit, rien à douze, et de 24 à 38 % de plus que trop charger. Savoir contrer rapporte de 1 à 10 %. Les autres pièges tirent leur direction ou leur cible au hasard, avec la même probabilité pour tous, et tous préviennent d'abord. Le dernier d'une manche ne marque rien. Une manche dure 23 s en duel, 28 à 34 s au-delà. Les bonus ne donnent aucun point : même reçus toute la partie, ils changent le score de 1,2 point au plus jusqu'à huit joueurs, 2,8 à douze. La 3e manche, doublée, vaut autant que les deux premières réunies."
   }
  ],
  "verifie": {
@@ -135,6 +148,6 @@
  },
  "publie": 1797989000000,
  "officiel": 1798236000000,
- "versionPublique": 7,
+ "versionPublique": 8,
  "plaintes": []
 }
