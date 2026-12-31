@@ -157,19 +157,26 @@ var BastonCapteurs = (function () {
 
   // ---------- une seule caméra à la fois ----------
   // Un vrai téléphone met près d'une seconde à ouvrir sa caméra. Tant qu'il n'a pas répondu, on ne lui redemande rien : chaque nouvelle demande annulerait la précédente, et rien ne s'ouvrirait jamais.
-  // o : ouvrir(q) rend la promesse d'un flux, poser(flux ou rien, q) le montre ou l'oublie, voulue() dit quelle caméra il faut maintenant, heure() les millisecondes. vouloir(q) peut se répéter vingt fois par seconde.
+  // Une fois ouverte, elle peut aussi tomber toute seule : un appel, une autre application, une page cachée. Le téléphone termine le flux, le rend muet ou fige l'image, sans rien dire au jeu. On la rouvre, de moins en moins souvent si rien n'y fait, et jamais après un refus du joueur.
+  // o : ouvrir(q) rend la promesse d'un flux, poser(flux ou rien, q) le montre ou l'oublie, voulue() dit quelle caméra il faut maintenant, heure() les millisecondes, vive() si l'image avance. vouloir(q) peut se répéter vingt fois par seconde.
   function Obturateur(o) {
-    var la = null, flux = null, n = 0, attend = false, vu = -1e9, rate = -1e9;
+    var la = null, flux = null, n = 0, attend = false, vu = -1e9, rate = -1e9, sain = -1e9, appel = -1e9, essais = 0, refus = false;
     function eteindre(f) { if (f) f.getTracks().forEach(function (t) { t.stop(); }); }
     function ouvrir(q) {
       var k = ++n; eteindre(flux); flux = null; la = q; o.poser(null, q); if (!q) return Promise.resolve(); attend = true; vu = o.heure();
-      return o.ouvrir(q).then(function (f) { attend = false; if (k !== n) return eteindre(f); flux = f; o.poser(f, q); }, function (e) { attend = false; if (k === n) la = null; rate = o.heure(); throw e; });
+      return o.ouvrir(q).then(function (f) { attend = false; if (k !== n) return eteindre(f); flux = f; sain = o.heure(); refus = false; o.poser(f, q); }, function (e) { attend = false; if (k === n) la = null; rate = o.heure(); essais++; refus = !!e && e.name === 'NotAllowedError'; throw e; });
+    }
+    function tombee(t) {
+      var p = flux && flux.getVideoTracks ? flux.getVideoTracks()[0] : null; if (!flux || !flux.active || p && p.readyState === 'ended') return true;
+      if (!(p && p.muted) && (!o.vive || o.vive())) { sain = t; if (t - vu > 20000) essais = 0; return false; } return t - sain > 2500; // muette ou figée : elle revient souvent seule
     }
     function vouloir(q) {
-      if (attend || n < 0) return; var t = o.heure(); if (q === la && (!q || flux && flux.active)) return; if (q && (t - rate < 1200 || q === la && t - vu < 3000)) return; // refusée ou perdue : on lui laisse le temps de souffler
+      if (n < 0) return; var t = o.heure(), souffle = Math.min(20000, 1200 * Math.pow(2, Math.max(0, essais - 1))); if (t - appel > 2000) { sain = t; essais = 0; } appel = t; if (attend) return; // le téléphone dormait : au réveil, on repart de zéro
+      if (q === la && (!q || !tombee(t))) return;
+      if (q && (refus || t - rate < souffle || q === la && t - vu < Math.max(3000, souffle))) return; if (q && q === la) essais++; // refusée ou perdue : on lui laisse le temps de souffler
       ouvrir(q).then(function () { if (q) vouloir(o.voulue()); }, function () { /* on réessaiera */ });
     }
-    return { ouvrir: ouvrir, vouloir: vouloir, la: function () { return la; }, fin: function () { n = -1e9; eteindre(flux); flux = null; la = null; o.poser(null, null); } };
+    return { ouvrir: ouvrir, vouloir: vouloir, la: function () { return la; }, prete: function () { return !!flux && !attend; }, fin: function () { n = -1e9; eteindre(flux); flux = null; la = null; o.poser(null, null); } };
   }
 
   // ---------- brancher tout cela sur le vrai téléphone ----------
