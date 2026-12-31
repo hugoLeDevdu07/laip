@@ -2,7 +2,7 @@
 // Un texte secret n'est dans la page que tant que le doigt reste posé dessus. Tout le reste a la même allure chez tout le monde : un voisin n'apprend rien.
 var Modules = window.Modules || {};
 var Agents = (function () {
-  var o = {}, live = null, moi = null, tele = false, racine = null, ou = null, signe = '', tenu = false, enRetard = false, file = [], affichee = null, puce = null, coches = {}, phaseVue = null, jouait = false, repris = null, finA = 0, finDe = null, communVu = '', recuA = 0, bandeau = null, vus = 0;
+  var o = {}, live = null, moi = null, tele = false, racine = null, ou = null, signe = '', tenu = false, enRetard = false, file = [], affichee = null, puce = null, coches = {}, phaseVue = null, jouait = false, repris = null, finA = 0, finDe = null, vise = null, accusait = false, communVu = '', recuA = 0, bandeau = null, vus = 0;
   function maj(s) { return s.charAt(0).toUpperCase() + s.slice(1); }
   // « de Tom », « d’Ada », mais « de Yanis ».
   function de(nom) { var n = nom.normalize('NFD').toLowerCase(); return (/^([aeiou]|y[^aeiou])/.test(n) ? 'd’' : 'de ') + nom; }
@@ -89,13 +89,15 @@ var Agents = (function () {
   }
   function quiAccuser() { return h('section.ag-carte', {}, h('h3', {}, '🔦 Qui est louche ?'), visages(autres(), function (j) { ou = { accuser: 1, qui: j }; forcer(); }), retour()); }
   function confirmer(j) {
-    var f = live.agents.finale ? 2 : 1; return h('section.ag-carte.ag-confirmer', {}, h('div.centre', {}, jetonJoueur(j, '.grand')), h('h3', {}, 'Dénoncer ' + j.nom + ' ?'), h('p', {}, 'Tu verras cinq missions. Une seule est la sienne, et tu auras une minute pour la choisir.'), h('ul', {}, h('li', {}, h('b', {}, 'Juste : +' + 3 * f), ', et ' + j.nom + ' perd sa mission.'), h('li', {}, h('b', {}, 'Faux : −' + 2 * f), ', et ' + j.nom + ' gagne ' + f + ' point' + (f > 1 ? 's' : '') + '.')),
+    var f = live.agents.finale ? 2 : 1; return h('section.ag-carte.ag-confirmer', {}, h('div.centre', {}, jetonJoueur(j, '.grand')), h('h3', {}, 'Dénoncer ' + j.nom + ' ?'), h('p', {}, 'Tu verras cinq missions. Une seule est la sienne. Tu as une minute pour valider : à la fin, la mission choisie compte.'), h('ul', {}, h('li', {}, h('b', {}, 'Juste : +' + 3 * f), ', et ' + j.nom + ' perd sa mission.'), h('li', {}, h('b', {}, 'Faux : −' + 2 * f), ', et ' + j.nom + ' gagne ' + f + ' point' + (f > 1 ? 's' : '') + '.')),
       h('p.note', {}, 'Au hasard, on y perd. Dénonce quand tu as vu quelque chose.'), bouton('Voir les cinq missions', function () { return faire({ type: 'accuser', qui: j.id }).then(function (r) { ou = null; if (!r) forcer(); }); }), retour({ accuser: 1 }));
   }
   function tranche(a) {
-    return h('section.ag-carte.ag-tranche', {}, h('div.ag-ligne', {}, jetonJoueur({ emoji: a.contre.emoji, couleur: '#2b5549' }), h('h3', {}, 'La mission ' + de(a.contre.nom) + '\u00a0?'), temps(a.reste)), a.liste.map(function (t, i) {
-      return h('button.ag-option', { type: 'button', onclick: function (e) { var b = e.currentTarget; if (!b.sur) { [].forEach.call(b.parentNode.querySelectorAll('.ag-option'), function (x) { x.sur = 0; x.classList.remove('sur'); }); b.sur = 1; b.classList.add('sur'); return; } b.disabled = true; faire({ type: 'trancher', i: i }).then(function (r) { if (r) { ou = { issue: r, nom: a.contre.nom, texte: t }; forcer(); } }); } }, h('span', {}, maj(t)), h('em', {}, 'Touche encore pour valider'));
-    }));
+    var ici = a.contre.id + '|' + a.liste.join('|'), f = a.double ? 2 : 1, choix, valider; if (!vise || vise.de !== ici) vise = { de: ici, i: a.vise };
+    function choisir(i) { vise.i = i; [].forEach.call(choix.children, function (x, k) { x.setAttribute('aria-pressed', String(k === i)); }); valider.disabled = false; valider.textContent = 'Valider'; }
+    choix = h('div.ag-options', {}, a.liste.map(function (t, i) { return h('button.ag-option', { type: 'button', 'aria-pressed': 'false', onclick: function () { choisir(i); Effets.vibrer('touche'); api('/api/agents', { type: 'viser', i: i }).catch(function () { /* le bouton Valider reste là */ }); } }, maj(t)); }));
+    valider = bouton('Choisis une mission', function () { var i = vise.i; return faire({ type: 'trancher', i: i }).then(function (r) { if (r) { ou = { issue: r, nom: a.contre.nom, texte: a.liste[i] }; forcer(); } }); }, 'principal', true); if (vise.i !== null) choisir(vise.i);
+    return h('section.ag-carte.ag-tranche', {}, h('div.ag-ligne', {}, jetonJoueur({ emoji: a.contre.emoji, couleur: '#2b5549' }), h('h3', {}, 'La mission ' + de(a.contre.nom) + '\u00a0?'), temps(a.reste)), choix, h('div.ag-valider', {}, valider, h('p.note', {}, 'Juste : +' + 3 * f + '. Faux : −' + 2 * f + '.')));
   }
   function issue(x) {
     var r = x.issue; Effets.vibrer(r.ok ? 'bien' : 'rate'); return h('section.ag-carte.ag-issue' + (r.ok ? '.juste' : '.faux'), {}, h('div.ag-tampon', {}, r.ok ? r.tard ? 'Trop tard' : 'Dans le mille' : 'Raté'), h('p.ag-gain', {}, signeDe(r.pts)), h('p', {}, r.ok ? r.tard ? 'Bonne réponse, mais quelqu’un a été plus rapide. Tu ne perds rien.' : x.nom + ' vient de perdre sa mission.' : 'Ce n’était pas ça. ' + x.nom + ' sait maintenant que tu te méfies, et gagne ' + points(-r.pts / 2) + '.'), bouton('Continuer', function () { ou = null; forcer(); }));
@@ -122,9 +124,11 @@ var Agents = (function () {
   function ouvrir() { ou = repris; repris = null; signe = ''; racine = h('div.ag-dossier'); o.feuille('Dossier secret', racine); racine.parentNode.classList.add('ag-feuille'); phaseVue = live.salon ? live.salon.cle : null; jouait = aMoi(); peindre(); Effets.vibrer('touche'); }
   function forcer() { signe = ''; var f = racine && racine.parentNode; peindre(); if (f) f.scrollTop = 0; }
   function ouverte() { return !!(racine && racine.isConnected); }
+  // Pendant une dénonciation, ce qui arrive aux autres ne redessine pas l'écran sous le doigt : seul le temps restant est remis à l'heure.
   function peindre() {
-    if (!ouverte()) return; var A = live.agents, k = JSON.stringify([A, ou], function (c, v) { return c === 'reste' || c === 'accuserDans' && v > 0 || c === 'repos' && v > 0 || c === 'il' && v > 1 ? (v === null ? null : 1) : v; });
-    if (k === signe) return; if (tenu) { enRetard = true; return; } signe = k;
+    if (!ouverte()) return; var A = live.agents, a = A && A.moi && A.moi.accusation, k = JSON.stringify(a ? [a.contre, a.liste, a.double] : [A, ou], function (c, v) { return c === 'reste' || c === 'accuserDans' && v > 0 || c === 'repos' && v > 0 || c === 'il' && v > 1 ? (v === null ? null : 1) : v; });
+    if (k === signe) { var e = a && racine.querySelector('.ag-tranche .ag-temps'); if (e) e.fin = Date.now() + a.reste; return; } if (tenu) { enRetard = true; return; } signe = k;
+    var n = A && A.moi && A.moi.avis[0]; if (accusait && !a && n && n.icone === '⌛') dire(n.texte, 6000); accusait = !!a; // la minute s'est terminée sous ses yeux
     if (A && A.moi) { vus = A.moi.dernierAvis; communVu = commun(A).join('/'); garder(); } remplir(racine, contenu()); propre(racine);
   }
   // Un message commun pas encore lu allume la pastille de tout le monde en même temps : elle ne désigne personne.
