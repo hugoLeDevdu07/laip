@@ -499,6 +499,8 @@ var Reprise = {
   // Ce que le joueur a répondu dans cet onglet, même si la page se recharge. Vrai : accordé (chaque capteur le note en s'ouvrant). Faux : refusé, pour jouer au doigt. gain : le réglage du micro à sa voix.
   dit: {},
   noter: function (cle, v) { Reprise.dit[cle] = v; try { sessionStorage.setItem('laip-accords', JSON.stringify(Reprise.dit)); } catch (e) { /* navigation privée */ } },
+  // Un accord qui n'engage que ce joueur-là, sa photo sur la télé par exemple : jamais celui qui prend le même téléphone après lui. null : il n'a pas encore répondu.
+  promis: function (cle, id) { var x = Reprise.dit[cle]; return Array.isArray(x) && x[0] === id && typeof x[1] === 'boolean' ? x[1] : null; },
   QUOI: {
     mouvement: { nom: 'les gestes', signe: '📳', la: function () { return Capteurs.branche; }, possible: Capteurs.possible, demander: Capteurs.demander },
     micro: { nom: 'le micro', signe: '🎙️', droit: 'microphone', la: function () { return Micro.attend || Micro.analyse && !Micro.perdu; }, possible: Micro.possible, demander: function () { return Micro.demander().then(function () { Micro.gain = Reprise.dit.gain || 1; }); } },
