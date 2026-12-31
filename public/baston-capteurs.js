@@ -191,15 +191,9 @@ var BastonCapteurs = (function () {
     }
     window.addEventListener('devicemotion', mesure); o.fin = function () { window.removeEventListener('devicemotion', mesure); }; return o;
   }
-  // La clarté moyenne d'une image de la caméra, et un petit portrait en gris pour la vidéosurveillance.
+  // La clarté moyenne d'une image de la caméra. (Les photos de vidéosurveillance sont dans visage.js.)
   var tampon = null;
   function clarte(v) { if (!v || v.readyState < 2 || !v.videoWidth) return null; var c = tampon || (tampon = document.createElement('canvas')), g, d, i, s = 0; c.width = 16; c.height = 12; g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(v, 0, 0, 16, 12); d = g.getImageData(0, 0, 16, 12).data; for (i = 0; i < d.length; i += 4) s += d[i] * 0.3 + d[i + 1] * 0.59 + d[i + 2] * 0.11; return s / 192; }
-  function cliche(v) {
-    if (!v || v.readyState < 2 || !v.videoWidth) return null; var c = document.createElement('canvas'), W = 216, H = 162, g = c.getContext('2d'), l = v.videoWidth, k = v.videoHeight, r = W / H, cl = l / k > r ? k * r : l, ch = l / k > r ? k : l / r, d, i; c.width = W; c.height = H;
-    g.translate(W, 0); g.scale(-1, 1); g.drawImage(v, (l - cl) / 2, (k - ch) * 0.4, cl, ch, 0, 0, W, H); d = g.getImageData(0, 0, W, H); var a = 255, z = 0; for (i = 0; i < d.data.length; i += 4) { var x = d.data[i] * 0.3 + d.data[i + 1] * 0.59 + d.data[i + 2] * 0.11; d.data[i] = x; if (i % 28 === 0) { if (x < a) a = x; if (x > z) z = x; } }
-    if (z - a < 14) return null; for (i = 0; i < d.data.length; i += 4) { x = borne((d.data[i] - a) / (z - a) * 235 + 14, 0, 255); d.data[i] = x * 0.86; d.data[i + 1] = x; d.data[i + 2] = x * 0.9; } g.putImageData(d, 0, 0); // un vieux moniteur de surveillance, un peu vert
-    var s = c.toDataURL('image/jpeg', 0.62); return s.length < 25000 ? s : c.toDataURL('image/jpeg', 0.35);
-  }
   // L'image de la caméra arrière, en gris : le milieu à sa taille réelle pour lire de loin, ou l'image entière réduite pour lire de tout près, une fois sur deux.
   var loupe = null, tours = 0;
   function gris(v) {
@@ -207,6 +201,6 @@ var BastonCapteurs = (function () {
     var g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(v, (l - cote) / 2, (k - cote) / 2, cote, cote, 0, 0, W, H); var d = g.getImageData(0, 0, W, H).data, o = new Uint8Array(W * H), i, j; for (i = j = 0; i < o.length; i++, j += 4) o[i] = (d[j] * 77 + d[j + 1] * 151 + d[j + 2] * 28) >> 8; return { g: o, W: W, H: H };
   }
 
-  return { haut: haut, pose: pose, Bouteille: Bouteille, penche: penche, Volant: Volant, tour: tour, balaye: balaye, Baguette: Baguette, Secousse: Secousse, Cri: Cri, Souffle: Souffle, Stop: Stop, Aigu: Aigu, Lumiere: Lumiere, bits: bits, barres: barres, numero: numero, lireLigne: lireLigne, lireImage: lireImage, Lecteur: Lecteur, Obturateur: Obturateur, brancher: brancher, clarte: clarte, cliche: cliche, gris: gris };
+  return { haut: haut, pose: pose, Bouteille: Bouteille, penche: penche, Volant: Volant, tour: tour, balaye: balaye, Baguette: Baguette, Secousse: Secousse, Cri: Cri, Souffle: Souffle, Stop: Stop, Aigu: Aigu, Lumiere: Lumiere, bits: bits, barres: barres, numero: numero, lireLigne: lireLigne, lireImage: lireImage, Lecteur: Lecteur, Obturateur: Obturateur, brancher: brancher, clarte: clarte, gris: gris };
 })();
 if (typeof globalThis !== 'undefined') globalThis.BastonCapteurs = BastonCapteurs;
