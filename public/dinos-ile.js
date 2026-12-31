@@ -119,16 +119,24 @@ var DinosIle = (function () {
   var COTES = [0.45, -0.45, 1.05, -1.05, 1.75, -1.75, 2.5, -2.5];
   function tourne(x) { return Math.atan2(Math.sin(x), Math.cos(x)); }
   function recul(L, a, t) { var k, l, i, s = Math.sin(t), c = Math.cos(t); for (k = 1; k <= 5.8; k += 0.4) { var x = a.x - s * k, z = a.z - c * k; if (bord(L, x, z) > -0.3 || !voit(L, a.x, a.z, x, z)) break; for (l = pres(L, x, z), i = 0; i < l.length; i++) if (k > 1.6 && !l[i].jour && (l[i].w === undefined ? Math.hypot(x - l[i].x, z - l[i].z) < l[i].r + 0.7 : dansMur(l[i], x, z, 0.8))) return k - 0.5; } return k - 0.5; } // jusqu'où elle peut reculer de ce côté sans se coller à un mur
-  function cadrer(L, tv, a, t, dt) {
-    var neuf = !tv, ici, m, bon, u, s, c, d; if (neuf) tv = { x: a.x, z: a.z, a: a.a, d: 4, t: 0.45, c: 0.45, vuA: -9, coupeA: t, mal: 0, coupes: 0 };
+  // Un gros corps entre la caméra et le joueur : gros = [{ x, z, a, r }]. La bête est longue, on la compte en cinq cercles, de la queue au museau.
+  function masque(gros, a, x, z) { var dx = x - a.x, dz = z - a.z, l = dx * dx + dz * dz || 1; return (gros || []).some(function (g) { return [-1.2, -0.6, 0, 0.6, 1.1].some(function (q) { var gx = g.x + Math.sin(g.a) * g.r * q * 2 - a.x, gz = g.z + Math.cos(g.a) * g.r * q * 2 - a.z, u = (gx * dx + gz * dz) / l; return u > 0.12 && u < 1.15 && Math.hypot(gx - dx * u, gz - dz * u) < g.r; }); }); }
+  // Coincée partout (la carlingue, un boyau de la grotte), la caméra prend les yeux du joueur (tv.oeil), au lieu de se coller à son dos.
+  function cadrer(L, tv, a, t, dt, gros) {
+    var neuf = !tv, ici, m, bon, u, s, c, d; if (neuf) tv = { x: a.x, z: a.z, a: a.a, d: 4, t: 0.45, c: 0.45, vuA: -9, coupeA: t, mal: 0, coupes: 0, oeil: false };
+    function place(q) { var e = recul(L, a, tv.a + q); return e - (masque(gros, a, a.x - Math.sin(tv.a + q) * e, a.z - Math.cos(tv.a + q) * e) ? 4 : 0); }
     tv.a += borne(tourne(a.a - tv.a) * 0.9, -0.9, 0.9) * dt;
     if (neuf || t - tv.vuA > 0.25) {
-      tv.vuA = t; ici = recul(L, a, tv.a + tv.t); var cache = !neuf && !voit(L, tv.cx, tv.cz, a.x, a.z); tv.mal = cache || ici < 2 ? tv.mal + 1 : 0;
-      if (neuf || tv.mal > 2 && t - tv.coupeA > 3) { bon = tv.c; m = neuf ? recul(L, a, tv.a + bon) : ici + 0.8; COTES.forEach(function (q) { var e = recul(L, a, tv.a + q) - Math.abs(q) * 0.35; if (e > m) { m = e; bon = q; } }); if (bon !== tv.c || neuf) { tv.c = tv.t = bon; tv.d = Math.max(1.7, recul(L, a, tv.a + bon)); tv.x = a.x; tv.z = a.z; tv.coupeA = t; tv.mal = 0; tv.coupes++; } }
+      tv.vuA = t; ici = place(tv.t); var cache = !neuf && !tv.oeil && !voit(L, tv.cx, tv.cz, a.x, a.z); tv.mal = cache || ici < 2 ? tv.mal + 1 : 0;
+      if (neuf || t - tv.coupeA > 3 && (tv.mal > 2 || tv.oeil)) {
+        var large = 0; bon = tv.c; m = neuf || tv.oeil ? -9 : ici + 0.8; COTES.forEach(function (q) { var p = place(q), e = p - Math.abs(q) * 0.35; large = Math.max(large, p); if (e > m) { m = e; bon = q; } });
+        var oeil = large < (tv.oeil ? 2.9 : 2.1) && recul(L, a, tv.a + bon) < 2.9 && !a.bas; if (oeil !== tv.oeil || !oeil && bon !== tv.c || neuf) { tv.oeil = oeil; tv.c = tv.t = bon; tv.d = Math.max(1.7, recul(L, a, tv.a + bon)); tv.x = a.x; tv.z = a.z; tv.coupeA = t; tv.mal = 0; tv.coupes++; }
+      }
     }
+    if (tv.oeil) { tv.x = a.x; tv.z = a.z; tv.d = 1.7; s = Math.sin(tv.a); c = Math.cos(tv.a); tv.cx = a.x + s * 0.3; tv.cz = a.z + c * 0.3; tv.vx = a.x + s * 6; tv.vz = a.z + c * 6; return tv; }
     d = Math.max(1.7, recul(L, a, tv.a + tv.t)); s = Math.sin(tv.a + tv.t); c = Math.cos(tv.a + tv.t); tv.d += (d - tv.d) * Math.min(1, dt * (d < tv.d ? 6 : 1)); u = Math.min(1, dt * 3.2); tv.x += (a.x - tv.x) * u; tv.z += (a.z - tv.z) * u; tv.cx = tv.x - s * tv.d; tv.cz = tv.z - c * tv.d; var k = Math.min(2.2, tv.d * 0.5) * Math.max(0, Math.cos(tv.t)); tv.vx = tv.x + Math.sin(tv.a) * k; tv.vz = tv.z + Math.cos(tv.a) * k; return tv; // elle regarde un peu devant lui, et droit sur lui quand elle est en face
   }
 
-  return { CHAPITRES: CHAPITRES, VERSIONS: VERSIONS, MARCHE: MARCHE, COURSE: COURSE, BAS: BAS, CORPS: CORPS, PORTEE: PORTEE, BRUITS: BRUITS, creer: creer, bord: bord, pousser: pousser, pas: pas, vitesse: vitesse, voit: voit, cacheDe: cacheDe, portee: portee, sol: sol, pied: pied, carte: carte, pres: pres, surPont: surPont, graine: graine, borne: borne, dansMur: dansMur, cadrer: cadrer };
+  return { CHAPITRES: CHAPITRES, VERSIONS: VERSIONS, MARCHE: MARCHE, COURSE: COURSE, BAS: BAS, CORPS: CORPS, PORTEE: PORTEE, BRUITS: BRUITS, creer: creer, bord: bord, pousser: pousser, pas: pas, vitesse: vitesse, voit: voit, cacheDe: cacheDe, portee: portee, sol: sol, pied: pied, carte: carte, pres: pres, surPont: surPont, graine: graine, borne: borne, dansMur: dansMur, cadrer: cadrer, masque: masque };
 })();
 if (typeof globalThis !== 'undefined') globalThis.DinosIle = DinosIle;
