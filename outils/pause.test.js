@@ -48,6 +48,22 @@ test('la pause fige un mini-jeu, un invité peut la demander, la reprise laisse 
   } finally { clearInterval(pousser); a.fermer(); b.fermer(); }
 });
 
+// Un jeu qui oublie de figer ses propres phases ne se met jamais en pause, sans aucune erreur : Criaturas l'a fait jusqu'à la 0.7.14.
+test('chaque jeu se met en pause et repart à chaque étape de son début, et s’arrête en pleine pause', async () => {
+  const { JEUX, Salon } = await import('../lib/salon.js'), { beteVierge } = await import('../lib/bete.js'), { profilVierge } = await import('../lib/memoire.js'); for (const x of ['evasion', 'zombies', 'ascenseur', 'spiritueux', 'toz', 'undercover', 'agents', 'faussenote', 'comptoirs', 'colosse', 'noel', 'porcelaine', 'comete', 'coquille', 'baston', 'wagon', 'carnaval', 'volcan', 'flemme', 'vivante', 'bebe', 'criaturas', 'geant', 'dinos', 'marathon']) await import(`../lib/${x}.js`);
+  const rien = () => {}, pf = { bete: beteVierge(), diffuser: rien, evenement: rien, trame: rien, fermerSalon: rien, ia: { preparer: rien, inventer: rien, bilan: rien }, db: { memoriser: rien, reglage: () => null, enregistrerPartie: () => 1, ajouterLecon: rien } }, gens = (i) => ({ id: i, pseudo: 'J' + i, emoji: 'x', couleur: '#fff', memoire: profilVierge(), majeur: true, boit: true, limite: 1 }), vus = {};
+  for (const jeu of Object.keys(JEUX)) {
+    if (['traque', 'tresor', 'lave', 'minuscules'].includes(jeu)) continue; // rien n'y court avant le calage des iPhone
+    const s = new Salon('x', pf, gens(1)); for (let i = 2; i <= 4; i++) s.entrer(gens(i)); s.regler({ jeu }); s.demarrer(); vus[jeu] = [];
+    for (let k = 0; k < 12 && !['fin', 'attente'].includes(s.phase) && s.suite; k++) {
+      if (s.phase !== 'arret' && !vus[jeu].includes(s.phase)) { // « arret » : une demi-seconde figée sur la dernière image
+        vus[jeu].push(s.phase); s.demanderPause(1, true); assert.ok(s.pause, `${jeu} ne se met pas en pause : ${s.phase}`); s.demanderPause(1, false); if (s.repriseA) { s.oublierReprise(); s.finirPause(); } assert.ok(!s.pause, `${jeu} ne repart pas : ${s.phase}`);
+      } s.suite.call(s);
+    }
+    assert.ok(vus[jeu].length, jeu); if (!['fin', 'attente'].includes(s.phase)) { s.demanderPause(1, true); s.finir(); assert.ok(['fin', 'attente'].includes(s.phase) && !s.pause, `${jeu} ne s’arrête pas en pause`); } s.fermer();
+  }
+});
+
 test('changer de nom garde le profil et refuse un nom déjà pris', async () => {
   const c = await telephone('Chloé'), d = await telephone('David');
   await poster('/api/moi', { pseudo: 'David' }, c.jeton, 400);
