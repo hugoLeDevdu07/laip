@@ -117,6 +117,6 @@ test('le téléphone retire ses propres sons de ce que son micro entend, et gard
   const R = Retour(); for (const p of [1e-6, 0.02, 0.3]) assert.equal(R(DT, Array(16).fill(p), Array(16).fill(0)), p, 'un téléphone muet n’enlève rien');
 });
 test('tout son part par Son.emettre, sinon le micro du téléphone le prend pour une voix', () => {
-  const dossier = new URL('../public/', import.meta.url), directs = []; for (const f of readdirSync(dossier)) if (/\.js$/.test(f) && f !== 'trois.js') for (const l of readFileSync(new URL(f, dossier), 'utf8').split('\n')) if (/\.connect\([^)]*\.destination/.test(l) && !/^\s*(emettre:|Micro\.source\.connect)/.test(l)) directs.push(`${f} : ${l.trim().slice(0, 90)}`);
+  const dossier = new URL('../public/', import.meta.url), directs = []; for (const f of readdirSync(dossier)) if (/\.js$/.test(f) && f !== 'trois.js') for (const l of readFileSync(new URL(f, dossier), 'utf8').split('\n')) if (/\.connect\([^)]*\.destination/.test(l) && !/^\s*(emettre:|Micro\.entree\.connect)/.test(l)) directs.push(`${f} : ${l.trim().slice(0, 90)}`);
   assert.deepEqual(directs, []);
 });
