@@ -125,3 +125,9 @@ test('à huit : complet, un départ, un retardataire, des gestes absurdes, jusqu
 test('à deux : celui qui reste continue seul', { timeout: 60000 }, async () => {
   const a = await telephone('Part'), b = await telephone('Reste'); await table(a, b); await a.agir({ type: 'regler', duree: 'court' }); await a.agir({ type: 'demarrer' }); await b.jusqua((s) => s.phase === 'jeu', 'jeu'); a.parti = true; await a.agir({ type: 'quitter' }); const s = await b.jusqua((x) => x.joueurs.length === 1, 'seul'); assert.equal(s.phase, 'jeu'); assert.equal(s.hote, b.id); await b.agir({ type: 'terminer' }); await b.jusqua((x) => x.phase === 'fin', 'fin'); propre(a, b);
 });
+test('télé : la caméra ne tourne jamais brusquement, change de côté au plus toutes les trois secondes, et garde le joueur en vue', () => {
+  for (let ch = 0; ch < 5; ch++) { const m = new Monde({ chapitre: ch, graine: 7919, joueurs: ids(4).map((id) => ({ id, ia: () => true })) }), g = m.g[0]; let tv = null, cap = null, t = 0, coupe = 0, cache = 0, n = 0;
+    while (!m.fini && g.etat !== 'sorti' && t < 120) { m.pas(0.05); m.ev = []; t += 0.05; const c = tv ? tv.coupes : 0; tv = I.cadrer(m.L, tv, g, t, 0.05); const v = Math.atan2(tv.vx - tv.cx, tv.vz - tv.cz); n++; if (!I.voit(m.L, tv.cx, tv.cz, g.x, g.z)) cache++;
+      if (cap !== null && tv.coupes === c) assert.ok(Math.abs(Math.atan2(Math.sin(v - cap), Math.cos(v - cap))) / 0.05 < 1.57, 'virage brusque au chapitre ' + (ch + 1)); else if (cap !== null) { assert.ok(t - coupe > 2.9); coupe = t; } cap = v; }
+    assert.ok(cache / n < 0.08, `caché ${Math.round(cache / n * 100)} % du temps au chapitre ${ch + 1}`); }
+});
