@@ -1,0 +1,34 @@
+visage.bin est la cascade « facefinder » du projet pico, de Nenad Markuš :
+« Object Detection with Pixel Intensity Comparisons Organized in Decision Trees »
+https://github.com/nenadmarkus/pico
+https://arxiv.org/abs/1305.4537
+Licence MIT. Copyright (c) 2013, Nenad Markus.
+
+Elle est reprise telle quelle de pigo 1.6.0, d'Endre Simo (cascade/facefinder) :
+https://github.com/esimov/pigo
+
+La lecture et la recherche dans visage.js suivent la même méthode, réécrite pour LAIP.
+
+Licence de pigo :
+
+MIT License
+
+Copyright (c) 2018 Endre Simo
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
