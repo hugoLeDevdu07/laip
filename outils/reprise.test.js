@@ -49,6 +49,10 @@ test('qui a refusé, ou préféré le doigt, n’est plus dérangé, même aprè
   const C = telephone({ onglet: B.onglet }); C.R.suivre(BESOINS); await tour(); await tour(); assert.deepEqual(C.demandes, []); assert.ok(!C.C.branche);
   const D = telephone({ droit: 'denied' }); b = D.R.bouton('.rappel'); D.R.suivre(() => ['micro']); await tour(); await tour(); assert.equal(D.voir(b, 5000), '', 'bloqué dans le navigateur : un bouton n’y pourrait rien'); assert.deepEqual(D.demandes, []);
 });
+test('la réponse pour les photos survit à un rechargement, et ne vaut jamais pour un autre joueur du même téléphone', () => {
+  const onglet = {}, T = telephone({ onglet }), apres = (id) => telephone({ onglet }).R.promis('grimaces', id); assert.equal(apres(3), null, 'pas encore répondu'); T.R.noter('grimaces', [3, true]); assert.equal(apres(3), true); assert.equal(apres(4), null); T.R.noter('grimaces', [3, false]); assert.equal(apres(3), false);
+  for (const faux of [true, 'oui', [3], [3, 'oui'], null]) { T.R.noter('grimaces', faux); assert.equal(apres(3), null, 'jamais un oui par erreur'); }
+});
 test('un micro pris par un appel n’est pas un refus, et le réglage à la voix du joueur revient avec lui', async () => {
   const T = telephone({ iphone: true, droit: 'prompt', micro: 'NotReadableError' }), b = T.R.bouton('.rappel'); T.R.suivre(() => ['micro']); T.voir(b, 1300); await T.toucher(b); await tour();
   assert.match(T.messages[0], /Impossible d’ouvrir le micro/); assert.equal(T.voir(b), '🎙️ Activer le micro', 'il reste proposé'); T.micro = 'oui'; await T.toucher(b); assert.ok(T.M.analyse); assert.equal(T.M.gain, 1);
