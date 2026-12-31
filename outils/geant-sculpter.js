@@ -112,13 +112,13 @@ export function peau(f, h, b) {
   return { P, I, h };
 }
 // Ce que personne ne verra : les triangles enfouis dans une autre pièce. On les enlève, et les points qui ne servent plus.
-function cacher(m, autres) {
+export function cacher(m, autres) {
   const dedans = [], { P, I } = m; for (let i = 0; i < P.length; i += 3) { const [x, y, z] = [P[i], P[i + 1], P[i + 2]]; dedans.push(autres.some(([, f, , b]) => x > b[0] && y > b[1] && z > b[2] && x < b[3] && y < b[4] && z < b[5] && f(x, y, z) < -0.034)); }
   m.I = []; for (let i = 0; i < I.length; i += 3) if (!(dedans[I[i]] && dedans[I[i + 1]] && dedans[I[i + 2]])) m.I.push(I[i], I[i + 1], I[i + 2]); return tasser(m);
 }
 function tasser(m) { const n = new Map(), P = []; m.I = m.I.map((i) => { if (!n.has(i)) { n.set(i, P.length / 3); P.push(m.P[i * 3], m.P[i * 3 + 1], m.P[i * 3 + 2]); } return n.get(i); }); m.P = P; return m; }
 // Moins de triangles là où c'est plat. On fond deux points voisins tant que la surface bouge de moins que « tol » (Garland et Heckbert, 1997), sans jamais retourner un triangle ni faire d'arête trop longue, qui casserait aux genoux.
-function alleger(m, tol, long) {
+export function alleger(m, tol, long) {
   const { P, I } = m, n = P.length / 3, Q = new Float64Array(n * 10), T = [], de = Array.from({ length: n }, () => new Set()), vit = new Uint8Array(n).fill(1), age = new Uint32Array(n);
   const plan = (i, a, b, c, d, w) => { const q = [a * a, a * b, a * c, a * d, b * b, b * c, b * d, c * c, c * d, d * d]; for (let k = 0; k < 10; k++) Q[i * 10 + k] += q[k] * w; };
   const norme = (a, b, c) => { const ux = P[b * 3] - P[a * 3], uy = P[b * 3 + 1] - P[a * 3 + 1], uz = P[b * 3 + 2] - P[a * 3 + 2], vx = P[c * 3] - P[a * 3], vy = P[c * 3 + 1] - P[a * 3 + 1], vz = P[c * 3 + 2] - P[a * 3 + 2], x = uy * vz - uz * vy, y = uz * vx - ux * vz, z = ux * vy - uy * vx, l = hypot(x, y, z) || 1e-12; return [x / l, y / l, z / l]; }, bords = new Map();
@@ -136,7 +136,7 @@ function alleger(m, tol, long) {
   }
   m.I = T.filter(Boolean).flat(); return tasser(m);
 }
-function finir(m, f) {
+export function finir(m, f) {
   const { P, h } = m; // Deux pas pour coller vraiment à la surface, puis la normale : la pente du volume.
   const N = [], e = h * 0.35, g = (x, y, z) => { const a = f(x + e, y, z) - f(x - e, y, z), c = f(x, y + e, z) - f(x, y - e, z), d = f(x, y, z + e) - f(x, y, z - e), l = hypot(a, c, d) || 1; return [a / l, c / l, d / l]; };
   for (let i = 0; i < P.length; i += 3) { let n = null; for (let r = 0; r < 2; r++) { n = g(P[i], P[i + 1], P[i + 2]); const d = borne(f(P[i], P[i + 1], P[i + 2]), -h * 0.6, h * 0.6); P[i] -= n[0] * d; P[i + 1] -= n[1] * d; P[i + 2] -= n[2] * d; } N.push(...g(P[i], P[i + 1], P[i + 2])); }

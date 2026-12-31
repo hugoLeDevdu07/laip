@@ -40,6 +40,7 @@ import './lib/vivante.js';
 import './lib/bebe.js';
 import './lib/criaturas.js';
 import './lib/geant.js';
+import './lib/dinos.js';
 import './lib/marathon.js';
 import './lib/ar.js';
 import './lib/ar-nuit.js';
