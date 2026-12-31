@@ -7,7 +7,7 @@ Modules.undercover = (function () {
   function points(n) { return n + ' point' + (n > 1 ? 's' : ''); }
   function alaTable(s) { return s.ordre.map(function (id) { return trouver(s, id); }).filter(function (j) { return j && j.joue; }); }
   function infiltres(r) { return (r.imposteurs > 1 ? r.imposteurs + ' imposteurs' : 'Un imposteur') + (r.whites ? ' et Mr. White' : ''); }
-  function glisses(r) { return r.imposteurs + r.whites > 1 ? 'Des imposteurs parmi vous' : 'Un imposteur parmi vous'; }
+  function glisses(r) { return (r.imposteurs > 1 ? 'Des imposteurs' : 'Un imposteur') + (r.whites ? ' et Mr. White' : '') + ' parmi vous'; }
   function galerie(s, combien) { // tous les dessins, un cadre par joueur
     return h('div.uc-galerie', {}, alaTable(s).map(function (j) { return h('div.uc-cadre' + (j.vivant ? '' : '.parti') + (s.cibles && s.cibles.indexOf(j.id) >= 0 ? '.vise' : ''), {}, h('span.uc-feuilles', {}, j.indices.length ? j.indices.map(vignette) : null), h('span.uc-signe', {}, jetonJoueur(j, '.uc-petit'), h('b', {}, j.nom), j.role ? carteRole(j.role) : combien && j.aVote ? ' 🗳️' : null)); }));
   }

@@ -365,39 +365,73 @@ function Retour() {
 // Micro et caméra : tout est analysé sur le téléphone. Aucun son, aucune image ne part vers le PC.
 // Sur iPhone, une page en mode « playback » (celui du son) n'a pas droit au micro : la demande échoue tout de suite, et un micro déjà ouvert se tait.
 // La page passe donc en « play-and-record » avant de demander, et y reste tant que le micro sert.
-var Micro = { flux: null, analyse: null, pleine: null, nette: null, attend: null, gain: 1, perdu: false,
+var Micro = { flux: null, analyse: null, pleine: null, nette: null, attend: null, gain: 1, perdu: false, refuse: false, annule: false, garde: 0, sain: 0, essais: 0, essaiA: 0,
   possible: function () { return !!(window.isSecureContext && navigator.mediaDevices && navigator.mediaDevices.getUserMedia); },
   regler: function (type) { if (navigator.audioSession) try { navigator.audioSession.type = type || 'play-and-record'; } catch (e) { /* ancien iOS */ } },
   ouvrir: function () { return navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } }); },
+  // Un vrai non du joueur. L'iPhone (iOS 26) donne le même nom à une panne de son propre micro, « No AVAudioSessionCaptureDevice » : elle ne doit pas passer pour un choix.
+  refus: function (e) { return !!e && e.name === 'NotAllowedError' && !Micro.panne(e); },
+  PANNE: 'Cet iPhone a perdu son micro. Ferme complètement Safari, puis rouvre LAIP.',
+  panne: function (e) { return !!e && /AVAudioSession|CaptureDevice/i.test(e.message || ''); },
+  eteindre: function (f) { if (f) f.getTracks().forEach(function (t) { t.onended = null; t.stop(); }); },
   demander: function () {
-    if (Micro.analyse && !Micro.perdu) { Reprise.noter('micro', true); return Promise.resolve(); } if (Micro.attend) return Micro.attend;
-    if (Micro.flux) Micro.fermer();
+    if (Micro.analyse && !Micro.perdu) { Reprise.noter('micro', true); return Promise.resolve(); } if (Micro.attend) { Micro.annule = false; return Micro.attend; }
+    if (Micro.flux) Micro.fermer(); Micro.annule = false;
     var fini = function () { Micro.attend = null; }, rate = function () { fini(); Micro.lacher(); };
     Micro.regler(); // avant la demande, jamais après
     Micro.attend = Micro.ouvrir().catch(function (e) {
-      if (!navigator.audioSession || e && e.name === 'NotAllowedError') throw e; // un vrai refus : on n'insiste pas
+      if (!navigator.audioSession || Micro.refus(e)) throw e; // un vrai refus : on n'insiste pas
       Micro.regler('auto'); return Micro.ouvrir(); // dernier recours : laisser l'iPhone choisir son mode
-    }).then(function (f) {
-      Micro.flux = f; Micro.perdu = false; Micro.gain = 1; Reprise.noter('micro', true); Micro.regler(); Son.ouvrir(true); // le flux d'abord : Son.ouvrir ne touche plus au mode de l'iPhone
-      var c = Son.ctx, muet = c.createGain(); muet.gain.value = 0;
-      Micro.source = c.createMediaStreamSource(f); Micro.analyse = c.createAnalyser(); Micro.analyse.fftSize = 2048; Micro.tampon = new Uint8Array(2048);
-      Micro.source.connect(Micro.analyse); Micro.analyse.connect(muet); muet.connect(c.destination); // relié à la sortie, à volume nul : sinon certains Safari n'analysent rien
-      Micro.muet = muet; Micro.pleine = Micro.nette = null; // voix les ouvre au premier appel
-      f.getTracks().forEach(function (t) { t.onended = function () { if (Micro.flux === f) Micro.perdu = true; }; });
-    });
+    }).then(Micro.recevoir);
     Micro.attend.then(fini, rate); return Micro.attend;
   },
+  recevoir: function (f) {
+    Micro.attend = null; if (Micro.annule) { Micro.annule = false; Micro.eteindre(f); return Micro.lacher(); } // le jeu s'est fini pendant que le joueur répondait : on ne laisse pas un micro ouvert derrière lui
+    if (Micro.analyse) { Micro.flux = f; Micro.brancher(f); Micro.perdu = false; return; } // rouvert en pleine partie
+    Micro.flux = f; Micro.perdu = Micro.refuse = false; Micro.gain = 1; Reprise.noter('micro', true); Micro.regler(); Son.ouvrir(true); // le flux d'abord : Son.ouvrir ne touche plus au mode de l'iPhone
+    var c = Son.ctx, muet = c.createGain(); muet.gain.value = 0;
+    Micro.entree = c.createGain(); Micro.source = null; Micro.brancher(f); Micro.analyse = c.createAnalyser(); Micro.analyse.fftSize = 2048; Micro.tampon = new Uint8Array(2048);
+    Micro.entree.connect(Micro.analyse); Micro.analyse.connect(muet); muet.connect(c.destination); // relié à la sortie, à volume nul : sinon certains Safari n'analysent rien
+    Micro.muet = muet; Micro.pleine = Micro.nette = null; // voix les ouvre au premier appel
+    Micro.guet = c.createAnalyser(); try { Micro.guet.fftSize = 32768; } catch (e) { /* vieux Safari : 2048 au plus */ } Micro.entree.connect(Micro.guet); Micro.guet.connect(muet);
+    Micro.essais = 0; clearInterval(Micro.garde); Micro.garde = setInterval(Micro.veiller, 500);
+  },
+  // Un nouveau flux prend la place de l'ancien sans rien changer derrière : ce que le jeu a appris du bruit de la pièce reste bon.
+  brancher: function (f) {
+    if (Micro.source) Micro.source.disconnect(); Micro.source = Son.ctx.createMediaStreamSource(f); Micro.source.connect(Micro.entree); Micro.sain = Date.now();
+    f.getTracks().forEach(function (t) { t.onended = function () { if (Micro.flux === f) { Micro.perdu = true; setTimeout(Micro.veiller, 200); } }; });
+  },
+  // Un appel, Siri, un écouteur qui se connecte ou une autre application font taire un micro en pleine partie, et l'iPhone ne le dit pas toujours : la piste se termine, devient muette, ou ne rend plus que des zéros.
+  // Deux fois par seconde, tant qu'un jeu le garde ouvert, on vérifie qu'il entend, et on le rouvre tout seul, de moins en moins souvent si rien n'y fait.
+  // Jamais après fermer(), ni page cachée, ni après un refus : l'iPhone redemanderait l'accord en boucle.
+  veiller: function () {
+    var f = Micro.flux, p = f && f.getAudioTracks ? f.getAudioTracks()[0] : null, c = Son.ctx, t = Date.now(), mort, fige, tait; if (!p || Micro.attend) return;
+    if (document.hidden) { Micro.sain = t; return; } // une page cachée perd le micro, et le retrouve souvent toute seule
+    if (c.state !== 'running') Micro.reveiller(); fige = c.state === 'running' && c.currentTime === Micro.instant; Micro.instant = c.currentTime;
+    mort = p.readyState === 'ended'; tait = p.muted || fige || c.state === 'running' && Micro.vide();
+    if (!mort && !tait) { Micro.sain = t; Micro.perdu = false; if (t - Micro.essaiA > 20000) Micro.essais = 0; return; }
+    if (!mort && t - Micro.sain < (p.muted ? 1500 : 4000)) return;
+    Micro.perdu = true; if (!Micro.refuse && Micro.essais < 12 && t - Micro.essaiA > Math.min(20000, 700 * Math.pow(2, Micro.essais))) Micro.rouvrir(fige);
+  },
+  // Même dans une pièce calme, un vrai micro rend un petit bruit. Des zéros partout depuis plus d'une demi-seconde, et cela pendant quatre secondes : il est coupé.
+  vide: function () { var a = Micro.guet, x, i; if (!a.getFloatTimeDomainData) return false; x = Micro.fin && Micro.fin.length === a.fftSize ? Micro.fin : Micro.fin = new Float32Array(a.fftSize); a.getFloatTimeDomainData(x); for (i = 0; i < x.length; i++) if (x[i]) return false; return true; },
+  rouvrir: function (fige) {
+    function rien() { /* au prochain essai */ } var c = Son.ctx, p;
+    Micro.essais++; Micro.essaiA = Date.now(); Micro.eteindre(Micro.flux); Micro.regler(); if (fige) c.suspend().then(function () { return c.resume(); }).catch(rien); // l'iPhone ne relance sa prise de son que si l'ancienne est bien arrêtée
+    p = Micro.attend = Micro.ouvrir().then(Micro.recevoir); p.catch(function (e) { Micro.attend = null; if (Micro.refus(e)) Micro.refuse = true; }); return p;
+  },
+  reveiller: function () { var p; if (Date.now() - (Micro.relance || 0) < 500) return; Micro.relance = Date.now(); p = Son.ctx.resume(); if (p && p.catch) p.catch(function () { /* encore interrompu : au prochain tour */ }); },
   niveau: function () { return Micro.analyse ? Micro.echelle(Micro.puissance()) : 0; }, // 0 (silence) à 1 (très fort), sur une échelle proche de l'oreille
   echelle: function (p) { var db = 20 * Math.log(Math.sqrt(p) + 1e-5) / Math.LN10; return Math.max(0, Math.min(1, (db + 48) / 40 * Micro.gain)); },
   puissance: function () {
-    if (Son.ctx.state !== 'running' && Date.now() - (Micro.relance || 0) > 500) { Micro.relance = Date.now(); Son.ctx.resume(); }
+    if (Son.ctx.state !== 'running') Micro.reveiller();
     Micro.analyse.getByteTimeDomainData(Micro.tampon); return Micro.carres(Micro.tampon, 1024);
   },
   carres: function (l, de) { var t = 0, i, x; for (i = de; i < de + 1024; i++) { x = (l[i] - 128) / 128; t += x * x; } return t / 1024; },
   // De quoi réécouter les 340 dernières millisecondes, au micro et au haut-parleur. coupe : sans ce qui est plus grave que cette fréquence.
   oreille: function (coupe) {
     function poste(n) { var c = Son.ctx, a = c.createAnalyser(); try { a.fftSize = 16384; } catch (e) { /* vieux Safari : 2048 au plus */ } if (coupe) [-5.3, 2.3].forEach(function (q) { var f = c.createBiquadFilter(); f.type = 'highpass'; f.frequency.value = coupe; f.Q.value = q; n.connect(f); n = f; }); n.connect(a); a.connect(Micro.muet); return a; }
-    return { entendu: poste(Micro.source), sorti: poste(Son.temoin), retirer: Retour(), vu: 0 };
+    return { entendu: poste(Micro.entree), sorti: poste(Son.temoin), retirer: Retour(), vu: 0 };
   },
   tranches: function (a) { var l = [], i, x = Micro.long && Micro.long.length === a.fftSize ? Micro.long : Micro.long = new Uint8Array(a.fftSize); a.getByteTimeDomainData(x); for (i = 0; i < x.length; i += 1024) l.push(Micro.carres(x, i)); return l; },
   // Comme niveau, sans ce que le téléphone joue lui-même (musique, bips, voix, cris, bruit des vibrations) : pour un jeu où l'on crie ou souffle pendant que le téléphone fait du bruit. À appeler à chaque image.
@@ -408,7 +442,7 @@ var Micro = { flux: null, analyse: null, pleine: null, nette: null, attend: null
   },
   // La hauteur de la voix entendue à l'instant, en hertz (0 sans note claire). À appeler juste après niveau ou voix, qui remplissent le tampon.
   hauteur: function () { if (!Micro.analyse) return 0; var x = new Float32Array(2048), i; for (i = 0; i < 2048; i++) x[i] = (Micro.tampon[i] - 128) / 128; return Math.round(hauteurDe(x, Son.ctx.sampleRate)); },
-  fermer: function () { if (Micro.flux) Micro.flux.getTracks().forEach(function (t) { t.stop(); }); if (Micro.pleine || Micro.nette) Son.temoin.disconnect(); Micro.flux = Micro.analyse = Micro.pleine = Micro.nette = null; Micro.lacher(); },
+  fermer: function () { clearInterval(Micro.garde); Micro.garde = 0; if (Micro.attend) Micro.annule = true; Micro.eteindre(Micro.flux); if (Micro.pleine || Micro.nette) Son.temoin.disconnect(); Micro.flux = Micro.analyse = Micro.pleine = Micro.nette = null; Micro.lacher(); },
   lacher: function () { if (Son.coupe) Son.rendre(); else if (Son.ctx) Son.debloquer(); } }; // rend au son son mode habituel
 var Camera = { flux: null,
   possible: Micro.possible,
@@ -422,7 +456,7 @@ var Essai = {
     var touche = '«\u00a0' + (suite || 'Prêt') + '\u00a0»', el = h('div.essai'), dit = h('p', {}, ''), vivant = true, boutons = h('div');
     function pas(f) { var pose = false; (function un() { var la = document.documentElement.contains(el); pose = pose || la; if (!vivant || pose && !la) return; f(); setTimeout(un, 50); })(); }
     function bouton(texte, faire) { remplir(boutons, h('button.principal', { type: 'button', onclick: function (e) { e.currentTarget.disabled = true; faire(); } }, texte)); }
-    function refus(quoi) { return function (e) { if (type === 'mouvement' || e && e.name === 'NotAllowedError') Reprise.noter(type, false); if (e && e.name !== 'NotAllowedError' && window.LAIP_erreur) LAIP_erreur(quoi + ' : ' + e.name + ' ' + e.message + ', mode ' + ((navigator.audioSession || {}).type || 'inconnu')); dit.textContent = quoi + ' refusé' + (e && e.message && e.name !== 'NotAllowedError' ? ' (' + e.message + ')' : '') + '. Tu joueras au doigt.'; bouton('Réessayer', lancer); }; }
+    function refus(quoi) { return function (e) { if (type === 'mouvement' || Micro.refus(e)) Reprise.noter(type, false); if (e && e.name !== 'NotAllowedError' && window.LAIP_erreur) LAIP_erreur(quoi + ' : ' + e.name + ' ' + e.message + ', mode ' + ((navigator.audioSession || {}).type || 'inconnu')); dit.textContent = Micro.panne(e) ? Micro.PANNE : quoi + ' refusé' + (e && e.message && e.name !== 'NotAllowedError' ? ' (' + e.message + ')' : '') + '. Tu joueras au doigt.'; bouton('Réessayer', lancer); }; }
     function micro() {
       var n = h('i.niveau'), sommet = 0, entendu = 0, debut = Date.now(); remplir(boutons); remplir(el, h('div.tube.petit', {}, n), dit); dit.textContent = 'Fais « aaah » : la jauge doit monter.';
       pas(function () {
@@ -492,7 +526,7 @@ var Reprise = {
     if (Micro.flux) Son.debloquer(true); if (Micro.analyse) Reprise.noter('gain', Micro.gain); var suite = null;
     Reprise.manque(besoins, tout).forEach(function (q) {
       var x = Reprise.QUOI[q]; function un() {
-        return x.demander().catch(function (e) { if (q === 'mouvement' || e && /NotAllowed|NotFound/.test(e.name)) Reprise.noter(q, false); else dire('Impossible d’ouvrir ' + x.nom + '. Une autre application s’en sert peut-être : réessaie dans un instant.', 5000); });
+        return x.demander().catch(function (e) { if (q === 'mouvement' || e && e.name === 'NotFoundError' || Micro.refus(e)) Reprise.noter(q, false); else dire(Micro.panne(e) ? Micro.PANNE : 'Impossible d’ouvrir ' + x.nom + '. Une autre application s’en sert peut-être : réessaie dans un instant.', 5000); });
       }
       suite = suite ? suite.then(un) : un();
     });
@@ -511,7 +545,7 @@ var Reprise = {
     }; return b;
   } };
 try { Reprise.dit = JSON.parse(sessionStorage.getItem('laip-accords')) || {}; } catch (e) { /* navigation privée */ }
-if (document.addEventListener) document.addEventListener('visibilitychange', function () { if (!document.hidden) Reprise.seule(); });
+if (document.addEventListener) document.addEventListener('visibilitychange', function () { if (document.hidden) return; Micro.sain = Date.now(); Micro.essais = 0; Reprise.seule(); }); // un micro rendu muet par l'absence a une seconde et demie pour revenir seul
 function teinteDe(r, g, b) { // [teinte 0-360, saturation 0-1, clarté 0-1]
   var M = Math.max(r, g, b), m = Math.min(r, g, b), d = M - m, t = !d ? 0 : M === r ? ((g - b) / d + 6) % 6 : M === g ? (b - r) / d + 2 : (r - g) / d + 4;
   return [t * 60, M ? d / M : 0, M / 255];
