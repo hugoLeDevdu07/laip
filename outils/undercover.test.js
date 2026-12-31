@@ -6,7 +6,7 @@ import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { PAIRES, THEMES } from '../lib/undercover-mots.js';
-import { cible, composition, depouiller, gains, lisser, manches, maxInfiltres, memeMot, resserrer, toursAvantVote, trahit, vainqueur } from '../lib/undercover-regles.js';
+import { cible, composition, depouiller, gains, lisser, manches, maxInfiltres, memeMot, resserrer, tirerInfiltres, toursAvantVote, trahit, vainqueur } from '../lib/undercover-regles.js';
 import { est, repete } from '../lib/francais.js';
 import { ECRITS, ORAUX, PASSE_PARTOUT, VAGUES } from '../lib/undercover-caprices.js';
 import { Undercover } from '../lib/undercover.js';
@@ -44,6 +44,15 @@ test('l’équilibre : chaque rôle rapporte autant, chaque camp a sa chance, et
     const m = mesurer(n, c, n > 8 ? 1500 : 4000), C = cible(n, c), nom = `${n} joueurs, ${c.imposteurs}+${c.whites}`; assert.ok(m.civils > 0.12 && m.civils < 0.9, `${nom} : civils ${m.civils}`);
     assert.ok(Math.abs(m.civils - C) < 0.05, `cible, ${nom} : ${m.civils}`); assert.ok(Math.abs(m.infiltre / m.civil - 1) < 0.2, `points, ${nom} : ${m.civil} et ${m.infiltre}`);
     let x = 0, somme = 0; for (let i = 0; i < 20000; i++) { x = resserrer(x, n, Math.random() < C, c); somme += x; } assert.ok(Math.abs(somme / 20000) < 0.25, 'la difficulté dérive : ' + nom + somme / 20000);
+  }
+});
+
+test('les rôles tournent : autant pour chacun, rarement deux fois de suite, jamais prévisibles', () => {
+  for (const [n, k] of [[3, 1], [4, 1], [5, 1], [6, 2], [8, 3], [12, 5]]) {
+    const ids = Array.from({ length: n }, (_, i) => i), retards = {}, fois = Array(n).fill(0), N = 20000; let suite = 0, avant = [];
+    for (let m = 0; m < N; m++) { const p = tirerInfiltres(ids, retards, k); assert.equal(new Set(p).size, k); for (const i of ids) { const x = p.includes(i); fois[i] += x; suite += x && avant.includes(i); } avant = p; }
+    const juste = k / n, encore = suite / N / k; for (const f of fois) assert.ok(Math.abs(f / N / juste - 1) < 0.05, `${n} joueurs : ${f / N}`);
+    assert.ok(encore < juste * 0.8 && encore > juste * 0.25, `${n} joueurs, deux fois de suite : ${encore} pour ${juste}`);
   }
 });
 
@@ -165,12 +174,13 @@ test('les réglages : nombre de joueurs, d’imposteurs et de Mr. White, consign
   // Sept à table : trois infiltrés au plus, le dernier choix l'emporte.
   await a.agir({ type: 'regler', places: 7 }); await quand((s) => s.joueurs.length === 7 && s.choix.max === 3, 'sept'); await a.agir({ type: 'regler', imposteurs: 3 }); await quand((s) => s.roles.imposteurs === 3, 'trois imposteurs'); await a.agir({ type: 'regler', whites: 2 }); await quand((s) => s.roles.whites === 2 && s.roles.imposteurs === 1, 'deux White'); assert.deepEqual([S().gains.infiltres, S().gains.civils], [3, 6]);
   await a.agir({ type: 'regler', places: 4 }); await quand((s) => s.roles.whites === 0 && s.roles.imposteurs === 1, 'réduit à quatre'); await a.agir({ type: 'regler', places: 7 }); await quand((s) => s.roles.whites === 2, 'le choix revient');
-  await a.agir({ type: 'regler', consignes: 'aucune', duree: 'normal' }); await a.agir({ type: 'demarrer' }); await quand((s) => s.phase === 'fin', 'fin'); verifierSecrets(t);
+  await a.agir({ type: 'regler', consignes: 'sansLettres', duree: 'normal' }); await a.agir({ type: 'demarrer' }); await quand((s) => s.phase === 'fin', 'fin'); verifierSecrets(t);
   const bilans = a.messages.map(([m]) => m.salon).filter((s) => s && s.phase === 'bilan'); assert.ok(bilans.length); for (const s of bilans) { const L = Object.values(s.resultat.lignes), n = (r) => L.filter((l) => l.role === r).length; assert.deepEqual([n('imposteur'), n('white'), n('civil')], [1, 2, 4]); for (const l of L) assert.ok(!l.ok || l.points >= (l.role === 'civil' ? 6 : 3)); }
-  for (const [m] of a.messages) if (m.salon) assert.ok(!m.salon.caprice, 'mode classique : aucune consigne'); assert.ok(a.messages.some(([m]) => m.salon && m.salon.tour > 1));
+  for (const [m] of a.messages) if (m.salon && m.salon.caprice) assert.ok(!surLesLettres({ t: m.salon.caprice }), m.salon.caprice);
   // Un seul imposteur à huit : il gagne s'il survit à trois votes, et la manche ne va jamais plus loin.
-  await a.agir({ type: 'rejouer' }); await quand((s) => s.phase === 'attente', 'retour'); await a.agir({ type: 'regler', places: 8, whites: 0, imposteurs: 1, consignes: 'sansLettres' }); await quand((s) => s.joueurs.length === 8 && s.limite === 3 && s.roles.imposteurs === 1, 'huit'); const debut = a.messages.length; await a.agir({ type: 'demarrer' }); await quand((s) => s.phase === 'fin', 'fin à huit');
-  for (const [m] of a.messages.slice(debut)) { const s = m.salon; if (!s) continue; assert.ok(s.scrutins <= 3); if (s.caprice) assert.ok(!surLesLettres({ t: s.caprice }), s.caprice); if (s.phase === 'bilan' && s.scrutins === 3 && s.joueurs.some((j) => j.joue && j.role === 'imposteur' && j.vivant)) assert.equal(s.resultat.camp, 'infiltres'); }
+  await a.agir({ type: 'rejouer' }); await quand((s) => s.phase === 'attente', 'retour'); await a.agir({ type: 'regler', places: 8, whites: 0, imposteurs: 1, consignes: 'aucune' }); await quand((s) => s.joueurs.length === 8 && s.limite === 3 && s.roles.imposteurs === 1, 'huit'); const debut = a.messages.length; await a.agir({ type: 'demarrer' }); await quand((s) => s.phase === 'fin', 'fin à huit');
+  for (const [m] of a.messages.slice(debut)) { const s = m.salon; if (!s) continue; assert.ok(s.scrutins <= 3); assert.ok(!s.caprice, 'mode classique : aucune consigne'); if (s.phase === 'bilan' && s.scrutins === 3 && s.joueurs.some((j) => j.joue && j.role === 'imposteur' && j.vivant)) assert.equal(s.resultat.camp, 'infiltres'); }
+  assert.ok(a.messages.slice(debut).some(([m]) => m.salon && m.salon.tour > 1));
   for (const x of t) { assert.equal(x.erreur, null); x.fermer(); } assert.ok(!/Erreur dans la partie|TypeError|ReferenceError/.test(journal), journal);
 });
 
