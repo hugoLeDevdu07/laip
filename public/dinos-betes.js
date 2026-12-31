@@ -6,6 +6,10 @@ var DinosBetes = (function () {
   var ESPECES = {
     trex: { foulee: [2.4, 0.42], leve: 0.62, appui: 0.62, balance: 0.05, grain: 15, dos: '#3b342a', ventre: '#6e6048', raies: '#1a1712', oeil: '#ffb02e', gueule: 0.62 },
     raptor: { foulee: [0.72, 0.24], leve: 0.2, appui: 0.56, balance: 0.035, grain: 62, dos: '#2c3530', ventre: '#605c4a', raies: '#0d100f', oeil: '#d8ff4a', gueule: 0.6 },
+    carno: { foulee: [1.7, 0.4], leve: 0.45, appui: 0.56, balance: 0.045, grain: 20, dos: '#4a1f1a', ventre: '#8a6a50', raies: '#170b0a', oeil: '#ff4a2a', gueule: 0.6 },
+    faucheur: { foulee: [1.5, 0.36], leve: 0.36, appui: 0.64, balance: 0.06, grain: 22, dos: '#1d2022', ventre: '#4a463d', raies: '#46433c', oeil: '#dfe6ea', gueule: 0.4, bras: 2.4 },
+    para: { foulee: [1.4, 0.36], leve: 0.3, appui: 0.64, balance: 0.045, grain: 24, dos: '#4d5a3a', ventre: '#a08d62', raies: '#6e4428', oeil: '#6a4a1c', gueule: 0.35, doux: 1 },
+    galli: { foulee: [0.95, 0.3], leve: 0.26, appui: 0.52, balance: 0.03, grain: 60, dos: '#6a5638', ventre: '#b7a680', raies: '#33291c', oeil: '#5a3a14', gueule: 0.3, doux: 1 },
   };
   function borne(x, a, b) { return x < a ? a : x > b ? b : x; }
   function mix(a, b, u) { return a + (b - a) * u; }
@@ -19,7 +23,7 @@ var DinosBetes = (function () {
   function lire(b) {
     var d = new DataView(b), k = 4, G = {};
     function pris(C, n) { var a = new C(b, k, n); k += (a.byteLength + 3) & ~3; return a; }
-    ['trex', 'raptor'].forEach(function (nom) {
+    Object.keys(ESPECES).forEach(function (nom) { if (k >= b.byteLength) return;
       var n = d.getUint32(k, true), t = d.getUint32(k + 4, true), e = d.getUint32(k + 8, true), i, os, P, N, oss, pds, zone, g = new T.BufferGeometry(); k += 12;
       os = pris(Float32Array, 69); P = pris(Int16Array, n * 3); N = pris(Int8Array, n * 4); oss = pris(Uint8Array, n * 4); pds = pris(Uint8Array, n * 4); zone = pris(Uint8Array, n);
       var pos = new Float32Array(n * 3), nor = new Float32Array(n * 3), plus = new Float32Array(n * 2); for (i = 0; i < n * 3; i++) pos[i] = P[i] / e; for (i = 0; i < n; i++) { nor[i * 3] = N[i * 4] / 127; nor[i * 3 + 1] = N[i * 4 + 1] / 127; nor[i * 3 + 2] = N[i * 4 + 2] / 127; plus[i * 2] = zone[i]; plus[i * 2 + 1] = Math.max(0, N[i * 4 + 3] / 127); }
@@ -48,7 +52,7 @@ var DinosBetes = (function () {
   // o : { leger, taille, teinte : de 0 à 1, pour ne pas en voir deux pareilles }
   function Bete(G, espece, o) {
     o = o || {}; var E = ESPECES[espece], S = G[espece], os = S.os, racine = new T.Group(), L = [], B = {}, R = [], h = os[1], i, k = (o.teinte || 0) - 0.5;
-    var U = { uDos: { value: new T.Color(E.dos).offsetHSL(k * 0.06, k * 0.12, k * 0.05) }, uVentre: { value: new T.Color(E.ventre).offsetHSL(k * 0.05, 0, k * 0.06) }, uRaies: { value: new T.Color(E.raies) }, uOeil: { value: new T.Color(E.oeil) }, uGrain: { value: E.grain }, uReflet: { value: 0.2 }, uPluie: { value: 0.6 }, uTemps: { value: 0 }, uHanche: { value: h }, uSang: { value: 1 } };
+    var U = { uDos: { value: new T.Color(E.dos).offsetHSL(k * 0.06, k * 0.12, k * 0.05) }, uVentre: { value: new T.Color(E.ventre).offsetHSL(k * 0.05, 0, k * 0.06) }, uRaies: { value: new T.Color(E.raies) }, uOeil: { value: new T.Color(E.oeil) }, uGrain: { value: E.grain }, uReflet: { value: 0.2 }, uPluie: { value: 0.6 }, uTemps: { value: 0 }, uHanche: { value: h }, uSang: { value: E.doux || espece === 'faucheur' ? 0 : 1 } };
     for (i = 0; i < NOMS.length; i++) { var b = new T.Bone(), p = PARENTS[i], v = new T.Vector3(os[i * 3], os[i * 3 + 1], os[i * 3 + 2]); R.push(v); b.position.copy(v); if (p >= 0) { b.position.sub(R[p]); L[p].add(b); } else racine.add(b); b.repos = b.position.clone(); b.rotation.order = 'YXZ'; L.push(b); B[NOMS[i]] = b; }
     racine.updateMatrixWorld(true); var M = new T.SkinnedMesh(S.g, o.matiere || peau(E, U, o.leger)); M.bind(new T.Skeleton(L), new T.Matrix4()); M.frustumCulled = false; M.castShadow = true; M.receiveShadow = !o.leger; racine.add(M); if (espece === 'trex') B.tete.scale.setScalar(1.22); if (o.taille) racine.scale.setScalar(o.taille);
 
@@ -70,7 +74,7 @@ var DinosBetes = (function () {
       B.cou1.rotation.set(lx * 0.3 + bob * 0.03 + 0.24 * P.bas - 0.12 * P.cri + 0.3 * P.mord + 0.75 * dort, ly * 0.32 + P.courbe * 0.12 + dort * 0.7, 0); B.cou2.rotation.set(lx * 0.3 + bob * 0.03 - 0.05 * P.bas - 0.02 * P.cri + 0.18 * P.mord + 0.5 * dort, ly * 0.32 + dort * 0.65, 0);
       var tr = P.cri > 0.3 ? Math.sin(U.uTemps.value * 47) * 0.025 * P.cri : 0; B.tete.rotation.set(lx * 0.4 - 0.12 * P.bas + 0.4 * P.cri - 0.2 * P.mord - 0.5 * dort + tr, ly * 0.36 + tr + dort * 0.2, Math.sin(U.uTemps.value * 0.7 + P.souffle * 0.1) * 0.05 * veille); B.machoire.rotation.x = E.gueule * Math.max(P.gueule, P.cri * 0.95) + (resp > 0.6 ? (resp - 0.6) * 0.09 : 0);
       for (var n = 0; n < 5; n++) { var w = B['queue' + (n + 1)]; w.rotation.set((n ? 0.02 : -incl * 0.75) - 0.02 * bob + (n ? 0.06 : 0.12) * dort, Math.sin(ph - 0.7 * (n + 1)) * (0.05 + 0.02 * n) * (0.35 + marche) + Math.sin(U.uTemps.value * 0.8 - n * 0.8) * 0.05 * (1 - course) * veille - P.courbe * 0.16 + dort * 0.34, 0); }
-      [B.brasG, B.brasD].forEach(function (e, s) { e.rotation.set(-0.12 + Math.sin(ph + s * PI) * 0.12 * marche + 0.5 * P.cri - 0.7 * P.mord + 0.3 * P.bas, 0, (s ? -1 : 1) * (0.12 * P.cri + 0.25 * P.mord)); }); B.mainG.rotation.x = B.mainD.rotation.x = 0.1 + resp * 0.04 - 0.3 * P.mord;
+      [B.brasG, B.brasD].forEach(function (e, s) { e.rotation.set(-0.12 + Math.sin(ph + s * PI) * 0.12 * marche + 0.5 * P.cri - 0.7 * P.mord * (E.bras || 1) + 0.3 * P.bas, 0, (s ? -1 : 1) * (0.12 * P.cri + 0.25 * P.mord)); }); B.mainG.rotation.x = B.mainD.rotation.x = 0.1 + resp * 0.04 - 0.3 * P.mord;
       // Les jambes : le pied d'abord, la hanche suit.
       var amp = S0 * duty, tomb = [];
       J.forEach(function (j, s) {
