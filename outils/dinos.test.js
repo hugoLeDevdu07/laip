@@ -26,6 +26,16 @@ test('île : dans les cinq chapitres, tout objet, tout poste et la sortie s’at
     for (const p of [...L.objets, ...L.postes]) { const r = m.chemin(I.CORPS + 0.1, L.depart, p), bout = r[r.length - 1]; assert.ok(bout && Math.hypot(bout.x - p.x, bout.z - p.z) < 2.2, ici + ' ' + JSON.stringify([p, bout])); } m.L.ouvert = true; const r = m.chemin(I.CORPS + 0.1, L.depart, L.sortie); assert.ok(r.length && Math.hypot(r[r.length - 1].x - L.sortie.x, r[r.length - 1].z - L.sortie.z) < 2.5, ici + ' sortie');
   }
 });
+test('cachettes : l’ordinateur sort de chacune, et un humain aussi, un bidon à la main', () => {
+  for (let ch = 0; ch < 5; ch++) for (let g = 1; g <= 25; g++) {
+    const m = new Monde({ chapitre: ch, graine: g * 7919, joueurs: ids(1 + g % 8).map((id) => ({ id })) }), L = m.L; L.ouvert = true;
+    for (const c of L.caches) { const p = I.pousser(L, { x: c.x, z: c.z }, I.CORPS), l = m.chemin(0.45, p, L.depart), ou = `chapitre ${ch + 1}, graine ${g * 7919}, ${c.genre} ${c.x.toFixed(1)} ${c.z.toFixed(1)}`; assert.ok(l.length, 'sans issue : ' + ou);
+      if (c.genre !== 'abri') continue; for (let k = 0; k < 1500 && l.length; k++) { const d = Math.hypot(l[0].x - p.x, l[0].z - p.z); if (d < 0.4) l.shift(); else I.pas(L, p, (l[0].x - p.x) / d, (l[0].z - p.z) / d, 0.05, { lourd: true }); } assert.equal(l.length, 0, 'coincé : ' + ou); }
+  }
+});
+test('station : à quatre, personne ne reste planté contre un mur de cabane', () => {
+  for (const g of [295426591, 253467203, 310821530]) for (let k = 0; k < 3; k++) { const r = chapitre(2, 4, 'doux', g, 0, 0.6, 0.25); assert.ok(r.t < 420, 'bloqué, graine ' + g + ' : ' + Math.round(r.t) + ' s'); }
+});
 test('marche : on ne traverse ni la jungle ni les murs, et le manche au bord fait courir', () => {
   assert.ok(I.vitesse(1) > 2 * I.vitesse(0.7) && I.vitesse(1, { vide: true }) === I.MARCHE); const h = tirage(9);
   for (let ch = 0; ch < 5; ch++) { const L = I.creer(ch, 7, 3), p = { x: L.depart.x, z: L.depart.z }; for (let i = 0; i < 3000; i++) { const a = Math.floor(i / 40) * 2.4 + h(); I.pas(L, p, Math.sin(a), Math.cos(a), 0.05, {}); assert.ok(I.bord(L, p.x, p.z) < 0.05 || I.surPont(L, p.x, p.z), L.id + JSON.stringify(p)); } }
