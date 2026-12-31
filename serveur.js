@@ -345,7 +345,7 @@ function flux(req, rep, url) {
 async function traiter(req, rep) {
   const url = new URL(req.url, 'http://local');
   try {
-    if (['/', '/tv', '/api/flux', '/api/accueil'].includes(url.pathname)) noter(req, url.pathname);
+    if (['/', '/tv', '/api/flux', '/api/accueil'].includes(url.pathname)) noter(req, url.pathname + (req.socket.encrypted ? ' (https)' : ''));
     if (url.pathname === '/api/flux') return flux(req, rep, url);
     if (url.pathname === '/qr.svg') {
       const svg = await QRCode.toString(urls().http + '/', { type: 'svg', margin: 1, errorCorrectionLevel: 'M', color: { dark: '#10231f', light: '#f6efdc' } });

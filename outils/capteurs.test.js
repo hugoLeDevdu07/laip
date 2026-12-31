@@ -6,11 +6,11 @@ import vm from 'node:vm';
 import { combinaison } from '../lib/defis.js';
 
 const source = readFileSync(new URL('../public/outils.js', import.meta.url), 'utf8'), rad = Math.PI / 180;
-async function telephone() {
-  const e = {}, cadres = [], w = { isSecureContext: true, DeviceMotionEvent: function () {}, addEventListener: (n, f) => (e[n] = f) }, body = { appendChild: (f) => cadres.push(f.nom + ' posé') };
+async function telephone(ua, permission) {
+  const e = {}, cadres = [], w = { isSecureContext: true, DeviceMotionEvent: Object.assign(function () {}, permission ? { requestPermission: permission } : {}), addEventListener: (n, f) => (e[n] = f), removeEventListener() {} }, body = { appendChild: (f) => cadres.push(f.nom + ' posé') };
   const page = { querySelectorAll: () => [], createElement: (nom) => ({ nom, remove: () => cadres.push(nom + ' retiré') }), body, activeElement: null };
-  const nav = {}, c = vm.createContext({ window: w, location: { search: '', pathname: '/', hash: '' }, navigator: nav, document: page, setInterval() {}, setTimeout() {}, console, Math, Date, Promise, performance, Pause: { actif: () => false }, Effets: { vibrer() {}, cri() {} } });
-  vm.runInContext(source, c); await vm.runInContext('Capteurs.demander()', c); return { C: vm.runInContext('Capteurs', c), E: vm.runInContext('Eveil', c), Retour: vm.runInContext('Retour', c), bouger: e.devicemotion, e, page, cadres, nav };
+  const nav = { userAgent: ua }, c = vm.createContext({ window: w, location: { search: '', pathname: '/', hash: '' }, navigator: nav, document: page, setInterval() {}, setTimeout() {}, console, Math, Date, Promise, performance, Pause: { actif: () => false }, Effets: { vibrer() {}, cri() {} } });
+  vm.runInContext(source, c); const refus = await vm.runInContext('Capteurs.demander()', c).then(() => null, (x) => x.message); return { refus, C: vm.runInContext('Capteurs', c), E: vm.runInContext('Eveil', c), Retour: vm.runInContext('Retour', c), bouger: e.devicemotion, e, page, cadres, nav };
 }
 const cloche = () => (Math.random() + Math.random() + Math.random() - 1.5) * 1.15;
 // roulis(t) : angle voulu, positif à droite. `pente` : 90 = téléphone vertical, 0 = à plat.
@@ -119,4 +119,19 @@ test('le téléphone retire ses propres sons de ce que son micro entend, et gard
 test('tout son part par Son.emettre, sinon le micro du téléphone le prend pour une voix', () => {
   const dossier = new URL('../public/', import.meta.url), directs = []; for (const f of readdirSync(dossier)) if (/\.js$/.test(f) && f !== 'trois.js') for (const l of readFileSync(new URL(f, dossier), 'utf8').split('\n')) if (/\.connect\([^)]*\.destination/.test(l) && !/^\s*(emettre:|Micro\.entree\.connect)/.test(l)) directs.push(`${f} : ${l.trim().slice(0, 90)}`);
   assert.deepEqual(directs, []);
+});
+test('un Android sans gyroscope donne quand même son inclinaison, et un capteur bloqué se voit', async () => {
+  for (const [beta, gamma] of [[40, 0], [40, 25], [60, -30], [10, 15], [120, 10]]) {
+    const T = await telephone('Android 10'), b = beta * rad, c = gamma * rad, G = 9.81; T.C.brancheA = Date.now() - 5000; assert.ok(T.C.muet());
+    T.e.deviceorientation({ alpha: null, beta: null, gamma: null }); assert.ok(!T.C.incline);
+    for (let i = 0; i < 240; i++) T.bouger({ accelerationIncludingGravity: { x: -Math.cos(b) * Math.sin(c) * G + cloche() * 0.2, y: Math.sin(b) * G + cloche() * 0.2, z: Math.cos(b) * Math.cos(c) * G + cloche() * 0.2 }, rotationRate: null, timeStamp: 1000 + i * 1000 / 60 });
+    assert.ok(T.C.incline && Math.abs(T.C.beta - beta) < 3 && Math.abs(T.C.gamma - gamma) < 4, `${T.C.beta} ${T.C.gamma} pour ${beta} ${gamma}`); assert.ok(!T.C.muet());
+    T.e.deviceorientation({ alpha: 0, beta: 77, gamma: 5 }); T.bouger({ accelerationIncludingGravity: { x: 0, y: 0, z: G }, rotationRate: null, timeStamp: 9000 }); assert.equal(T.C.beta, 77); // la vraie mesure passe toujours devant
+  }
+});
+test('Android : seul un vrai refus éteint les capteurs ; iPhone : seul un accord les ouvre', async () => {
+  const rend = (x) => () => (x instanceof Error ? Promise.reject(x) : Promise.resolve(x));
+  for (const [ua, r, ouvre] of [['Android', 'granted', 1], ['Android', 'prompt', 1], ['Android', new Error('InvalidState'), 1], ['Android', 'denied', 0], ['iPhone', 'granted', 1], ['iPhone', 'denied', 0], ['iPhone', new Error('doigt'), 0]]) {
+    const T = await telephone(ua, rend(r)); assert.equal(!!T.C.branche, !!ouvre, `${ua} ${r}`); assert.equal(!T.refus, !!ouvre); if (ua === 'Android' && !ouvre) assert.match(T.refus, /Chrome/);
+  }
 });

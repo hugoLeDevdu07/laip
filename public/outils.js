@@ -280,19 +280,35 @@ var Capteurs = {
   },
   actif: false, beta: 0, gamma: 0, secousse: null, leve: null, tourne: 0, volant: null, roulis: null, agite: 0, remueA: 0,
   possible: function () { return window.isSecureContext && 'DeviceMotionEvent' in window; },
+  // Android ne demande rien au joueur : sur une page sécurisée, les capteurs s'ouvrent d'eux-mêmes. L'iPhone, lui, veut un doigt.
+  // Depuis Chrome 151, Android a aussi requestPermission, donc sa présence ne désigne plus un iPhone ; un réglage futur pourra vouloir un doigt : muet() le voit, et un bouton le demande.
+  android: function () { return /Android/.test(navigator.userAgent); },
+  libre: function () { return Capteurs.possible() && Capteurs.android(); },
+  // Ouverts depuis plus de deux secondes, et toujours rien : le navigateur les bloque, ou le téléphone n'en a pas.
+  muet: function () { return !!Capteurs.branche && !Capteurs.actif && !document.hidden && Date.now() - Capteurs.brancheA > 2500; },
+  MUET: 'Ton téléphone n’envoie aucun mouvement. Dans Chrome : ⋮, Paramètres, Paramètres des sites, Capteurs de mouvement, puis autorise-les et recharge la page.',
   demander: function () {
     var D = window.DeviceMotionEvent, O = window.DeviceOrientationEvent;
-    var p = D && D.requestPermission ? D.requestPermission() : Promise.resolve('granted');
+    var p = D && D.requestPermission ? D.requestPermission() : Promise.resolve('granted'), android = Capteurs.android();
+    // Certains Chrome répondent « prompt », ou échouent, alors que les mesures arrivent : sur Android, seul un vrai refus compte. Sans mesure, muet() le dira.
+    if (android) p = p.catch(function () { return 'granted'; });
     return p.then(function (r) {
-      if (r !== 'granted') throw new Error('Accès refusé. Sur iPhone, recharge la page et accepte la demande.');
+      Capteurs.demande = true; if (android && r === 'denied') throw new Error(Capteurs.MUET);
+      if (!android && r !== 'granted') throw new Error('Accès refusé. Sur iPhone, recharge la page et accepte la demande.');
       return O && O.requestPermission ? O.requestPermission().catch(function () { return 'granted'; }) : 'granted';
     }).then(function () {
-      Reprise.noter('mouvement', true); if (Capteurs.branche) return; Capteurs.branche = true;
+      Reprise.noter('mouvement', true); Capteurs.brancher();
+    });
+  },
+  // Branché une seule fois ; de nouveau si rien n'arrivait avant l'accord du joueur.
+  brancher: function () {
+      var w = window; if (Capteurs.branche) { if (!Capteurs.actif) { Capteurs.brancheA = Date.now(); Capteurs.ecoutes.forEach(function (x) { w.removeEventListener(x[0], x[1]); w.addEventListener(x[0], x[1]); }); } return; }
+      Capteurs.branche = true; Capteurs.brancheA = Date.now();
       window.addEventListener('input', function () { Saisie.faite = true; }, true);
       // Un téléphone serré dans la main pendant qu'on saute touche son écran tout seul : le son, la pause et le menu attendent qu'il se calme, comme tout ce qui porte la classe « calme ».
       window.addEventListener('click', function (e) { if (Date.now() - Capteurs.remueA < 1200 && e.target.closest && e.target.closest('.commandes, .croix, .calme')) { e.preventDefault(); e.stopPropagation(); } }, true);
       var lisse = 9.8, dernier = 0;
-      window.addEventListener('devicemotion', function (e) {
+      function bouge(e) {
         var a = e.accelerationIncludingGravity; if (!a || a.x === null) return; if (Saisie.faite) Saisie.oublier();
         if (!Capteurs.actif) { Capteurs.actif = true; if (Capteurs.suivi) Capteurs.suivi(); } if (Pause.actif()) { Capteurs.vuA = 0; return; }
         var m = Math.sqrt(a.x * a.x + a.y * a.y + a.z * a.z), t = Date.now(), ecart = Math.abs(m - lisse), v = e.rotationRate;
@@ -301,6 +317,10 @@ var Capteurs = {
         var g = Capteurs.pesanteur, p = g ? 0.06 : 1; g = Capteurs.pesanteur = g || [0, 0, 0]; g[0] += (a.x - g[0]) * p; g[1] += (a.y - g[1]) * p; g[2] += (a.z - g[2]) * p;
         var G = Math.sqrt(g[0] * g[0] + g[1] * g[1] + g[2] * g[2]), la = e.timeStamp || t, dt = Math.min(0.1, Math.max(0, (la - (Capteurs.vuA || la)) / 1000)); Capteurs.vuA = la;
         if (v && v.alpha !== null && v.alpha !== undefined && G > 4) { Capteurs.tourne += (v.alpha * g[0] + v.beta * g[1] + v.gamma * g[2]) / G * dt; Capteurs.gyro = true; }
+        // Un téléphone sans gyroscope peut ne jamais donner son inclinaison : la pesanteur suffit à la retrouver (seulement sur Android ; l'iPhone la compte à l'envers, et il a toujours un gyroscope).
+        if (!Capteurs.oriente && Capteurs.android() && t - Capteurs.brancheA > 600 && G > 4) {
+          Capteurs.beta = Math.atan2(g[1], (g[2] < 0 ? -1 : 1) * Math.sqrt(g[0] * g[0] + g[2] * g[2])) / Math.PI * 180; Capteurs.gamma = g[2] ? Math.atan(-g[0] / g[2]) / Math.PI * 180 : g[0] > 0 ? -90 : 90; Capteurs.incline = true;
+        }
         // Angle du téléphone tenu comme un volant, tant qu'il n'est pas posé à plat.
         if (Math.sqrt(a.x * a.x + a.y * a.y) > 3) { Capteurs.volant = (Math.atan2(a.x, a.y) * 180 / Math.PI + 360) % 360; }
         // Le même angle, en continu et sans tremblement : le gyroscope donne le mouvement (gamma tourne dans le plan de l'écran),
@@ -319,13 +339,13 @@ var Capteurs = {
         lisse += (m - lisse) * 0.08;
         Capteurs.force = Math.max(ecart, (Capteurs.force || 0) * 0.88); // la violence du geste en cours
         if (ecart > 9 && t - dernier > 85) { dernier = t; if (Capteurs.secousse) Capteurs.secousse(); }
-      });
-      window.addEventListener('deviceorientation', function (e) {
+      }
+      function oriente(e) {
         // Sans gyroscope, la boussole du téléphone fait l'affaire.
         if (Pause.actif()) { Capteurs.cap = undefined; return; }
         if (!Capteurs.gyro && e.alpha !== null) { if (Capteurs.cap !== undefined) { var x = e.alpha - Capteurs.cap; if (x > 180) x -= 360; if (x < -180) x += 360; Capteurs.tourne += x; Capteurs.boussole = true; } Capteurs.cap = e.alpha; }
-        if (e.beta !== null) { Capteurs.beta = e.beta; Capteurs.gamma = e.gamma; Capteurs.incline = true; } });
-    });
+        if (e.beta !== null) { Capteurs.beta = e.beta; Capteurs.gamma = e.gamma; Capteurs.incline = Capteurs.oriente = true; } }
+      Capteurs.ecoutes = [['devicemotion', bouge], ['deviceorientation', oriente]]; Capteurs.ecoutes.forEach(function (x) { w.addEventListener(x[0], x[1]); });
   } };
 
 // Le coffre-fort au poignet. penche : l'écart avec un téléphone bien droit, en degrés, positif à droite (iPhone et Android comptent la pesanteur à l'envers l'un de l'autre, d'où les demi-tours).
@@ -470,7 +490,7 @@ var Essai = {
     function camera(flux) { var v = h('video', { playsinline: true, muted: true, autoplay: true }); v.muted = true; v.srcObject = flux; v.play(); remplir(el, h('div.viseur.petit', {}, v), dit); dit.textContent = '✓ Ta caméra marche. Touche ' + touche + '.'; el.classList.add('ok'); }
     function mouvement() {
       var b = h('i.bille'); remplir(el, h('div.niveau-bulle', {}, b), dit); var vu = false; dit.textContent = 'Bouge un peu ton téléphone.';
-      pas(function () { if (Capteurs.actif && !vu) { vu = true; dit.textContent = '✓ Le mouvement marche.'; el.classList.add('ok'); } b.style.left = 50 + Math.max(-45, Math.min(45, Capteurs.gamma)) + '%'; b.style.top = 50 + Math.max(-45, Math.min(45, Capteurs.beta - 40)) + '%'; });
+      pas(function () { if (!vu && Capteurs.muet()) { if (Capteurs.demande) dit.textContent = Capteurs.MUET; else { vivant = false; dit.textContent = 'Ton téléphone attend ton accord.'; remplir(el, dit, boutons); return bouton('📳 Activer et essayer', lancer); } } if (Capteurs.actif && !vu) { vu = true; dit.textContent = '✓ Le mouvement marche.'; el.classList.add('ok'); } b.style.left = 50 + Math.max(-45, Math.min(45, Capteurs.gamma)) + '%'; b.style.top = 50 + Math.max(-45, Math.min(45, Capteurs.beta - 40)) + '%'; });
     }
     function lancer() {
       vivant = true;
@@ -502,7 +522,7 @@ var Reprise = {
   // Un accord qui n'engage que ce joueur-là, sa photo sur la télé par exemple : jamais celui qui prend le même téléphone après lui. null : il n'a pas encore répondu.
   promis: function (cle, id) { var x = Reprise.dit[cle]; return Array.isArray(x) && x[0] === id && typeof x[1] === 'boolean' ? x[1] : null; },
   QUOI: {
-    mouvement: { nom: 'les gestes', signe: '📳', la: function () { return Capteurs.branche; }, possible: Capteurs.possible, demander: Capteurs.demander },
+    mouvement: { nom: 'les gestes', signe: '📳', la: function () { return Capteurs.branche && (Capteurs.demande || !Capteurs.muet()); }, possible: Capteurs.possible, demander: Capteurs.demander },
     micro: { nom: 'le micro', signe: '🎙️', droit: 'microphone', la: function () { return Micro.attend || Micro.analyse && !Micro.perdu; }, possible: Micro.possible, demander: function () { return Micro.demander().then(function () { Micro.gain = Reprise.dit.gain || 1; }); } },
     camera: { nom: 'la caméra', signe: '📷', droit: 'camera', la: function () { return Camera.flux && Camera.flux.active; }, possible: Camera.possible, demander: Camera.demander } },
   // Ce qui manque, les gestes d'abord : l'iPhone n'en montre la demande que dans le clic lui-même. tout : même ce que le joueur a refusé.
