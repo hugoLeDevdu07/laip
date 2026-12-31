@@ -2,7 +2,7 @@
 // Un texte secret n'est dans la page que tant que le doigt reste posé dessus. Tout le reste a la même allure chez tout le monde : un voisin n'apprend rien.
 var Modules = window.Modules || {};
 var Agents = (function () {
-  var o = {}, live = null, moi = null, tele = false, racine = null, ou = null, signe = '', tenu = false, enRetard = false, file = [], affichee = null, puce = null, coches = {}, phaseVue = null, jouait = false, repris = null, finA = 0, finDe = null, vise = null, accusait = false, communVu = '', recuA = 0, bandeau = null, vus = 0;
+  var o = {}, live = null, moi = null, tele = false, racine = null, ou = null, signe = '', tenu = false, enRetard = false, file = [], affichee = null, puce = null, coches = {}, phaseVue = null, jouait = false, repris = null, finA = 0, finDe = null, vise = null, accusait = false, choisissait = false, rappelVu = '', autoVu = 0, communVu = '', recuA = 0, bandeau = null, vus = 0;
   function maj(s) { return s.charAt(0).toUpperCase() + s.slice(1); }
   // « de Tom », « d’Ada », mais « de Yanis ».
   function de(nom) { var n = nom.normalize('NFD').toLowerCase(); return (/^([aeiou]|y[^aeiou])/.test(n) ? 'd’' : 'de ') + nom; }
@@ -26,10 +26,10 @@ var Agents = (function () {
   // ---------- un texte qu'on ne lit qu'en gardant le doigt dessus ----------
   var lacher = null; document.addEventListener('visibilitychange', function () { if (lacher) lacher(); }); // le téléphone se verrouille : le texte part avec
   // Il apparaît dans une bulle juste au-dessus du doigt, qui sinon le cacherait. Une page qu'on fait défiler ne montre rien au passage.
-  function secret(texte, aide, plus) {
+  function secret(texte, aide, plus, aLaLecture) {
     var e = h('div.ag-secret' + (plus || ''), { role: 'button', tabindex: 0, 'aria-label': 'Garde le doigt posé pour lire' }, h('i'), h('i.court'), h('small', {}, '👆 Garde le doigt ici pour lire')), bulle = null, bientot = null;
     function montrer(y) {
-      if (bulle) return; tenu = true; lacher = cacher; e.classList.add('lu'); bulle = propre(h('div.ag-bulle', {}, h('p', {}, maj(texte) + '.'), aide ? h('small', {}, aide) : null)); e.appendChild(bulle); Effets.vibrer('touche');
+      if (bulle) return; tenu = true; lacher = cacher; e.classList.add('lu'); bulle = propre(h('div.ag-bulle', {}, h('p', {}, maj(texte) + '.'), aide ? h('small', {}, aide) : null, aLaLecture ? aLaLecture() : null)); e.appendChild(bulle); Effets.vibrer('touche');
       var c = e.closest('.feuille'), haut = e.getBoundingClientRect().top - (c ? c.getBoundingClientRect().top : 0); if (haut + y - 46 < bulle.offsetHeight) bulle.style.top = y + 40 + 'px'; else bulle.style.bottom = e.offsetHeight - y + 40 + 'px';
     }
     function cacher() { clearTimeout(bientot); bientot = null; if (!bulle) return; bulle.remove(); bulle = null; tenu = false; e.classList.remove('lu'); if (enRetard) { enRetard = false; signe = ''; setTimeout(peindre, 60); } }
@@ -66,8 +66,17 @@ var Agents = (function () {
   }
   function message(m) { return h('section.ag-carte.ag-message', {}, h('h3', {}, '📡 Message intercepté' + (m.il > 1 ? ', il y a ' + m.il + ' min' : '')), h('p', {}, 'Une seule de ces missions est vraie, et l’un de vous l’a en ce moment.'), h('ul', {}, m.textes.map(function (t) { return h('li', {}, maj(t)); }))); }
 
+  // La première carte lue lance la minute, chez LAIP comme à l'écran. Le temps reste en haut du dossier, et dans la bulle pendant la lecture.
+  function compte(c) {
+    if (c.reste === null) return h('p.ag-compte' + (c.rappels ? '.presse' : ''), {}, c.rappels ? '⏳ Tes cartes t’attendent. Lis-en une : tu auras ensuite une minute pour choisir.' : '⏳ Dès que tu lis une carte, tu as une minute pour choisir.');
+    var t = temps(c.reste, '⏳ '), e = h('p.ag-compte.lance', {}, t, h('small', {}, 'À zéro, LAIP te donne la plus facile.')), dire = t.dire; t.dire = function () { dire(); e.classList.toggle('presse', t.fin - Date.now() < 15000); }; t.dire(); return e;
+  }
+  function lecture() {
+    var c = mienne() && mienne().choix; if (!c) return null; if (c.reste === null) api('/api/agents', { type: 'lire' }).catch(function () { /* la prochaine lecture recommencera */ });
+    return temps(c.reste === null ? c.duree : Math.max(0, c.reste - (Date.now() - recuA)), '⏳ ', ' pour choisir');
+  }
   function mission(M) {
-    var m = M.mission, x = m && m.interceptee; if (!m && M.cartes) return h('section.ag-carte', {}, h('h3', {}, '🗂️ Choisis ta mission'), M.cartes.map(function (c, i) { return h('div.ag-choix', {}, h('div.ag-ligne', {}, etoiles(c.n), h('b', {}, signeDe(c.pts)), bouton('Je la prends', function () { return faire({ type: 'choisir', i: i }).then(function (r) { if (r) forcer(); }); }, 'petit')), secret(c.texte, c.aide)); }), h('p.note', {}, 'Lis les trois, choisis-en une. Personne d’autre ne la verra.'));
+    var m = M.mission, x = m && m.interceptee; if (!m && M.cartes) return h('section.ag-carte', {}, h('h3', {}, '🗂️ Choisis ta mission'), compte(M.choix), M.cartes.map(function (c, i) { return h('div.ag-choix', {}, h('div.ag-ligne', {}, etoiles(c.n), h('b', {}, signeDe(c.pts)), bouton('Je la prends', function () { return faire({ type: 'choisir', i: i }).then(function (r) { if (r) forcer(); }); }, 'petit')), secret(c.texte, c.aide, '', lecture)); }), h('p.note', {}, 'Lis les trois, choisis-en une. Personne d’autre ne la verra.'));
     if (!m) return h('section.ag-carte', {}, h('h3', {}, '🛋️ Fais-toi oublier'), h('p', {}, temps(M.repos, 'Ta prochaine mission arrive dans ', '.')), h('p.note', {}, 'En attendant, personne ne peut te dénoncer.'));
     // Vue de côté, la carte est la même pour tous : ce qui distingue cette mission (sa cible, la prime, le changement gratuit) ne se lit que doigt posé.
     var plus = m.etat === 'planque' ? m.jeu ? 'LAIP a vu la partie démarrer : pas besoin de témoin.' : m.cible ? m.cible.nom + ' dira ensuite si c’est vrai.' : 'Une des personnes cochées dira ensuite si c’est vrai.'
@@ -107,7 +116,7 @@ var Agents = (function () {
   function nouvelles(M) { return M.avis.length ? h('section.ag-avis', {}, h('h3', {}, 'Tes nouvelles'), h('ul', {}, M.avis.slice(0, 4).map(function (a) { return h('li' + (a.bon === true ? '.bon' : a.bon === false ? '.mauvais' : ''), {}, h('span', {}, a.icone), h('span', {}, a.texte), h('small', {}, a.il < 1 ? 'à l’instant' : a.il + ' min')); }))) : null; }
   function prises(A) { return A.prises.length ? h('section.ag-avis', {}, h('h3', {}, 'Flagrants délits'), h('ul', {}, A.prises.map(function (p) { return h('li', {}, h('span', {}, '🔦'), h('span', {}, h('b', {}, p.par), ' a percé la mission ', h('b', {}, de(p.contre)), ' : ' + p.vu + '.'), h('small', {}, p.il < 1 ? 'à l’instant' : p.il + ' min')); }))) : null; }
   function regles(M) {
-    return h('details.ag-regles', { open: !M }, h('summary', {}, 'Les règles'), h('ul', {}, h('li', {}, h('b', {}, 'Ta mission. '), 'Tu en choisis une parmi trois et tu la réussis dans la vraie vie, pendant que vous jouez à autre chose. ★ vaut 3, ★★ vaut 5, ★★★ vaut 7.'), h('li', {}, h('b', {}, 'C’est fait. '), 'Dis-le ici, puis reste naturel trois minutes. Après, elle est à l’abri, et un témoin confirme en secret.'), h('li', {}, h('b', {}, 'Dénoncer. '), 'Retrouve la mission de quelqu’un parmi cinq : +3. Si tu te trompes : −2, et la personne gagne 1 point. Jouer les louches exprès est donc permis.'), h('li', {}, h('b', {}, 'Mentir ne paie pas. '), 'Si le témoin dit non, toute la table tranche à la fin. Si elle ne te croit pas, tu perds la valeur de la mission.'), h('li', {}, h('b', {}, 'Bon esprit. '), 'Rien de dangereux, rien de méchant, et on ne force jamais personne. Une mission te gêne ? Change-la.')));
+    return h('details.ag-regles', { open: !M }, h('summary', {}, 'Les règles'), h('ul', {}, h('li', {}, h('b', {}, 'Ta mission. '), 'Tu en choisis une parmi trois, en une minute dès la première carte lue, et tu la réussis dans la vraie vie, pendant que vous jouez à autre chose. ★ vaut 3, ★★ vaut 5, ★★★ vaut 7.'), h('li', {}, h('b', {}, 'C’est fait. '), 'Dis-le ici, puis reste naturel trois minutes. Après, elle est à l’abri, et un témoin confirme en secret.'), h('li', {}, h('b', {}, 'Dénoncer. '), 'Retrouve la mission de quelqu’un parmi cinq : +3. Si tu te trompes : −2, et la personne gagne 1 point. Jouer les louches exprès est donc permis.'), h('li', {}, h('b', {}, 'Mentir ne paie pas. '), 'Si le témoin dit non, toute la table tranche à la fin. Si elle ne te croit pas, tu perds la valeur de la mission.'), h('li', {}, h('b', {}, 'Bon esprit. '), 'Rien de dangereux, rien de méchant, et on ne force jamais personne. Une mission te gêne ? Change-la.')));
   }
   function cloture(A) { return h('section.ag-carte', {}, h('h3', {}, '🎭 Les missions sont terminées'), h('p', {}, A.hote === moi.id ? 'Rassemble tout le monde devant la télé, ou autour d’un téléphone, puis lance la révélation.' : A.nomHote + ' va lancer la révélation quand tout le monde sera là.'), A.hote === moi.id ? revele(A) : null); }
   function revele(A) { return [bouton('Révéler les agents', function () { return faire({ type: 'reveler' }).then(function (r) { if (r) o.fermer(); }); }, 'principal', !!A.empechement), A.empechement ? h('p.note', {}, 'Possible dès que la partie de ' + A.empechement + ' sera finie.') : null]; }
@@ -121,15 +130,15 @@ var Agents = (function () {
   function inviter(A) { return h('div', {}, h('p', {}, A.etat === 'close' ? 'Les missions viennent de se terminer. Tu pourras jouer la prochaine fois.' : pluriel(A.n, 'agent') + ' sont en mission, ici même. Tu peux les rejoindre maintenant : tu pars avec autant de points que le moins avancé.'), A.etat === 'close' ? null : bouton(A.connu ? 'Reprendre du service' : 'Devenir agent', function () { return faire({ type: 'entrer' }); }), regles(null)); }
 
   // ---------- ouvrir, repeindre, refermer ----------
-  function ouvrir() { ou = repris; repris = null; signe = ''; racine = h('div.ag-dossier'); o.feuille('Dossier secret', racine); racine.parentNode.classList.add('ag-feuille'); phaseVue = live.salon ? live.salon.cle : null; jouait = aMoi(); peindre(); Effets.vibrer('touche'); }
+  function ouvrir() { ranger(); ou = repris; repris = null; signe = ''; racine = h('div.ag-dossier'); o.feuille('Dossier secret', racine); racine.parentNode.classList.add('ag-feuille'); phaseVue = live.salon ? live.salon.cle : null; jouait = aMoi(); peindre(); Effets.vibrer('touche'); }
   function forcer() { signe = ''; var f = racine && racine.parentNode; peindre(); if (f) f.scrollTop = 0; }
   function ouverte() { return !!(racine && racine.isConnected); }
   // Pendant une dénonciation, ce qui arrive aux autres ne redessine pas l'écran sous le doigt : seul le temps restant est remis à l'heure.
   function peindre() {
     if (!ouverte()) return; var A = live.agents, a = A && A.moi && A.moi.accusation, k = JSON.stringify(a ? [a.contre, a.liste, a.double] : [A, ou], function (c, v) { return c === 'reste' || c === 'accuserDans' && v > 0 || c === 'repos' && v > 0 || c === 'il' && v > 1 ? (v === null ? null : 1) : v; });
-    if (k === signe) { var e = a && racine.querySelector('.ag-tranche .ag-temps'); if (e) e.fin = Date.now() + a.reste; return; } if (tenu) { enRetard = true; return; } signe = k;
-    var n = A && A.moi && A.moi.avis[0]; if (accusait && !a && n && n.icone === '⌛') dire(n.texte, 6000); accusait = !!a; // la minute s'est terminée sous ses yeux
-    if (A && A.moi) { vus = A.moi.dernierAvis; communVu = commun(A).join('/'); garder(); } remplir(racine, contenu()); propre(racine);
+    if (k === signe) { var c = A && A.moi && A.moi.choix, e = a ? racine.querySelector('.ag-tranche .ag-temps') : c && c.reste !== null && racine.querySelector('.ag-compte .ag-temps'); if (e) e.fin = Date.now() + (a || c).reste; return; } if (tenu) { enRetard = true; return; } signe = k;
+    var n = A && A.moi && A.moi.avis[0], x = A && A.moi && A.moi.mission, donnee = choisissait && x && x.auto; if ((accusait && !a || donnee) && n && n.icone === '⌛') dire(n.texte, 6000); accusait = !!a; choisissait = !!(A && A.moi && A.moi.cartes); // la minute s'est terminée sous ses yeux
+    if (A && A.moi) { vus = A.moi.dernierAvis; communVu = commun(A).join('/'); garder(); } remplir(racine, contenu()); propre(racine); if (donnee) racine.parentNode.scrollTop = 0; // sa nouvelle mission est en haut
   }
   // Un message commun pas encore lu allume la pastille de tout le monde en même temps : elle ne désigne personne.
   function commun(A) { return [A.message ? A.message.textes.join('|') : null, A.finale ? 'x2' : null].filter(Boolean); }
@@ -152,10 +161,18 @@ var Agents = (function () {
   function ligne() { return visible() ? porte('ag-entree', live.agents.moi ? 'Dossier secret' : 'Des agents sont en mission') : null; }
 
   // ---------- les messages communs ----------
-  var DITS = { message: ['📡', 'Message intercepté', null], rappel: ['🕶️', 'Agents, à vos dossiers', 'Tout le monde regarde le sien en même temps : c’est le moment d’être discret.'], finale: ['⏱', 'Dernière ligne droite', 'Les points comptent double jusqu’à la fin des missions.'], close: ['🎭', 'Fin des missions', 'Rendez-vous devant la télé pour la révélation.'] };
+  var DITS = { message: ['📡', 'Message intercepté', null], rappel: ['🕶️', 'Agents, à vos dossiers', 'Tout le monde regarde le sien en même temps : c’est le moment d’être discret.'], finale: ['⏱', 'Dernière ligne droite', 'Les points comptent double jusqu’à la fin des missions.'], close: ['🎭', 'Fin des missions', 'Rendez-vous devant la télé pour la révélation.'],
+    cartes: ['🗂️', 'Choisis ta mission', 'Trois cartes t’attendent dans ton dossier. Sans mission, tu ne marques rien.'], auto: ['⌛', 'Ta mission est choisie', 'Le temps est écoulé : LAIP t’a donné la plus facile des trois. Va la lire.'] };
   function recevoir(m) { file.push({ m: m, a: Date.now() }); suite(); }
+  // Deux mots pour ce seul téléphone : personne n'a encore lu une carte, ou le temps vient de choisir. Tirés de l'état reçu, ils arrivent aussi à un téléphone qui dormait.
+  function rappeler() {
+    var A = live.agents, M = A && A.moi, c = M && M.choix, m = M && M.mission, n = c && c.reste === null && c.rappels ? A.id + '/' + M.cartes[0].texte + '/' + c.rappels : '';
+    if (n && n !== rappelVu) { rappelVu = n; if (!ouverte() && !file.some(function (x) { return x.m.k === 'cartes'; })) recevoir({ k: 'cartes' }); }
+    if (m && m.auto && m.cle !== autoVu) { autoVu = m.cle; if (!ouverte() && M.dernierAvis > vus) recevoir({ k: 'auto' }); }
+  }
+  function perime(k) { var M = mienne(); return k === 'cartes' ? !(M && M.choix && M.choix.reste === null) : k === 'auto' ? !(M && M.mission && M.mission.auto) : false; }
   function suite() {
-    file = file.filter(function (x) { return Date.now() - x.a < 10 * 60000; }); if (affichee || !file.length || !libre() || tele && live && live.agents === null) return;
+    file = file.filter(function (x) { return Date.now() - x.a < 10 * 60000 && !perime(x.m.k); }); if (affichee || !file.length || !libre() || tele && live && live.agents === null) return;
     var m = file.shift().m, d = DITS[m.k]; if (!d) return; if (ouverte() && !tele) { signe = ''; return peindre(); }
     affichee = h('div.ag-annonce' + (tele ? '.ag-geante' : ''), { role: 'status' }, h('span.ag-icone', {}, d[0]), h('div', {}, h('b', {}, d[1]), m.textes ? [h('p', {}, 'L’un de vous a une de ces missions. Les deux autres sont fausses.'), h('ul', {}, m.textes.map(function (t) { return h('li', {}, maj(t)); }))] : h('p', {}, d[2])), tele ? null : h('div.ag-actions', {}, h('button.petit', { type: 'button', onclick: function () { ranger(); ouvrir(); } }, 'Mon dossier'), h('button.lien', { type: 'button', onclick: ranger }, 'Plus tard')));
     document.body.appendChild(propre(affichee)); if (tele) Son.jouer([[523, 0], [392, 0.16], [523, 0.32]]); else Effets.vibrer([90, 60, 90]); setTimeout(ranger.bind(null, affichee), m.textes ? 20000 : 11000);
@@ -179,7 +196,7 @@ var Agents = (function () {
       var a = !!s && !calme() && aMoi(), neuf = a && (!jouait || cle !== phaseVue); phaseVue = cle; jouait = a;
       if (neuf) { repris = ou; o.fermer(); tenu = false; dire(mienne() && mienne().accusation ? 'À toi de jouer ! Ta dénonciation t’attend.' : 'À toi de jouer ! Ton dossier est rangé.', 2500); } else peindre();
     } else tenu = false;
-    placerPuce(); var n = appels(), b = document.querySelector('.barre-reactions'); if (b && !!b.querySelector('.ag-ouvre') !== !!(visible() && live.agents.moi)) Reactions.repeindre();
+    placerPuce(); if (live.agents && !live.agents.revelation) rappeler(); var n = appels(), b = document.querySelector('.barre-reactions'); if (b && !!b.querySelector('.ag-ouvre') !== !!(visible() && live.agents.moi)) Reactions.repeindre();
     document.body.classList.toggle('ag-appelle', n > 0); if (!live.agents || live.agents.revelation) { file = []; if (affichee) ranger(); } suite();
   }
   return { brancher: function (x) { o = x; }, suivre: suivre, recevoir: recevoir, ouvrir: ouvrir, boutonReaction: boutonReaction, ligne: ligne, secret: secret, maj: maj, de: de, propre: propre, signe: signeDe, points: points, bouton: bouton, regles: regles };
@@ -188,7 +205,7 @@ var Agents = (function () {
 // ---------- la partie : recrutement, briefing, puis révélation ----------
 Modules.agents = (function () {
   var D = AgentsDessin, HEURES = [{ v: 1, t: '1 heure' }, { v: 2, t: '2 heures' }, { v: 3, t: '3 heures' }, { v: 0, t: 'Toute la soirée' }];
-  var ETAPES = [['🗂️', 'Choisis une mission', 'Trois cartes, toi seul les lis. Plus elle est folle, plus elle rapporte.'], ['🎯', 'Réussis-la en vrai', 'Pendant que vous jouez à autre chose. Personne ne doit comprendre.'], ['🤫', 'Déclare-la, puis reste naturel', 'Trois minutes à tenir, et elle est à l’abri. Un témoin confirmera.'], ['🔦', 'Quelqu’un est louche ?', 'Retrouve sa mission parmi cinq : +3. Si tu te trompes : −2.']];
+  var ETAPES = [['🗂️', 'Choisis une mission', 'Trois cartes, toi seul les lis, une minute pour choisir. Plus elle est folle, plus elle rapporte.'], ['🎯', 'Réussis-la en vrai', 'Pendant que vous jouez à autre chose. Personne ne doit comprendre.'], ['🤫', 'Déclare-la, puis reste naturel', 'Trois minutes à tenir, et elle est à l’abri. Un témoin confirmera.'], ['🔦', 'Quelqu’un est louche ?', 'Retrouve sa mission parmi cinq : +3. Si tu te trompes : −2.']];
   function qui(s, id) { return s.joueurs.filter(function (j) { return j.id === id; })[0] || { nom: '?', emoji: '·', couleur: '#888' }; }
   function etapes() { return h('ol.ag-etapes', {}, ETAPES.map(function (e) { return h('li', {}, h('span', {}, e[0]), h('div', {}, h('b', {}, e[1]), h('small', {}, e[2]))); })); }
   function litige(s) {

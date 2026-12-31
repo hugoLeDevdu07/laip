@@ -100,6 +100,29 @@ test('la mission « faire lancer un jeu » se valide seule, et pas si l’agent 
   n.partieLancee('toz', 1, T0); assert.equal(a.mission.etat, 'active'); n.partieLancee('bete', 2, T0); assert.equal(a.mission.etat, 'active'); n.partieLancee('toz', 2, T0); assert.equal(a.mission.etat, 'planque'); n.battre(T0 + 3 * MIN); assert.equal(n.e.dossiers[0].etat, 'oui'); assert.ok(n.total(1) > 0);
 });
 
+// ---------- choisir à temps ----------
+test('la première carte lue lance une minute ; à zéro, la plus facile est donnée, et en changer coûte le point habituel', () => {
+  const n = nuit(5), c = n.agent(1).cartes, v = (t) => n.vue(1, t).moi; assert.deepEqual(v(T0).choix, { duree: MIN, reste: null, rappels: 0 }); n.battre(T0 + 1.5 * MIN); assert.ok(n.agent(1).cartes, 'rien ne court tant qu’aucune carte n’est lue');
+  const t = T0 + 1.5 * MIN; assert.equal(n.lire(1, t), true); assert.equal(n.lire(1, t + MIN / 2), false, 'relire ne rallonge pas'); assert.equal(v(t + MIN / 2).choix.reste, MIN / 2); assert.equal(n.vue(2, t).moi.choix.reste, null, 'chacun sa minute'); n.battre(t + 0.99 * MIN); assert.equal(n.agent(1).mission, null);
+  assert.equal(n.battre(t + MIN).change, true); const m = n.agent(1).mission; assert.equal(m.ref, c[0].ref); assert.equal(m.n, 1); assert.equal(m.liste.length, 5); assert.equal(v(t + MIN).choix, null); assert.equal(v(t + MIN).mission.auto, true); assert.match(v(t + MIN).avis[0].texte, /la plus facile/); assert.ok(!JSON.stringify(v(t + MIN).avis).includes(m.texte), 'l’avis ne dit pas la mission');
+  assert.throws(() => n.choisir(1, 2, t + MIN), /vient de choisir pour toi/); assert.equal(n.lire(1, t + MIN), false); assert.equal(n.vue(1, t + MIN).moi.mission.gratuit, false); n.abandonner(1, t + MIN); assert.equal(n.total(1), PTS.abandon); assert.equal(v(t + MIN).choix.reste, null, 'trois nouvelles cartes, une nouvelle minute');
+  n.lire(2, t); n.choisir(2, 2, t + MIN / 2); assert.equal(n.agent(2).mission.n, 3); n.battre(t + 2 * MIN); assert.equal(n.agent(2).mission.n, 3); assert.equal(n.vue(2, t).moi.mission.auto, false);
+});
+test('la minute attend celui qui joue avec ses mains, et ne s’écoule pas pendant un redémarrage', () => {
+  const n = nuit(5); n.lire(1, T0); n.battre(T0 + 5 * MIN, new Set([1])); assert.ok(n.agent(1).cartes); assert.ok(n.agent(1).choixFin >= T0 + 5.3 * MIN); n.battre(T0 + 5.4 * MIN); assert.ok(n.agent(1).mission);
+  n.lire(2, T0); n.accuser(3, 1, T0 + 5.4 * MIN); const m = new Nuit(JSON.parse(JSON.stringify(n.e)), graine(1)), t = T0 + 20 * MIN; m.reprendre(t); m.battre(t + 0.2 * MIN); assert.ok(m.agent(2).cartes); assert.ok(m.accusation(3)); m.battre(t + 0.4 * MIN); assert.ok(m.agent(2).mission.auto); assert.equal(m.accusation(3), null);
+});
+test('celui qui n’ouvre aucune carte reçoit un rappel après deux minutes, puis toutes les cinq, jamais pendant qu’il joue', () => {
+  const n = nuit(4), r = (id) => n.vue(id, T0).moi.choix.rappels; n.choisir(2, 0, T0); n.lire(3, T0 + 1.9 * MIN); assert.equal(n.battre(T0 + 1.9 * MIN).change, false); assert.equal(r(1), 0); assert.equal(n.battre(T0 + 2 * MIN, new Set([4])).change, true); assert.equal(r(1), 1); assert.equal(r(3), 0); assert.equal(r(4), 0); n.battre(T0 + 2.1 * MIN); assert.equal(r(4), 1); assert.equal(n.vue(2, T0).moi.choix, null);
+  n.battre(T0 + 6.9 * MIN); assert.equal(r(1), 1); n.battre(T0 + 7 * MIN); assert.equal(r(1), 2); assert.ok(n.agent(1).cartes, 'un rappel ne choisit rien'); assert.equal(n.total(1), 0);
+});
+test('une nuit commencée avant la minute pour choisir reprend sans rien perdre', () => {
+  const n = nuit(8, { heures: 0 }); for (const id of [1, 2, 3, 4, 5]) n.choisir(id, id % 3, T0); reussir(n, 1, T0 + MIN); n.declarer(2, [1, 3, 4], T0 + 2 * MIN); n.battre(T0 + 5 * MIN); n.accuser(3, 4, T0 + 5 * MIN); n.trancher(3, bonne(n.accusation(3)), T0 + 5 * MIN);
+  const vieux = JSON.parse(JSON.stringify(n.e)); for (const a of Object.values(vieux.agents)) { delete a.choixFin; delete a.rappels; delete a.rappelA; } const t = T0 + 9 * MIN, m = new Nuit(JSON.parse(JSON.stringify(vieux)), graine(2)); m.reprendre(t); m.battre(t);
+  for (const a of n.agents()) { assert.equal(m.total(a.id), n.total(a.id)); assert.deepEqual(m.agent(a.id).mission, n.agent(a.id).mission); if (a.id !== 4) assert.deepEqual(m.agent(a.id).cartes, n.agent(a.id).cartes); assert.deepEqual(m.questions(a.id), n.questions(a.id)); } assert.equal(m.enAttente().length, 1); assert.deepEqual(m.e.dossiers, vieux.dossiers);
+  assert.equal(m.vue(6, t).moi.choix.reste, null); m.battre(t + 2 * MIN); assert.equal(m.vue(6, t).moi.choix.rappels, 1); m.lire(6, t + 2 * MIN); m.battre(t + 3 * MIN); assert.equal(m.agent(6).mission.n, 1);
+});
+
 // ---------- dénoncer ----------
 test('dénoncer : juste, l’agent perd sa mission ; faux, l’accusateur paie et l’accusé encaisse', () => {
   const n = nuit(5); tous(n, T0); n.accuser(2, 1, T0); assert.throws(() => n.accuser(2, 3, T0), /Finis d’abord/); const o = n.accusation(2); assert.equal(o.liste.length, 5); assert.equal(o.liste.filter((x) => x.vraie).length, 1);
@@ -198,6 +221,7 @@ test('une soirée entière : recrutement, missions pendant Grillé !, redémarra
     // Une autre partie commence, et la nuit continue dessous.
     await action(b, { type: 'creer', jeu: 'toz' }); await attendre(() => b.x.etat.salon, 'toz'); const toz = b.x.etat.salon.id; for (const j of [a, c, d]) await action(j, { type: 'rejoindre', salon: toz }); await action(b, { type: 'demarrer' }); await attendre(() => tv.etat.salon && tv.etat.salon.jeu === 'toz' && tv.etat.salon.phase !== 'attente', 'toz à la télé');
     const M = (j) => j.x.etat.agents.moi, secrets = new Set();
+    await agents(d, { type: 'lire' }); await attendre(() => M(d).choix.reste !== null, 'la minute de Tom commence'); assert.equal(M(a).choix.reste, null);
     for (const j of js) { await agents(j, { type: 'choisir', i: j === a ? 2 : 0 }); await attendre(() => M(j).mission, 'mission'); secrets.add(M(j).mission.texte); } assert.equal(a.x.etat.salon.jeu, 'toz');
     await agents(a, { type: 'reveler' }, 400); await agents(c, { type: 'reveler' }, 400); // une partie tourne, et seul l'organisateur révèle
     // Redémarrage au milieu : la nuit revient telle quelle.
@@ -229,7 +253,10 @@ test('dans un vrai navigateur : une mission ne se lit que doigt posé, la carte 
     const [a, b, c] = js, action = (j, v) => poster('/api/action', v, j.jeton), M = (j) => j.x.etat.agents && j.x.etat.agents.moi, fermee = (j) => j.p.evaluate(() => document.querySelector('.ag-enCours').innerText.replace(/\d+:\d\d/g, '')), page = (j) => j.p.evaluate(() => document.documentElement.innerHTML.toLowerCase());
     await action(a, { type: 'creer', jeu: 'agents' }); const s = (await attendre(() => a.x.etat && a.x.etat.salon, 'salon')).id; for (const j of [b, c]) await action(j, { type: 'rejoindre', salon: s });
     await action(a, { type: 'regler', heures: 0 }); await action(a, { type: 'demarrer' }); for (const j of js) await action(j, { type: 'pret' }); await attendre(() => js.every((j) => M(j) && M(j).cartes), 'les cartes');
-    for (const j of js) { await poster('/api/agents', { type: 'choisir', i: 1 }, j.jeton); await j.p.click('.ag-puce'); await j.p.waitForSelector('.ag-enCours'); }
+    // Lire une carte lance la minute, pour soi seul, et le temps reste affiché une fois le doigt levé.
+    await b.p.click('.ag-puce'); assert.match(await b.p.innerText('.ag-compte'), /Dès que tu lis une carte/); const q = await b.p.locator('.ag-choix .ag-secret').first().boundingBox(); await b.p.mouse.move(q.x + 40, q.y + 30); await b.p.mouse.down(); assert.match(await b.p.innerText('.ag-bulle .ag-temps'), /\d:\d\d pour choisir/);
+    await attendre(() => M(b).choix.reste !== null, 'la minute de Bruno'); await b.p.mouse.up(); await b.p.waitForSelector('.ag-compte.lance'); assert.match(await b.p.innerText('.ag-compte .ag-temps'), /\d:\d\d/); assert.equal(M(a).choix.reste, null);
+    for (const j of js) { await poster('/api/agents', { type: 'choisir', i: 1 }, j.jeton); if (j !== b) await j.p.click('.ag-puce'); await j.p.waitForSelector('.ag-enCours'); }
     assert.equal(new Set(await Promise.all(js.map(fermee))).size, 1, 'trois cartes fermées identiques'); const texte = M(a).mission.texte.toLowerCase().slice(0, 18); assert.ok(!(await page(a)).includes(texte));
     const o = await a.p.locator('.ag-enCours .ag-secret').boundingBox(); await a.p.mouse.move(o.x + 40, o.y + 30); await a.p.mouse.down(); assert.ok((await a.p.innerText('.ag-bulle')).toLowerCase().replaceAll('\u00a0', ' ').includes(texte)); await a.p.mouse.up(); await a.p.waitForFunction(() => !document.querySelector('.ag-bulle')); assert.ok(!(await page(a)).includes(texte));
     // Dénoncer : on choisit, on change d'avis, le choix survit à ce que font les autres, et un seul bouton valide.
