@@ -38,3 +38,4 @@
 .uc-mur .uc-galerie { justify-content: center; gap: 1.4vh 2vh; margin: 0; } .uc-mur .uc-cadre { padding: .8vh; border-radius: 1.6vh; } .uc-mur .uc-feuilles { display: flex; justify-content: center; gap: 1vh; } .uc-mur .uc-feuilles > * { width: var(--uc-f); height: var(--uc-f); } .uc-mur .uc-signe { flex-wrap: nowrap; justify-content: center; gap: .8vh; margin-top: .5vh; font-size: 2.5vh; } .uc-mur .uc-signe .pion { width: 4vh; height: 4vh; font-size: 2.3vh; } .uc-mur .uc-role { font-size: 1.8vh; } .uc-mur .uc-blanche { font-size: 2vh; }
 .uc-seul { --uc-f: 68vh; } .uc-seul h1 { display: flex; align-items: center; gap: 1.4vh; font-size: 7vh; } .uc-seul .pion { width: 9vh; height: 9vh; font-size: 5vh; } .uc-seul .uc-blanche { font-size: 4vh; }
 @media (prefers-reduced-motion: reduce) { .uc-revele, .uc-siege.parle .uc-qui { animation: none; } }
+.uc-nombres button { min-width: 46px; padding: 12px 13px; }
