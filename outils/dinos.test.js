@@ -33,6 +33,12 @@ test('cachettes : l’ordinateur sort de chacune, et un humain aussi, un bidon �
       if (c.genre !== 'abri') continue; for (let k = 0; k < 1500 && l.length; k++) { const d = Math.hypot(l[0].x - p.x, l[0].z - p.z); if (d < 0.4) l.shift(); else I.pas(L, p, (l[0].x - p.x) / d, (l[0].z - p.z) / d, 0.05, { lourd: true }); } assert.equal(l.length, 0, 'coincé : ' + ou); }
   }
 });
+test('se cacher : debout dans une touffe on est vu, accroupi non, et accroupi en terrain découvert on reste vu', () => {
+  const m = new Monde({ chapitre: 1, graine: 5, joueurs: ids(1).map((id) => ({ id, ia: () => false })) }), L = m.L, g = m.g[0], c = L.caches.find((x) => x.genre === 'fougere' && I.bord(L, x.x, x.z) < -2), b = m.b[0]; m.b = [b]; let ou = null; for (let a = 0; a < 6.28 && !ou; a += 0.2) { const x = c.x + Math.sin(a) * 6, z = c.z + Math.cos(a) * 6; if (I.bord(L, x, z) < -1 && I.voit(L, x, z, c.x, c.z)) ou = { x, z }; } assert.ok(ou); Object.assign(b, ou, { mode: 'guet' }); b.a = Math.atan2(c.x - b.x, c.z - b.z);
+  const voir = (x, z, bas) => { m.deplacer(g, x, z); m.geste(g, { bas }); g.v = 1; g.grace = 0; m.joueur(g, 0.05); g.grace = 0; return m.vue(b, g) > 0; };
+  assert.equal(voir(c.x, c.z, 0), true); assert.equal(g.cache, false); assert.equal(voir(c.x, c.z, 1), false); assert.equal(g.cache, true); const p = { x: (c.x + b.x) / 2 , z: (c.z + b.z) / 2 }; if (I.cacheDe(L, p.x, p.z) < 0) assert.equal(voir(p.x, p.z, 1), true);
+  assert.ok(I.vitesse(1, { bas: true }) < I.MARCHE); assert.ok(I.BRUITS.bas < I.BRUITS.marche);
+});
 test('station : à quatre, personne ne reste planté contre un mur de cabane', () => {
   for (const g of [295426591, 253467203, 310821530]) for (let k = 0; k < 3; k++) { const r = chapitre(2, 4, 'doux', g, 0, 0.6, 0.25); assert.ok(r.t < 420, 'bloqué, graine ' + g + ' : ' + Math.round(r.t) + ' s'); }
 });
