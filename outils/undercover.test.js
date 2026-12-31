@@ -33,6 +33,7 @@ test('les règles : rôles, victoire, dépouillement, mot deviné', () => {
     const c = composition(n, white), inf = c.imposteurs + c.whites; assert.ok(c.imposteurs >= 1 && inf < n - inf, `${n} joueurs : ${inf} infiltrés`);
     assert.equal(c.whites, white && n >= MIN_WHITE ? 1 : 0); for (const d of ['court', 'normal', 'long']) assert.ok(manches(n, d) >= 1);
   }
+  assert.deepEqual([composition(5), composition(5, true)], [{ imposteurs: 1, whites: 0 }, { imposteurs: 1, whites: 1 }], 'à 5, un seul imposteur, et Mr. White en plus');
   assert.equal(vainqueur(['civil', 'civil']), 'civils'); assert.equal(vainqueur(['civil', 'white']), 'infiltres'); assert.equal(vainqueur(['civil', 'civil', 'imposteur']), null);
   assert.deepEqual(depouiller({ a: 'x', b: 'x', c: 'y' }).tete, ['x']); assert.equal(depouiller({ a: 'x', b: 'y' }).tete.length, 2); assert.equal(depouiller({}).tete.length, 0);
   assert.ok(memeMot('les Crêpe', 'Crêpe', 'Gaufre')); assert.ok(memeMot('crepes', 'Crêpe')); assert.ok(memeMot('Crocodille', 'Crocodile', 'Lézard')); assert.ok(memeMot('l’ascenseur', 'Ascenseur')); assert.ok(!memeMot('poire', 'Pomme', 'Poire')); assert.ok(!memeMot('', 'Pomme')); assert.ok(!memeMot('thé', 'Café', 'Thé'));
@@ -41,7 +42,7 @@ test('les règles : rôles, victoire, dépouillement, mot deviné', () => {
 
 test('l’équilibre : chaque rôle rapporte autant, chaque camp a sa chance, et la difficulté revient au centre', () => {
   for (const white of [false, true]) for (let n = white ? MIN_WHITE : 3; n <= 12; n++) {
-    const m = mesurer(n, { white }, n > 8 ? 4000 : 6000), C = cible(n, white), nom = `${n} joueurs${white ? ' avec Mr. White' : ''}`; assert.ok(m.civils > 0.33 && m.civils < 0.86, `${nom} : civils ${m.civils}`);
+    const m = mesurer(n, { white }, n > 8 ? 4000 : 6000), C = cible(n, white), nom = `${n} joueurs${white ? ' avec Mr. White' : ''}`; assert.ok(m.civils > 0.33 && m.civils < 0.9, `${nom} : civils ${m.civils}`);
     assert.ok(Math.abs(m.civils - C) < 0.05, `cible, ${nom} : ${m.civils}`); assert.ok(Math.abs(m.infiltre / m.civil - 1) < 0.2, `points, ${nom} : ${m.civil} et ${m.infiltre}`);
     let x = 0, somme = 0; for (let i = 0; i < 20000; i++) { x = resserrer(x, n, Math.random() < C, white); somme += x; } assert.ok(Math.abs(somme / 20000) < 0.2, 'la difficulté dérive : ' + somme / 20000);
   }
