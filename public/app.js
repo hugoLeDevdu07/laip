@@ -195,12 +195,12 @@
       var crees = accueil.crees.filter(function (j) { return !j.standard; }); remplir(ici, crees.length ? [h('h3', {}, 'Créés ici'), h('div.vitrine', {}, Etoiles.trier(crees).map(carte))] : null);
       rayons.voir();
     }
-    var taniere = Accueil.taniere(h('header.barre', {}, h('b.logo', {}, 'LAIP'), Son.bouton(), h('button.moi', { type: 'button', onclick: function () { aller({ type: 'profil', id: moi.id }); } }, jetonJoueur(moi), h('span', {}, moi.pseudo))), live), el = h('main.hall', {}, taniere.el, maj,
+    var taniere = Accueil.taniere(h('header.barre', {}, h('b.logo', {}, 'LAIP'), Son.bouton(), h('button.moi', { type: 'button', onclick: function () { aller({ type: 'profil', id: moi.id }); } }, jetonJoueur(moi), h('span', {}, moi.pseudo))), live), avis = avisCapteurs(), el = h('main.hall', {}, taniere.el, maj, avis.el,
       h('section', { 'data-coin': 'jeux' }, h('h2', {}, 'Choisis un jeu'), rayons.el),
       h('section.ac-atelier', { 'data-coin': 'atelier' }, h('h2', {}, 'L’atelier'), chantiers.el, atelier, ici),
-      h('section', { 'data-coin': 'joueurs' }, enligne, h('div.qr-invite', {}, h('p', {}, 'Fais scanner ce code pour inviter quelqu’un.'), Tele.qr(live)), boutonCapteurs(), Reactions.entree(), hist),
+      h('section', { 'data-coin': 'joueurs' }, enligne, h('div.qr-invite', {}, h('p', {}, 'Fais scanner ce code pour inviter quelqu’un.'), Tele.qr(live)), Reactions.entree(), hist),
       h('p.note.centre', {}, 'LAIP ' + String(window.LAIP_version).split('-')[0] + ' · ', h('button.lien', { type: 'button', onclick: function () { Fraicheur.essai = ''; Fraicheur.recharger('main' + Date.now()); } }, 'Recharger l’application'), ' · ', h('button.lien', { type: 'button', onclick: function () { feuille('Crédits', Credits.contenu()); } }, 'Crédits et contact'))), vue = Accueil.observer(el);
-    return { el: el, monte: function () { if (hauteur) window.scrollTo(0, hauteur); else Accueil.situer('jeux', true); hauteur = 0; }, fin: function () { hauteur = live && live.salon || !moi ? 0 : window.scrollY; vue.fin(); taniere.fin(); },
+    return { el: el, monte: function () { avis.monte(); if (hauteur) window.scrollTo(0, hauteur); else Accueil.situer('jeux', true); hauteur = 0; }, fin: function () { hauteur = live && live.salon || !moi ? 0 : window.scrollY; vue.fin(); taniere.fin(); avis.fin(); },
       maj: function () {
         taniere.maj(live, moi); chantiers.maj(live.atelier);
         remplir(maj, live.maj ? h('div.bandeau-maj', {}, 'LAIP ' + live.maj + ' est prête.', h('button', { type: 'button', onclick: redemarrer }, 'Redémarrer')) : null);
@@ -212,9 +212,16 @@
         remplir(hist, historique(accueil.historique));
       } };
   }
+  // En haut du hall et de la salle d'attente, tant qu'il manque quelque chose à ce téléphone. Rend { el, voir } ; voir suit ce qui change.
+  function avisCapteurs() {
+    var el = h('div'), dit = null, garde = 0;
+    function voir() {
+      var k = !('ontouchstart' in window) ? '' : !window.isSecureContext ? 'page' : Capteurs.muet() && Capteurs.demande ? 'muet' : Capteurs.possible() && (!Capteurs.branche || Capteurs.muet()) ? 'bouton' : ''; if (k === dit) return; dit = k;
+      remplir(el, k === 'page' ? h('div.sans-capteurs', {}, h('b', {}, '📳 Ce téléphone joue sans ses capteurs'), h('p', {}, 'Ni gyroscope, ni accéléromètre, ni micro : cette page n’est pas sécurisée. Touche ici pour les débloquer.'), boutonCapteurs()) : k === 'muet' ? h('div.sans-capteurs', {}, h('b', {}, '📳 Aucun mouvement reçu'), h('p', {}, Capteurs.MUET)) : k ? boutonCapteurs() : null);
+    }
+    voir(); return { el: el, voir: voir, monte: function () { garde = setInterval(voir, 1000); }, fin: function () { clearInterval(garde); } };
+  }
   function boutonCapteurs() {
-    if (Capteurs.branche || !('DeviceMotionEvent' in window) && window.isSecureContext) return null;
-    if (!('ontouchstart' in window)) return null;
     return h('button.secondaire', { type: 'button', onclick: function () { if (Capteurs.possible()) Capteurs.demander().then(function () { dire('Capteurs activés : secoue pour lancer le dé. Le micro et la caméra te demanderont ton accord au bon moment.', 6000); rafraichirEcran(); }).catch(function (e) { dire(e.message, 6000); }); else aller({ type: 'capteurs' }); } }, '📳 Activer micro, caméra et mouvement');
   }
   // Le PC doit savoir quels téléphones savent sentir le mouvement : le Séisme n'est tiré que si tous le peuvent.
@@ -222,15 +229,20 @@
     var t = Date.now(); if (!s.moi || s.moi.mouvement === undefined || s.moi.mouvement === Capteurs.actif || t - (direMouvement.a || 0) < 2000) return;
     direMouvement.a = t; agir({ type: 'mouvement', v: Capteurs.actif });
   }
-  Essai.securisee = function () { var u = accueil.urls.https; return u ? 'https://' + location.hostname + ':' + u.split(':')[2] + '/#t=' + encodeURIComponent(Jeton.lire() || '') : '#'; };
+  // On garde l'adresse par laquelle ce téléphone est arrivé (Wi-Fi ou VPN) : seul le port change. Le joueur connecté le reste.
+  Essai.securisee = function () { var u = accueil.urls.https, t = Jeton.lire(); return u ? 'https://' + location.hostname + ':' + u.split(':')[2] + '/' + (t ? '#t=' + encodeURIComponent(t) : '') : ''; };
+  // Le QR code mène à la page simple, sans capteurs. Un téléphone qui a déjà accepté le certificat du PC peut lire la page sécurisée : on l'y ramène tout seul. Sinon la lecture échoue en silence, et l'avis reste.
+  function versSecurisee() {
+    if (page !== '/' || window.isSecureContext || !('ontouchstart' in window) || !accueil.urls.https) return; var debut = Date.now(), ou = Essai.securisee();
+    fetch(ou.split('#')[0] + 'droit.js', { mode: 'no-cors', cache: 'no-store' }).then(function () { if (Date.now() - debut < 4000 && !local) location.replace(Essai.securisee()); }).catch(function () { /* pas encore accepté */ });
+  }
   Capteurs.suivi = function () { direMouvement.a = 0; if (live && live.salon) direMouvement(live.salon); };
   function rafraichirEcran() { if (ecran) ecran.cle = null; rafraichir(); }
   function ecranCapteurs() {
-    // On garde l'adresse par laquelle ce téléphone est arrivé (Wi-Fi ou VPN) : seul le port change.
-    var u = accueil.urls.https && 'https://' + location.hostname + ':' + accueil.urls.https.split(':')[2];
+    var u = Essai.securisee();
     return { el: h('main.simple', {}, h('h1', {}, 'Débloquer micro, caméra et mouvement'), u ? [h('p', {}, 'Les téléphones ne donnent leur micro, leur caméra et leurs capteurs qu’aux pages sécurisées. Ce PC a fabriqué son propre certificat, que ton téléphone ne connaît pas : il va donc afficher un avertissement.'),
-      h('ol', {}, h('li', {}, 'iPhone : touche « Afficher les détails », puis « visiter ce site web ».'), h('li', {}, 'Android : touche « Paramètres avancés », puis « Continuer ».'), h('li', {}, 'De retour ici, touche à nouveau « Activer micro, caméra et mouvement ».')),
-      h('p', {}, 'Le son et l’image sont analysés dans ton téléphone et n’en sortent jamais.'), h('p', {}, 'Ne le fais que sur le Wi-Fi de la maison où vous jouez.'), h('a.principal', { href: u + '/#t=' + encodeURIComponent(Jeton.lire() || '') }, 'Continuer')] : h('p', {}, 'Le mode sécurisé n’a pas pu démarrer sur ce PC. Tous les défis restent jouables avec les doigts.'), retour()) };
+      h('ol', {}, h('li', {}, 'iPhone : touche « Afficher les détails », puis « visiter ce site web ».'), h('li', {}, 'Android : touche « Paramètres avancés », puis « Continuer vers le site ». C’est tout : les capteurs s’activent seuls.'), h('li', {}, 'Sur iPhone, de retour ici, touche à nouveau « Activer micro, caméra et mouvement ».')),
+      h('p', {}, 'Le son et l’image sont analysés dans ton téléphone et n’en sortent jamais.'), h('p', {}, 'Ne le fais que sur le Wi-Fi de la maison où vous jouez.'), h('a.principal', { href: u }, 'Continuer')] : h('p', {}, 'Le mode sécurisé n’a pas pu démarrer sur ce PC. Tous les défis restent jouables avec les doigts.'), retour()) };
   }
 
   // Les paris secrets de la Bête : son taux de réussite face au hasard et à ton choix habituel, jamais les habitudes qu'elle a repérées.
@@ -278,7 +290,7 @@
   // ---------- salle d'attente ----------
   // De haut en bas : le jeu, qui joue, ce qui se règle pour ce jeu-là, puis les pénalités et le son.
   function ecranAttente() {
-    var retouche = h('div'), joueurs = h('div.grille'), sansMouvement = h('p.note'), combien = h('h2'), haut = h('div'), secret = h('div'), chef = h('div'), pied = h('div'), dernier = '', dernierJeu = '', capteurs = boutonCapteurs();
+    var retouche = h('div'), joueurs = h('div.grille'), sansMouvement = h('p.note'), combien = h('h2'), haut = h('div'), secret = h('div'), chef = h('div'), pied = h('div'), dernier = '', dernierJeu = '', avis = avisCapteurs();
     function regler(k) { return function (v) { var a = { type: 'regler' }; a[k] = v; agir(a).then(function () { dernier = ''; }); }; }
     function changer() {
       var actuel = (entree(live.salon.jeu) || { id: live.salon.jeu }).id, r = Rayons.creer({ jeux: function () { return Rayons.entrees(accueil); }, sections: function () { return accueil.sections; }, rang: rang, classe: '.petite', carte: function (j) {
@@ -291,7 +303,7 @@
     }
     function tuile(icone, texte, faire) { return h('button.profil.ajout', { type: 'button', onclick: faire }, h('span.pion', {}, icone), h('b', {}, texte)); }
     function ligne(titre, valeur, faire) { return h('button.ligne-reglage', { type: 'button', onclick: faire }, h('b', {}, titre), h('span', {}, valeur), h('i', {}, '›')); }
-    return { el: h('main.simple.attente-jeu', {}, h('header.barre', {}, h('b.logo', {}, 'LAIP'), Son.bouton(), h('button.lien', { type: 'button', onclick: function () { agir({ type: 'quitter' }); } }, 'Quitter')), haut, secret, combien, joueurs, capteurs, sansMouvement, chef, retouche, pied),
+    return { el: h('main.simple.attente-jeu', {}, h('header.barre', {}, h('b.logo', {}, 'LAIP'), Son.bouton(), h('button.lien', { type: 'button', onclick: function () { agir({ type: 'quitter' }); } }, 'Quitter')), avis.el, haut, secret, combien, joueurs, sansMouvement, chef, retouche, pied), monte: avis.monte, fin: avis.fin,
       maj: function (s) {
         var hote = s.hote === moi.id, M = moduleDe(s), O = s.options, J = accueil.jeux.concat(accueil.crees).filter(function (j) { return j.id === s.jeu; })[0] || s.cree || { id: s.jeu, nom: s.nomJeu, accroche: '' }, min = (s.cree || J).min || 2, max = (s.cree || J).max || 12, graduees = !s.cree && s.jeu !== 'ascenseur'; // une seule pénalité par partie : rien à multiplier
         if (dernierJeu !== s.jeu + hote) { dernierJeu = s.jeu + hote; remplir(retouche, s.cree ? Atelier.bouton(s.cree, moi, { feuille: feuille, fermer: fermerFeuille }) : null); remplir(haut, h('div.affiche-jeu.grande', { svg: Affiches.de(J, live.bete) }), h('div.barre.titre-jeu', {}, h('h1', {}, s.nomJeu), hote ? h('button.secondaire', { type: 'button', onclick: changer }, 'Changer de jeu') : null), h('p', {}, J.accroche), Etoiles.ligne(entree(J.id) || J)); }
@@ -566,7 +578,8 @@
   function ouvrirCris() { if (moi && live && (live.salon || live.salons.length) && (Effets.prefs.cris || sonore())) Son.debloquer(); }
   if (page === '/') ['touchend', 'click'].forEach(function (t) { document.addEventListener(t, ouvrirCris, true); });
   // Une page rechargée en pleine soirée retrouve, dans tous les jeux, les gestes que le joueur avait accordés. Si l'iPhone veut un doigt, le jeu les redemandera.
-  if (page === '/' && Reprise.dit.mouvement) Capteurs.demander().catch(function () { /* il veut un doigt */ });
+  // Sur Android, rien à demander : les capteurs s'ouvrent dès l'arrivée, sauf pour qui a dit préférer le doigt.
+  if (page === '/' && Capteurs.libre()) { if (Reprise.dit.mouvement !== false) Capteurs.brancher(); } else if (page === '/' && Reprise.dit.mouvement) Capteurs.demander().catch(function () { /* il veut un doigt */ });
   if (page !== '/tv') document.addEventListener('click', function () {
     if (Son.actif || Son.coupe || !live || !live.salon || !moi || live.salon.hote !== moi.id || live.teles) return;
     Son.ouvrir(true); if (Voix.possible()) speechSynthesis.speak(new SpeechSynthesisUtterance(' ')); Ambiance.suivre(live.salon);
@@ -581,5 +594,5 @@
   if (page === '/tv') { var reveiller = function () { if (!Son.actif) { Son.ouvrir(); document.body.classList.remove('muet'); if (live) { Ambiance.cle = null; Ambiance.suivre(live.salon); } } var d = document; try { d = window.top.document; } catch (e) { /* ailleurs */ } if (d.documentElement.requestFullscreen && !d.fullscreenElement) d.documentElement.requestFullscreen().catch(function () {}); }; document.addEventListener('click', reveiller); document.addEventListener('keydown', reveiller); document.body.classList.add('muet');
     // Certains navigateurs autorisent le son d'emblée sur un site déjà utilisé : autant en profiter.
     Son.ouvrir(true); setTimeout(function () { if (Son.ctx && Son.ctx.state === 'running') { Son.actif = true; document.body.classList.remove('muet'); Ambiance.cle = null; if (live) Ambiance.suivre(live.salon); } }, 700); Son.actif = false; if (Son.ctx) Son.ctx.onstatechange = function () { Son.actif = Son.ctx.state === 'running'; document.body.classList.toggle('muet', !Son.actif); }; }
-  charger().then(function () { return Jeton.lire() && page !== '/tv' ? api('/api/moi').then(function (m) { moi = m; veiller(); }).catch(function (e) { if (e.code === 401) Jeton.ecrire(null); }) : null; }).then(connecter).catch(function () { remplir(racine, h('main.simple', {}, h('h1', {}, 'Le PC ne répond pas'), h('p', {}, 'Vérifie que LAIP est lancé et que tu es sur le même Wi-Fi, puis recharge la page.'))); });
+  charger().then(function () { versSecurisee(); return Jeton.lire() && page !== '/tv' ? api('/api/moi').then(function (m) { moi = m; veiller(); }).catch(function (e) { if (e.code === 401) Jeton.ecrire(null); }) : null; }).then(connecter).catch(function () { remplir(racine, h('main.simple', {}, h('h1', {}, 'Le PC ne répond pas'), h('p', {}, 'Vérifie que LAIP est lancé et que tu es sur le même Wi-Fi, puis recharge la page.'))); });
 })();
