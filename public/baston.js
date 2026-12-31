@@ -115,7 +115,7 @@ Modules.baston = (function () {
   var volant = B.Volant(), vuP = 0; function position() { return Capteurs.actif && Capteurs.incline ? B.haut(Capteurs.beta, Capteurs.gamma) : null; } function ecoule() { var t = performance.now(), d = borne((t - vuP) / 1000, 0, 0.2); vuP = t; return d; }
   function regler() { var H = position(); if (H) volant.repos(H, ecoule()); }
   function penchant(plein) { var H = position(); return H ? volant.tourner(H, ecoule(), plein) : null; }
-  var photoOk = null, camOk = null; // les accords du joueur valent pour toute la soirée. photoOk : sa tête sur la télé ; tant qu'il n'a pas dit oui, c'est non
+  var photoOk = null, camOk = null, aQui = null; // les accords du joueur valent pour toute la soirée, et pour lui seul (aQui). photoOk : sa tête sur la télé ; tant qu'il n'a pas dit oui, c'est non
 
   // ---------- téléphone ----------
   function telephone(s0, live, outils) {
@@ -133,6 +133,8 @@ Modules.baston = (function () {
     function compteur(q) { var k = 0, m = null; function part() { m = null; if (!k) return; var v = {}; v[q] = Math.min(q === 'm' ? 10 : 4, k); k = 0; if (enJeu()) geste(v); m = setTimeout(part, 90); } return function (x) { k += x || 1; if (!m) part(); }; } // le premier geste part tout de suite, les suivants par paquets
     function nomDe(i) { var j = joueurDe(S, S.monde.chariots[i]); return j ? j.nom : 'Quelqu’un'; }
 
+    // Une page rechargée en pleine partie (un appel, la mémoire pleine) n'oublie pas sa réponse.
+    if (aQui !== moi.id) { aQui = moi.id; camOk = null; photoOk = Reprise.promis('grimaces', moi.id); }
     // ----- la caméra : une seule à la fois. De devant pour les photos et le vigile, de derrière pour scanner -----
     var lumiere = B.Lumiere(), ma = { photo: null, note: -1 }, miennes = []; // ma : la meilleure de la course ; miennes : les meilleures de la soirée, gardées ici, dans ce téléphone, jusqu'à la fin de la partie
     function enDirect() { return photoOk === true && S.baston.photos && live.teles > 0; } // des photos peuvent partir vers la télé
@@ -155,7 +157,7 @@ Modules.baston = (function () {
       envoyer: function (v, q) { var x = Visage.tirer(v); if (!x) return false; geste({ photo: x, q: q, s: v.note, f: v.tete ? 1 : 0 }); if (v.note > ma.note) ma = { photo: x, note: v.note }; if (v.tete) { miennes.push({ src: x, note: v.note }); miennes.sort(function (a, b) { return b.note - a.note; }); miennes.length = Math.min(4, miennes.length); } relancer(miroir, 'flash'); return true; } });
     function photo(q, apres) { photographe.moment(q, performance.now(), apres); }
     // Changer d'avis efface aussi ce que la télé gardait.
-    function accorder(oui) { if (photoOk && !oui) { miennes = []; ma = { photo: null, note: -1 }; photographe.raz(performance.now()); geste({ oubli: 1 }); } photoOk = oui; filmer(voulue()); miroiter(); }
+    function accorder(oui) { if (photoOk && !oui) { miennes = []; ma = { photo: null, note: -1 }; photographe.raz(performance.now()); geste({ oubli: 1 }); } photoOk = oui; Reprise.noter('grimaces', [moi.id, oui]); filmer(voulue()); miroiter(); }
     function photographier() { if (!enDirect()) return; Visage.charger(); if (S.pause || document.hidden || cam.la() !== 'avant' || !cam.prete()) return; if (['annonce', 'decompte', 'jeu'].indexOf(S.phase) >= 0) photographe.tic(performance.now(), S.phase === 'jeu' && rangMoi() >= 0); }
 
     // ----- la voix -----
@@ -164,7 +166,7 @@ Modules.baston = (function () {
     function besoins() { return !vivant || !S.moi || !vif(S) ? [] : auDoigt() ? ['mouvement'] : ['mouvement', 'micro']; }
     // Un micro qui tombe revient tout seul (Micro.veiller, dans outils.js). En attendant, le doigt marche aussi : muet() le dit. Seul un vrai refus fait passer au doigt pour de bon.
     function muet() { return auDoigt() || sourd(); }
-    function boutonMicro() { var avant = auDoigt(); return bouton = toucherClic(Reprise.bouton('.bt-micro', function () { if (!avant && sourd()) proclamer(auDoigt() ? 'Pas de micro : joue au doigt' : 'Micro occupé : joue au doigt en attendant', 'rouge', 1800); }), function () { /* le bouton s'occupe de tout */ }); }
+    function boutonMicro() { var avant = auDoigt(); return bouton = toucherClic(Reprise.bouton('.bt-micro', function () { retrouver(true); if (!avant && sourd()) proclamer(auDoigt() ? 'Pas de micro : joue au doigt' : 'Micro occupé : joue au doigt en attendant', 'rouge', 1800); }), function () { /* le bouton s'occupe de tout */ }); }
     // Au bout de dix secondes sans rien entendre, on propose le doigt : personne ne reste bloqué. Pour cette course seulement, et jamais d'un pouce qui secoue (calme) : un appui involontaire coupait la voix de toute la soirée.
     var lache = false; function secours() { return auDoigt() ? null : toucherClic(h('button.bt-secours.calme', { type: 'button', style: 'display:none' }, 'Le micro n’entend rien ? Jouer au doigt'), function () { lache = true; Reprise.noter('micro', false); }); }
     function reprendreVoix() { if (!lache) return; lache = false; if (Reprise.dit.micro === false) Reprise.noter('micro', true); }
@@ -285,7 +287,7 @@ Modules.baston = (function () {
     }
     window.addEventListener('keydown', clavier); window.addEventListener('keyup', clavier);
     [400, 2000, 5000].forEach(function (ms) { setTimeout(function () { if (vivant && S.moi) geste({ h: Date.now() }); }, ms); }); // l'heure de ce téléphone, pour compter ensemble jusqu'à minuit : la moins retardée des trois sert (Baston.montre)
-    var tic = setInterval(function () { var m = mien(); filmer(voulue()); photographier(); if (S.phase === 'decompte' || m && m[3] === 1) regler(); if (S.phase === 'jeu') monterManette(); if (bouton) bouton.voir(); if (++tours > 100) { tours = 0; if (!document.hidden && besoins().length && sourd() && !auDoigt()) Reprise.seule(); } if (enJeu() && ep && ep.tic) ep.tic((touches.ArrowRight ? 1 : 0) - (touches.ArrowLeft ? 1 : 0)); }, 60), vieux = 0, tours = 0; // un micro accordé mais introuvable se redemande au téléphone toutes les six secondes, sans rien montrer
+    var tic = setInterval(function () { var m = mien(); filmer(voulue()); miroiter(); photographier(); if (S.phase === 'decompte' || m && m[3] === 1) regler(); if (S.phase === 'jeu') monterManette(); if (bouton) bouton.voir(); if (++tours > 100) { tours = 0; if (!document.hidden && besoins().length && sourd() && !auDoigt()) Reprise.seule(); } if (enJeu() && ep && ep.tic) ep.tic((touches.ArrowRight ? 1 : 0) - (touches.ArrowLeft ? 1 : 0)); }, 60), vieux = 0, tours = 0; // un micro accordé mais introuvable se redemande au téléphone toutes les six secondes, sans rien montrer
     function boucle(t) { if (!vivant) return; requestAnimationFrame(boucle); var dt = Math.min(0.1, (t - (vieux || t)) / 1000); vieux = t; if (document.hidden) return; vox = sourd() ? 0 : Micro.voix(); net = sourd() ? 0 : Micro.voix(true); /* sans les bips et la musique de ce téléphone : à plein volume, ils le faisaient crier tout seul. net : sans les graves, pour les cris. Le ballon et la vitre écoutent la pièce toute la course, pour ne pas la prendre pour un souffle */ var joue = !!ep && ep.voix && enJeu(2); souffle = souffler(t, vox, joue); hulule = hululer(t, net, joue); guetter(t); if (ep && ep.dessiner && T) ep.dessiner(dt, t); if (echauffe) echauffe(t); } requestAnimationFrame(boucle);
 
     function caisse(m) { return 1 + T.j.filter(function (b) { return b[11] && b[11] < m[11]; }).length; } // la place à l'arrivée : la même pour deux chariots arrivés au même centième
@@ -314,9 +316,14 @@ Modules.baston = (function () {
       Reprise.noter('gain'); if (!Son.actif && !live.teles && S.hote === moi.id) Son.ouvrir(true);
       lache = false; return Reprise.demander(['mouvement', 'micro'], true).then(function () { if (Camera.possible() && camOk !== true) return ouvrirCamera(2); });
     }
+    // La caméra accordée revient aussi après une page rechargée : toute seule si le téléphone se souvient de l'accord, sinon avec l'appui qui rallume le reste.
+    function retrouver(doigt) {
+      if (camOk !== null || !vivant || !vif(S) || !Reprise.dit.camera || !Camera.possible() || !voulue()) return; if (doigt) return ouvrirCamera(1);
+      if (navigator.permissions) navigator.permissions.query({ name: 'camera' }).then(function (r) { if (r.state === 'granted' && camOk === null) camOk = true; }).catch(function () { /* il faudra un doigt */ });
+    }
     // Un non du joueur se respecte ; une caméra encore prise par autre chose se redemande un peu plus tard, et à la course suivante.
     function ouvrirCamera(fois) {
-      return cam.ouvrir('avant').then(function () { camOk = true; }, function (e) { camOk = e && e.name === 'NotAllowedError' ? false : null; if (camOk === false || !fois || !vivant) return; return new Promise(function (f) { setTimeout(f, 900); }).then(function () { return ouvrirCamera(fois - 1); }); });
+      return cam.ouvrir('avant').then(function () { camOk = true; Reprise.noter('camera', true); }, function (e) { camOk = e && e.name === 'NotAllowedError' ? false : null; if (camOk === false || !fois || !vivant) return; return new Promise(function (f) { setTimeout(f, 900); }).then(function () { return ouvrirCamera(fois - 1); }); });
     }
     function pret(t, accord) {
       var j = joueurDe(S, moi.id); if (!S.moi) return null; if (j && j.pret) return attendre2(); var fait = false;
@@ -355,7 +362,7 @@ Modules.baston = (function () {
     function etat() { var l = S.resultat && S.resultat.lignes[moi.id]; document.body.setAttribute('data-etat', S.phase === 'jeu' ? rangMoi() >= 0 ? 'joue' : 'regarde' : l ? l.ok ? 'gagne' : l.points ? 'attend' : 'perd' : 'attend'); }
     capt.coup = function () { if (S.phase === 'fin' && S.moi) { geste({ toc: 1 }); Effets.vibrer('touche'); } };
     el.addEventListener('touchmove', function (e) { if (vif(S) && e.cancelable && !(e.target.closest && e.target.closest('.bt-voile, .voile'))) e.preventDefault(); }, { passive: false });
-    var garde = veilleur(function () { return S; }); if (!vif(S)) Reprise.noter('micro'); /* un refus fait à un autre jeu ne vaut pas ici : « prêt » redemandera */ Reprise.suivre(besoins);
+    var garde = veilleur(function () { return S; }); if (!vif(S)) Reprise.noter('micro'); /* un refus fait à un autre jeu ne vaut pas ici : « prêt » redemandera */ Reprise.suivre(besoins); retrouver(false);
     return { el: el, scene: function () { return sc; }, horloge: horloge,
       trame: function (t) {
         garde.vu(); if (t.raz) { T = null; rangs = Ordre(); place = 0; horloge.raz(); if (sc) sc.recevoir(t); return; } if (t.toast) { if (sc) sc.trinquer(t.toast); if (t.toast.indexOf(moi.id) >= 0) { Effets.vibrer('fin'); proclamer('Tchin !', 'or', 1200); if (Son.actif) Son.jouer([[2093, 0, 0.5], [2637, 0.03, 0.7]]); } return; }
