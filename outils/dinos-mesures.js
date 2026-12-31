@@ -1,0 +1,18 @@
+// L'Île qui écoute, l'équilibre : des nuits entières avec des mains maladroites qui parlent trop. node outils/dinos-mesures.js [parties par ligne] [niveau] [joueurs]
+import { Monde } from '../lib/dinos-monde.js';
+import { bobines } from '../lib/dinos.js';
+
+const N = +process.argv[2] || 40, I = globalThis.DinosIle;
+// Une vraie tablée : des mains lentes, et des mots qui échappent une ou deux fois par minute à chacun.
+export function chapitre(ch, n, niveau, g, blesses = 0, tete = 0.35, bavard = 1.6) {
+  const m = new Monde({ chapitre: ch, niveau, graine: g, joueurs: Array.from({ length: n }, (_, i) => ({ id: i + 1, ia: () => true, adresse: Math.max(0.05, Math.min(0.95, tete + (Math.random() - 0.5) * 0.5)), bavard, blesse: i < blesses })) }); let chutes = 0, chasses = 0, pris = 0;
+  while (!m.fini) { m.pas(0.05); for (const e of m.ev) { if (e[0] === 'terre') chutes++; if (e[0] === 'chasse') chasses++; if (e[0] === 'croque') pris++; } m.ev = []; } return { ok: m.fini === 'passe', t: m.t, chutes, chasses, pris, m };
+}
+if (process.argv[1].endsWith('dinos-mesures.js')) {
+  const seul = process.argv[3], tables = process.argv[4] ? [+process.argv[4]] : [1, 2, 4, 8];
+  for (const niveau of seul ? [seul] : ['doux', 'normal', 'feroce']) for (const n of tables) {
+    const P = I.CHAPITRES.map(() => ({ ok: 0, n: 0, t: 0, chutes: 0, chasses: 0, pris: 0 })); let gagne = 0, temps = 0, k = Math.max(5, Math.round(N / Math.sqrt(n)));
+    for (let p = 0; p < k; p++) { let reste = bobines(niveau, n), ch = 0; while (ch < 5) { const r = chapitre(ch, n, niveau, Math.floor(Math.random() * 1e9)), c = P[ch]; c.n++; c.ok += r.ok; c.t += r.t; c.chutes += r.chutes; c.chasses += r.chasses; c.pris += r.pris; temps += r.t; if (r.ok) ch++; else if (--reste < 0) break; } if (ch === 5) gagne++; }
+    console.log(`${niveau.padEnd(7)} ${n} joueurs : ${Math.round(gagne / k * 100)} % s'échappent, ${(temps / k / 60).toFixed(1)} min de jeu | ` + P.map((c, i) => `${I.CHAPITRES[i].id} ${Math.round(c.ok / (c.n || 1) * 100)}% ${Math.round(c.t / (c.n || 1))}s ${(c.chasses / (c.n || 1)).toFixed(1)}ch ${(c.pris / (c.n || 1)).toFixed(1)}pr`).join(' | '));
+  }
+}
