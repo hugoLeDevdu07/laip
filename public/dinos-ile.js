@@ -112,6 +112,20 @@ var DinosIle = (function () {
     return L.objets.every(function (o) { return ok(o.x, o.z); }) && L.postes.every(function (o) { return ok(o.x, o.z); }) && ok(L.sortie.x, L.sortie.z) && L.rondes.every(function (o) { return ok(o[0], o[1]); }) && L.caches.every(function (o) { return ok(o.x, o.z) && !clos(o.x, o.z); }) && L.betes.every(function (o) { return ok(o[1], o[2]); });
   }
 
-  return { CHAPITRES: CHAPITRES, VERSIONS: VERSIONS, MARCHE: MARCHE, COURSE: COURSE, BAS: BAS, CORPS: CORPS, PORTEE: PORTEE, BRUITS: BRUITS, creer: creer, bord: bord, pousser: pousser, pas: pas, vitesse: vitesse, voit: voit, cacheDe: cacheDe, portee: portee, sol: sol, pied: pied, carte: carte, pres: pres, surPont: surPont, graine: graine, borne: borne, dansMur: dansMur };
+  // La caméra de la télé, derrière le joueur suivi. Elle garde un côté tant qu'on y voit, tourne lentement, et quand le joueur est caché ou qu'elle n'a plus de place, elle passe d'un coup de l'autre côté, comme au cinéma.
+  var COTES = [0.45, -0.45, 1.05, -1.05, 1.75, -1.75, 2.5, -2.5];
+  function tourne(x) { return Math.atan2(Math.sin(x), Math.cos(x)); }
+  function recul(L, a, t) { var k, l, i, s = Math.sin(t), c = Math.cos(t); for (k = 1; k <= 5.8; k += 0.4) { var x = a.x - s * k, z = a.z - c * k; if (bord(L, x, z) > -0.3 || !voit(L, a.x, a.z, x, z)) break; for (l = pres(L, x, z), i = 0; i < l.length; i++) if (k > 1.6 && !l[i].jour && (l[i].w === undefined ? Math.hypot(x - l[i].x, z - l[i].z) < l[i].r + 0.7 : dansMur(l[i], x, z, 0.8))) return k - 0.5; } return k - 0.5; } // jusqu'où elle peut reculer de ce côté sans se coller à un mur
+  function cadrer(L, tv, a, t, dt) {
+    var neuf = !tv, ici, m, bon, u, s, c, d; if (neuf) tv = { x: a.x, z: a.z, a: a.a, d: 4, t: 0.45, c: 0.45, vuA: -9, coupeA: t, mal: 0, coupes: 0 };
+    tv.a += borne(tourne(a.a - tv.a) * 0.9, -0.9, 0.9) * dt;
+    if (neuf || t - tv.vuA > 0.25) {
+      tv.vuA = t; ici = recul(L, a, tv.a + tv.t); var cache = !neuf && !voit(L, tv.cx, tv.cz, a.x, a.z); tv.mal = cache || ici < 2 ? tv.mal + 1 : 0;
+      if (neuf || tv.mal > 2 && t - tv.coupeA > 3) { bon = tv.c; m = neuf ? recul(L, a, tv.a + bon) : ici + 0.8; COTES.forEach(function (q) { var e = recul(L, a, tv.a + q) - Math.abs(q) * 0.35; if (e > m) { m = e; bon = q; } }); if (bon !== tv.c || neuf) { tv.c = tv.t = bon; tv.d = Math.max(1.7, recul(L, a, tv.a + bon)); tv.x = a.x; tv.z = a.z; tv.coupeA = t; tv.mal = 0; tv.coupes++; } }
+    }
+    d = Math.max(1.7, recul(L, a, tv.a + tv.t)); s = Math.sin(tv.a + tv.t); c = Math.cos(tv.a + tv.t); tv.d += (d - tv.d) * Math.min(1, dt * (d < tv.d ? 6 : 1)); u = Math.min(1, dt * 3.2); tv.x += (a.x - tv.x) * u; tv.z += (a.z - tv.z) * u; tv.cx = tv.x - s * tv.d; tv.cz = tv.z - c * tv.d; var k = Math.min(2.2, tv.d * 0.5) * Math.max(0, Math.cos(tv.t)); tv.vx = tv.x + Math.sin(tv.a) * k; tv.vz = tv.z + Math.cos(tv.a) * k; return tv; // elle regarde un peu devant lui, et droit sur lui quand elle est en face
+  }
+
+  return { CHAPITRES: CHAPITRES, VERSIONS: VERSIONS, MARCHE: MARCHE, COURSE: COURSE, BAS: BAS, CORPS: CORPS, PORTEE: PORTEE, BRUITS: BRUITS, creer: creer, bord: bord, pousser: pousser, pas: pas, vitesse: vitesse, voit: voit, cacheDe: cacheDe, portee: portee, sol: sol, pied: pied, carte: carte, pres: pres, surPont: surPont, graine: graine, borne: borne, dansMur: dansMur, cadrer: cadrer };
 })();
 if (typeof globalThis !== 'undefined') globalThis.DinosIle = DinosIle;
