@@ -133,9 +133,9 @@ var DinosIle = (function () {
     tv.a += borne(tourne(a.a - tv.a) * 0.9, -0.9, 0.9) * dt;
     if (neuf || t - tv.vuA > 0.25) {
       tv.vuA = t; ici = place(tv.t); var cache = !neuf && !tv.oeil && !voit(L, tv.cx, tv.cz, a.x, a.z); var devant = !neuf && !tv.oeil && masque(L, gros, a, tv.cx, tv.cz) && !masque(L, null, a, tv.cx, tv.cz); tv.mal = cache || devant || ici < 2 ? tv.mal + (devant ? 2 : 1) : 0;
-      if (neuf || t - tv.coupeA > (devant ? 1.5 : 3) && (tv.mal > 2 || tv.oeil)) {
+      if (neuf || t - tv.coupeA > (devant && !tv.bete ? 1.5 : 3) && (tv.mal > 2 || tv.oeil)) {
         var large = 0; bon = tv.c; m = neuf || tv.oeil ? -9 : ici + 0.8; COTES.forEach(function (q) { var p = place(q), e = p - Math.abs(q) * 0.35; large = Math.max(large, p); if (e > m) { m = e; bon = q; } });
-        var oeil = large < (tv.oeil ? 2.9 : 2.1) && !a.bas; if (oeil !== tv.oeil || !oeil && bon !== tv.c || neuf) { tv.oeil = oeil; tv.c = tv.t = bon; d = recul(L, a, tv.a + bon); tv.d = Math.max(1.7, libre(L, gros, a, tv.a + bon, d)); tv.x = a.x; tv.z = a.z; tv.coupeA = t; tv.mal = 0; tv.coupes++; }
+        var oeil = large < (tv.oeil ? 2.9 : 2.1) && !a.bas; if (oeil !== tv.oeil || !oeil && bon !== tv.c || neuf) { tv.bete = devant; tv.oeil = oeil; tv.c = tv.t = bon; d = recul(L, a, tv.a + bon); tv.d = Math.max(1.7, libre(L, gros, a, tv.a + bon, d)); tv.x = a.x; tv.z = a.z; tv.coupeA = t; tv.mal = 0; tv.coupes++; }
       }
     }
     if (tv.oeil) { tv.x = a.x; tv.z = a.z; tv.d = 1.7; s = Math.sin(tv.a); c = Math.cos(tv.a); tv.cx = a.x + s * 0.3; tv.cz = a.z + c * 0.3; tv.vx = a.x + s * 6; tv.vz = a.z + c * 6; return tv; }

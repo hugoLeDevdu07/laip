@@ -53,9 +53,13 @@ var DinosSons = (function () {
   RECETTES.douille = [0.5, function () { return function (t) { var x = 0; [0, 0.16, 0.27].forEach(function (d, i) { var u = t - d; if (u > 0) x += Math.sin(u * 6.283 * (4200 + i * 330)) * Math.exp(-u * 30) * 0.5; }); return x; }; }];
   function doux3(u) { u = borne(u, 0, 1); return u * u * (3 - 2 * u); }
   // Une boucle déborde d'un dixième de seconde, fondu dans son début : on n'entend pas la couture.
-  function fabriquer(n) { var r = RECETTES[n], l = Math.floor(r[0] * F0), k = r[2] ? Math.floor(F0 * 0.12) : 0, b = ctx.createBuffer(1, l, F0), d = b.getChannelData(0), f = r[1](), i, x, m = 0; for (i = 0; i < l + k; i++) { x = f(i / F0); if (i < l) d[i] = x; else d[i - l] = d[i - l] * (i - l) / k + x * (1 - (i - l) / k); } for (i = 0; i < l; i++) m = Math.max(m, Math.abs(d[i])); if (m > 0.98) for (i = 0; i < l; i++) d[i] *= 0.98 / m; return b; }
-  // Un son par dixième de seconde : fabriquer les trente d'un bloc gèlerait l'image.
-  function preparer() { file = Object.keys(RECETTES); (function un() { var n = file.shift(); if (!n) return; if (!B[n]) B[n] = fabriquer(n); setTimeout(un, 30); })(); }
+  function* fabriquer(n) { var r = RECETTES[n], l = Math.floor(r[0] * F0), k = r[2] ? Math.floor(F0 * 0.12) : 0, b = ctx.createBuffer(1, l, F0), d = b.getChannelData(0), f = r[1](), i, x, m = 0; for (i = 0; i < l + k; i++) { if (!(i & 511)) yield; x = f(i / F0); if (i < l) d[i] = x; else d[i - l] = d[i - l] * (i - l) / k + x * (1 - (i - l) / k); } for (i = 0; i < l; i++) m = Math.max(m, Math.abs(d[i])); if (m > 0.98) for (i = 0; i < l; i++) d[i] *= 0.98 / m; return b; }
+  // Un son d'un bloc gèlerait l'image jusqu'à 130 ms : on travaille 9 ms, puis on rend la main.
+  function preparer() {
+    var l = file = Object.keys(RECETTES), n = null, g = null; (function un() {
+      if (file !== l) return; var t = performance.now(), r; while (performance.now() - t < 9) { if (!g) { n = l.shift(); if (!n) return; if (B[n]) continue; g = fabriquer(n); } r = g.next(); if (r.done) { B[n] = r.value; g = null; } } setTimeout(un, 8);
+    })();
+  }
 
   // ---------- jouer ----------
   // o : { v volume, t ton, pan, sourd fréquence de coupure, dans secondes }
