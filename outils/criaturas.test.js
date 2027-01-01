@@ -5,7 +5,7 @@ import { spawn } from 'node:child_process';
 import { existsSync, mkdtempSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { assauts, AU_DOIGT, DEPART, emprunte, FINALE, manches, Monde, PART, PLAFOND, refaire, registre, tours } from '../lib/criaturas-monde.js';
+import { assauts, AU_DOIGT, DEPART, emprunte, FINALE, MAIGRE, manches, Monde, PART, PLAFOND, refaire, registre, tours } from '../lib/criaturas-monde.js';
 import { Criaturas, ESSAIS, GARDE } from '../lib/criaturas.js';
 
 const V = globalThis.CriaturasVoix, G = globalThis.CriaturasGenes, dors = (ms) => new Promise((o) => setTimeout(o, ms)), moy = (l) => l.reduce((a, b) => a + b, 0) / l.length, lire = (f) => readFileSync(new URL('../' + f, import.meta.url), 'utf8'), BRUITS = Object.keys(G.BRUITS);
@@ -61,6 +61,9 @@ test('la bouchée : gagner de loin nourrit plus, du plus léger des deux, et deu
   const duel = (na, nb, fois = 1, mb = 100) => { const x = table(2); x.ouvrir(); x.a.fois = fois; x.j[1].masse = mb; x.a.notes = { 1: { note: na, juste: na }, 2: { note: nb, juste: nb } }; const l = x.juger(); assert.equal(l.length, 1, 'deux qui se visent ne font qu’un combat'); return [l[0], x]; };
   let [c, x] = duel(90, 20); assert.equal(c.g, 1); assert.equal(c.kilos, 20); assert.equal(x.de_(1).masse, 120); assert.equal(x.de_(2).masse, 80); [c] = duel(90, 20, 2); assert.equal(c.kilos, 40); [c] = duel(90, 20, 1, 40); assert.equal(c.kilos, 8, 'le plus léger fixe la bouchée'); [c] = duel(20, 90, 1, 40); assert.equal(c.kilos, 8, 'dans les deux sens');
   [c] = duel(50.3, 50.1); assert.equal(c.g, 1, 'la virgule départage'); [c, x] = duel(0, 0); assert.equal(c.g, null, 'deux silences ne se mordent pas'); assert.equal(x.de_(1).masse, 100);
+});
+test('un joueur muet toute la soirée maigrit, mais ne disparaît jamais, et l’arène garde son poids', () => {
+  for (let n = 2; n <= 10; n++) for (let g = 0; g < 6; g++) { const de = G.De(900 + n * 10 + g), m = table(n, de, { duree: 'longue' }); do { m.ouvrir(); for (const x of m.j) m.auto(x.id); for (const x of m.j) m.noter(x.id, x.id === 1 || (n > 6 && x.id === 2) ? null : refaire(m.a.modele, 1, de)); for (const c of m.juger()) assert.ok(c.kilos >= 0 && Number.isFinite(c.kilos)); for (const x of m.j) assert.ok(x.masse >= MAIGRE, `${x.masse} kilos à ${n} joueurs`); assert.ok(Math.abs(pese(m) - n * DEPART) < 1); } while (m.encore()); assert.ok(m.de_(1).masse < 60, 'le silence se paie'); }
 });
 test('qui appuie sans crier se fait prendre, et un vrai cri jamais', () => {
   const de = G.De(13); let pris = 0, accuses = 0; const N = 60; for (let i = 0; i < N; i++) {
