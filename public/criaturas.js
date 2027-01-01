@@ -69,16 +69,19 @@ Modules.criaturas = (function () {
     });
     // Le pavé où l'on crie. mode : 'naitre' ou 'cri'.
     function crieur(mode, o) {
-      var duel = mode === 'cri', bouille = Q.Bouille(), liens = duel ? null : Q.Liens('.cri-serre'), ruban = duel ? Q.Ruban() : null, dit = h('b.cri-dit', { role: 'status' }), pad = h('div.cri-pad', {}, bouille, dit), pose = null, change = 0, regard = [0, 0], g = moiJ().monstre, parle = '', envoye = null;
+      var duel = mode === 'cri', bouille = Q.Bouille(), liens = duel ? null : Q.Liens('.cri-serre'), ruban = duel ? Q.Ruban() : null, dit = h('b.cri-dit', { role: 'status' }), pad = h('div.cri-pad', {}, bouille, dit), pose = null, change = 0, regard = [0, 0], g = moiJ().monstre, parle = '', envoye = null, lettre = null, parti = 0;
       if (sansMicro || !Micro.possible()) pad.classList.add('cri-doigt'), pad.appendChild(h('span.cri-axe.cri-h', { 'aria-hidden': 'true' }, 'aigu')), pad.appendChild(h('span.cri-axe.cri-b', { 'aria-hidden': 'true' }, 'grave')), !duel && pad.appendChild(h('span.cri-axe.cri-d', { 'aria-hidden': 'true' }, 'soufflé'));
       function ou(e) { var r = pad.getBoundingClientRect(); return [borne(1 - (e.clientY - r.top - 14) / (r.height - 28), 0, 1), borne((e.clientX - r.left) / r.width, 0, 1)]; }
+      // Le Wi-Fi peut perdre un cri : tant que le PC l'attend encore, il repart.
+      function poster() { parti = performance.now(); jouer(lettre); }
       function consigne() { return envoye ? 'Envoyé !' : E.libre() ? 'Vas-y, crie. Le silence termine.' : E.actif() ? (auMicro() ? 'Lâche quand tu as fini' : 'Monte, descends, lâche') : auMicro() ? (duel ? 'Doigt posé, micro à la bouche, crie' : 'Garde le doigt posé et crie') : 'Dessine ton cri du doigt'; }
       Doigt.suivre(pad, { tenu: function () { return pose; }, pose: function (e) { if (S.pause || envoye || !monTour()) return; var p = ou(e); pose = e.pointerId; change = 0; Z.taire(); E.poser(p[0], p[1]); Effets.vibrer('touche'); }, bouge: function (e) { var p = ou(e); regard = [p[1] * 2 - 1, 1 - p[0] * 2]; E.bouger(p[0], p[1]); }, leve: function () { pose = null; E.lever(); } });
       pad.setAttribute('tabindex', '0'); pad.setAttribute('role', 'button'); pad.setAttribute('aria-label', 'Garde appuyé et crie'); pad.addEventListener('keydown', function (e) { if (e.key !== ' ' || e.repeat) return; e.preventDefault(); if (!envoye && monTour()) { change = 0; E.poser(0.5, 0); } }); pad.addEventListener('keyup', function (e) { if (e.key === ' ') { e.preventDefault(); E.lever(); } });
       var x = { el: h('div.cri-crieur' + (duel ? '.cri-duel' : ''), {}, o.titre ? h('h1', {}, o.titre) : null, o.sous || null, ruban, pad, liens),
         dire: function (t, ton) { parle = t; change = performance.now() + 2200; dit.className = 'cri-dit' + (ton ? ' cri-' + ton : ''); dit.textContent = t; },
-        fini: function (c, auDoigt) { Effets.vibrer('bien'); envoye = c; dit.textContent = 'Envoyé !'; dit.className = 'cri-dit cri-bien'; jouer({ a: 'cri', c: V.coder(c), doigt: !!auDoigt, t: Math.max(0, Math.round((c.debut || 0) - arriveeA) / 1000) }); },
+        fini: function (c, auDoigt) { Effets.vibrer('bien'); envoye = c; dit.textContent = 'Envoyé !'; dit.className = 'cri-dit cri-bien'; lettre = { a: 'cri', c: V.coder(c), doigt: !!auDoigt, t: Math.max(0, Math.round((c.debut || 0) - arriveeA) / 1000) }; poster(); },
         vivre: function () {
+          if (lettre && !S.pause && monTour() && performance.now() - parti > 2000) poster();
           var c = envoye || E.cri(), t = consigne(), f = E.force(), a; if (E.actif() && c) { a = performance.now(); if (a - (x.a || 0) > 70) { x.a = a; vif = Q.allumer(c); } } if (performance.now() > change && t !== parle) { parle = t; dit.textContent = t; dit.className = 'cri-dit' + (envoye ? ' cri-bien' : ''); } pad.classList.toggle('cri-ecoute', E.actif());
           bouille.peindre({ corps: duel && g ? Q.corpsDeGenes(g.genes) : Q.corpsDe(vif), couleur: couleur(), voix: E.actif() ? f : 0, ton: c && c.n ? borne((c.p[c.n - 1] - 24) / 20, -1, 1) : 0, regard: regard }); if (liens) liens.peindre(vif); if (ruban) ruban.peindre({ modele: decoder(S.assaut ? S.assaut.modele : null) || ruban.der, essai: c, couleur: couleur(), tete: E.actif() ? E.depuis() : null }); if (ruban && S.assaut && S.assaut.modele) ruban.der = decoder(S.assaut.modele);
         } }; return x;
