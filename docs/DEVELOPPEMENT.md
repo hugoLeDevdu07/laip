@@ -248,7 +248,7 @@ Pour voter, le PC montre les dessins à Claude en images, sans aucun nom (`jury`
 
 ## Chacun pour soi, presque toujours
 
-Environ neuf tours sur dix sont un mini-jeu tous contre tous. Équipes, duel, collectif, solo, gage et La Bête attaque restent des surprises, et une seule case griffée à la fois menace le plateau (environ un tour sur vingt). Réglages : `FREQUENCES`, `lib/equilibre.js`. `node outils/bete-mesures.js 100 4 normal` donne la part de chaque format. Pour les essais, `PARTY_FORMATS` impose les formats et `PARTY_RARES=1` rend les mini-jeux rares aussi fréquents que les autres.
+Environ neuf tours sur dix sont un mini-jeu tous contre tous. Équipes, duel, collectif, solo, gage et La Bête attaque restent des surprises, et une seule case griffée à la fois menace le plateau (environ un tour sur vingt). Réglages : `FREQUENCES`, `lib/equilibre.js`. `node outils/bete-mesures.js 100 4 normal` donne la part de chaque format. Pour les essais, `PARTY_FORMATS` impose les formats et `PARTY_DEFIS` les mini-jeux, d'une partie à la suivante.
 
 ## Le coup de pouce de la Bête
 
