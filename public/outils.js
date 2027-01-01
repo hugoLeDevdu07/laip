@@ -157,7 +157,10 @@ var Son = { ctx: null, actif: false, coupe: false,
     if (!muet) Son.jouer([[440, 0], [660, 0.1]]);
   },
   // Le seul chemin vers le haut-parleur, avec un témoin : le micro sait ainsi tout ce que ce téléphone joue, cris et vibrations d'iPhone compris (effets.js).
-  emettre: function (n) { n.connect(Son.ctx.destination); n.connect(Son.temoin = Son.temoin || Son.ctx.createGain()); },
+  emettre: function (n) { var c = Son.ctx, p = Son.porte, t; if (n && p) return void n.connect(p); if (p) p.disconnect(); else p = Son.porte = c.createGain(); if (n) n.connect(p); if (Son.plafond) { t = Son.toit(c); p.connect(t); p = t; } p.connect(c.destination); p.connect(Son.temoin = Son.temoin || c.createGain()); },
+  // Un jeu qui empile les bruits demande un plafond pour tout l'écran, et le rend en partant. Un compresseur laisse passer les attaques ; celui-ci ne touche à rien sous 0,6, arrondit au-dessus, et ne dépasse jamais 0,8.
+  plafonner: function (oui) { Son.plafond = !!oui; if (Son.porte) Son.emettre(); },
+  toit: function (c) { var w = c.createWaveShaper(), l = new Float32Array(2049), i, x, a; for (i = 0; i < 2049; i++) { x = i / 1024 - 1; a = Math.abs(x); l[i] = a <= 0.6 ? x : (x < 0 ? -1 : 1) * (0.6 + 0.25 * (1 - Math.exp(-(a - 0.6) / 0.25))); } w.curve = l; return w; },
   note: function (f, t, duree, volume, forme, vers) {
     var o = Son.ctx.createOscillator(), g = Son.ctx.createGain();
     o.type = forme || 'triangle'; o.frequency.setValueAtTime(f, t);
@@ -286,14 +289,27 @@ var Capteurs = {
   libre: function () { return Capteurs.possible() && Capteurs.android(); },
   // Ouverts depuis plus de deux secondes, et toujours rien : le navigateur les bloque, ou le téléphone n'en a pas.
   muet: function () { return !!Capteurs.branche && !Capteurs.actif && !document.hidden && Date.now() - Capteurs.brancheA > 2500; },
-  MUET: 'Ton téléphone n’envoie aucun mouvement. Dans Chrome : ⋮, Paramètres, Paramètres des sites, Capteurs de mouvement, puis autorise-les et recharge la page.',
+  // bloque : le navigateur le dit lui-même (un réglage de sites, pas un choix fait dans LAIP), sans attendre ni toucher. Alors on montre le chemin du réglage.
+  bloque: false, sansGestes: function () { return !Capteurs.actif && (Capteurs.bloque || Capteurs.muet()); },
+  pourquoi: function () {
+    var u = navigator.userAgent || '', autre = navigator.brave || /SamsungBrowser|Firefox|OPR|EdgA|DuckDuckGo/.test(u);
+    return (Capteurs.bloque ? 'Ton navigateur bloque les capteurs de mouvement de LAIP. ' : 'Ton téléphone n’envoie aucun mouvement. ') + (autre ? 'Le plus simple : ouvre LAIP dans Chrome. ' : 'Dans Chrome : ⋮, Paramètres, Paramètres des sites, Capteurs de mouvement, autorise-les, puis recharge cette page. ') + 'En attendant, tu joues au doigt.';
+  },
+  // Ce que le navigateur a répondu, puis, si rien n'arrive, un mot dans le journal du PC : on saura quel navigateur et pourquoi.
+  // Un téléphone muet s'en souvient, même onglet fermé : sa première mesure suivante se note aussi, et l'on sait qu'il est réparé.
+  silence: function (v) { try { var avant = localStorage.getItem('laip-muet'); if (v) localStorage.setItem('laip-muet', '1'); else localStorage.removeItem('laip-muet'); return !!avant; } catch (e) { return false; } },
+  enqueter: function () {
+    if (!Capteurs.android()) return; var dit = [];
+    if (navigator.permissions) ['accelerometer', 'gyroscope'].forEach(function (q) { navigator.permissions.query({ name: q }).then(function (r) { dit.push(q + ' ' + r.state); if (r.state === 'denied') Capteurs.bloque = true; }).catch(function () { /* ce navigateur ne connaît pas ce nom */ }); });
+    setTimeout(function () { if (!Capteurs.sansGestes() || !window.LAIP_erreur) return; Capteurs.silence(true); LAIP_erreur('Aucun mouvement : ' + (dit.join(', ') || 'le navigateur ne dit pas pourquoi') + (Capteurs.demande ? ', demandé' : '')); }, 6000);
+  },
   demander: function () {
     var D = window.DeviceMotionEvent, O = window.DeviceOrientationEvent;
     var p = D && D.requestPermission ? D.requestPermission() : Promise.resolve('granted'), android = Capteurs.android();
     // Certains Chrome répondent « prompt », ou échouent, alors que les mesures arrivent : sur Android, seul un vrai refus compte. Sans mesure, muet() le dira.
     if (android) p = p.catch(function () { return 'granted'; });
     return p.then(function (r) {
-      Capteurs.demande = true; if (android && r === 'denied') throw new Error(Capteurs.MUET);
+      Capteurs.demande = true; if (android) { Capteurs.bloque = r === 'denied'; if (Capteurs.bloque) throw new Error(Capteurs.pourquoi()); }
       if (!android && r !== 'granted') throw new Error('Accès refusé. Sur iPhone, recharge la page et accepte la demande.');
       return O && O.requestPermission ? O.requestPermission().catch(function () { return 'granted'; }) : 'granted';
     }).then(function () {
@@ -303,14 +319,14 @@ var Capteurs = {
   // Branché une seule fois ; de nouveau si rien n'arrivait avant l'accord du joueur.
   brancher: function () {
       var w = window; if (Capteurs.branche) { if (!Capteurs.actif) { Capteurs.brancheA = Date.now(); Capteurs.ecoutes.forEach(function (x) { w.removeEventListener(x[0], x[1]); w.addEventListener(x[0], x[1]); }); } return; }
-      Capteurs.branche = true; Capteurs.brancheA = Date.now();
+      Capteurs.branche = true; Capteurs.brancheA = Date.now(); Capteurs.enqueter();
       window.addEventListener('input', function () { Saisie.faite = true; }, true);
       // Un téléphone serré dans la main pendant qu'on saute touche son écran tout seul : le son, la pause et le menu attendent qu'il se calme, comme tout ce qui porte la classe « calme ».
       window.addEventListener('click', function (e) { if (Date.now() - Capteurs.remueA < 1200 && e.target.closest && e.target.closest('.commandes, .croix, .calme')) { e.preventDefault(); e.stopPropagation(); } }, true);
       var lisse = 9.8, dernier = 0;
       function bouge(e) {
         var a = e.accelerationIncludingGravity; if (!a || a.x === null) return; if (Saisie.faite) Saisie.oublier();
-        if (!Capteurs.actif) { Capteurs.actif = true; if (Capteurs.suivi) Capteurs.suivi(); } if (Pause.actif()) { Capteurs.vuA = 0; return; }
+        if (!Capteurs.actif) { Capteurs.actif = true; if (Capteurs.silence(false) && window.LAIP_erreur) LAIP_erreur('Pas une erreur : le mouvement marche, sur un téléphone muet jusque-là'); if (Capteurs.suivi) Capteurs.suivi(); } if (Pause.actif()) { Capteurs.vuA = 0; return; }
         var m = Math.sqrt(a.x * a.x + a.y * a.y + a.z * a.z), t = Date.now(), ecart = Math.abs(m - lisse), v = e.rotationRate;
         // Rotation du joueur sur lui-même : la vitesse du gyroscope projetée sur la verticale, donc juste quelle que soit l'inclinaison.
         // Les navigateurs donnent alpha, beta, gamma autour de x, y, z (Safari et Chrome), et non dans l'ordre décrit par de vieilles documentations.
@@ -476,7 +492,7 @@ var Essai = {
     var touche = '«\u00a0' + (suite || 'Prêt') + '\u00a0»', el = h('div.essai'), dit = h('p', {}, ''), vivant = true, boutons = h('div');
     function pas(f) { var pose = false; (function un() { var la = document.documentElement.contains(el); pose = pose || la; if (!vivant || pose && !la) return; f(); setTimeout(un, 50); })(); }
     function bouton(texte, faire) { remplir(boutons, h('button.principal', { type: 'button', onclick: function (e) { e.currentTarget.disabled = true; faire(); } }, texte)); }
-    function refus(quoi) { return function (e) { if (type === 'mouvement' || Micro.refus(e)) Reprise.noter(type, false); if (e && e.name !== 'NotAllowedError' && window.LAIP_erreur) LAIP_erreur(quoi + ' : ' + e.name + ' ' + e.message + ', mode ' + ((navigator.audioSession || {}).type || 'inconnu')); dit.textContent = Micro.panne(e) ? Micro.PANNE : quoi + ' refusé' + (e && e.message && e.name !== 'NotAllowedError' ? ' (' + e.message + ')' : '') + '. Tu joueras au doigt.'; bouton('Réessayer', lancer); }; }
+    function refus(quoi) { return function (e) { if (type === 'mouvement' ? !Capteurs.bloque : Micro.refus(e)) Reprise.noter(type, false); if (e && e.name !== 'NotAllowedError' && window.LAIP_erreur) LAIP_erreur(quoi + ' : ' + e.name + ' ' + e.message + ', mode ' + ((navigator.audioSession || {}).type || 'inconnu')); dit.textContent = type === 'mouvement' && Capteurs.bloque ? Capteurs.pourquoi() : Micro.panne(e) ? Micro.PANNE : quoi + ' refusé' + (e && e.message && e.name !== 'NotAllowedError' ? ' (' + e.message + ')' : '') + '. Tu joueras au doigt.'; bouton('Réessayer', lancer); }; }
     function micro() {
       var n = h('i.niveau'), sommet = 0, entendu = 0, debut = Date.now(); remplir(boutons); remplir(el, h('div.tube.petit', {}, n), dit); dit.textContent = 'Fais « aaah » : la jauge doit monter.';
       pas(function () {
@@ -490,7 +506,7 @@ var Essai = {
     function camera(flux) { var v = h('video', { playsinline: true, muted: true, autoplay: true }); v.muted = true; v.srcObject = flux; v.play(); remplir(el, h('div.viseur.petit', {}, v), dit); dit.textContent = '✓ Ta caméra marche. Touche ' + touche + '.'; el.classList.add('ok'); }
     function mouvement() {
       var b = h('i.bille'); remplir(el, h('div.niveau-bulle', {}, b), dit); var vu = false; dit.textContent = 'Bouge un peu ton téléphone.';
-      pas(function () { if (!vu && Capteurs.muet()) { if (Capteurs.demande) dit.textContent = Capteurs.MUET; else { vivant = false; dit.textContent = 'Ton téléphone attend ton accord.'; remplir(el, dit, boutons); return bouton('📳 Activer et essayer', lancer); } } if (Capteurs.actif && !vu) { vu = true; dit.textContent = '✓ Le mouvement marche.'; el.classList.add('ok'); } b.style.left = 50 + Math.max(-45, Math.min(45, Capteurs.gamma)) + '%'; b.style.top = 50 + Math.max(-45, Math.min(45, Capteurs.beta - 40)) + '%'; });
+      pas(function () { if (!vu && Capteurs.sansGestes()) { if (Capteurs.demande || Capteurs.bloque) dit.textContent = Capteurs.pourquoi(); else { vivant = false; dit.textContent = 'Ton téléphone attend ton accord.'; remplir(el, dit, boutons); return bouton('📳 Activer et essayer', lancer); } } if (Capteurs.actif && !vu) { vu = true; dit.textContent = '✓ Le mouvement marche.'; el.classList.add('ok'); } b.style.left = 50 + Math.max(-45, Math.min(45, Capteurs.gamma)) + '%'; b.style.top = 50 + Math.max(-45, Math.min(45, Capteurs.beta - 40)) + '%'; });
     }
     function lancer() {
       vivant = true;
@@ -522,7 +538,7 @@ var Reprise = {
   // Un accord qui n'engage que ce joueur-là, sa photo sur la télé par exemple : jamais celui qui prend le même téléphone après lui. null : il n'a pas encore répondu.
   promis: function (cle, id) { var x = Reprise.dit[cle]; return Array.isArray(x) && x[0] === id && typeof x[1] === 'boolean' ? x[1] : null; },
   QUOI: {
-    mouvement: { nom: 'les gestes', signe: '📳', la: function () { return Capteurs.branche && (Capteurs.demande || !Capteurs.muet()); }, possible: Capteurs.possible, demander: Capteurs.demander },
+    mouvement: { nom: 'les gestes', signe: '📳', la: function () { return Capteurs.branche && (Capteurs.demande || Capteurs.bloque || !Capteurs.muet()); }, possible: Capteurs.possible, demander: Capteurs.demander },
     micro: { nom: 'le micro', signe: '🎙️', droit: 'microphone', la: function () { return Micro.attend || Micro.analyse && !Micro.perdu; }, possible: Micro.possible, demander: function () { return Micro.demander().then(function () { Micro.gain = Reprise.dit.gain || 1; }); } },
     camera: { nom: 'la caméra', signe: '📷', droit: 'camera', la: function () { return Camera.flux && Camera.flux.active; }, possible: Camera.possible, demander: Camera.demander } },
   // Ce qui manque, les gestes d'abord : l'iPhone n'en montre la demande que dans le clic lui-même. tout : même ce que le joueur a refusé.
@@ -548,7 +564,7 @@ var Reprise = {
     if (Micro.flux) Son.debloquer(true); if (Micro.analyse) Reprise.noter('gain', Micro.gain); var suite = null;
     Reprise.manque(besoins, tout).forEach(function (q) {
       var x = Reprise.QUOI[q]; function un() {
-        return x.demander().catch(function (e) { if (q === 'mouvement' || e && e.name === 'NotFoundError' || Micro.refus(e)) Reprise.noter(q, false); else dire(Micro.panne(e) ? Micro.PANNE : 'Impossible d’ouvrir ' + x.nom + '. Une autre application s’en sert peut-être : réessaie dans un instant.', 5000); });
+        return x.demander().catch(function (e) { if (q === 'mouvement' && Capteurs.bloque) return dire(Capteurs.pourquoi(), 8000); /* un réglage du navigateur, pas un choix : une fois corrigé, tout doit revenir */ if (q === 'mouvement' || e && e.name === 'NotFoundError' || Micro.refus(e)) Reprise.noter(q, false); else dire(Micro.panne(e) ? Micro.PANNE : 'Impossible d’ouvrir ' + x.nom + '. Une autre application s’en sert peut-être : réessaie dans un instant.', 5000); });
       }
       suite = suite ? suite.then(un) : un();
     });

@@ -73,7 +73,7 @@ var CriaturasVoix = (function () {
     function rogner(de, vers, pas) { var k = de, pic = -120, vide = -1; for (; k !== vers; k += pas) { if (tenue[k] >= seuil) { if (vide >= 0 && Math.abs(l[k].t - l[vide].t) > 280 && pic < Math.min(haut - 9, sol + 4)) return k; vide = -1; pic = Math.max(pic, tenue[k]); if (pic >= haut - 9) return de; } else if (vide < 0) vide = k; } return de; } var d0 = l[a].t, d1 = Math.min(l[z].t, d0 + (long || LONG) * 1000), n = Math.round((d1 - d0) / 1000 / PAS) + 1; if (n < 5) return null;
     var c = vide(n); j = a; for (i = 0; i < n; i++) { var t = d0 + i * PAS * 1000; while (j < l.length - 2 && l[j + 1].t <= t) j++; var m = l[j], o = l[Math.min(l.length - 1, j + 1)], u = o.t > m.t ? borne((t - m.t) / (o.t - m.t), 0, 1) : 0, k; c.p[i] = Math.abs(o.p - m.p) < 5 ? m.p + (o.p - m.p) * u : u < 0.5 ? m.p : o.p; c.v[i] = m.v + (o.v - m.v) * u; k = m.dB + (o.dB - m.dB) * u; c.e[i] = k < sol ? 0 : borne(1 + (k - haut) / 26, 0, 1); for (k = 0; k < B; k++) c.b[i * B + k] = m.b[k] + (o.b[k] - m.b[k]) * u; }
     // Une mesure seule qui saute d'une octave est une erreur d'écoute : la médiane de cinq l'efface.
-    var p = Array.prototype.slice.call(c.p); for (i = 0; i < n; i++) c.p[i] = borne(mediane(p.slice(Math.max(0, i - 2), i + 3)), 0, 62); c.force = borne((haut + 46) / 40, 0, 1); c.sol = borne(1 + (sol - haut) / 26, 0, 0.66); return c;
+    var p = Array.prototype.slice.call(c.p); for (i = 0; i < n; i++) c.p[i] = borne(mediane(p.slice(Math.max(0, i - 2), i + 3)), 0, 62); c.force = borne((haut + 46) / 40, 0, 1); c.sol = borne(1 + (sol - haut) / 26, 0, 0.66); c.debut = d0; return c;
   }
   // Un cri tient dans un petit texte : treize signes par mesure, sans guillemet ni barre oblique inverse.
   function signe(x) { var c = 35 + Math.round(borne(x, 0, 1) * 90); return String.fromCharCode(c >= 92 ? c + 1 : c); }
@@ -105,10 +105,10 @@ var CriaturasVoix = (function () {
   function lisser(l, r) { var n = l.length, o = new Float32Array(n), i, j; for (i = 0; i < n; i++) { var s = 0, k = 0; for (j = Math.max(0, i - r); j <= Math.min(n - 1, i + r); j++) { s += l[j]; k++; } o[i] = s / k; } return o; }
 
   // ---------- les déformations ----------
-  // Celui qui attaque choisit son cri tel quel, ou déformé pour une plus grosse mise. Les deux joueurs refont le même : la mise grossit le gain et la perte, jamais les chances.
+  // Le cri d'un assaut est celui d'un monstre, tel quel ou déformé. Tous les joueurs refont le même : la déformation grossit le gain et la perte, jamais les chances.
   // fois : ce que valent les kilos en jeu. dit : la consigne. ok : seulement si le cri s'y prête.
   var FORMES = {
-    normal: { nom: 'Tel quel', icone: '👄', dit: 'Refais son cri, exactement.', fois: 1 },
+    normal: { nom: 'Tel quel', icone: '👄', dit: 'Le même cri, exactement.', fois: 1 },
     vite: { nom: 'À toute vitesse', icone: '⏩', dit: 'Le même cri, deux fois plus vite.', fois: 1.5, ok: function (c, t) { return t.duree > 0.7; } },
     lent: { nom: 'Au ralenti', icone: '🐌', dit: 'Le même cri, au ralenti.', fois: 1.5, ok: function (c, t) { return t.duree < 2.6; } },
     aigu: { nom: 'Voix de souris', icone: '🐭', dit: 'Le même cri, tout en aigu.', fois: 1.5, ok: function (c, t) { return t.hauteur < 0.6; } },
@@ -139,7 +139,7 @@ var CriaturasVoix = (function () {
   // On aligne les deux cris au mieux (déformation temporelle dynamique), puis on compare trois choses : la mélodie, le rythme, la matière. Seul le dessin de la mélodie compte, pas la note de départ : une voix grave et une voix aiguë partent à égalité.
   // registre : +1 si la consigne demande d'être aigu, -1 grave ; là, il faut vraiment y aller.
   function comparer(M, A, registre) {
-    if (!A || A.n < 4) return { note: 0, melodie: 0, rythme: 0, matiere: 0 };
+    if (!A || A.n < 4) return { note: 0, juste: 0, melodie: 0, rythme: 0, matiere: 0 };
     // Dans le bruit, les passages les plus faibles d'un cri se perdent : on ne reproche à personne ce que la pièce a couvert. Sous le plancher de l'un, le silence vaut pour les deux.
     var sol = Math.max(M.sol || 0, A.sol || 0); if (sol > 0.02) { M = decouvert(M, sol); A = decouvert(A, sol); }
     var tm = traits(M), ta = traits(A), n = M.n, m = A.n, i, j, INF = 1e9, D = new Float32Array((n + 1) * (m + 1)).fill(INF), W = m + 1, pas = new Uint8Array((n + 1) * (m + 1)), bande = Math.max(14, Math.abs(n - m) + 10, Math.max(n, m) * 0.28);
@@ -162,7 +162,7 @@ var CriaturasVoix = (function () {
     var pm = 0.3 + 0.2 * borne(plat * 1.6, 0, 1), pr = 0.36, pt = 1 - pm - pr, melodie = Math.exp(-em / 2.9), rythme = Math.exp(-er / 0.36) * Math.exp(-Math.max(0, lent - 0.06) / 0.75) * Math.exp(-Math.max(0, tord / l.length - 0.16) / 0.9), matiere = Math.exp(-Math.max(0, et - 0.04) / 0.36), sac = Math.abs(tm.saccades - ta.saccades) / Math.max(tm.saccades, ta.saccades); rythme *= 1 - 0.4 * sac;
     var ton, note = pm * melodie + pr * rythme + pt * matiere; ton = registre ? borne(registre > 0 ? (ta.demi - 19) / 9 : (28 - ta.demi) / 9, 0, 1) : null; if (registre) note *= 0.6 + 0.4 * ton;
     // Une personne ordinaire qui s'applique fait environ 70, un tout autre bruit environ 15.
-    return { note: Math.round(borne((note - 0.3) / 0.66, 0, 1) * 100), melodie: Math.round(melodie * 100), rythme: Math.round(rythme * 100), matiere: Math.round(matiere * 100), ton: ton === null ? undefined : Math.round(ton * 100) };
+    note = borne((note - 0.3) / 0.66, 0, 1) * 100; return { note: Math.round(note), juste: note, melodie: Math.round(melodie * 100), rythme: Math.round(rythme * 100), matiere: Math.round(matiere * 100), ton: ton === null ? undefined : Math.round(ton * 100) };
   }
   // Ce qui dépasse du bruit : le reste devient du silence, et l'on coupe les bords muets.
   // De combien une voix est plus haute que l'autre, sur les notes (ou sur les souffles).

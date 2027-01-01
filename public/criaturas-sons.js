@@ -1,7 +1,7 @@
 // Criaturas : tout ce qui s'entend. Les monstres chantent le cri qu'on leur a donné, avec leur propre gorge ; les coups, la boue et la fanfare sont fabriqués à la volée.
 // La scène (criaturas-dessin.js) demande ses bruits par leur nom, avec bruit(quoi, détails). Rien ne sort tant que cet écran n'a pas le droit de jouer du son.
 var CriaturasSons = (function () {
-  var V = CriaturasVoix, G = CriaturasGenes, borne = V.borne, FS = 24000, ondes = null, salle = null, voix = {}, ordre = [], dernier = {}, tenu = null;
+  var V = CriaturasVoix, G = CriaturasGenes, borne = V.borne, FS = 24000, ondes = null, salle = null, voix = {}, ordre = [], dernier = {}, tenu = null, moins = 1;
   function pret() { return !!Son.actif && Son.reveiller() && !!Son.sortie; }
   function la() { return Son.ctx.currentTime; }
   function rare(q, ms) { var t = performance.now(); if (t - (dernier[q] || -1e9) < ms) return false; dernier[q] = t; return true; }
@@ -10,7 +10,7 @@ var CriaturasSons = (function () {
   // ---------- les outils ----------
   // Une enveloppe [[instant, volume]…], envoyée à la sortie et, pour une part, dans l'écho de l'arène.
   function voie(t, points, echo, pan) {
-    var c = Son.ctx, g = c.createGain(), s = g, e; g.gain.setValueAtTime(0.0001, t); points.forEach(function (p) { g.gain.linearRampToValueAtTime(Math.max(0.0001, p[1]), t + p[0]); });
+    var c = Son.ctx, g = c.createGain(), s = g, e; g.gain.setValueAtTime(0.0001, t); points.forEach(function (p) { g.gain.linearRampToValueAtTime(Math.max(0.0001, p[1] * moins), t + p[0]); });
     if (pan && c.createStereoPanner) { s = c.createStereoPanner(); s.pan.value = pan; g.connect(s); } s.connect(Son.sortie); if (echo) { e = c.createGain(); e.gain.value = echo; s.connect(e); e.connect(arene()); } return g;
   }
   // L'écho de l'amphithéâtre : une seconde de pierre, fabriquée une fois.
@@ -42,8 +42,8 @@ var CriaturasSons = (function () {
   }
   function taire() { if (tenu) try { tenu.stop(); } catch (e) { /* déjà fini */ } tenu = null; }
   // Le chœur du public : des dizaines de petites gorges. haut : content ; bas : déçu.
-  function public_(v, content) {
-    if (!pret() || !rare('public', 700)) return; var t = la(), i, f; for (i = 0; i < 9; i++) { f = hasard(260, 620); var o = Son.ctx.createOscillator(), x = Son.ctx.createBiquadFilter(), d = hasard(0.7, 1.3), a = t + Math.random() * 0.25; o.type = 'sawtooth'; o.frequency.setValueAtTime(f, a); o.frequency.linearRampToValueAtTime(f * (content ? 1.35 : 0.72), a + d); x.type = 'bandpass'; x.Q.value = 3; x.frequency.setValueAtTime(content ? 700 : 500, a); x.frequency.linearRampToValueAtTime(content ? 1500 : 380, a + d); o.connect(x); x.connect(voie(a, [[0.08, 0.075 * v], [d * 0.7, 0.06 * v], [d, 0.0001]], 0.5, hasard(-0.8, 0.8))); o.start(a); o.stop(a + d + 0.05); }
+  function public_(v, content, apres) {
+    if (!pret() || !rare('public', 700)) return; var t = la() + (apres || 0), i, f; for (i = 0; i < 9; i++) { f = hasard(260, 620); var o = Son.ctx.createOscillator(), x = Son.ctx.createBiquadFilter(), d = hasard(0.7, 1.3), a = t + Math.random() * 0.25; o.type = 'sawtooth'; o.frequency.setValueAtTime(f, a); o.frequency.linearRampToValueAtTime(f * (content ? 1.35 : 0.72), a + d); x.type = 'bandpass'; x.Q.value = 3; x.frequency.setValueAtTime(content ? 700 : 500, a); x.frequency.linearRampToValueAtTime(content ? 1500 : 380, a + d); o.connect(x); x.connect(voie(a, [[0.08, 0.075 * v], [d * 0.7, 0.06 * v], [d, 0.0001]], 0.5, hasard(-0.8, 0.8))); o.start(a); o.stop(a + d + 0.05); }
     souffle(t, [[0.15, 0.05 * v], [1.3, 0.0001]], [[0, 1200], [1.3, 1900]], 0.6, 'bandpass', 0.4);
   }
 
@@ -65,17 +65,19 @@ var CriaturasSons = (function () {
   };
 
   // ---------- ce que la scène demande ----------
+  // Dix morsures presque ensemble ne font pas dix fois plus de bruit : chacune baisse d'autant. foule : combien tombent dans la même vague.
+  function foule(d) { return Math.pow(Math.max(1, d.foule || 1), -0.4); }
   var BRUITS = {
     cri: function (d) { crier(d.genes, d.c, d.code); },
     atterrit: function (d) { var t = la(), g = d.gros ? 1 : 0.6; coup(t, 0.7 * g, 110 + 90 * (1 - d.genes.poids)); souffle(t, [[0.01, 0.35 * g], [0.4, 0.0001]], [[0, 900], [0.4, 180]], 0.6, 'lowpass', 0.3); if (d.gros) public_(1, true); },
     eclore: function () { var t = la(); gluant(t, 0.7, 0.55); coup(t, 0.6, 170); souffle(t, [[0.008, 0.6], [0.24, 0.0001]], [[0, 3200], [0.24, 260]], 0.7, 'lowpass', 0.4); },
     pop: function (d) { var t = la(), i; for (i = 0; i < borne(d.n || 1, 1, 9); i++) ton(t + 0.12 + i * 0.09, 420 + i * 70, 980 + i * 90, 0.07, 0.3, 'sine', 0.25); },
-    attaque: function (d) { (ATTAQUES[d.sorte] || ATTAQUES.saut)(la()); },
-    choc: function (d) { var t = la(), f = borne(d.kilos / 30, 0.3, 1), i; coup(t, 0.6 + 0.4 * f, 190); gluant(t, 0.25 + 0.3 * f, 0.5); for (i = 0; i < 3 + 6 * f; i++) souffle(t + 0.03 + i * 0.045 + Math.random() * 0.02, [[0.003, 0.4], [0.035, 0.0001]], [[0, hasard(1500, 3800)], [0.035, 900]], 2.4, 'bandpass', 0.2); if (f > 0.55) setTimeout(function () { public_(f, true); }, 250); },
+    attaque: function (d) { moins = foule(d); (ATTAQUES[d.sorte] || ATTAQUES.saut)(la()); moins = 1; },
+    choc: function (d) { var t = la(), f = borne(d.kilos / 30, 0.3, 1), i; moins = foule(d); coup(t, 0.6 + 0.4 * f, 190); gluant(t, 0.25 + 0.3 * f, 0.5); for (i = 0; i < 3 + 6 * f; i++) souffle(t + 0.03 + i * 0.045 + Math.random() * 0.02, [[0.003, 0.4], [0.035, 0.0001]], [[0, hasard(1500, 3800)], [0.035, 900]], 2.4, 'bandpass', 0.2); moins = 1; if (f > 0.55) public_(f, true, 0.25); },
     gloup: function () { if (!rare('gloup', 48)) return; var t = la(), f = hasard(190, 330); ton(t, f, f * 0.55, 0.06, 0.26, 'sine', 0.1); ton(t + 0.055, f * 0.6, f * 1.9, 0.07, 0.24, 'sine', 0.1); },
     egal: function () { var t = la(); [1, 1.52, 2.03, 2.71].forEach(function (k, i) { ton(t, 96 * k, 92 * k, 1.8 - i * 0.3, 0.3 / (i + 1), 'triangle', 0.4); }); public_(0.7, false); },
     mue: function () { var t = la(); gluant(t, 0.9, 0.35); [0, 3, 7, 10, 14].forEach(function (n, i) { ton(t + 0.25 + i * 0.09, 330 * Math.pow(2, n / 12), 330 * Math.pow(2, (n + 0.3) / 12), 0.5, 0.12, 'triangle', 0.6); }); },
-    fanfare: function () { var t = la(), A = [[0, 0], [0.16, 0], [0.32, 0], [0.48, 5], [0.84, 3], [1, 5], [1.16, 9]]; A.forEach(function (n, i) { [0, 4, 7, -12].forEach(function (d) { ton(t + n[0], 262 * Math.pow(2, (n[1] + d) / 12), 262 * Math.pow(2, (n[1] + d) / 12), i === A.length - 1 ? 1.2 : 0.17, d === -12 ? 0.16 : 0.09, 'sawtooth', 0.35); }); coup(t + n[0], 0.3); }); setTimeout(function () { public_(1.2, true); }, 900); },
+    fanfare: function () { var t = la(), A = [[0, 0], [0.16, 0], [0.32, 0], [0.48, 5], [0.84, 3], [1, 5], [1.16, 9]]; A.forEach(function (n, i) { [0, 4, 7, -12].forEach(function (d) { ton(t + n[0], 262 * Math.pow(2, (n[1] + d) / 12), 262 * Math.pow(2, (n[1] + d) / 12), i === A.length - 1 ? 1.2 : 0.17, d === -12 ? 0.16 : 0.09, 'sawtooth', 0.35); }); coup(t + n[0], 0.3); }); public_(1.2, true, 0.9); },
   };
   function bruit(quoi, d) { if (pret() && BRUITS[quoi]) BRUITS[quoi](d || {}); }
 
@@ -87,7 +89,7 @@ var CriaturasSons = (function () {
     // La note qui monte : un petit coup par palier, de plus en plus aigu.
     note: function (x) { if (pret() && rare('note', 45)) ton(la(), 300 + x * 9, 300 + x * 9, 0.05, 0.14, 'square', 0.1); },
     noteFinie: function (gagne) { if (!pret()) return; var t = la(); (gagne ? [523, 659, 784] : [311, 262]).forEach(function (f, i) { ton(t + i * 0.07, f, f, 0.28, 0.2, 'triangle', 0.3); }); },
-    gong: function () { if (!pret()) return; var t = la(); [1, 1.5, 2.25, 3.1].forEach(function (k, i) { ton(t, 196 * k, 194 * k, 1.1 - i * 0.2, 0.22 / (i + 1), 'triangle', 0.3); }); },
+    gong: function () { if (!pret()) return; var t = la(); [1, 1.5, 2.25, 3.1].forEach(function (k, i) { ton(t, 196 * k, 194 * k, 0.55 - i * 0.1, 0.22 / (i + 1), 'triangle', 0.3); }); },
     tic: function (haut) { if (pret()) ton(la(), haut ? 1320 : 880, haut ? 1320 : 880, 0.06, 0.16, 'square'); },
     page: function () { if (pret()) souffle(la(), [[0.06, 0.16], [0.24, 0.0001]], [[0, 700], [0.24, 2600]], 1, 'bandpass', 0.1); },
     // Le doigt qui dessine un cri s'entend, sur un téléphone qui a le droit de sonner.

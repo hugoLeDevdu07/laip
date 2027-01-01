@@ -7,7 +7,7 @@ var DinosBetes = (function () {
     trex: { foulee: [2.4, 0.42], leve: 0.62, appui: 0.62, balance: 0.05, grain: 15, dos: '#3b342a', ventre: '#6e6048', raies: '#1a1712', oeil: '#ffb02e', gueule: 0.62 },
     raptor: { foulee: [0.72, 0.24], leve: 0.2, appui: 0.56, balance: 0.035, grain: 62, dos: '#2c3530', ventre: '#605c4a', raies: '#0d100f', oeil: '#d8ff4a', gueule: 0.6 },
     carno: { foulee: [1.7, 0.4], leve: 0.45, appui: 0.56, balance: 0.045, grain: 20, dos: '#4a1f1a', ventre: '#8a6a50', raies: '#170b0a', oeil: '#ff4a2a', gueule: 0.6 },
-    faucheur: { foulee: [1.5, 0.36], leve: 0.36, appui: 0.64, balance: 0.06, grain: 22, dos: '#1d2022', ventre: '#4a463d', raies: '#46433c', oeil: '#dfe6ea', gueule: 0.4, bras: 2.4 },
+    faucheur: { foulee: [1.5, 0.36], leve: 0.36, appui: 0.64, balance: 0.06, grain: 22, dos: '#343d40', ventre: '#7d7663', raies: '#23282a', oeil: '#dfe6ea', gueule: 0.4, bras: 2.4 },
     para: { foulee: [1.4, 0.36], leve: 0.3, appui: 0.64, balance: 0.045, grain: 24, dos: '#4d5a3a', ventre: '#a08d62', raies: '#6e4428', oeil: '#6a4a1c', gueule: 0.35, doux: 1 },
     galli: { foulee: [0.95, 0.3], leve: 0.26, appui: 0.52, balance: 0.03, grain: 60, dos: '#6a5638', ventre: '#b7a680', raies: '#33291c', oeil: '#5a3a14', gueule: 0.3, doux: 1 },
   };

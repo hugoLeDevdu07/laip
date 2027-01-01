@@ -14,7 +14,7 @@ var CriaturasCri = (function () {
       if (A.getFloatTimeDomainData) A.getFloatTimeDomainData(x); else { Micro.puissance(); for (i = 0; i < x.length; i++) x[i] = (Micro.tampon[i] - 128) / 128; } for (i = 1024; i < 2048; i++) s += x[i] * x[i]; return 10 * Math.log(s / 1024 + 1e-12) / Math.LN10;
     }
     function mesurer(t) { var fs = Son.ctx.sampleRate; if (!oreille || oreille.fs !== fs) { oreille = V.Oreille(fs); oreille.fs = fs; } var m = oreille(x); m.t = t; return m; }
-    // Le doigt : de bas en haut, la voix monte. Pour naître, de gauche à droite, elle se remplit de souffle. En duel, le grain vient du modèle, et la note en perd un dixième.
+    // Le doigt : de bas en haut, la voix monte. Pour naître, de gauche à droite, elle se remplit de souffle. En mêlée, le grain vient du modèle, et la note en perd un dixième.
     function dessiner(t) {
       var M = o.modele(), u = pose ? pose.u : 0.5, s = pose ? pose.s : 0, a = M && parti ? borne(Math.round((t - parti) / 1000 / V.PAS), 0, M.n - 1) : 0, m = { t: t, b: [] }, k; dDoigt += ((pose ? -12 : -80) - dDoigt) * (pose ? 0.6 : 0.45); m.dB = dDoigt;
       if (M) { m.p = V.traits(M).demi + (u - 0.5) * 26; m.v = M.v[a]; if (pose) m.dB = -12 - 14 * (1 - Math.max(0.25, M.e[a])); for (k = 0; k < B; k++) m.b.push(M.b[a * B + k]); m.p = borne(m.p, 0, 62); return m; }

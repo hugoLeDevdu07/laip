@@ -216,8 +216,8 @@
   function avisCapteurs() {
     var el = h('div'), dit = null, garde = 0;
     function voir() {
-      var k = !('ontouchstart' in window) ? '' : !window.isSecureContext ? 'page' : Capteurs.muet() && Capteurs.demande ? 'muet' : Capteurs.possible() && (!Capteurs.branche || Capteurs.muet()) ? 'bouton' : ''; if (k === dit) return; dit = k;
-      remplir(el, k === 'page' ? h('div.sans-capteurs', {}, h('b', {}, '📳 Ce téléphone joue sans ses capteurs'), h('p', {}, 'Ni gyroscope, ni accéléromètre, ni micro : cette page n’est pas sécurisée. Touche ici pour les débloquer.'), boutonCapteurs()) : k === 'muet' ? h('div.sans-capteurs', {}, h('b', {}, '📳 Aucun mouvement reçu'), h('p', {}, Capteurs.MUET)) : k ? boutonCapteurs() : null);
+      var k = !('ontouchstart' in window) ? '' : !window.isSecureContext ? 'page' : Capteurs.sansGestes() && (Capteurs.demande || Capteurs.bloque) ? 'muet' : Capteurs.possible() && (!Capteurs.branche || Capteurs.muet()) ? 'bouton' : ''; if (k === dit) return; dit = k;
+      remplir(el, k === 'page' ? h('div.sans-capteurs', {}, h('b', {}, '📳 Ce téléphone joue sans ses capteurs'), h('p', {}, 'Ni gyroscope, ni accéléromètre, ni micro : cette page n’est pas sécurisée. Touche ici pour les débloquer.'), boutonCapteurs()) : k === 'muet' ? h('div.sans-capteurs', {}, h('b', {}, Capteurs.bloque ? '📳 Mouvement bloqué' : '📳 Aucun mouvement reçu'), h('p', {}, Capteurs.pourquoi()), h('button.secondaire', { type: 'button', onclick: function () { location.reload(); } }, 'C’est réglé, recharger')) : k ? boutonCapteurs() : null);
     }
     voir(); return { el: el, voir: voir, monte: function () { garde = setInterval(voir, 1000); }, fin: function () { clearInterval(garde); } };
   }
