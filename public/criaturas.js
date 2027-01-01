@@ -45,7 +45,7 @@ Modules.criaturas = (function () {
 
   // ---------- téléphone ----------
   function telephone(s0, live, outils) {
-    var moi = outils.moi, S = s0, sc = null, cle = null, vues = {}, plein = null, vivant = true, X = null, sansMicro = false, proie = null, pretDit = null, tourDit = '', secondes = 0, dire_ = Presentateur(), arriveeA = 0, vif = {}, crie = -1, boite = null;
+    Son.plafonner(true); var moi = outils.moi, S = s0, sc = null, cle = null, vues = {}, plein = null, vivant = true, X = null, sansMicro = false, proie = null, pretDit = null, tourDit = '', secondes = 0, dire_ = Presentateur(), arriveeA = 0, vif = {}, crie = -1, boite = null;
     var titre = h('b'), poids = h('small'), zone = h('div.cri-zone'), corps = h('div.cri-corps'), jeton = jetonJoueur(moi);
     var el = h('main.cri-tel', { style: '--c:' + moi.couleur }, h('div.cri-tete', {}, jeton, h('div.cri-moi', {}, titre, poids), Pause.bouton(), h('button.croix', { type: 'button', 'aria-label': 'Menu de la partie', onclick: menu }, '≡')), sablier(), zone, corps);
 
@@ -199,7 +199,7 @@ Modules.criaturas = (function () {
     if (Reprise.dit.micro === false) Reprise.noter('micro'); Reprise.suivre(function () { return sansMicro ? [] : ['micro']; });
     return { el: el, scene: function () { return sc; }, battre: battre, ecoute: E,
       trame: function (t) { if (sc) sc.recevoir(t); },
-      fin: function () { vivant = false; Reprise.suivre(null); E.annuler(); Z.taire(); if (sc) sc.fin(); if (Micro.flux || Micro.attend) Micro.fermer(); outils.fermer(); if (plein) plein.remove(); document.body.removeAttribute('data-etat'); },
+      fin: function () { vivant = false; Son.plafonner(false); Reprise.suivre(null); E.annuler(); Z.taire(); if (sc) sc.fin(); if (Micro.flux || Micro.attend) Micro.fermer(); outils.fermer(); if (plein) plein.remove(); document.body.removeAttribute('data-etat'); },
       maj: function (s, l) {
         var neuf = s.phase + s.cle !== S.phase + S.cle, a; S = s; if (l) live = l; if (neuf) { arriveeA = performance.now(); if (s.phase === 'atelier') vif = {}; if (s.phase === 'choix') proie = null; } if (s.phase === 'atelier' && !(joueurDe(s, moi.id) || {}).pret && !neuf && !joueurDe(s, moi.id).monstre) pretDit = null; monter(); if (sc) sc.charger(scene_(s)); enTete(); peindre(); trinquer(); etat(); prevenir();
         if (neuf && s.phase === 'face' && sonore()) { a = joueurDe(s, s.assaut.meneurs[0]); if (a && a.monstre) Z.preparer(a.monstre.genes, s.assaut.modele); }
@@ -209,7 +209,7 @@ Modules.criaturas = (function () {
   // ---------- télé ----------
   function tele(s0) {
     var S = s0, cle = null, vivant = true, X = null, dire_ = Presentateur(), tic = 0, avant = 0, muteVue = -1;
-    var zone = h('div.cri-zone-tv'), haut = h('div.cri-haut', { 'aria-live': 'polite' }), cote = h('div.cri-cote'), bas = h('div.cri-bas'), notes = h('div.cri-notes'), sc = D.Scene({ tele: true, bruit: Z.bruit }); zone.appendChild(sc.el);
+    Son.plafonner(true); var zone = h('div.cri-zone-tv'), haut = h('div.cri-haut', { 'aria-live': 'polite' }), cote = h('div.cri-cote'), bas = h('div.cri-bas'), notes = h('div.cri-notes'), sc = D.Scene({ tele: true, bruit: Z.bruit }); zone.appendChild(sc.el);
     var el = h('div.tv.cri-tv', {}, zone, h('header', {}, h('b.logo', {}, 'LAIP'), sablier()), haut, cote, bas, notes);
     function pion(j) { return j ? jetonJoueur(j) : null; }
     function tableau(etiquette) { var l = S.joueurs.filter(function (j) { return j.monstre; }).sort(function (a, b) { return b.pos - a.pos; }); return h('ol.cri-tableau' + (l.length > 6 ? '.cri-dense' : ''), {}, l.map(function (j) { var x = etiquette(j) || ['', '']; return h('li', { style: '--c:' + j.couleur }, h('span', {}, j.place || ''), pion(j), h('b', {}, j.monstre.nom, h('small', {}, j.nom)), h('i.cri-' + (x[1] || 'rien'), {}, x[0]), h('em', {}, kg(j.pos))); })); }
@@ -255,7 +255,7 @@ Modules.criaturas = (function () {
     // Trente fois par seconde suffisent à ce qui n'est pas la 3D.
     function tourner(t) { if (!vivant) return; requestAnimationFrame(tourner); if (window.LAIP_essais || t - avant < 30) return; avant = t; battre(); }
     requestAnimationFrame(tourner); tic = setInterval(function () { if (muet(S)) Musique.silence(); }, 400);
-    return { el: el, scene: sc, battre: battre, trame: function (t) { sc.recevoir(t); }, fin: function () { vivant = false; clearInterval(tic); sc.fin(); Z.taire(); },
+    return { el: el, scene: sc, battre: battre, trame: function (t) { sc.recevoir(t); }, fin: function () { vivant = false; Son.plafonner(false); clearInterval(tic); sc.fin(); Z.taire(); },
       maj: function (s) {
         var neuf = s.phase + s.cle !== S.phase + S.cle; S = s; sc.charger(s); peindre(); if (!neuf) return; if (s.phase === 'cri') Z.gong(); else if (s.phase === 'choix' || s.phase === 'bilan') Z.page();
         var a = s.phase === 'face' && s.assaut ? joueurDe(s, s.assaut.meneurs[0]) : null; if (a && a.monstre) setTimeout(function () { Z.preparer(a.monstre.genes, s.assaut.modele); }, 60);
