@@ -4,8 +4,8 @@ import { bobines } from '../lib/dinos.js';
 
 const N = +process.argv[2] || 40, I = globalThis.DinosIle;
 // Une vraie tablée : des mains lentes, et des mots qui échappent une ou deux fois par minute à chacun.
-export function chapitre(ch, n, niveau, g, blesses = 0, tete = 0.35, bavard = 1.6, tir, balles) {
-  const m = new Monde({ chapitre: ch, niveau, graine: g, joueurs: Array.from({ length: n }, (_, i) => ({ id: i + 1, ia: () => true, adresse: Math.max(0.05, Math.min(0.95, tete + (Math.random() - 0.5) * 0.5)), bavard, plaies: Array.isArray(blesses) ? blesses[i] || 0 : i < blesses ? 1 : 0, balles: balles && balles[i] })) }); for (const g of m.g) g.tir = tir; let chutes = 0, chasses = 0, pris = 0; const par = {};
+export function chapitre(ch, n, niveau, g, blesses = 0, tete = 0.35, bavard = 1.6, tir, balles, hasard = Math.random) {
+  const m = new Monde({ chapitre: ch, niveau, graine: g, hasard, joueurs: Array.from({ length: n }, (_, i) => ({ id: i + 1, ia: () => true, adresse: Math.max(0.05, Math.min(0.95, tete + (hasard() - 0.5) * 0.5)), bavard, plaies: Array.isArray(blesses) ? blesses[i] || 0 : i < blesses ? 1 : 0, balles: balles && balles[i] })) }); for (const g of m.g) g.tir = tir; let chutes = 0, chasses = 0, pris = 0; const par = {};
   while (!m.fini) { m.pas(0.05); for (const e of m.ev) { if (e[0] === 'terre') chutes++; if (e[0] === 'chasse') chasses++; if (e[0] === 'croque') { pris++; const q = m.b[e[3]].e; par[q] = (par[q] || 0) + 1; } if (e[0] === 'perdu') par.perdu = (par.perdu || 0) + 1; } m.ev = []; } return { ok: m.fini === 'passe', t: m.t, chutes, chasses, pris, m, par, tirs: m.g.reduce((s, g) => s + g.dos.tirs, 0) };
 }
 if (process.argv[1].endsWith('dinos-mesures.js')) {
