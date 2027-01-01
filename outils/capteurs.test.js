@@ -132,6 +132,6 @@ test('un Android sans gyroscope donne quand même son inclinaison, et un capteur
 test('Android : seul un vrai refus éteint les capteurs ; iPhone : seul un accord les ouvre', async () => {
   const rend = (x) => () => (x instanceof Error ? Promise.reject(x) : Promise.resolve(x));
   for (const [ua, r, ouvre] of [['Android', 'granted', 1], ['Android', 'prompt', 1], ['Android', new Error('InvalidState'), 1], ['Android', 'denied', 0], ['iPhone', 'granted', 1], ['iPhone', 'denied', 0], ['iPhone', new Error('doigt'), 0]]) {
-    const T = await telephone(ua, rend(r)); assert.equal(!!T.C.branche, !!ouvre, `${ua} ${r}`); assert.equal(!T.refus, !!ouvre); if (ua === 'Android' && !ouvre) assert.match(T.refus, /Chrome/);
+    const T = await telephone(ua, rend(r)); assert.equal(!!T.C.branche, !!ouvre, `${ua} ${r}`); assert.equal(!T.refus, !!ouvre); if (ua === 'Android' && !ouvre) assert.ok(/Chrome/.test(T.refus) && T.C.bloque);
   }
 });
