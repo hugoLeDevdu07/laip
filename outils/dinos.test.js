@@ -147,6 +147,11 @@ test('à huit : complet, un départ, un retardataire, des gestes absurdes, jusqu
 test('à deux : celui qui reste continue seul', { timeout: 60000 }, async () => {
   const a = await telephone('Part'), b = await telephone('Reste'); await table(a, b); await a.agir({ type: 'regler', duree: 'court' }); await a.agir({ type: 'demarrer' }); await b.jusqua((s) => s.phase === 'jeu', 'jeu'); a.parti = true; await a.agir({ type: 'quitter' }); const s = await b.jusqua((x) => x.joueurs.length === 1, 'seul'); assert.equal(s.phase, 'jeu'); assert.equal(s.hote, b.id); await b.agir({ type: 'terminer' }); await b.jusqua((x) => x.phase === 'fin', 'fin'); propre(a, b);
 });
+test('télé : dans la carlingue, elle prend les yeux du joueur ; une grosse bête devant lui la fait changer de côté', () => {
+  const L = I.creer(0, 5, 4), a = { x: L.carlingue.x, z: L.carlingue.z, a: Math.PI / 2 }; let tv = null, t = 0; for (; t < 5; t += 0.05) tv = I.cadrer(L, tv, a, t, 0.05); assert.ok(tv.oeil);
+  const b = { x: L.depart.x, z: L.depart.z, a: L.depart.a }; tv = null; for (t = 0; t < 5; t += 0.05) tv = I.cadrer(L, tv, b, t, 0.05); assert.ok(!tv.oeil); const bete = [{ x: (b.x + tv.cx) / 2, z: (b.z + tv.cz) / 2, a: 0, r: 1.2 }]; assert.ok(I.masque(bete, b, tv.cx, tv.cz));
+  for (; t < 12; t += 0.05) tv = I.cadrer(L, tv, b, t, 0.05, bete); assert.ok(!I.masque(bete, b, tv.cx, tv.cz));
+});
 test('télé : la caméra ne tourne jamais brusquement, change de côté au plus toutes les trois secondes, et garde le joueur en vue', () => {
   for (let ch = 0; ch < 5; ch++) { const m = new Monde({ chapitre: ch, graine: 7919, joueurs: ids(4).map((id) => ({ id, ia: () => true })) }), g = m.g[0]; let tv = null, cap = null, t = 0, coupe = 0, cache = 0, n = 0;
     while (!m.fini && g.etat !== 'sorti' && t < 120) { m.pas(0.05); m.ev = []; t += 0.05; const c = tv ? tv.coupes : 0; tv = I.cadrer(m.L, tv, g, t, 0.05); const v = Math.atan2(tv.vx - tv.cx, tv.vz - tv.cz); n++; if (!I.voit(m.L, tv.cx, tv.cz, g.x, g.z)) cache++;
