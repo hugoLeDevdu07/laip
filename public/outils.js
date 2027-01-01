@@ -293,10 +293,12 @@ var Capteurs = {
     return (Capteurs.bloque ? 'Ton navigateur bloque les capteurs de mouvement de LAIP. ' : 'Ton téléphone n’envoie aucun mouvement. ') + (autre ? 'Le plus simple : ouvre LAIP dans Chrome. ' : 'Dans Chrome : ⋮, Paramètres, Paramètres des sites, Capteurs de mouvement, autorise-les, puis recharge cette page. ') + 'En attendant, tu joues au doigt.';
   },
   // Ce que le navigateur a répondu, puis, si rien n'arrive, un mot dans le journal du PC : on saura quel navigateur et pourquoi.
+  // Un téléphone muet s'en souvient, même onglet fermé : sa première mesure suivante se note aussi, et l'on sait qu'il est réparé.
+  silence: function (v) { try { var avant = localStorage.getItem('laip-muet'); if (v) localStorage.setItem('laip-muet', '1'); else localStorage.removeItem('laip-muet'); return !!avant; } catch (e) { return false; } },
   enqueter: function () {
     if (!Capteurs.android()) return; var dit = [];
     if (navigator.permissions) ['accelerometer', 'gyroscope'].forEach(function (q) { navigator.permissions.query({ name: q }).then(function (r) { dit.push(q + ' ' + r.state); if (r.state === 'denied') Capteurs.bloque = true; }).catch(function () { /* ce navigateur ne connaît pas ce nom */ }); });
-    setTimeout(function () { if (Capteurs.sansGestes() && window.LAIP_erreur) LAIP_erreur('Aucun mouvement : ' + (dit.join(', ') || 'le navigateur ne dit pas pourquoi') + (Capteurs.demande ? ', demandé' : '')); }, 6000);
+    setTimeout(function () { if (!Capteurs.sansGestes() || !window.LAIP_erreur) return; Capteurs.silence(true); LAIP_erreur('Aucun mouvement : ' + (dit.join(', ') || 'le navigateur ne dit pas pourquoi') + (Capteurs.demande ? ', demandé' : '')); }, 6000);
   },
   demander: function () {
     var D = window.DeviceMotionEvent, O = window.DeviceOrientationEvent;
@@ -321,7 +323,7 @@ var Capteurs = {
       var lisse = 9.8, dernier = 0;
       function bouge(e) {
         var a = e.accelerationIncludingGravity; if (!a || a.x === null) return; if (Saisie.faite) Saisie.oublier();
-        if (!Capteurs.actif) { Capteurs.actif = true; if (Capteurs.suivi) Capteurs.suivi(); } if (Pause.actif()) { Capteurs.vuA = 0; return; }
+        if (!Capteurs.actif) { Capteurs.actif = true; if (Capteurs.silence(false) && window.LAIP_erreur) LAIP_erreur('Pas une erreur : le mouvement marche, sur un téléphone muet jusque-là'); if (Capteurs.suivi) Capteurs.suivi(); } if (Pause.actif()) { Capteurs.vuA = 0; return; }
         var m = Math.sqrt(a.x * a.x + a.y * a.y + a.z * a.z), t = Date.now(), ecart = Math.abs(m - lisse), v = e.rotationRate;
         // Rotation du joueur sur lui-même : la vitesse du gyroscope projetée sur la verticale, donc juste quelle que soit l'inclinaison.
         // Les navigateurs donnent alpha, beta, gamma autour de x, y, z (Safari et Chrome), et non dans l'ordre décrit par de vieilles documentations.
