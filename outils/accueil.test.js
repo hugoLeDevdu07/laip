@@ -7,9 +7,9 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 const pause = (ms) => new Promise((o) => setTimeout(o, ms));
-async function serveur(t) {
+async function serveur(t, plus = {}) {
   const PORT = 28010 + Math.floor(Math.random() * 200) * 10, base = `http://127.0.0.1:${PORT}`;
-  const p = spawn(process.execPath, ['--disable-warning=ExperimentalWarning', 'server.js'], { cwd: new URL('..', import.meta.url), stdio: 'ignore', env: { ...process.env, PARTY_DONNEES: mkdtempSync(join(tmpdir(), 'laip-accueil-')), PARTY_PORT: PORT, PARTY_CLAUDE: '/bin/false' } });
+  const p = spawn(process.execPath, ['--disable-warning=ExperimentalWarning', 'server.js'], { cwd: new URL('..', import.meta.url), stdio: 'ignore', env: { ...process.env, ...plus, PARTY_DONNEES: mkdtempSync(join(tmpdir(), 'laip-accueil-')), PARTY_PORT: PORT, PARTY_CLAUDE: '/bin/false' } });
   t.after(() => p.kill());
   for (let i = 0; i < 80; i++) { try { await fetch(base); break; } catch { await pause(100); } }
   const poster = async (chemin, corps, jeton = '') => { const r = await fetch(base + chemin, { method: 'POST', headers: { 'content-type': 'application/json', 'x-jeton': jeton }, body: JSON.stringify(corps) }), x = await r.json(); assert.equal(r.status, 200, JSON.stringify([corps, x])); return x; };
@@ -27,6 +27,15 @@ test('le PC dit quelles parties sont ouvertes, et à qui il reste une place', as
   await s.agir(b, { type: 'bot' }); await s.agir(b, { type: 'demarrer' });
   [x, y] = (await s.etat(c)).salons; assert.equal(x.ouverte, false); assert.equal(y.ouverte, false); // pleine, et un jeu de l'atelier déjà commencé
   assert.deepEqual((await s.etat(c)).atelier.autres, []);
+});
+
+// Une partie de L'ascenseur oubliée une nuit, sans personne dessus, empêchait toute mise à jour.
+test('une partie abandonnée par tous ses joueurs ne bloque plus un redémarrage, une partie jouée si', async (t) => {
+  const s = await serveur(t, { LAIP_OUBLI: '1500' }), a = await s.joueur('Ana'), la = new AbortController(), demander = async () => (await fetch(s.base + '/api/redemarrer', { method: 'POST', headers: { 'content-type': 'application/json', 'x-jeton': a }, body: '{}' })).status;
+  const lire = async (c) => { const r = await fetch(`${s.base}/api/flux?t=${a}`, { signal: c.signal }); (async () => { try { for await (const x of r.body) x.length; } catch { /* fermé */ } })(); };
+  await lire(la); await s.agir(a, { type: 'creer', jeu: 'ascenseur' }); await s.agir(a, { type: 'demarrer' }); await pause(1800); assert.equal(await demander(), 400, 'quelqu’un joue');
+  la.abort(); await pause(4500); assert.equal(await demander(), 400, 'parti à l’instant : il peut revenir');
+  const re = new AbortController(); await lire(re); await pause(1700); assert.equal(await demander(), 400, 'revenu'); re.abort(); await pause(6200); assert.equal(await demander(), 200, 'oubliée');
 });
 
 const NAVIGATEUR = process.env.LAIP_NAVIGATEUR;

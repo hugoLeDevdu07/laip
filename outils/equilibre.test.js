@@ -32,7 +32,7 @@ test('aucun dé joué tout le temps ne domine, mais bien choisir aide', () => {
     for (const x of pc.slice(0, 3)) assert.ok(x > 0.19 && x < 0.28); assert.ok(pc[3] >= Math.max(...pc.slice(0, 3)) - 0.005);
   }
 });
-test('les griffes de la Bête : même moyenne qu’un mini-jeu, deux fois plus de risque, une fois sur cinq', () => {
+test('les griffes de la Bête : même moyenne qu’un mini-jeu, deux fois plus de risque, une fois sur vingt', () => {
   // Chances de réussite selon la cote, calées sur les joueurs simulés (0,54 au total) : favori, à suivre, outsider.
   const p = { 1: 0.8, 2: 0.5, 3: 0.3 }, e = (g, c) => p[c] * g[c][0] + (1 - p[c]) * g[c][1];
   for (const c of [1, 2, 3]) { assert.ok(e(GAINS.piege, c) >= 1.4 && e(GAINS.piege, c) <= 2.5, `cote ${c} : ${e(GAINS.piege, c)}`); assert.ok(GAINS.piege[c][0] - GAINS.piege[c][1] > GAINS.solo[c][0] - GAINS.solo[c][1]); }
@@ -41,12 +41,12 @@ test('les griffes de la Bête : même moyenne qu’un mini-jeu, deux fois plus d
     const p = [0, 0, 0, 0]; let a = [];
     for (let t = 1; Math.max(...p) < but; t++) {
       a = a.filter((x) => t - x.t < 4); const de = Math.min(...p) + 1, fin = Math.min(but - 1, Math.max(...p) + ATTAQUE.portee), libres = [];
-      for (let c = de; c <= fin; c++) if (!p.includes(c) && !a.some((x) => x.c === c)) libres.push(c); if (libres.length) a.push({ c: hasard(libres), t });
+      for (let c = de; c <= fin; c++) if (!p.includes(c) && !a.some((x) => x.c === c)) libres.push(c); if (!a.length && libres.length) a.push({ c: hasard(libres), t });
       const i = t % 4, avant = p[i]; p[i] = Math.max(0, p[i] + hasard(DES[hasard(['sage', 'normal', 'fou'])])); tours++;
       if (p[i] !== avant && a.some((x) => x.c === p[i])) { prises++; a = a.filter((x) => x.c !== p[i]); }
       melanger([0, 1, 2, 3]).forEach((x, r) => { p[x] += cases(r + 1, 4); });
     }
   }
-  console.log(`griffes : ${(prises / tours * 100).toFixed(1)} % des tours`); assert.ok(prises / tours > 0.12 && prises / tours < 0.28);
+  console.log(`griffes : ${(prises / tours * 100).toFixed(1)} % des tours`); assert.ok(prises / tours > 0.025 && prises / tours < 0.08);
 });
 test('les pénalités corsées sont bornées', () => { assert.ok(MALUS.corse.serie === 3 && MALUS.corse.max === 4 && MALUS.corse.plafond === 20 && MALUS.normal.serie === 1 && MALUS.normal.plafond === 10); });

@@ -242,7 +242,7 @@ const API = {
   'POST /api/redemarrer': async (req, url) => {
     if (!surLePC(req)) moi(req, url); await corps(req);
     if (!miseAJour && !surLePC(req)) throw new Refus('Il n’y a pas de mise à jour à charger.');
-    if ([...pf.salons.values()].some((s) => !['attente', 'fin'].includes(s.phase))) throw new Refus('Une partie est en cours. Redémarre quand elle sera finie.');
+    if ([...pf.salons.values()].some((s) => !['attente', 'fin'].includes(s.phase) && !oubliee(s))) throw new Refus('Une partie est en cours. Redémarre quand elle sera finie.');
     // Une fabrication en cours ne gêne pas : Claude continue à part, et l'atelier reprend la suite au démarrage.
     setTimeout(() => arreter(75), 400); return {};
   },
@@ -333,12 +333,12 @@ function flux(req, rep, url) {
   const f = { rep, ici: !req.headers['x-forwarded-for'] && [...reseau.map((r) => r.ip), '127.0.0.1', '::1'].includes(String(req.socket.remoteAddress).replace('::ffff:', '')), vue: tv ? 'tv' : url.searchParams.get('vue') === 'ar' ? 'ar' : 'tel', joueur, salon: url.searchParams.get('salon'), version: String(url.searchParams.get('version') || 'ancienne').slice(0, 20) };
   if (f.vue === 'ar') f.version = VERSION; else if (f.version !== VERSION) noter(req, `PAGE PÉRIMÉE ${f.version}`);
   pf.flux.add(f);
-  const s = joueur && salonDe(f); if (s) s.presence(joueur, true);
+  const s = joueur && salonDe(f); if (s) { s.vide = null; s.presence(joueur, true); }
   pf.diffuser();
   req.on('close', () => {
     pf.flux.delete(f); if (f.vue === 'ar') { finAR.set(joueur, Date.now()); setTimeout(() => pf.diffuser(), 15100).unref(); } pf.diffuser();
     // Un écran qui se verrouille coupe la connexion : on laisse 4 secondes avant de considérer le joueur absent.
-    if (joueur) setTimeout(() => { if (!connectes().includes(joueur)) for (const x of pf.salons.values()) x.presence(joueur, false); }, 4000).unref();
+    if (joueur) setTimeout(() => { if (!connectes().includes(joueur)) for (const x of pf.salons.values()) { x.presence(joueur, false); if (x.joueur(joueur) && !connectes().some((i) => x.joueur(i))) x.vide = Date.now(); } }, 4000).unref();
   });
 }
 
@@ -399,5 +399,7 @@ console.log(`\n  LAIP est lancé\n\n  Téléphones : ${u.http}   (ou scanne le Q
 console.log(await QRCode.toString(u.http + '/', { type: 'terminal', small: true }));
 // Au lancement, le PC montre l'écran télé. S'il est déjà ouvert ici, il se rebranche tout seul en une seconde ou deux : pas d'onglet de plus.
 if (process.argv.includes('--ouvrir')) setTimeout(() => { if (![...pf.flux].some((f) => f.ici && f.vue === 'tv')) ouvrirPage(`http://localhost:${ports.http}/tv`); }, 4000);
+// Une partie que tous ses joueurs ont quittée sans la finir n'empêche plus un redémarrage : elle est enregistrée, comme à l'arrêt.
+const OUBLI = +process.env.LAIP_OUBLI || 15 * 60000, oubliee = (s) => !!s.vide && !connectes().some((i) => s.joueur(i)) && Date.now() - s.vide > OUBLI;
 const arreter = (code = 0) => { pf.atelier.arreter(); for (const s of pf.salons.values()) if (s.debut) s.sauver(); voix.fermer(); db.fermer(); process.exit(code); };
 for (const x of ['SIGINT', 'SIGTERM', 'SIGHUP', 'disconnect']) process.on(x, () => arreter());

@@ -3,9 +3,8 @@
 var DinosSons = (function () {
   var B = {}, ctx = null, sortie = null, musique = null, F0 = 22050, boucles = {}, file = null, dernier = {}, tele = false, seul = false, plein = 1;
   function borne(x, a, b) { return x < a ? a : x > b ? b : x; }
-  // Le compresseur remonte le volume de lui-même et laisse passer les attaques : le toit arrondit au-dessus de 0,6 et ne dépasse jamais 0,85, même quand tout crie à la fois.
-  function plafond(x) { var a = Math.abs(x); return a <= 0.6 ? x : (x < 0 ? -1 : 1) * (0.6 + 0.25 * (1 - Math.exp(-(a - 0.6) / 0.25))); }
-  function pret() { var c = Effets.contexte(); if (!c || tele && !Son.actif) return null; if (ctx !== c) { ctx = c; B = {}; boucles = {}; file = null; var k = c.createDynamicsCompressor(); k.threshold.value = -10; k.ratio.value = 8; k.attack.value = 0.003; k.release.value = 0.2; sortie = c.createGain(); sortie.gain.value = 0.9; sortie.connect(k); musique = c.createGain(); musique.gain.value = 1; musique.connect(k); var bas = c.createGain(), toit = c.createWaveShaper(), l = new Float32Array(2049); bas.gain.value = 0.78; for (var i = 0; i < 2049; i++) l[i] = plafond(i / 1024 - 1); toit.curve = l; k.connect(bas); bas.connect(toit); Son.emettre(toit); } if (!file) preparer(); return c; }
+  // Le compresseur remonte le volume de lui-même, d'où le gain qui suit. Le plafond, lui, est celui de toute la page (Son.plafonner, dans dinos.js) : il compte aussi les fanfares et les voix.
+  function pret() { var c = Effets.contexte(); if (!c || tele && !Son.actif) return null; if (ctx !== c) { ctx = c; B = {}; boucles = {}; file = null; var k = c.createDynamicsCompressor(); k.threshold.value = -10; k.ratio.value = 8; k.attack.value = 0.003; k.release.value = 0.2; sortie = c.createGain(); sortie.gain.value = 0.9; sortie.connect(k); musique = c.createGain(); musique.gain.value = 1; musique.connect(k); var bas = c.createGain(); bas.gain.value = 0.78; k.connect(bas); Son.emettre(bas); } if (!file) preparer(); return c; }
 
   // ---------- fabriquer ----------
   function bruit() { return Math.random() * 2 - 1; }

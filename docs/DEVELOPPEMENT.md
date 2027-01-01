@@ -100,7 +100,7 @@ Un tour enchaîne les phases `tour`, `de`, `intro`, puis `depart` (3, 2, 1), `de
 
 ## Mesurer La Bête
 
-`node outils/bete-mesures.js 50 4 normal` joue cinquante parties entières et donne la fréquence des attaques, le gain moyen du défi spécial et les gorgées par joueur, en mode normal et corsé.
+`node outils/bete-mesures.js 50 4 normal` joue cinquante parties entières et donne la fréquence des attaques et des formats, le gain moyen du défi spécial et les gorgées par joueur, en mode normal et corsé.
 
 `node outils/defis-mesures.js` donne les cases gagnées par joueur et par mini-jeu. Repère : deux cases par joueur en moyenne. Essais propres à La Bête : `node --test outils/bete.test.js outils/capteurs.test.js`.
 
@@ -245,6 +245,10 @@ Pour voter, le PC montre les dessins à Claude en images, sans aucun nom (`jury`
 - **Ce qui passe.** Chaque règle déguise aussi la Bête (`FOLIES`) jusqu'à la règle suivante. Ajouter une folie : une ligne dans `FOLIES` et son dessin dans `public/bete.js`. Purement visuel, sans effet sur les gains.
 - Les tics (`TICS`, `public/tv.js`) l'occupent pendant qu'un joueur choisit son dé.
 - `/hote`, sur le PC : la remettre bébé (`corpsNeuf`), ou lui rendre son ancien corps, gardé dans le réglage `bete-avant`. Les goûts, les parties et les profils ne bougent pas.
+
+## Chacun pour soi, presque toujours
+
+Environ neuf tours sur dix sont un mini-jeu tous contre tous. Équipes, duel, collectif, solo, gage et La Bête attaque restent des surprises, et une seule case griffée à la fois menace le plateau (environ un tour sur vingt). Réglages : `FREQUENCES`, `lib/equilibre.js`. `node outils/bete-mesures.js 100 4 normal` donne la part de chaque format. Pour les essais, `PARTY_FORMATS` impose les formats et `PARTY_RARES=1` rend les mini-jeux rares aussi fréquents que les autres.
 
 ## Le coup de pouce de la Bête
 
