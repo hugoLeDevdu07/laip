@@ -37,7 +37,7 @@ test.before(async () => {
 let s='';process.stdin.on('data',d=>s+=d).on('end',async()=>{ if(process.env.ANTHROPIC_API_KEY) process.exit(3);
 const r=await fetch('http://127.0.0.1:${ia.address().port}/claude',{method:'POST',body:s});console.log(JSON.stringify({is_error:false,result:await r.text()}))})`);
   chmodSync(faux, 0o755);
-  serveur = spawn(process.execPath, ['--disable-warning=ExperimentalWarning', 'server.js'], { cwd: new URL('..', import.meta.url), env: { ...process.env, PARTY_DONNEES: join(dossier, 'd'), PARTY_PORT: PORT, PARTY_TEMPO: '0.02', PARTY_CLAUDE: faux, ANTHROPIC_API_KEY: 'ne-doit-pas-passer' } });
+  serveur = spawn(process.execPath, ['--disable-warning=ExperimentalWarning', 'server.js'], { cwd: new URL('..', import.meta.url), env: { ...process.env, PARTY_DONNEES: join(dossier, 'd'), PARTY_PORT: PORT, PARTY_TEMPO: '0.02', PARTY_RARES: '1', PARTY_FORMATS: 'tous,equipes,duel,collectif,tous,solo,tous', PARTY_CLAUDE: faux, ANTHROPIC_API_KEY: 'ne-doit-pas-passer' } });
   serveur.stdout.on('data', (d) => (journal += d)); serveur.stderr.on('data', (d) => (journal += d));
   for (let i = 0; i < 60; i++) { try { await fetch(base); break; } catch { await new Promise((o) => setTimeout(o, 100)); } }
   await poster('/api/hote', { ia: { claude: true, local: true, modele: 'sonnet', url: `http://127.0.0.1:${ia.address().port}/v1` } });

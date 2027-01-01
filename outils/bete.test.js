@@ -131,6 +131,13 @@ test('la Bête aide un peu le bas du classement et freine un peu le haut', () =>
   const seisme = (pos) => { const t = pos.map(() => 0); let n = 0; while (n < 4000) { const s = partie(4); s.joueurs.forEach((j, i) => { j.pos = pos[i]; }); s.caprice(); if (s.evt.type !== 'seisme') continue; n++; s.joueurs.forEach((j, i) => { t[i] += j.pos - pos[i]; assert.ok(Math.abs(j.pos - pos[i]) <= 2); }); } return t.map((x) => x / n); };
   const g = seisme([24, 16, 14, 6]); assert.ok(g[0] < -0.9 && g[0] > -1.4 && g[3] > 0.9 && g[3] < 1.4 && Math.abs(g[1] + g[2]) < 0.3, g.join(' ')); assert.ok(seisme([10, 10, 10, 10]).every((x) => Math.abs(x) < 0.12), 'table groupée : rien ne change');
 });
+test('presque toujours chacun pour soi : les autres formats restent rares et ne se suivent jamais', () => {
+  for (const n of [2, 3, 4, 8]) {
+    const s = partie(n); let rares = 0, avant = -99; for (let m = 1; m <= 20000; m++) { s.manche = m; const f = s.choisirFormat(DEFIS.culture, s.joueurs[0]); if (f === 'tous') continue; rares++; assert.ok(m > 2 && m - avant > 4); assert.ok(n > 3 || f !== 'equipes'); assert.ok(n > 2 || f === 'collectif'); avant = s.dernierRare = m; }
+    assert.ok(rares > 200 && rares / 20000 < 0.08, `${n} joueurs : ${rares}`);
+  }
+  const s = partie(8); for (let m = 1; m < 200; m++) { s.manche = m; s.attaquer(); assert.equal(s.attaques.length, 1, 'une seule case griffée à la fois'); }
+});
 test('chaque règle apporte une folie, jamais deux fois la même en neuf règles', () => {
   const vues = [], suite = Array.from({ length: 300 }, () => folie(vues)); suite.forEach((f, i) => { assert.ok(f in FOLIES); assert.ok(!suite.slice(Math.max(0, i - 8), i).includes(f)); });
   const s = partie(4); s.mutation = { votes: {}, choix: [validerRegle({ nom: 'r', quand: 'gagne', filtre: 'toujours', cible: 'lui', effet: 'avance', valeur: 1 }), null], ia: false }; s.mutation.choix[1] = s.mutation.choix[0]; s.adopter(); assert.equal(s.phase, 'regle'); assert.ok(s.vue(1).folie in FOLIES); assert.equal(s.vue(1).nouvelle.folie.length, 2);
