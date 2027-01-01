@@ -1,5 +1,5 @@
 // Criaturas, les gènes : ce qu'un bruit donne comme monstre. Le PC, la télé et les téléphones lisent les mêmes, et le corps en est sculpté dans criaturas-corps.js.
-// Un gène ne change jamais les chances de gagner : dans un duel, les deux joueurs refont le même cri. Tout ici est pour l'œil.
+// Un gène ne change jamais les chances de gagner : à chaque assaut, tout le monde refait le même cri. Tout ici est pour l'œil.
 // Pour de nouveaux monstres : une famille dans FAMILLES (et son corps dans PLANS, criaturas-corps.js), ou un mot de plus dans ORGANES (et sa forme dans le même fichier).
 var CriaturasGenes = (function () {
   var V = CriaturasVoix, borne = V.borne;

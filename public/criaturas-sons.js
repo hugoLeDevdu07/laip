@@ -87,7 +87,7 @@ var CriaturasSons = (function () {
     // La note qui monte : un petit coup par palier, de plus en plus aigu.
     note: function (x) { if (pret() && rare('note', 45)) ton(la(), 300 + x * 9, 300 + x * 9, 0.05, 0.14, 'square', 0.1); },
     noteFinie: function (gagne) { if (!pret()) return; var t = la(); (gagne ? [523, 659, 784] : [311, 262]).forEach(function (f, i) { ton(t + i * 0.07, f, f, 0.28, 0.2, 'triangle', 0.3); }); },
-    gong: function () { if (!pret()) return; var t = la(); [1, 1.5, 2.25, 3.1].forEach(function (k, i) { ton(t, 196 * k, 194 * k, 1.1 - i * 0.2, 0.22 / (i + 1), 'triangle', 0.3); }); },
+    gong: function () { if (!pret()) return; var t = la(); [1, 1.5, 2.25, 3.1].forEach(function (k, i) { ton(t, 196 * k, 194 * k, 0.55 - i * 0.1, 0.22 / (i + 1), 'triangle', 0.3); }); },
     tic: function (haut) { if (pret()) ton(la(), haut ? 1320 : 880, haut ? 1320 : 880, 0.06, 0.16, 'square'); },
     page: function () { if (pret()) souffle(la(), [[0.06, 0.16], [0.24, 0.0001]], [[0, 700], [0.24, 2600]], 1, 'bandpass', 0.1); },
     // Le doigt qui dessine un cri s'entend, sur un téléphone qui a le droit de sonner.
