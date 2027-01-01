@@ -82,6 +82,11 @@ test('équilibre : aucun bruit ni aucun vieux monstre ne vaut mieux qu’un autr
 });
 
 // ---------- la page ----------
+test('les morsures de la télé : une par combat, par vagues, et chacune sait combien tombent avec elle pour baisser d’autant', () => {
+  const D = new Function('CriaturasVoix', 'CriaturasGenes', 'CriaturasCorps', lire('public/criaturas-dessin.js') + '\nreturn CriaturasDessin;')(V, G, { IMPACT: 0.8 }), c = (a, b, vague) => ({ a, b, g: a, p: b, kilos: 9, vague }), S = { assaut: { ronde: [1, 2, 3, 4, 5, 6], proies: { 1: 2, 2: 3, 3: 1, 4: 5, 5: 6 }, combats: [c(1, 2, 0), c(4, 5, 0), c(3, 6, 0), c(2, 3, 2), c(5, 6, 2)] } };
+  const tv = D.morsures(S); assert.deepEqual(tv.map((x) => x.foule), [3, 3, 3, 2, 2]); assert.deepEqual(tv.map((x) => x.vague), [0, 0, 0, 1, 1], 'une vague vide ne fait pas attendre'); for (let i = 1; i < tv.length; i++) assert.ok(tv[i].t > tv[i - 1].t, 'jamais deux au même instant');
+  const moi = D.morsures(S, 2); assert.deepEqual(moi.map((x) => [x.c.a, x.c.b, x.foule]), [[1, 2, 1], [2, 3, 1]], 'seul sur son téléphone, on n’entend que les siennes, à pleine force');
+});
 test('la page charge tous les fichiers du jeu, dans l’ordre, et le style ne touche à rien d’autre', () => {
   const page = lire('public/index.html'), l = ['voix', 'genes', 'chantier', 'plans', 'corps', 'dessin', 'cri', 'sons'].map((x) => `criaturas-${x}.js`).concat('criaturas.js'); let a = -1; for (const f of l) { const i = page.indexOf(f); assert.ok(i > a, f); a = i; assert.ok(existsSync(new URL('../public/' + f, import.meta.url))); } assert.ok(page.includes('criaturas.css')); assert.ok(existsSync(new URL('../public/affiches/criaturas.webp', import.meta.url)), 'l’affiche');
   const css = lire('public/criaturas.css').replace(/\/\*[\s\S]*?\*\//g, '').replace(/@keyframes [\w-]+ \{(?:[^{}]*\{[^{}]*\})*\s*\}/g, '').replace(/@media[^{]*\{/g, ''); for (const m of css.matchAll(/([^{}]+)\{[^{}]*\}/g)) for (const s of m[1].split(',')) if (s.trim()) assert.match(s, /cri-/, s.trim()); for (const m of lire('public/criaturas.css').matchAll(/@keyframes ([\w-]+)/g)) assert.match(m[1], /^cri-/);

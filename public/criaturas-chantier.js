@@ -75,7 +75,7 @@ var CriaturasChantier = (function () {
         var m = f.m + M, a = [0, 1, 2].map(function (q) { return Math.max(0, Math.floor((Math.min(f.a[q], f.b[q]) - m - mn[q]) / h)); }), b = [Math.min(nx - 1, Math.ceil((Math.max(f.a[0], f.b[0]) + m - mn[0]) / h)), Math.min(ny - 1, Math.ceil((Math.max(f.a[1], f.b[1]) + m - mn[1]) / h)), Math.min(nz - 1, Math.ceil((Math.max(f.a[2], f.b[2]) + m - mn[2]) / h))], kk = Math.max(1e-4, f.k), x, y, z, d, q, e;
         for (z = a[2]; z <= b[2]; z++) for (y = a[1]; y <= b[1]; y++) for (x = a[0], q = z * XY + y * X + x; x <= b[0]; x++, q++) { d = distance(f, mn[0] + x * h, mn[1] + y * h, mn[2] + z * h); if (d > 0.4) continue; if (signe > 0) { e = F[q] - d; e = kk - (e < 0 ? -e : e); if (e < 0) e = 0; e /= kk; F[q] = Math.min(F[q], d) - e * e * kk * 0.25; } else { d = -d; e = F[q] - d; e = kk - (e < 0 ? -e : e); if (e < 0) e = 0; e /= kk; F[q] = Math.max(F[q], d) + e * e * kk * 0.25; } }
       }
-      for (i = 0; i < C.formes.length; i++) { passe(C.formes[i], C.formes[i].moins ? -1 : 1); if (i % 4 === 3) yield; } for (i = 0; i < C.creux.length; i++) passe(C.creux[i], -1); yield;
+      for (i = 0; i < C.formes.length; i++) { passe(C.formes[i], C.formes[i].moins ? -1 : 1); yield; } for (i = 0; i < C.creux.length; i++) { passe(C.creux[i], -1); yield; }
       function lire(x, y, z) { x = borne((x - mn[0]) / h, 0, nx - 1.001); y = borne((y - mn[1]) / h, 0, ny - 1.001); z = borne((z - mn[2]) / h, 0, nz - 1.001); var a = x | 0, b = y | 0, c = z | 0, u = x - a, v = y - b, w = z - c, q = c * XY + b * X + a; return ((F[q] * (1 - u) + F[q + 1] * u) * (1 - v) + (F[q + X] * (1 - u) + F[q + X + 1] * u) * v) * (1 - w) + ((F[q + XY] * (1 - u) + F[q + XY + 1] * u) * (1 - v) + (F[q + XY + X] * (1 - u) + F[q + XY + X + 1] * u) * v) * w; }
       var filet = mailler(F, nx, ny, nz), P = filet.p, I = filet.index, n = filet.n; for (i = 0; i < n; i++) for (k = 0; k < 3; k++) P[i * 3 + k] = mn[k] + P[i * 3 + k] * h; yield;
 
@@ -92,7 +92,7 @@ var CriaturasChantier = (function () {
         if (B && B.os !== undefined) { var sous = doux((B.y + B.arc * (x - B.x) * (x - B.x) - y + 0.02) / 0.07) * doux((z - B.charniere + 0.1) / 0.24) * doux((y - B.menton) / 0.16), tete = parts[B.tete]; if (sous > 0 && tete > 0) { parts[B.tete] -= tete * sous; parts[B.os] += tete * sous; } }
         var bou = 0; for (j = 0; j < C.creux.length; j++) bou = Math.max(bou, 1 - doux((Math.abs(distance(C.creux[j], x, y, z)) - 0.012) / 0.05)); Z[i * 4] = bou; Z[i * 4 + 1] = teinte / tw; Z[i * 4 + 2] = bout / tw; Z[i * 4 + 3] = greffe / tw;
         for (k = 0; k < 4; k++) { var best = -1, bv = 0.001; for (j = 0; j < parts.length; j++) if (parts[j] > bv) { bv = parts[j]; best = j; } if (best < 0) break; S[i * 4 + k] = best; W[i * 4 + k] = bv; parts[best] = 0; } var ws = W[i * 4] + W[i * 4 + 1] + W[i * 4 + 2] + W[i * 4 + 3] || 1; for (k = 0; k < 4; k++) W[i * 4 + k] /= ws;
-        G[i] = C.ventre ? doux(0.5 - distance(C.ventre, x, y, z) / 0.16) : doux(g[2] * 0.8 - g[1] * 0.55 - 0.1); if (i % 700 === 699) yield;
+        G[i] = C.ventre ? doux(0.5 - distance(C.ventre, x, y, z) / 0.16) : doux(g[2] * 0.8 - g[1] * 0.55 - 0.1); if (i % 200 === 199) yield;
       }
       C.maille = { n: n, p: new Float32Array(P), nor: N, ombre: OM, poil: LP, ventre: G, zones: Z, os: S, poids: W, index: I, boite: [mn, mx], h: h }; return C;
     };

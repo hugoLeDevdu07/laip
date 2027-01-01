@@ -157,7 +157,10 @@ var Son = { ctx: null, actif: false, coupe: false,
     if (!muet) Son.jouer([[440, 0], [660, 0.1]]);
   },
   // Le seul chemin vers le haut-parleur, avec un témoin : le micro sait ainsi tout ce que ce téléphone joue, cris et vibrations d'iPhone compris (effets.js).
-  emettre: function (n) { n.connect(Son.ctx.destination); n.connect(Son.temoin = Son.temoin || Son.ctx.createGain()); },
+  emettre: function (n) { var c = Son.ctx, p = Son.porte, t; if (n && p) return void n.connect(p); if (p) p.disconnect(); else p = Son.porte = c.createGain(); if (n) n.connect(p); if (Son.plafond) { t = Son.toit(c); p.connect(t); p = t; } p.connect(c.destination); p.connect(Son.temoin = Son.temoin || c.createGain()); },
+  // Un jeu qui empile les bruits demande un plafond pour tout l'écran, et le rend en partant. Un compresseur laisse passer les attaques ; celui-ci ne touche à rien sous 0,6, arrondit au-dessus, et ne dépasse jamais 0,8.
+  plafonner: function (oui) { Son.plafond = !!oui; if (Son.porte) Son.emettre(); },
+  toit: function (c) { var w = c.createWaveShaper(), l = new Float32Array(2049), i, x, a; for (i = 0; i < 2049; i++) { x = i / 1024 - 1; a = Math.abs(x); l[i] = a <= 0.6 ? x : (x < 0 ? -1 : 1) * (0.6 + 0.25 * (1 - Math.exp(-(a - 0.6) / 0.25))); } w.curve = l; return w; },
   note: function (f, t, duree, volume, forme, vers) {
     var o = Son.ctx.createOscillator(), g = Son.ctx.createGain();
     o.type = forme || 'triangle'; o.frequency.setValueAtTime(f, t);

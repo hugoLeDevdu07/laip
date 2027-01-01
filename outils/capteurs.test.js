@@ -10,7 +10,7 @@ async function telephone(ua, permission) {
   const e = {}, cadres = [], w = { isSecureContext: true, DeviceMotionEvent: Object.assign(function () {}, permission ? { requestPermission: permission } : {}), addEventListener: (n, f) => (e[n] = f), removeEventListener() {} }, body = { appendChild: (f) => cadres.push(f.nom + ' posé') };
   const page = { querySelectorAll: () => [], createElement: (nom) => ({ nom, remove: () => cadres.push(nom + ' retiré') }), body, activeElement: null };
   const nav = { userAgent: ua }, c = vm.createContext({ window: w, location: { search: '', pathname: '/', hash: '' }, navigator: nav, document: page, setInterval() {}, setTimeout() {}, console, Math, Date, Promise, performance, Pause: { actif: () => false }, Effets: { vibrer() {}, cri() {} } });
-  vm.runInContext(source, c); const refus = await vm.runInContext('Capteurs.demander()', c).then(() => null, (x) => x.message); return { refus, C: vm.runInContext('Capteurs', c), E: vm.runInContext('Eveil', c), Retour: vm.runInContext('Retour', c), bouger: e.devicemotion, e, page, cadres, nav };
+  vm.runInContext(source, c); const refus = await vm.runInContext('Capteurs.demander()', c).then(() => null, (x) => x.message); return { refus, C: vm.runInContext('Capteurs', c), E: vm.runInContext('Eveil', c), Son: vm.runInContext('Son', c), Retour: vm.runInContext('Retour', c), bouger: e.devicemotion, e, page, cadres, nav };
 }
 const cloche = () => (Math.random() + Math.random() + Math.random() - 1.5) * 1.15;
 // roulis(t) : angle voulu, positif à droite. `pente` : 90 = téléphone vertical, 0 = à plat.
@@ -119,6 +119,12 @@ test('le téléphone retire ses propres sons de ce que son micro entend, et gard
 test('tout son part par Son.emettre, sinon le micro du téléphone le prend pour une voix', () => {
   const dossier = new URL('../public/', import.meta.url), directs = []; for (const f of readdirSync(dossier)) if (/\.js$/.test(f) && f !== 'trois.js') for (const l of readFileSync(new URL(f, dossier), 'utf8').split('\n')) if (/\.connect\([^)]*\.destination/.test(l) && !/^\s*(emettre:|Micro\.entree\.connect)/.test(l)) directs.push(`${f} : ${l.trim().slice(0, 90)}`);
   assert.deepEqual(directs, []);
+});
+test('un jeu qui empile les bruits demande un plafond : rien ne change sous 0,6, rien ne dépasse 0,85, et il le rend en partant', async () => {
+  const { Son } = await telephone(), noeud = (nom) => ({ nom, vers: [], connect(x) { this.vers.push(x); return x; }, disconnect() { this.vers = []; } }), sortie = noeud('haut-parleur'), sons = [noeud('musique'), noeud('bruits')], finale = () => { const l = []; (function suivre(x) { if (x === sortie) return l.push('haut-parleur'); if (x === Son.temoin) return l.push('témoin'); if (x.curve) l.push('plafond'); x.vers.forEach(suivre); })(sons[1]); return l.join(' '); };
+  Son.ctx = { destination: sortie, createGain: () => noeud('gain'), createWaveShaper: () => noeud('plafond') }; sons.forEach((x) => Son.emettre(x)); assert.equal(finale(), 'haut-parleur témoin');
+  Son.plafonner(true); assert.equal(finale(), 'plafond haut-parleur témoin', 'le micro entend ce qui sort vraiment'); Son.plafonner(true); assert.equal(finale(), 'plafond haut-parleur témoin', 'un seul plafond'); const c = Son.porte.vers[0].curve; assert.equal(Son.porte.vers.length, 1);
+  for (let i = 0; i < c.length; i++) { const x = i / 1024 - 1; assert.ok(Math.abs(c[i]) <= 0.85 && (i === 0 || c[i] >= c[i - 1])); if (Math.abs(x) <= 0.6) assert.ok(Math.abs(c[i] - x) < 1e-6); } Son.plafonner(false); assert.equal(finale(), 'haut-parleur témoin');
 });
 test('un Android sans gyroscope donne quand même son inclinaison, et un capteur bloqué se voit', async () => {
   for (const [beta, gamma] of [[40, 0], [40, 25], [60, -30], [10, 15], [120, 10]]) {
